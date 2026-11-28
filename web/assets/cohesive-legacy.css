@@ -6,31 +6,31 @@
 }
 
 .legacy-route :is(.workspace-section, .settings-section) {
-  padding-block: 1.15rem;
+  padding-block: var(--space-4);
   border-block-end: 1px solid var(--line);
 }
 
 .legacy-route :is(.workspace-section, .settings-section) > h2,
 .legacy-route .workspace-section > h3 {
-  margin-block: 0 .7rem;
+  margin-block: 0 var(--space-3);
   font-family: var(--sans);
   text-wrap: balance;
 }
 
 .legacy-route .workspace-section > p + h3,
 .legacy-route .workspace-section > :is(.workspace-facts, .workspace-notes, .workspace-media, .workspace-fields, .workspace-repeat) + h3 {
-  margin-block-start: 1.15rem;
+  margin-block-start: var(--space-4);
 }
 
 .legacy-route .workspace-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: .7rem 1.2rem;
-  margin-block: .85rem;
+  gap: var(--space-3) var(--space-5);
+  margin-block: var(--space-3);
 }
 
 .legacy-route .workspace-facts > div {
   min-inline-size: 0;
-  padding-block-end: .45rem;
+  padding-block-end: var(--space-2);
   border-block-end: 1px solid var(--line);
 }
 
@@ -40,32 +40,32 @@
 }
 
 .legacy-route .workspace-facts dt {
-  margin-block-end: .18rem;
-  font-size: .8125rem;
+  margin-block-end: var(--space-1);
+  font-size: var(--text-sm);
 }
 
 .legacy-route .workspace-notes {
-  margin-block: .65rem;
-  padding-inline-start: 1.35rem;
+  margin-block: var(--space-3);
+  padding-inline-start: var(--space-5);
 }
 
 .legacy-route .workspace-notes > li {
-  padding-block: .25rem;
+  padding-block: var(--space-1);
 }
 
 .legacy-route .workspace-notes > li + li {
-  margin-block-start: .55rem;
+  margin-block-start: var(--space-2);
 }
 
 .legacy-route .workspace-notes :is(h2, h3) {
-  margin-block: .35rem;
-  font-size: 1rem;
+  margin-block: var(--space-1);
+  font-size: var(--text-md);
   line-height: 1.55;
 }
 
 .legacy-route .workspace-notes blockquote {
-  margin-block: .45rem;
-  padding-inline-start: .75rem;
+  margin-block: var(--space-2);
+  padding-inline-start: var(--space-3);
   border-inline-start: 1px solid var(--line-strong);
   color: var(--muted);
   white-space: pre-wrap;
@@ -73,37 +73,37 @@
 
 .legacy-route :is(.workspace-editor, .editor) {
   max-inline-size: 48rem;
-  gap: 1rem;
-  padding-block-start: 1rem;
+  gap: var(--space-4);
+  padding-block-start: var(--space-4);
 }
 
 .legacy-route .workspace-fields,
 .legacy-route .workspace-repeat {
-  gap: .9rem;
+  gap: var(--space-4);
 }
 
 .legacy-route .workspace-fieldset {
-  padding: .85rem;
+  padding: var(--space-3);
   border-color: var(--line);
   border-radius: var(--radius-control, 6px);
 }
 
 .legacy-route .workspace-fieldset legend {
-  padding-inline: .2rem;
-  font-size: .875rem;
+  padding-inline: var(--space-1);
+  font-size: var(--text-base);
 }
 
 .legacy-route .workspace-repeat-row {
-  gap: .75rem;
-  padding-block: .2rem .7rem;
+  gap: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
 }
 
 .legacy-route .workspace-comparison {
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .legacy-route .workspace-comparison article {
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
   border: 0;
   border-block-start: 1px solid var(--line);
   border-radius: 0;
@@ -116,7 +116,7 @@
 }
 
 .legacy-route .workspace-media {
-  margin-block: 1rem 1.35rem;
+  margin-block: var(--space-4) 1.35rem;
 }
 
 .legacy-route .workspace-media img {
@@ -136,8 +136,8 @@
 }
 
 .legacy-route .workspace-section .actions {
-  gap: .5rem .85rem;
-  margin-block: .45rem;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-2);
 }
 
 .legacy-route .passage-body {
@@ -147,12 +147,12 @@
 }
 
 .legacy-route .passage-actions {
-  margin-block-start: 1rem;
+  margin-block-start: var(--space-4);
 }
 
 .legacy-route .workspace-filter {
-  gap: .75rem 1rem;
-  margin-block: .85rem 1rem;
+  gap: var(--space-3) var(--space-4);
+  margin-block: var(--space-3) var(--space-4);
 }
 
 .legacy-route .workspace-filter .field {
@@ -164,25 +164,25 @@
 }
 
 .legacy-route .workspace-history {
-  gap: .35rem;
+  gap: var(--space-1);
 }
 
 @media (width <= 40rem) {
   .legacy-route :is(.workspace-section, .settings-section) {
-    padding-block: .95rem;
+    padding-block: var(--space-4);
   }
 
   .legacy-route :is(.workspace-editor, .editor) {
-    gap: .85rem;
+    gap: var(--space-3);
   }
 
   .legacy-route .workspace-fieldset {
-    padding: .7rem;
+    padding: var(--space-3);
   }
 
   .legacy-route .workspace-comparison {
     grid-template-columns: minmax(0, 1fr);
-    gap: .5rem;
+    gap: var(--space-2);
   }
 
   .legacy-route .workspace-filter {

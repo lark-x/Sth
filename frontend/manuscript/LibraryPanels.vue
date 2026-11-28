@@ -319,6 +319,24 @@ function currentContent(sheet: LibrarySheet) {
 }
 const sheetChapters = computed(() => new Map(chapters.value.map(chapter => [chapter.chapterId, chapter.title])));
 const sheetProjects = computed(() => new Map(projects.value.map(project => [project.projectId, project.title])));
+// 状态语义：采用稿为已定稿事实，候选稿为可讨论的稿，历史为已过版本，尚无稿件为缺内容。
+// 视觉上以色彩区分，让作者不读文字也能分辨，同时保留原始文案给读屏。
+// 作品图标色相：按项目 id 稳定散列到色环，同一作品始终同色，长列表里形成视觉锚点。
+function projectHue(projectId: string) {
+  let hash = 0;
+  for (let i = 0; i < projectId.length; i++) hash = (hash * 31 + projectId.charCodeAt(i)) % 360;
+  return hash;
+}
+// status 形如「采用稿 · 标题 · 第 1 版」。胶囊只承载状态词，其余作为次要信息。
+function statusLabel(status: string) { return status.split(' · ')[0] ?? status; }
+function statusDetail(status: string) { return status.split(' · ').slice(1).join(' · '); }
+function statusState(status: string) {
+  if (status.startsWith('采用稿')) return 'adopted';
+  if (status.startsWith('候选稿')) return 'candidate';
+  if (status.startsWith('历史')) return 'historical';
+  if (status.startsWith('尚无')) return 'empty';
+  return 'neutral';
+}
 function sheetContext(sheet: LibrarySheet) {
   if (sheet.kind === 'diary') return '';
   const projectTitle = allScope.value && sheet.projectId ? sheetProjects.value.get(sheet.projectId) : undefined;
@@ -431,9 +449,9 @@ onScopeDispose(() => {
                 @click="toggleProject(project.projectId)" @keydown.right.prevent="toggleProject(project.projectId, true)" @keydown.left.prevent="toggleProject(project.projectId, false)">
                 <svg class="library-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
               </button>
-              <a class="library-link library-project-link" :href="projectShelfHref(project.projectId)"
+              <a class="library-link library-project-link" :href="projectShelfHref(project.projectId)" :style="{ '--project-hue': projectHue(project.projectId) }"
                 :aria-current="workbench && context.shelf === 'project' && !context.chapterId && !context.section && activeProjectId === project.projectId ? 'page' : undefined">
-                <AppIcon name="book" /><span>{{ project.title }}</span>
+                <AppIcon name="book" class="library-project-icon" /><span>{{ project.title }}</span>
                 <span v-if="!treeBusy && !treeError" class="library-count" :aria-label="`${chapterCount(project.projectId)} 幕`">{{ chapterCount(project.projectId) }}</span>
               </a>
             </div>
@@ -505,7 +523,7 @@ onScopeDispose(() => {
             <span class="library-sheet-meta">
               <time v-if="sheet.diaryDate" :datetime="sheet.diaryDate">{{ sheet.diaryDate }}</time>
               <span v-else-if="sheetContext(sheet)" class="library-sheet-context" :title="sheetContext(sheet)">{{ sheetContext(sheet) }}</span>
-              <span v-if="!sheet.diaryDate" class="library-sheet-status">{{ currentContent(sheet).status }}</span>
+              <span v-if="!sheet.diaryDate" class="library-sheet-status" :data-state="statusState(currentContent(sheet).status)"><span class="library-status-pill">{{ statusLabel(currentContent(sheet).status) }}</span><span v-if="statusDetail(currentContent(sheet).status)" class="library-status-detail">{{ statusDetail(currentContent(sheet).status) }}</span></span>
             </span>
           </a>
         </li>

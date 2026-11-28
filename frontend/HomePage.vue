@@ -110,6 +110,13 @@ function diaryExcerpt(manuscript: RecentManuscript) {
   const diary = diaries.value.find(diary => diary.noteId === manuscript.id && diary.revision === revision);
   return diary ? excerpt(diary.body) : undefined;
 }
+// 同名稿件无法靠标题区分。场景稿带 sceneId、候选稿带 draftId，
+// 取 id 末 4 位作为短标识，让作者能分辨这是不同条目而非重复渲染。
+function sceneMarker(manuscript: RecentManuscript) {
+  if (manuscript.kind === 'diary') return undefined;
+  const source = manuscript.sceneId ?? manuscript.id;
+  return source ? source.replace(/-/g, '').slice(-4) : undefined;
+}
 
 function fitQuickNote() {
   const textarea = quickNote.value;
@@ -170,9 +177,9 @@ onBeforeUnmount(() => {
           <a :href="manuscript.href" class="sth-manuscript-link" :aria-label="`${opensEditor(manuscript) ? '继续编辑' : '打开'}${manuscriptKinds[manuscript.kind]} ${manuscript.title}`">
             <AppIcon :name="manuscript.kind === 'diary' ? 'diary' : 'pen'" />
             <div class="sth-manuscript-copy">
-              <h3>{{ manuscript.title }}</h3>
+              <h3>{{ manuscript.title }}<span v-if="sceneMarker(manuscript)" class="sth-manuscript-marker" :title="manuscript.sceneId"> · {{ sceneMarker(manuscript) }}</span></h3>
               <p v-if="diaryExcerpt(manuscript)" class="sth-manuscript-excerpt">{{ diaryExcerpt(manuscript) }}</p>
-              <p>{{ manuscriptKinds[manuscript.kind] }}<span v-if="manuscriptRevision(manuscript)"> · 第 {{ manuscriptRevision(manuscript) }} 版</span><span> · </span><time v-if="manuscript.updatedAt" :datetime="new Date(manuscript.updatedAt).toISOString()">{{ editedAt(manuscript.updatedAt) }}</time><span v-else>历史文稿</span></p>
+              <p><span class="sth-state-pill" :data-state="manuscript.kind === 'diary' ? 'neutral' : 'candidate'">{{ manuscriptKinds[manuscript.kind] }}</span><span v-if="manuscriptRevision(manuscript)" class="sth-manuscript-version"> · 第 {{ manuscriptRevision(manuscript) }} 版</span><span> · </span><time v-if="manuscript.updatedAt" :datetime="new Date(manuscript.updatedAt).toISOString()">{{ editedAt(manuscript.updatedAt) }}</time><span v-else>历史文稿</span></p>
             </div>
             <span class="sth-manuscript-continue">{{ opensEditor(manuscript) ? '接着写' : '打开' }}<AppIcon name="arrow" /></span>
           </a>

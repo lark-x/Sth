@@ -1,10 +1,11 @@
 .sth-app .manuscript-frame {
-  --ms-evidence-width: min(320px, 40vw);
-  --ms-library-width: 14rem;
+  --ms-evidence-width: var(--pane-evidence);
+  --ms-library-width: var(--pane-library);
+  --ms-sheets-width: var(--pane-sheets);
   display: grid;
-  grid-template-columns: var(--ms-library-width) 17rem minmax(0, 1fr);
+  grid-template-columns: var(--ms-library-width) var(--ms-sheets-width) minmax(0, 1fr);
   min-block-size: 100dvh;
-  background: var(--sheet);
+  background: var(--surface-editor);
   color: var(--ink);
 }
 .manuscript-library, .manuscript-sheets {
@@ -17,30 +18,30 @@
   overscroll-behavior: contain;
   border-inline-end: 1px solid var(--line);
 }
-.manuscript-library { grid-column: 1; grid-row: 1; background: var(--sidebar); }
-.manuscript-sheets { grid-column: 2; grid-row: 1; background: var(--surface-subtle); }
+.manuscript-library { grid-column: 1; grid-row: 1; background: var(--surface-app); }
+.manuscript-sheets { grid-column: 2; grid-row: 1; background: var(--surface-list); }
 .sth-app .manuscript-frame.ms-auxiliary { grid-template-columns: var(--ms-library-width) minmax(0, 1fr); }
 .ms-auxiliary > .manuscript-library { display: flex; }
 .ms-auxiliary > .manuscript-sheets { display: none; }
-.sth-app .ms-editor { grid-column: -2/-1; grid-row: 1; min-inline-size: 0; inline-size: 100%; margin: 0; padding: 0 0 4rem; }
-.ms-view-tools, .ms-sheets-bar { display: flex; align-items: center; gap: .65rem; padding: .45rem 1rem; min-block-size: 2.85rem; border-block-end: 1px solid var(--line); }
+.sth-app .ms-editor { grid-column: -2/-1; grid-row: 1; min-inline-size: 0; inline-size: 100%; margin: 0; padding: 0 0 var(--space-8); }
+.ms-view-tools, .ms-sheets-bar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); min-block-size: 2.85rem; border-block-end: 1px solid var(--line); }
 .ms-sheets-bar, .ms-tablet-library, .ms-phone-sheets { display: none; }
 .ms-view-tools .ms-tool, .ms-sheets-bar .ms-tool {
-  align-items: center; gap: .42rem; border: 0; border-radius: var(--radius-control); background: transparent; padding: .25rem .45rem; min-block-size: var(--control-small); color: var(--muted); font: 500 .8125rem/1.4 var(--sans); text-decoration: none;
+  align-items: center; gap: var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-block-size: var(--control-small); color: var(--muted); font: 500 .8125rem/1.4 var(--sans); text-decoration: none;
   transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 .ms-wide-focus { display: inline-flex; }
 .ms-view-tools :is(button,a):hover, .ms-sheets-bar button:hover { color: var(--ink); background: var(--selection); }
 .ms-view-tools .icon, .ms-sheets-bar .icon { inline-size: 1rem; block-size: 1rem; }
-.ms-view-controls { display: inline-flex; align-items: center; gap: .25rem; }
+.ms-view-controls { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ms-view-controls .ms-tool { align-items: center; justify-content: center; inline-size: 2.5rem; min-block-size: 2.5rem; border: 0; border-radius: var(--radius-control); padding: 0; background: transparent; color: var(--muted); transition: background-color var(--motion-fast), color var(--motion-fast); }
 .ms-view-controls .ms-tool:hover, .ms-view-controls .ms-tool[aria-pressed=true] { background: var(--selection); color: var(--ink); }
 .ms-view-controls .icon { inline-size: 1.15rem; block-size: 1.15rem; }
 .ms-editor:has(.wr-reader-toolbar .ms-view-controls, .diary-toolbar .ms-view-controls) > .ms-view-tools { display: none; }
-.ms-empty-editor { margin: 15vh auto 2rem; padding: 1.5rem; text-align: center; }
+.ms-empty-editor { margin: 15vh auto 2rem; padding: var(--space-5); text-align: center; }
 .ms-empty-editor > .icon { inline-size: 2rem; block-size: 2rem; color: var(--muted); }
-.ms-empty-editor h1 { margin-block: 1rem; font: 600 1.2rem/1.5 var(--sans); }
-.ms-empty-editor a { margin-inline: .45rem; color: var(--accent); }
+.ms-empty-editor h1 { margin-block: var(--space-4); font: 600 1.2rem/1.5 var(--sans); }
+.ms-empty-editor a { margin-inline: var(--space-2); color: var(--accent); }
 .sth-app .manuscript-frame.ms-focus { grid-template-columns: minmax(0,1fr); }
 .ms-focus > :is(.manuscript-library,.manuscript-sheets) { display: none; }
 @media (640px <= width < 1050px) {
@@ -63,7 +64,7 @@
   .manuscript-frame[data-pane=sheets] > .manuscript-sheets { block-size: calc(100dvh - 2.85rem); }
   .ms-sheets-bar { display: flex; order: -1; }
   .ms-phone-sheets { display: inline-flex; }
-  .ms-view-tools { padding-block: .1rem; min-block-size: 2.75rem; }
+  .ms-view-tools { padding-block: var(--space-1); min-block-size: 2.75rem; }
   .ms-wide-focus { display: none; }
 }
 

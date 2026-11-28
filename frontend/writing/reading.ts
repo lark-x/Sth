@@ -66,7 +66,11 @@ function readingTop(element: HTMLElement) {
   const toolbar = element
     .closest('.writing-route')
     ?.querySelector('.wr-reader-toolbar, .wr-compare-switch');
-  return Math.max(88, (toolbar?.getBoundingClientRect().bottom ?? 0) + 24);
+  const toolbarBottom = toolbar?.getBoundingClientRect().bottom ?? 0;
+  // 预留一整个行高，让目标句上方至少完整显示一行前文，
+  // 否则吸顶工具栏会切掉目标句正上方那行的下半截。
+  const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 0;
+  return Math.max(88, toolbarBottom + Math.max(24, lineHeight));
 }
 
 export function scrollToPassage(
@@ -124,6 +128,9 @@ export function useReadingPosition(
     if (!element.value || !key.value) return;
     restoring = true;
     await nextTick();
+    // 字体未就绪时 mark 的行高与位置尚未定型，此时滚动会偏半行。
+    // 等字体加载完成再定位，避免目标句上方出现被切掉的行。
+    await document.fonts?.ready.catch(() => {});
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
@@ -140,10 +147,17 @@ export function useReadingPosition(
           /* Ignore unavailable storage and malformed reading records. */
         }
         if (exact && explicit) {
-          body
-            .querySelector<HTMLElement>('mark')
-            ?.focus({ preventScroll: true });
-          scrollToPassage(body, exact.start, readingTop(body) + 48);
+          const mark = body.querySelector<HTMLElement>('mark');
+          mark?.focus({ preventScroll: true });
+          // 用 mark 自身定位而不是字符偏移：字符偏移会落到目标句所在行的行首，
+          // 该行仍可能停在吸顶工具栏下方被切掉。直接按元素顶边对齐更可靠。
+          if (mark) {
+            const top = readingTop(body);
+            const rect = mark.getBoundingClientRect();
+            if (rect.height) window.scrollBy({ top: rect.top - top, behavior: 'instant' });
+          } else {
+            scrollToPassage(body, exact.start);
+          }
         } else if (url.hash && explicit) {
           let target: HTMLElement | null = null;
           try {
