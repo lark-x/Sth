@@ -742,20 +742,64 @@ test('读写页：超过一页的章节和幕都能读全', async t => {
   assert.equal(groups.at(-1), '第 51 幕');
 });
 
-test('读写页：只在末尾加字，其余段落分隔原样保留', async t => {
+test('读写页：正文编辑后段落分隔、空段、首尾空白按实际改动保存', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
-  const booth = await f.invoke('scene.read', { sceneId: f.scenes.booth });
-  const d = await f.invoke('draft.create', { sceneId: f.scenes.booth, sceneRevision: booth.revision, title: '分隔', body: '第一行\n\n第二行\n第三行' });
   const browser = await launch(t);
-  const x = await open(t, browser, origin, `/drafts/${d.draftId}`);
+  const cases = [
+    // [说明, 原文, 第几段, 操作, 期望保存的正文]
+    ['只在末尾加字，其余分隔不变', '第一行\n\n第二行\n第三行', 2, async k => { await k.press('End'); await k.type('末'); }, '第一行\n\n第二行\n第三行末'],
+    ['删空一段，空段保留', '甲\n乙\n\n丙', 1, async k => { await k.press('End'); await k.press('Shift+Home'); await k.press('Backspace'); }, '甲\n\n\n丙'],
+    ['段内换行不重复附加', '甲', 0, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('乙'); await k.press('Shift+Enter'); await k.type('丙'); }, '甲\n乙\n丙'],
+    ['全文替换后不带原首尾空白', '\n\n甲\n\n', 0, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('全文替换'); }, '全文替换'],
+    ['合段后保留下来的边界用原分隔', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
+    ['段首退格合段，接着在接缝处打字', '甲\n\n乙\n丙', 1, async k => { await k.press('Home'); await k.press('Backspace'); await k.type('X'); }, '甲X乙\n丙'],
+    ['合段后 Ctrl Z 撤回', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.type('A'); await k.press('Delete'); await k.press('Control+z'); }, '甲A\n\n乙\n丙'],
+    ['后一段带段内换行也能合段', '甲\n\n乙', 1, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('丙'); await k.press('ArrowUp'); await k.press('ArrowUp'); await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
+  ];
+  for (const [name, body, nth, act, want] of cases) {
+    await t.test(name, async () => {
+      const booth = await f.invoke('scene.read', { sceneId: f.scenes.booth });
+      const d = await f.invoke('draft.create', { sceneId: f.scenes.booth, sceneRevision: booth.revision, title: name, body });
+      const x = await open(t, browser, origin, `/drafts/${d.draftId}`);
+      const { page } = x;
+      await page.waitForFunction(n => document.querySelectorAll('.prose-sth p').length > n, nth);
+      await page.locator('.prose-sth p').nth(nth).click();
+      await x.wait(150);
+      await act(page.keyboard);
+      await x.saved();
+      assert.equal((await f.invoke('draft.read', { draftId: d.draftId })).body, want);
+    });
+  }
+});
+
+test('读写页：资料打开还没读完时用方向键换稿，留在新选的稿件', async t => {
+  const origin = await startService(t);
+  await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, '/');
   const { page } = x;
-  await page.waitForFunction(() => document.querySelectorAll('.prose-sth p').length === 3);
-  await page.locator('.prose-sth p').nth(2).click();
-  await page.keyboard.press('End');
-  await page.keyboard.type('末');
-  await x.saved();
-  assert.equal((await f.invoke('draft.read', { draftId: d.draftId })).body, '第一行\n\n第二行\n第三行末');
+  await x.row('渡口 · 候选 1').click();
+  await page.getByRole('tab', { name: '依据' }).click();
+  const panel = page.locator('[data-col="panel"]');
+  await panel.getByText('北港末班渡船是晚上十点。').waitFor();
+  let slowSource = true;
+  await page.route('**/api/web/invoke', async route => {
+    if (slowSource && route.request().postDataJSON().operationId === 'source.read') { slowSource = false; await sleep(1500); }
+    await route.continue();
+  });
+  const sourceRead = page.waitForRequest(r => isOp(r, 'source.read'));
+  await panel.getByRole('button', { name: '打开' }).first().click();
+  await sourceRead;
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown');
+  const picked = await x.h1();
+  assert.notEqual(picked, '北港渡船');
+  await x.wait(2000);
+  assert.equal(await x.h1(), picked, '迟到的资料读取没有覆盖方向键选的稿件');
+  assert.ok(await x.selTitle(), '列表仍有选中项');
+  assert.equal(new URL(page.url()).pathname, '/');
 });
 
 test('读写页：空场景打开对照稿能列出方案', async t => {

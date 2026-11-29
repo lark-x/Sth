@@ -285,6 +285,7 @@ export function createFirstDraft() {
   const n = scene.rows.filter(k => DOCS[k]?.kind === 'cand').length + 1
   DOCS[key] = { key, kind: 'cand', sceneId: d.sceneId, name: `候选 ${n}`, rev: 0, body: '' }
   scene.rows = [...scene.rows.filter(k => DOCS[k]?.kind !== 'empty'), key]
+  navigate()
   S.row = key
   S.tick++
 }
@@ -315,8 +316,9 @@ export function pickLib(id: string) {
 export function pickRow(key: string, shift = false) {
   const cur = S.row ? DOCS[S.row] : undefined
   const d = DOCS[key]!
+  navigate()
   if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') S.multi = key
-  else { navigate(); S.row = key; S.multi = null }
+  else { S.row = key; S.multi = null }
   S.focus = 'list'
 }
 /** 打开一份文稿：列表跟着回到它所在的章节 */
@@ -362,6 +364,7 @@ export const canCompare = computed(() => {
 })
 export function compareNext() {
   if (!S.row || !canCompare.value) return
+  navigate()
   S.multi = cands(S.row).filter(c => c !== S.row)[0]!
   S.focus = 'list'
 }
@@ -435,9 +438,11 @@ export function stepLib(dir: number) {
   const k = ids.indexOf(S.lib) + dir
   if (k >= 0 && k < ids.length) pickLib(ids[k]!)
 }
+/** 键盘换稿和改变比稿对象都是新的导航意图，迟到的异步打开不能再改选中项 */
 export function stepList(dir: number, extend: boolean) {
   const rows = flatRows.value
   if (!rows.length) return
+  navigate()
   if (extend && S.row) {
     const d = DOCS[S.row]!
     if (d.kind !== 'cand') return
@@ -456,8 +461,13 @@ export function stepView(dir: number) {
   const k = VIEWS.findIndex(v => v[0] === S.view) + dir
   if (k >= 0 && k < VIEWS.length) S.view = VIEWS[k]![0]
 }
+export function exitCompare() {
+  navigate()
+  S.multi = null
+  S.focus = 'list'
+}
 export function escape() {
-  if (S.multi) { S.multi = null; S.focus = 'list'; return }
+  if (S.multi) { exitCompare(); return }
   if (S.focus === 'panel') S.focus = 'editor'
   else if (S.focus === 'editor') { S.focusMode = false; S.focus = 'list' }
   else if (S.focus === 'list') S.focus = 'lib'

@@ -7,8 +7,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
-import { fromDom, paragraphs, toHtml } from './text'
-import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
+import { paragraphs, readerFor, toHtml } from './text'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
 const paper = ref<HTMLElement | null>(null)
@@ -23,8 +23,15 @@ const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
 // 正文只在换稿或非编辑状态下写入 DOM；编辑中不回写，否则每次保存都会重置光标
 const shown = ref('')
 let shownFor: string | null = null
+// 读回函数和渲染绑在一起：编辑中的 DOM 从这次渲染的正文演变而来，读回时只和它比
+let read = readerFor('')
 watch(() => [S.row, S.tick, S.editing, doc.value?.body], () => {
-  if (S.row !== shownFor || !S.editing) { shown.value = doc.value ? toHtml(doc.value.body) : ''; shownFor = S.row }
+  if (S.row !== shownFor || !S.editing) {
+    const body = doc.value?.body ?? ''
+    shown.value = doc.value ? toHtml(body) : ''
+    read = readerFor(body)
+    shownFor = S.row
+  }
 }, { immediate: true })
 
 let clickPoint: { x: number, y: number } | null = null
@@ -47,10 +54,66 @@ function onPaperClick(e: MouseEvent) {
 function onInput() {
   const d = doc.value
   if (!d || !prose.value) return
-  d.body = fromDom(prose.value, d.body)
+  d.body = read(prose.value)
   markDirty(d.key)
   markCur()
 }
+/**
+ * 段首退格、段尾删除由这里合段。交给浏览器合段时，Chromium 会把后一段的计算样式写成带 style 的 span，
+ * 被 style-src 'self' 拦下。做法：选中「两段之间的边界 + 后一段全部」，用 insertText 写回后一段的纯文字。
+ * 这样不产生行内样式，合段也进浏览器自己的撤销栈，Ctrl Z 按步撤回。
+ */
+function onBeforeInput(e: InputEvent) {
+  const root = prose.value
+  const sel = getSelection()
+  if (!root || !sel?.isCollapsed || !sel.anchorNode || !e.inputType.startsWith('delete')) return
+  const back = e.inputType.endsWith('Backward')
+  if (!back && !e.inputType.endsWith('Forward')) return
+  const p = (sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode as Element : sel.anchorNode.parentElement)?.closest('p')
+  if (!p || p.parentElement !== root) return
+  const range = document.createRange()
+  range.selectNodeContents(p)
+  if (back) range.setEnd(sel.anchorNode, sel.anchorOffset)
+  else range.setStart(sel.anchorNode, sel.anchorOffset)
+  const rest = range.cloneContents()
+  const brs = rest.querySelectorAll('br').length
+  // 光标和段落边缘之间还有文字或段内换行，就不是合段，交给浏览器
+  const placeholder = !back && brs === 1 && p.lastChild?.nodeName === 'BR'
+  if (rest.textContent !== '' || (brs > 0 && !placeholder)) return
+  const into = back ? p.previousElementSibling : p
+  const from = back ? p : p.nextElementSibling
+  if (into?.tagName !== 'P' || from?.tagName !== 'P') return
+  e.preventDefault()
+  // 前一段末尾的占位 <br>（空段时浏览器加的）不算内容，边界从它前面开始
+  const pad = into.lastChild?.nodeName === 'BR' ? into.lastChild : null
+  const text = blockOf(from)
+  const r = document.createRange()
+  if (pad) r.setStartBefore(pad)
+  else r.setStart(into, into.childNodes.length)
+  r.setEnd(from, from.childNodes.length)
+  sel.removeAllRanges()
+  sel.addRange(r)
+  if (!text) document.execCommand('delete')
+  // insertText 遇到换行会拆成新段，所以按行写，行间用段内换行
+  text.split('\n').forEach((line, i) => {
+    if (i) document.execCommand('insertLineBreak')
+    if (line) document.execCommand('insertText', false, line)
+  })
+  // 写完后光标在末尾，按字数（段内换行算一个）移回两段的接缝
+  const after = getSelection()
+  const n = [...new Intl.Segmenter().segment(text)].length
+  for (let i = 0; i < n; i++) after?.modify('move', 'backward', 'character')
+}
+/** 段落里的纯文字，段内换行（<br>）记为换行，末尾占位 <br> 不算 */
+function blockOf(el: Element): string {
+  let out = ''
+  el.childNodes.forEach((n, i, all) => {
+    if (n.nodeName === 'BR') { if (i < all.length - 1) out += '\n' }
+    else out += n.textContent ?? ''
+  })
+  return out
+}
+
 /** 只接受纯文本粘贴，后端正文是纯文本 */
 function onPaste(e: ClipboardEvent) {
   e.preventDefault()
@@ -135,7 +198,7 @@ function onMenuClose(e: Event) {
       </Tooltip>
       <span class="flex-1" />
       <template v-if="cmp">
-        <Button variant="ghost" size="sm" class="text-ink-2" @click="S.multi = null; S.focus = 'list'">退出比稿<Kbd>Esc</Kbd></Button>
+        <Button variant="ghost" size="sm" class="text-ink-2" @click="exitCompare()">退出比稿<Kbd>Esc</Kbd></Button>
       </template>
       <template v-else-if="readable">
         <Tooltip>
@@ -216,7 +279,7 @@ function onMenuClose(e: Event) {
           </div>
           <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="-mt-5 mb-8 text-meta text-brand">{{ SAVE_TEXT[saveState] }}</p>
           <p v-if="doc.kind === 'empty'" class="text-body leading-[1.9] text-ink-3">这一幕还没有稿件。按 <Kbd>↩</Kbd> 开始写，或在本稿面板的对照稿里让助手先写一稿。</p>
-          <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @input="onInput" @keyup="markCur" @paste="onPaste" />
+          <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @beforeinput="onBeforeInput" @input="onInput" @keyup="markCur" @paste="onPaste" />
         </template>
       </div>
     </article>
