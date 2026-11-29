@@ -7,3 +7,5 @@ __pycache__/
 .env
 *.sqlite*
 *.log
+# PAI 本地资产：计划、原型、报告、参考仓库
+.pai/

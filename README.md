@@ -6,7 +6,7 @@ Sth 让作者和助手读写同一份创作资料库。首页可以记一句日�
 
 基础工作区的交付范围见 [AI 原生创作工作区四阶段计划](docs/AI_NATIVE_ROADMAP.md)。从原文研究、归纳判断到按视角写故事的模块边界和场景验收见 [资料研究与故事创作计划](docs/RESEARCH_STORY_PLAN.md)。
 
-重做网页或接入另一位 AI 时，先读 [前端与后端契约](docs/FRONTEND_BACKEND.md)。运行 `node scripts/contract.ts` 可以离线查看当前构建的操作索引，附加操作 ID 可读取准确的输入和输出结构。
+重做网页或接入另一位 AI 时，先读 [前端与后端契约](docs/FRONTEND_BACKEND.md)。改前端还要读 [前端设计准则](docs/FRONTEND_DESIGN_GUIDELINES.md) 和 [前端通用做法](docs/FRONTEND_PLAYBOOK.md)。运行 `node scripts/contract.ts` 可以离线查看当前构建的操作索引，附加操作 ID 可读取准确的输入和输出结构。
 
 本机可直接打开的分镜与出图样例、可复现测试以及手机验收步骤见 [交付验收记录](docs/ACCEPTANCE.md)。
 
