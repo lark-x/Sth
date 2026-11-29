@@ -10,8 +10,10 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./*"], "cn": ["./lib/utils.ts"] }
   },
   "include": ["**/*.ts", "**/*.vue"],
-  "exclude": ["dist", ".artifacts"]
+  "exclude": ["dist", ".artifacts", "**/.artifacts"]
 }

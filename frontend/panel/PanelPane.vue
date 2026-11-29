@@ -1,0 +1,233 @@
+<script setup lang="ts">
+import type { Component } from 'vue'
+import { computed, nextTick, watch } from 'vue'
+import type { Prompt } from '../api/types'
+import { ArrowUpRight, FileStack, Image, Info, Lightbulb, Sparkles, SquareTerminal, User } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { CHAPTERS, DOCS, SCENES, loadSceneDetail } from '../writing/docs'
+import { countOf, paragraphs } from '../writing/text'
+import { S, VIEWS, doc, isAdoptedDoc, jumpScene, openSource, sceneOf } from '../writing/store'
+import { BAD, P, STATUS, loadCompositions, loadEvidence, loadJudgments, loadPlans, loadPrompt, selectComposition, submitDraft, submitImage } from './panel'
+
+const ICON: Record<string, Component> = { ov: Info, ev: FileStack, jd: Lightbulb, ch: User, im: Image, bt: Sparkles, pr: SquareTerminal }
+const viewName = computed(() => VIEWS.find(v => v[0] === S.view)?.[1])
+const scene = computed(() => sceneOf(S.row))
+const isCand = computed(() => doc.value?.kind === 'cand')
+
+watch(() => S.hot, async j => {
+  if (!j) return
+  await nextTick()
+  document.getElementById(`jd-${j}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  setTimeout(() => { if (S.hot === j) S.hot = null }, 1800)
+})
+
+// 只在用到某个视图时才读后端
+watch(() => [S.view, S.row, scene.value?.revision, S.panel] as const, () => {
+  const s = scene.value
+  if (!S.panel) return
+  if (S.view === 'jd') void loadJudgments(s?.projectId)
+  if (!s || !isCand.value) return
+  if ((S.view === 'ev' || S.view === 'ch') && (!s.detail || s.detail.revision !== s.revision)) void loadSceneDetail(s.sceneId).catch(() => {})
+  if (S.view === 'bt' || S.view === 'pr') void loadEvidence(s.sceneId, doc.value?.sceneRevision ?? s.revision)
+  if (S.view === 'bt') loadPlans()
+  if (S.view === 'im' && s.projectId) void loadCompositions(s.projectId, s.sceneId)
+}, { immediate: true })
+
+const evidence = computed(() => { const s = scene.value; return s ? P.evidence[`${s.sceneId}@${doc.value?.sceneRevision ?? s.revision}`] : undefined })
+const generations = computed(() => evidence.value?.value?.map(e => e.generation) ?? [])
+const promptFor = computed(() => generations.value.find(g => g.status === 'succeeded') ?? generations.value[0])
+watch(() => [S.view, promptFor.value?.generationId], () => { if (S.view === 'pr' && promptFor.value) void loadPrompt(promptFor.value.generationId) }, { immediate: true })
+const prompt = computed(() => promptFor.value ? P.prompt[promptFor.value.generationId] : undefined)
+
+const savedAt = (t?: number) => t ? new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '—'
+const overview = computed(() => {
+  const d = doc.value
+  if (!d) return []
+  const rows: [string, string][] = [['字数', `${countOf(d.body)}`], ['段落', `${paragraphs(d.body).length}`], ['修订', `${d.rev || '—'}`], ['本次保存', savedAt(d.savedAt)]]
+  if (d.kind === 'cand' && scene.value) {
+    const a = scene.value.adopted
+    const name = a ? Object.values(DOCS).find(x => x.id === a.draftId)?.name ?? '另一份稿件' : ''
+    rows.push(['本幕采用', !a ? '尚未采用' : isAdoptedDoc(S.row!) ? `这一稿 · 修订 ${a.revision}` : `${name} · 修订 ${a.revision}`])
+  }
+  if (d.kind === 'diary' && d.diaryDate) rows.push(['日期', d.diaryDate])
+  return rows
+})
+const chapterScenes = computed(() => scene.value?.chapterId ? CHAPTERS[scene.value.chapterId]?.sceneIds ?? [] : [])
+const candCount = (s: string) => SCENES[s]!.rows.filter(k => DOCS[k]?.kind === 'cand').length
+const compositions = computed(() => scene.value ? P.compositions[scene.value.sceneId] : undefined)
+const plans = computed(() => P.plans?.value ?? [])
+const submitted = computed(() => scene.value ? P.submitted[scene.value.sceneId] ?? [] : [])
+const promptText = (parts: Prompt['messages'][number]['parts']) => parts.map(p => p.type === 'text' ? p.text : `［${p.type === 'image' ? '图片' : '音频'}］`).join('\n')
+
+const cap = 'pb-2 pt-6 text-cap font-semibold tracking-wide text-ink-3 first:pt-1'
+const link = 'h-7 -ml-2 px-2 text-meta font-normal text-ink-2'
+const hint = 'pt-3 text-meta text-ink-3'
+</script>
+
+<template>
+  <aside data-col="panel" class="flex h-full flex-col bg-side">
+    <!-- 纵向键盘语义：↑↓ 切换视图，←→ 留给栏间移动 -->
+    <Tabs v-model="S.view" orientation="vertical" class="flex min-h-0 flex-1 flex-col gap-0">
+      <div class="flex h-[52px] flex-none items-center px-3">
+        <TabsList aria-label="本稿面板" class="h-8 w-full justify-between gap-0 bg-transparent p-0">
+          <Tooltip v-for="[k, l] in VIEWS" :key="k">
+            <TooltipTrigger as-child>
+              <TabsTrigger
+                :value="k" :aria-label="l" data-nav :data-current="S.view === k"
+                class="h-8 flex-none rounded-md px-2 text-ink-3 shadow-none hover:text-ink data-[state=active]:bg-sel-side-strong data-[state=active]:text-ink data-[state=active]:shadow-none"
+                @click="S.focus = 'panel'"
+              ><component :is="ICON[k]" class="size-4" /></TabsTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{{ l }}</TooltipContent>
+          </Tooltip>
+        </TabsList>
+      </div>
+      <ScrollArea class="min-h-0 flex-1">
+        <div class="px-5 pb-10">
+          <h2 class="pb-1 pt-3 text-head font-bold">{{ viewName }}</h2>
+          <p v-if="!doc || (doc.kind === 'empty' && S.view !== 'bt')" :class="hint">选中一份稿件后，这里显示与它相关的内容。</p>
+
+          <template v-else>
+            <TabsContent value="ov" class="mt-0">
+              <div :class="cap">本稿</div>
+              <dl class="text-ui">
+                <div v-for="[k, v] in overview" :key="k" class="flex justify-between py-1.5"><dt class="text-ink-3">{{ k }}</dt><dd class="text-ink">{{ v }}</dd></div>
+              </dl>
+              <template v-if="chapterScenes.length">
+                <div :class="cap">本章</div>
+                <Button
+                  v-for="s in chapterScenes" :key="s" variant="ghost"
+                  :class="cn('-mx-2 h-8 w-[calc(100%+1rem)] justify-start px-2 text-ui font-normal text-ink-2 hover:bg-sel-side', s === scene?.sceneId && 'font-semibold text-ink')"
+                  @click="jumpScene(s)"
+                >
+                  <span class="truncate">{{ SCENES[s]!.title }}</span>
+                  <span class="ml-auto text-meta text-ink-3">{{ SCENES[s]!.adopted ? '已采用' : '' }} {{ candCount(s) }} 稿</span>
+                </Button>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="ev" class="mt-0">
+              <p v-if="!isCand" :class="hint">素材与日记本身没有依据记录。</p>
+              <p v-else-if="!scene?.detail" role="status" :class="hint">正在读取…</p>
+              <template v-else>
+                <p class="pt-1 text-meta text-ink-3">这一幕固定使用的资料摘录。</p>
+                <p v-if="!scene.detail.sources.length" :class="hint">这一幕还没有固定资料。</p>
+                <template v-for="e in scene.detail.sources" :key="`${e.sourceId}@${e.revision}:${e.excerpt}`">
+                  <div :class="cap">资料 · 修订 {{ e.revision }}</div>
+                  <p class="text-ui leading-relaxed text-ink-2">{{ e.excerpt }}</p>
+                  <Button variant="ghost" size="sm" :class="link" @click="openSource(e.sourceId)">打开<ArrowUpRight class="size-3" /></Button>
+                </template>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="jd" class="mt-0">
+              <p v-if="doc.kind === 'diary'" :class="hint">日记暂不关联判断。</p>
+              <p v-else-if="P.judgments[scene?.projectId ?? '-']?.state !== 'ready'" role="status" :class="hint">{{ P.judgments[scene?.projectId ?? '-']?.state === 'error' ? '判断没有读出来。' : '正在读取…' }}</p>
+              <template v-else>
+                <p class="pt-1 text-meta text-ink-3">适用于这部作品的判断。</p>
+                <p v-if="!P.judgments[scene?.projectId ?? '-']!.value!.length" :class="hint">还没有判断。</p>
+                <div
+                  v-for="x in P.judgments[scene?.projectId ?? '-']!.value" :id="`jd-${x.judgmentId}`" :key="x.judgmentId"
+                  :class="cn('-mx-3 mt-4 rounded-md px-3 py-3 transition-colors duration-500', S.hot === x.judgmentId && 'bg-sel-side-strong')"
+                >
+                  <div class="flex items-center justify-between text-meta text-ink-3"><span>修订 {{ x.revision }}</span><span>{{ x.scope }}</span></div>
+                  <h4 class="mt-1.5 text-ui font-semibold leading-relaxed">{{ x.title }}</h4>
+                  <p class="mt-1 text-ui leading-relaxed text-ink-2">{{ x.statement }}</p>
+                  <ul class="mt-2 space-y-0.5 text-meta text-ink-2">
+                    <li v-for="(e, i) in x.evidence" :key="i" class="truncate"><span class="inline-block w-8 text-ink-3">{{ e.stance === 'support' ? '支持' : '相反' }}</span>{{ e.pin.excerpt }}</li>
+                  </ul>
+                </div>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="ch" class="mt-0">
+              <p v-if="!isCand" :class="hint">只有场景稿件会固定角色。</p>
+              <p v-else-if="!scene?.detail" role="status" :class="hint">正在读取…</p>
+              <template v-else>
+                <p class="pt-1 text-meta text-ink-3">这一幕固定的角色版本。</p>
+                <p v-if="!scene.detail.characters.length" :class="hint">这一幕还没有固定角色。</p>
+                <template v-for="c in scene.detail.characters" :key="c.characterId">
+                  <div class="flex items-baseline justify-between pt-5"><h4 class="text-ui font-semibold">{{ c.name }}</h4><span class="text-meta text-ink-3">修订 {{ c.revision }}</span></div>
+                  <p v-if="c.persona" class="mt-1 line-clamp-4 text-ui leading-relaxed text-ink-2">{{ c.persona }}</p>
+                </template>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="im" class="mt-0">
+              <p v-if="!isCand" :class="hint">插图挂在场景上。</p>
+              <p v-else-if="!scene?.projectId" :class="hint">这一幕还没放进作品的章节，暂时不能出图。</p>
+              <p v-else-if="compositions?.state !== 'ready'" role="status" :class="hint">{{ compositions?.state === 'error' ? '构图没有读出来。' : '正在读取…' }}</p>
+              <template v-else>
+                <p class="pt-1 text-meta text-ink-3">这一幕的构图候选。选中一项后按它出图。</p>
+                <p v-if="!compositions.value!.length" :class="hint">还没有构图候选。可以让助手先为这一幕准备几种构图。</p>
+                <template v-for="c in compositions.value" :key="c.compositionId">
+                  <div :class="cap">场景修订 {{ c.scene.revision }}</div>
+                  <div role="radiogroup" aria-label="构图候选" class="space-y-1">
+                    <Button
+                      v-for="x in c.candidates" :key="x.candidateId" variant="ghost" role="radio" :aria-checked="c.selectedCandidateId === x.candidateId"
+                      :class="cn('-mx-2 h-auto w-[calc(100%+1rem)] flex-col items-start gap-0.5 whitespace-normal px-2 py-2 text-left font-normal hover:bg-sel-side', c.selectedCandidateId === x.candidateId && 'bg-sel-side-strong hover:bg-sel-side-strong')"
+                      @click="selectComposition(scene!.sceneId, c, x.candidateId)"
+                    >
+                      <span class="text-ui font-semibold text-ink">{{ x.title }}</span>
+                      <span class="line-clamp-2 text-meta text-ink-2">{{ x.prompt }}</span>
+                    </Button>
+                  </div>
+                  <Button variant="outline" size="sm" class="mt-3 w-full bg-paper" :disabled="!c.selectedCandidateId || P.busy" @click="submitImage(scene!.sceneId, c)">按选中构图出图</Button>
+                </template>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="bt" class="mt-0">
+              <p class="pt-1 text-meta text-ink-3">按命名方案为这一幕写一份新的对照稿，不会覆盖本稿。</p>
+              <p v-if="!scene" :class="hint">素材与日记不能生成对照稿。</p>
+              <template v-else>
+                <div :class="cap">委托方案</div>
+                <p v-if="P.plans?.state === 'loading'" role="status" class="text-meta text-ink-3">正在读取…</p>
+                <p v-else-if="!plans.length" class="text-meta text-ink-3">还没有命名方案。在设置里添加一个写作方案后，就能从这里委托。</p>
+                <div v-for="p in plans" :key="p.planId" class="flex items-center justify-between py-1">
+                  <span class="truncate text-ui text-ink">{{ p.title }}</span>
+                  <Button variant="ghost" size="sm" class="-mr-2 h-7 gap-1.5 px-2 text-ui font-normal text-ink-2" :disabled="P.busy" @click="submitDraft(scene!.sceneId, p)"><Sparkles class="size-3.5" />生成</Button>
+                </div>
+                <template v-if="submitted.length || generations.length">
+                  <div :class="cap">本幕任务</div>
+                  <ul class="text-ui">
+                    <li v-for="t in submitted" :key="t.id" class="flex items-center justify-between gap-3 py-1.5">
+                      <span class="truncate">{{ t.title }}</span>
+                      <span :class="cn('flex-none text-meta', BAD.has(t.status) ? 'text-brand' : 'text-ink-3')">{{ STATUS[t.status] ?? t.status }}</span>
+                    </li>
+                    <li v-for="g in generations" :key="g.generationId" class="flex items-center justify-between gap-3 py-1.5">
+                      <span class="truncate">{{ g.title }}</span>
+                      <span :class="cn('flex-none text-meta', BAD.has(g.status) ? 'text-brand' : 'text-ink-3')">{{ STATUS[g.status] ?? g.status }}</span>
+                    </li>
+                  </ul>
+                </template>
+              </template>
+            </TabsContent>
+
+            <TabsContent value="pr" class="mt-0">
+              <p v-if="!isCand" :class="hint">只有生成的稿件有提示词记录。</p>
+              <p v-else-if="evidence?.state !== 'ready'" role="status" :class="hint">{{ evidence?.state === 'error' ? '生成记录没有读出来。' : '正在读取…' }}</p>
+              <p v-else-if="!promptFor" :class="hint">这一幕还没有生成记录。</p>
+              <p v-else-if="prompt?.state !== 'ready'" role="status" :class="hint">{{ prompt?.state === 'error' ? '提示词没有读出来。' : '正在读取…' }}</p>
+              <template v-else-if="prompt.value">
+                <p class="pt-1 text-meta text-ink-3">「{{ promptFor.title }}」实际发出的内容。</p>
+                <template v-for="(m, i) in prompt.value.messages" :key="i">
+                  <div :class="cap">{{ m.role === 'system' ? '系统' : '作者' }}</div>
+                  <p class="line-clamp-[12] whitespace-pre-wrap text-ui leading-relaxed text-ink-2">{{ promptText(m.parts) }}</p>
+                </template>
+                <template v-if="prompt.value.parameters.plan">
+                  <div :class="cap">模型</div>
+                  <p class="text-ui text-ink-2">{{ prompt.value.parameters.plan.title }} · 请求 {{ prompt.value.parameters.requestOptions?.model ?? prompt.value.parameters.plan.model }}</p>
+                </template>
+              </template>
+            </TabsContent>
+          </template>
+        </div>
+      </ScrollArea>
+    </Tabs>
+  </aside>
+</template>

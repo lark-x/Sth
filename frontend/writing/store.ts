@@ -1,0 +1,455 @@
+// 读写页的状态与动作。组件只读这里的状态、调这里的动作。
+// 交互规则见 docs/FRONTEND_DESIGN_GUIDELINES.md「交互模型」。
+import { computed, reactive, watch } from 'vue'
+import { toast } from 'vue-sonner'
+import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
+import type { Diary, Draft, Scene, Source } from '../api/types'
+import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
+import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
+import { sepOf } from './text'
+
+export type Col = 'lib' | 'list' | 'editor' | 'panel'
+export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
+export const VIEWS: [string, string][] = [['ov', '概览'], ['ev', '依据'], ['jd', '判断'], ['ch', '角色'], ['im', '插图'], ['bt', '对照稿'], ['pr', '提示词']]
+
+export const S = reactive({
+  focus: 'list' as Col,
+  lib: 'recent',
+  row: null as string | null,
+  multi: null as string | null,
+  panel: true,
+  view: 'ov',
+  focusMode: false,
+  editing: false,
+  dirty: {} as Record<string, boolean>,
+  save: {} as Record<string, SaveState | undefined>,
+  /** 保存冲突时读到的最新版本，交给作者选择保留哪一份 */
+  conflict: {} as Record<string, { rev: number, body: string } | undefined>,
+  palette: false,
+  help: false,
+  adoptTarget: null as string | null,
+  adoptPending: null as string | null,
+  adopting: false,
+  adoptNote: '',
+  hot: null as string | null,
+  recent: [] as RecentGroup[],
+  diaries: [] as RecentGroup[],
+  listState: {} as Record<string, 'loading' | 'ready' | 'error' | undefined>,
+  tick: 0,
+})
+
+protectLocal(key => !!S.dirty[key] || !!S.save[key] || (S.editing && S.row === key))
+
+// ---- 列表 ----
+export interface Group { head: string, scene?: string, rows: string[] }
+export const listModel = computed(() => {
+  void S.tick
+  const item = libItem(S.lib)
+  const state = S.listState[S.lib]
+  if (!item) return { title: '', groups: [] as Group[], page: undefined as string | undefined, state }
+  if (item.page) return { title: item.label, groups: [] as Group[], page: item.page, state: 'ready' as const }
+  if (item.chapter) {
+    const ch = CHAPTERS[item.chapter.chapterId]
+    const groups: Group[] = (ch?.sceneIds ?? []).map(s => ({ head: SCENES[s]!.title, scene: s, rows: SCENES[s]!.rows }))
+    if (ch?.sourceKeys.length) groups.push({ head: '素材', rows: ch.sourceKeys })
+    return { title: item.label, groups, page: undefined, state }
+  }
+  return { title: item.label, groups: (item.id === 'diary' ? S.diaries : S.recent) as Group[], page: undefined, state }
+})
+export const flatRows = computed(() => listModel.value.groups.flatMap(g => g.rows))
+export const doc = computed(() => { void S.tick; return S.row ? DOCS[S.row] : undefined })
+export const sceneOf = (key?: string | null) => { const d = key ? DOCS[key] : undefined; return d?.sceneId ? SCENES[d.sceneId] : undefined }
+
+/** 加载资料库条目的列表内容。重复调用只加载一次，失败后可以再调 */
+export async function ensureLib(id: string) {
+  if (S.listState[id] === 'loading' || S.listState[id] === 'ready') return
+  const item = libItem(id)
+  if (!item || item.page) return
+  S.listState[id] = 'loading'
+  try {
+    if (item.chapter) await loadChapter(item.chapter.chapterId, item.chapter.projectId, item.label)
+    else if (id === 'diary') S.diaries = await loadDiaries()
+    else S.recent = await loadRecent()
+    S.listState[id] = 'ready'
+  } catch (error) {
+    S.listState[id] = 'error'
+    toast.error('列表没有读出来', { description: describe(error) })
+  }
+}
+export function reloadLib() {
+  const item = libItem(S.lib)
+  if (item?.chapter) { const ch = CHAPTERS[item.chapter.chapterId]; if (ch) ch.state = 'idle' }
+  S.listState[S.lib] = undefined
+  void selectAfterLoad(S.lib)
+}
+const firstReadable = () => { const rows = flatRows.value; return rows.find(r => DOCS[r]?.kind !== 'empty') ?? rows[0] ?? null }
+async function selectAfterLoad(id: string) {
+  await ensureLib(id)
+  if (S.lib === id && (!S.row || !flatRows.value.includes(S.row))) S.row = firstReadable()
+}
+
+// ---- 采用 ----
+/** 本幕采用记录指向这份稿件（不论哪个修订） */
+export function isAdoptedDoc(key: string) {
+  const d = DOCS[key]
+  return !!d?.id && d.kind === 'cand' && sceneOf(key)?.adopted?.draftId === d.id
+}
+/** 本幕采用记录正好是这份稿件的当前修订，且没有未保存改动 */
+export function isAdopted(key: string) {
+  return isAdoptedDoc(key) && sceneOf(key)!.adopted!.revision === DOCS[key]!.rev && !S.dirty[key]
+}
+export function canAdopt(key?: string | null) {
+  const d = key ? DOCS[key] : undefined
+  return !!d && d.kind === 'cand' && !!sceneOf(key) && (!!d.id || !!S.dirty[key!]) && !isAdopted(key!) && S.save[key!] !== 'conflict'
+}
+
+// ---- 保存：每份稿件各自一个定时器，换稿或结束编辑时立即提交 ----
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const inflight = new Map<string, Promise<boolean>>()
+/** 结果不明的写请求：下次提交时，输入没变就沿用 stepId 重发；输入变了先查它的回执 */
+const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
+
+export function markDirty(key: string) {
+  S.dirty[key] = true
+  if (S.save[key] === 'error' || S.save[key] === 'uncertain') S.save[key] = undefined
+  schedule(key, 1100)
+}
+function schedule(key: string, ms: number) {
+  clearTimeout(timers.get(key))
+  timers.set(key, setTimeout(() => { void commit(key) }, ms))
+}
+
+/** 提交这份文稿的未保存改动。返回是否已与后端一致 */
+export async function commit(key: string | null | undefined): Promise<boolean> {
+  if (!key) return true
+  clearTimeout(timers.get(key))
+  timers.delete(key)
+  const running = inflight.get(key)
+  if (running) { await running; return S.dirty[key] ? commit(key) : !S.save[key] }
+  if (!S.dirty[key] || S.save[key] === 'conflict') return !S.dirty[key]
+  const task = send(key)
+  inflight.set(key, task)
+  try { return await task } finally { inflight.delete(key) }
+}
+
+async function send(key: string): Promise<boolean> {
+  const d = DOCS[key]
+  if (!d) return true
+  if (!d.body.trim()) {
+    // 后端不接受空正文。首稿还没落笔就保持本地状态，已有稿件提示作者
+    if (d.id) { S.save[key] = 'error'; toast.error('正文不能为空', { description: '写点内容后会自动保存' }) }
+    return false
+  }
+  S.save[key] = 'saving'
+  const body = d.body
+  try {
+    let { operationId, input } = request(key)
+    let stepId = newStep()
+    const pending = unresolved.get(key)
+    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(input)) {
+      stepId = pending.stepId // 同一份内容：原样重发，后端按 stepId 去重
+    } else if (pending) {
+      // 内容已经变了：先确认上一次有没有落地，落地了就以它的修订号为基础
+      const landed = await receipt<Draft | Source | Diary>(pending.operationId, pending.stepId)
+      unresolved.delete(key)
+      if (landed) { applySaved(key, landed); ({ operationId, input } = request(key)) }
+    }
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(input) })
+    const result = await invoke<Draft | Source | Diary>(operationId, input, { stepId, write: true })
+    unresolved.delete(key)
+    applySaved(key, result)
+    S.save[key] = undefined
+    // 请求途中作者又改了，接着保存
+    if (DOCS[key]!.body !== body) { schedule(key, 300); return false }
+    S.dirty[key] = false
+    S.tick++
+    return true
+  } catch (error) {
+    return onSaveError(key, error)
+  }
+}
+
+function request(key: string): { operationId: string, input: object } {
+  const d = DOCS[key]!
+  if (d.kind === 'cand' && !d.id) {
+    const scene = SCENES[d.sceneId!]!
+    return { operationId: 'draft.create', input: { sceneId: d.sceneId, sceneRevision: scene.revision, title: d.name, body: d.body } }
+  }
+  if (d.kind === 'cand') return { operationId: 'draft.revise', input: { draftId: d.id, expectedRevision: d.rev, body: d.body } }
+  if (d.kind === 'mat') return { operationId: 'source.revise', input: { sourceId: d.id, expectedRevision: d.rev, body: d.body } }
+  return { operationId: 'diary.revise', input: { noteId: d.id, title: d.name, body: d.body, diaryDate: d.diaryDate, expectedRevision: d.rev } }
+}
+
+function applySaved(key: string, result: Draft | Source | Diary) {
+  const d = DOCS[key]!
+  if ('draftId' in result && !d.id) { aliasDraft(result.draftId, key); d.id = result.draftId; d.href = result.href; d.sceneRevision = result.sceneRevision }
+  d.rev = result.revision
+  d.savedAt = Date.now()
+}
+
+async function onSaveError(key: string, error: unknown): Promise<boolean> {
+  if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
+    unresolved.delete(key)
+    S.save[key] = 'conflict'
+    try {
+      const d = DOCS[key]!
+      const latest = d.kind === 'cand' ? await invoke<Draft>('draft.read', { draftId: d.id })
+        : d.kind === 'mat' ? await invoke<Source>('source.read', { sourceId: d.id })
+        : await invoke<Diary>('diary.read', { noteId: d.id })
+      S.conflict[key] = { rev: latest.revision, body: latest.body }
+    } catch { S.conflict[key] = undefined }
+    return false
+  }
+  if (error instanceof ApiError && error.kind === 'network') {
+    // 回执和一次重发都没有确定结果。保留草稿和这次的 stepId，稍后先查回执再继续
+    S.save[key] = 'uncertain'
+    schedule(key, 5000)
+    return false
+  }
+  unresolved.delete(key)
+  S.save[key] = 'error'
+  toast.error('没有保存', { description: describe(error) })
+  return false
+}
+
+/** 冲突处理：用我的改动覆盖最新版本 */
+export function keepMine(key: string) {
+  const c = S.conflict[key]
+  if (!c) return
+  DOCS[key]!.rev = c.rev
+  S.conflict[key] = undefined
+  S.save[key] = undefined
+  void commit(key)
+}
+/** 冲突处理：放弃本地改动，载入最新版本 */
+export function takeTheirs(key: string) {
+  const c = S.conflict[key]
+  if (!c) return
+  if (S.row === key) S.editing = false
+  Object.assign(DOCS[key]!, { rev: c.rev, body: c.body, sep: sepOf(c.body) })
+  S.conflict[key] = undefined
+  S.save[key] = undefined
+  S.dirty[key] = false
+  S.tick++
+}
+
+export const hasUnsaved = () => Object.values(S.dirty).some(Boolean) || inflight.size > 0
+
+export function endEdit() {
+  if (!S.editing) return
+  S.editing = false
+  void commit(S.row)
+}
+// 当前稿一换（任何入口），先结束编辑并提交旧稿
+watch(() => S.row, (_n, old) => { S.editing = false; void commit(old) }, { flush: 'sync' })
+// 焦点离开正文时结束编辑
+watch(() => S.focus, f => { if (f !== 'editor') endEdit() }, { flush: 'sync' })
+
+export function beginEdit() {
+  const d = doc.value
+  if (!d || listModel.value.page) return
+  if (S.save[d.key] === 'conflict') { toast('先处理保存冲突，再继续编辑'); return }
+  if (d.kind === 'empty') createFirstDraft()
+  S.editing = true
+}
+
+/** 空场景落笔：只替换「开始写第一稿」占位。第一次输入非空内容时才在后端建稿 */
+let seq = 0
+export function createFirstDraft() {
+  const d = doc.value
+  if (!d || d.kind !== 'empty') return
+  const scene = SCENES[d.sceneId!]!
+  const key = `new:${d.sceneId}:${++seq}`
+  const n = scene.rows.filter(k => DOCS[k]?.kind === 'cand').length + 1
+  DOCS[key] = { key, kind: 'cand', sceneId: d.sceneId, name: `候选 ${n}`, rev: 0, body: '', sep: '\n\n' }
+  scene.rows = [...scene.rows.filter(k => DOCS[k]?.kind !== 'empty'), key]
+  S.row = key
+  S.tick++
+}
+
+// ---- 导航 ----
+function pushPath(path: string) { if (location.pathname !== path) history.pushState(null, '', path) }
+
+export function pickLib(id: string) {
+  const item = libItem(id)
+  if (!item) return
+  S.lib = id
+  S.multi = null
+  S.row = null
+  S.focus = 'lib'
+  pushPath(item.path)
+  void selectAfterLoad(id)
+  S.row = firstReadable()
+}
+export function pickRow(key: string, shift = false) {
+  const cur = S.row ? DOCS[S.row] : undefined
+  const d = DOCS[key]!
+  if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') S.multi = key
+  else { S.row = key; S.multi = null }
+  S.focus = 'list'
+}
+/** 打开一份文稿：列表跟着回到它所在的章节 */
+export async function openDoc(key: string, focus: Col = 'editor') {
+  const d = DOCS[key]
+  if (!d) return
+  const chapterId = sceneOf(key)?.chapterId
+  const lib = d.kind === 'diary' ? 'diary' : chapterId ? chapterLib(chapterId) : S.lib
+  if (lib !== S.lib) { S.lib = lib; pushPath(libItem(lib)?.path ?? '/'); await ensureLib(lib) }
+  S.row = key
+  S.multi = null
+  S.focusMode = false
+  S.focus = focus
+}
+export async function openSource(sourceId: string) {
+  const key = keyOf.source(sourceId)
+  if (!DOCS[key]) {
+    try { putSource(await invoke<Source>('source.read', { sourceId })) } catch (error) { toast.error('资料没有读出来', { description: describe(error) }); return }
+  }
+  await openDoc(key)
+}
+export function jumpScene(sceneId: string) {
+  const s = SCENES[sceneId]
+  if (!s) return
+  const adopted = s.adopted && s.rows.find(k => DOCS[k]?.id === s.adopted!.draftId)
+  void openDoc(adopted ?? s.rows[0]!)
+}
+export function setView(v: string) { S.view = v; S.panel = true; S.focusMode = false; S.focus = 'panel' }
+export function hotJudgment(j: string) { setView('jd'); S.hot = null; requestAnimationFrame(() => { S.hot = j }) }
+
+const cands = (key: string) => (sceneOf(key)?.rows ?? []).filter(c => DOCS[c]?.kind === 'cand')
+export const canCompare = computed(() => {
+  const d = doc.value
+  return !!d?.sceneId && d.kind === 'cand' && cands(d.key).some(c => c !== S.row)
+})
+export function compareNext() {
+  if (!S.row || !canCompare.value) return
+  S.multi = cands(S.row).filter(c => c !== S.row)[0]!
+  S.focus = 'list'
+}
+
+// adoptTarget 控制对话框开合；adoptPending 记录要采用的稿件，不随对话框关闭被清空
+export async function askAdopt(key?: string | null) {
+  const target = key ?? S.row
+  endEdit()
+  if (!target || !canAdopt(target)) return
+  // 先保存，确认框里显示的修订号才是真实要采用的那个；再读一次场景，拿到最新的采用记录
+  if (!await commit(target)) { toast.error('这份稿件还没保存，暂时不能采用', { description: '保存成功后再采用' }); return }
+  try { await loadSceneDetail(DOCS[target]!.sceneId!) } catch (error) { toast.error('读取这一幕失败', { description: describe(error) }); return }
+  if (!canAdopt(target)) return
+  S.adoptNote = ''
+  S.adoptPending = target
+  S.adoptTarget = target
+}
+let adoptStep: { key: string, sceneRevision: number, draftRevision: number, stepId: string } | null = null
+export async function doAdopt() {
+  const key = S.adoptPending
+  if (!key || !canAdopt(key) || S.adopting) return
+  const d = DOCS[key]!
+  const scene = SCENES[d.sceneId!]!
+  // 同一次确认的重试沿用 stepId；场景或稿件修订变了就是新的动作
+  if (!adoptStep || adoptStep.key !== key || adoptStep.sceneRevision !== scene.revision || adoptStep.draftRevision !== d.rev) {
+    adoptStep = { key, sceneRevision: scene.revision, draftRevision: d.rev, stepId: newStep() }
+  }
+  S.adopting = true
+  try {
+    const result = await invoke<Scene>('scene.adopt', { sceneId: scene.sceneId, expectedRevision: scene.revision, draftId: d.id, draftRevision: d.rev }, { stepId: adoptStep.stepId, write: true })
+    adoptStep = null
+    putScene(result)
+    S.adoptTarget = null
+    S.adoptPending = null
+    await openDoc(key, S.focus)
+    S.tick++
+    toast.success(`已采用 ${d.name} · 修订 ${d.rev}`, { description: `「${scene.title}」的章节采用记录已更新` })
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === 'conflict') {
+      adoptStep = null
+      await loadSceneDetail(scene.sceneId).catch(() => {})
+      S.adoptNote = '这一幕刚在别处更新过。上面是最新的采用记录，请再确认一次。'
+      if (!canAdopt(key)) { S.adoptTarget = null; toast('这份稿件已经是本幕采用稿') }
+    } else {
+      S.adoptNote = describe(error)
+    }
+  } finally {
+    S.adopting = false
+  }
+}
+
+// ---- 键盘移动 ----
+const ORDER: Col[] = ['lib', 'list', 'editor', 'panel']
+export function moveCol(dir: number) {
+  const i = ORDER.indexOf(S.focus) + dir
+  if (i < 0 || i >= ORDER.length) return
+  const to = ORDER[i]!
+  if (S.multi && to === 'panel') return
+  if (to === 'editor' && listModel.value.page) return
+  if (to !== 'editor' && S.focusMode) S.focusMode = false
+  if (to === 'panel') S.panel = true
+  S.focus = to
+}
+export function stepLib(dir: number) {
+  const ids = libIds.value
+  const k = ids.indexOf(S.lib) + dir
+  if (k >= 0 && k < ids.length) pickLib(ids[k]!)
+}
+export function stepList(dir: number, extend: boolean) {
+  const rows = flatRows.value
+  if (!rows.length) return
+  if (extend && S.row) {
+    const d = DOCS[S.row]!
+    if (d.kind !== 'cand') return
+    const sib = cands(S.row)
+    const base = S.multi ?? S.row
+    let k = sib.indexOf(base) + dir
+    if (sib[k] === S.row) k += dir
+    if (k >= 0 && k < sib.length) S.multi = sib[k]!
+    return
+  }
+  S.multi = null
+  const k = Math.max(0, Math.min(rows.length - 1, rows.indexOf(S.row ?? '') + dir))
+  S.row = rows[k]!
+}
+export function stepView(dir: number) {
+  const k = VIEWS.findIndex(v => v[0] === S.view) + dir
+  if (k >= 0 && k < VIEWS.length) S.view = VIEWS[k]![0]
+}
+export function escape() {
+  if (S.multi) { S.multi = null; S.focus = 'list'; return }
+  if (S.focus === 'panel') S.focus = 'editor'
+  else if (S.focus === 'editor') { S.focusMode = false; S.focus = 'list' }
+  else if (S.focus === 'list') S.focus = 'lib'
+}
+
+// ---- 启动与地址 ----
+export async function applyPath(path: string) {
+  const target = libForPath(path)
+  if (typeof target === 'string') {
+    S.lib = target
+    S.row = null
+    await selectAfterLoad(target)
+    return
+  }
+  try {
+    const sceneId = 'draftId' in target ? (await invoke<Draft>('draft.read', { draftId: target.draftId })).sceneId : target.sceneId
+    const scene = await loadSceneDetail(sceneId)
+    await loadSceneDrafts(sceneId)
+    const key = 'draftId' in target ? (scene.rows.find(k => DOCS[k]?.id === target.draftId) ?? putDraft(await invoke<Draft>('draft.read', { draftId: target.draftId }))) : null
+    if (scene.chapterId) {
+      S.lib = chapterLib(scene.chapterId)
+      await ensureLib(S.lib)
+    }
+    S.row = key ?? scene.rows.find(k => DOCS[k]?.id === scene.adopted?.draftId) ?? scene.rows[0] ?? null
+    S.focus = 'editor'
+  } catch (error) {
+    toast.error('这个链接打不开', { description: describe(error) })
+    S.lib = 'recent'
+    await selectAfterLoad('recent')
+  }
+}
+
+export async function start() {
+  try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
+  await applyPath(location.pathname)
+  window.addEventListener('popstate', () => { void applyPath(location.pathname) })
+  window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })
+}
+export { LIBRARY, putDiary }

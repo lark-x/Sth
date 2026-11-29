@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { Check, Columns2, Ellipsis, Maximize, PanelRight, Search, Sparkles, X } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Kbd } from '@/components/ui/kbd'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { DOCS } from './docs'
+import { fromDom, paragraphs, toHtml } from './text'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, isAdopted, isAdoptedDoc, keepMine, listModel, markDirty, sceneOf, setView, takeTheirs } from './store'
+
+const prose = ref<HTMLElement | null>(null)
+const paper = ref<HTMLElement | null>(null)
+
+const scene = computed(() => sceneOf(S.row))
+const title = computed(() => scene.value ? scene.value.title : doc.value?.name)
+const readable = computed(() => !!doc.value && !listModel.value.page)
+const dirty = computed(() => !!(S.row && (S.dirty[S.row] || S.save[S.row])))
+const saveState = computed(() => S.row ? S.save[S.row] : undefined)
+const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
+
+// 正文只在换稿或非编辑状态下写入 DOM；编辑中不回写，否则每次保存都会重置光标
+const shown = ref('')
+let shownFor: string | null = null
+watch(() => [S.row, S.tick, S.editing, doc.value?.body], () => {
+  if (S.row !== shownFor || !S.editing) { shown.value = doc.value ? toHtml(doc.value.body) : ''; shownFor = S.row }
+}, { immediate: true })
+
+let clickPoint: { x: number, y: number } | null = null
+// 按下位置。click 时选区还没被浏览器折叠，不能用 isCollapsed 判断拖选，改看指针位移
+let downAt: { x: number, y: number } | null = null
+function onPaperDown(e: PointerEvent) { downAt = { x: e.clientX, y: e.clientY } }
+function onPaperClick(e: MouseEvent) {
+  if (S.editing) { markCur(); return }
+  S.focus = 'editor'
+  // 拖动超过 4px 是在选文字复制，保留选区、不进入编辑；没有位移的单击（包括点在已有选区里）照常进入编辑
+  const dragged = !!downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 4
+  downAt = null
+  if (dragged) return
+  if ((e.target as HTMLElement).closest('.prose-sth') && doc.value?.kind !== 'empty') {
+    clickPoint = { x: e.clientX, y: e.clientY }
+    beginEdit()
+  }
+}
+
+function onInput() {
+  const d = doc.value
+  if (!d || !prose.value) return
+  d.body = fromDom(prose.value, d.sep)
+  markDirty(d.key)
+  markCur()
+}
+/** 只接受纯文本粘贴，后端正文是纯文本 */
+function onPaste(e: ClipboardEvent) {
+  e.preventDefault()
+  const text = e.clipboardData?.getData('text/plain') ?? ''
+  document.execCommand('insertText', false, text)
+}
+function markCur() {
+  if (!S.editing || !prose.value) return
+  const n = getSelection()?.anchorNode
+  const p = n ? (n.nodeType === 1 ? n as HTMLElement : n.parentElement)?.closest('p') : null
+  prose.value.querySelectorAll('p').forEach(x => x.classList.toggle('cur', x === p))
+}
+
+async function begin() {
+  await nextTick()
+  const pr = prose.value
+  if (!pr || !S.editing) return
+  pr.contentEditable = 'true'
+  pr.focus()
+  let r: Range | null = null
+  if (clickPoint) r = document.caretRangeFromPoint?.(clickPoint.x, clickPoint.y) ?? null
+  clickPoint = null
+  if (!r || !pr.contains(r.startContainer)) {
+    r = document.createRange()
+    r.selectNodeContents(pr.querySelector('p:last-of-type') ?? pr)
+    r.collapse(false)
+  }
+  const sel = getSelection()!
+  sel.removeAllRanges()
+  sel.addRange(r)
+  markCur()
+}
+function end() {
+  const pr = prose.value
+  if (!pr) return
+  pr.contentEditable = 'false'
+  pr.querySelectorAll('p.cur').forEach(p => p.classList.remove('cur'))
+}
+watch(() => S.editing, v => { v ? begin() : end() })
+
+defineExpose({
+  scrollBy: (y: number) => paper.value?.scrollBy({ top: y }),
+  focusPaper: () => paper.value?.focus(),
+})
+
+const cmp = computed(() => S.multi && S.row ? [S.row, S.multi].map(key => ({ key, d: DOCS[key]! })) : null)
+const adoptState = computed(() => !S.row ? '' : isAdopted(S.row) ? 'adopted' : canAdopt(S.row) ? 'can' : '')
+// 采用记录指向这份稿件的旧修订时，菜单写明是「采用当前修订」
+const adoptLabel = computed(() => S.row && isAdoptedDoc(S.row) ? `采用修订 ${doc.value?.rev}…` : '采用此稿…')
+const SAVE_TEXT: Record<string, string> = { saving: '正在保存', uncertain: '保存结果未确认，稍后再试', error: '没有保存', conflict: '与别处的修改冲突' }
+
+// 菜单关闭后的焦点跟着动作走：打开了确认框就交给确认框；否则落到动作之后的逻辑焦点栏
+// （查看概览 → 面板页签，比稿 → 列表行，取消 → 正文），不回触发按钮
+let adoptAsked = false
+function onAdoptSelect() {
+  adoptAsked = true
+  // 采用前要先保存并重读场景，确认框晚一点才打开；没能打开就把焦点还给正文
+  void askAdopt().finally(() => {
+    adoptAsked = false
+    if (!S.adoptTarget) requestAnimationFrame(() => paper.value?.focus())
+  })
+}
+function onMenuClose(e: Event) {
+  e.preventDefault()
+  if (S.adoptTarget || adoptAsked) return
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`[data-col="${S.focus}"] [data-nav][data-current="true"]`)
+    ;(el ?? paper.value)?.focus()
+  })
+}
+</script>
+
+<template>
+  <main data-col="editor" class="flex h-full min-w-0 flex-col bg-paper" @mousedown="S.focus !== 'editor' && !S.multi && (S.focus = 'editor')">
+    <!-- 工具栏：只放图标 -->
+    <div class="flex h-[52px] flex-none items-center gap-0.5 px-3">
+      <Tooltip v-if="S.focusMode">
+        <TooltipTrigger as-child>
+          <Button variant="ghost" size="icon-sm" aria-label="退出专注" class="text-ink-2" @click="S.focusMode = false"><X class="size-4" /></Button>
+        </TooltipTrigger>
+        <TooltipContent>退出专注 <Kbd>←</Kbd></TooltipContent>
+      </Tooltip>
+      <span class="flex-1" />
+      <template v-if="cmp">
+        <Button variant="ghost" size="sm" class="text-ink-2" @click="S.multi = null; S.focus = 'list'">退出比稿<Kbd>Esc</Kbd></Button>
+      </template>
+      <template v-else-if="readable">
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button variant="ghost" size="icon-sm" aria-label="快速打开" class="text-ink-2" @click="S.palette = true"><Search class="size-4" /></Button>
+          </TooltipTrigger>
+          <TooltipContent>快速打开 <Kbd>Ctrl K</Kbd></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button variant="ghost" size="icon-sm" aria-label="专注" :aria-pressed="S.focusMode" :class="cn('text-ink-2', S.focusMode && 'bg-sel-paper')" @click="S.focusMode = !S.focusMode; S.focus = 'editor'"><Maximize class="size-4" /></Button>
+          </TooltipTrigger>
+          <TooltipContent>专注：隐藏两侧栏</TooltipContent>
+        </Tooltip>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <DropdownMenuTrigger as-child>
+                <Button variant="ghost" size="icon-sm" aria-label="稿件与版本" class="text-ink-2"><Ellipsis class="size-4" /></Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>稿件与版本</TooltipContent>
+          </Tooltip>
+          <!-- 取消关闭时焦点回正文，不回触发按钮：否则按钮的提示气泡会挂着，吃掉下一次 Esc -->
+          <DropdownMenuContent align="end" class="w-56" @close-auto-focus="onMenuClose">
+            <DropdownMenuLabel class="text-cap font-normal text-ink-3">{{ title }} · {{ doc?.name }}</DropdownMenuLabel>
+            <DropdownMenuItem v-if="adoptState === 'adopted'" disabled><Check />已是本幕采用稿</DropdownMenuItem>
+            <DropdownMenuItem v-else :disabled="adoptState !== 'can'" @select="onAdoptSelect"><Check />{{ adoptLabel }}</DropdownMenuItem>
+            <DropdownMenuItem :disabled="!canCompare" @select="compareNext()"><Columns2 />与另一份并排比稿</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem :disabled="!doc?.sceneId" @select="setView('bt')"><Sparkles />生成新对照稿</DropdownMenuItem>
+            <DropdownMenuItem @select="setView('ov')">查看修订与字数</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </template>
+      <Tooltip v-if="!cmp">
+        <TooltipTrigger as-child>
+          <Button variant="ghost" size="icon-sm" aria-label="本稿面板" :aria-pressed="S.panel && !S.focusMode" :class="cn('text-ink-2', S.panel && !S.focusMode && 'bg-sel-paper')" @click="S.panel = !S.panel || S.focusMode; S.focusMode = false; if (!S.panel && S.focus === 'panel') S.focus = 'editor'"><PanelRight class="size-4" /></Button>
+        </TooltipTrigger>
+        <TooltipContent>本稿面板 <Kbd>→</Kbd></TooltipContent>
+      </Tooltip>
+    </div>
+
+    <!-- 比稿 -->
+    <div v-if="cmp" class="grid min-h-0 flex-1 grid-cols-2 overflow-auto">
+      <section v-for="{ key, d } in cmp" :key="key" class="cmp-sth border-r px-12 pb-28 pt-10 last:border-0">
+        <div class="flex h-8 items-center justify-between">
+          <span class="text-meta text-ink-3">{{ d.name }} · 修订 {{ d.rev || '—' }}{{ isAdopted(key) ? ' · 采用稿' : '' }}</span>
+          <Button v-if="canAdopt(key)" variant="ghost" size="sm" class="text-ink-2" @click="askAdopt(key)">采用这份…</Button>
+        </div>
+        <h2 class="mb-6 mt-3 text-head font-semibold">{{ sceneOf(key)?.title }}</h2>
+        <p v-for="(p, i) in paragraphs(d.body)" :key="i">{{ p }}</p>
+      </section>
+    </div>
+
+    <!-- 阅读与编辑 -->
+    <article
+      v-else ref="paper" data-nav :data-current="true" tabindex="0" aria-label="正文"
+      class="min-h-0 flex-1 overflow-auto scroll-smooth px-14 pb-40 pt-10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/45" @pointerdown="onPaperDown" @click="onPaperClick"
+    >
+      <div class="mx-auto max-w-[36em]">
+        <p v-if="!readable" class="pt-24 text-center text-ink-3">从列表选一份稿件，或按 <Kbd>Ctrl K</Kbd> 搜索。</p>
+        <template v-else-if="doc">
+          <h1 class="mb-9 flex items-center gap-3 text-title font-bold tracking-tight">
+            {{ title }}
+            <span v-if="dirty" role="status" :aria-label="SAVE_TEXT[saveState ?? ''] ?? '尚未保存'" :title="SAVE_TEXT[saveState ?? ''] ?? '尚未保存'" class="size-2 flex-none rounded-full bg-brand" />
+          </h1>
+          <div v-if="saveState === 'conflict'" role="alert" class="-mt-5 mb-8 border-l-2 border-brand pl-3 text-ui text-ink-2" @click.stop>
+            <p>这份稿件在别处改过了<template v-if="conflict">，最新是修订 {{ conflict.rev }}</template>。你的改动还在这里，没有丢。</p>
+            <div class="mt-1 flex gap-1">
+              <Button variant="ghost" size="sm" class="-ml-2.5 text-ink" :disabled="!conflict" @click="keepMine(doc.key)">保留我的改动</Button>
+              <Button variant="ghost" size="sm" class="text-ink-2" :disabled="!conflict" @click="takeTheirs(doc.key)">改用最新版本</Button>
+            </div>
+          </div>
+          <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="-mt-5 mb-8 text-meta text-brand">{{ SAVE_TEXT[saveState] }}</p>
+          <p v-if="doc.kind === 'empty'" class="text-body leading-[1.9] text-ink-3">这一幕还没有稿件。按 <Kbd>↩</Kbd> 开始写，或在本稿面板的对照稿里让助手先写一稿。</p>
+          <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @input="onInput" @keyup="markCur" @paste="onPaste" />
+        </template>
+      </div>
+    </article>
+  </main>
+</template>

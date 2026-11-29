@@ -1,0 +1,173 @@
+// 读写页的数据缓存：从后端读到的场景、候选稿、资料、日记，按 key 存成一份「文稿」。
+// 组件只读这里的数据，写入都经过 store 里的动作。
+import { reactive } from 'vue'
+import { invoke } from '../api/invoke'
+import type { Chapter, Diary, Draft, DraftSummary, List, RecentItem, Scene, SceneSummary, Source, SourceSummary } from '../api/types'
+import { sepOf, type Sep } from './text'
+
+export type DocKind = 'cand' | 'empty' | 'mat' | 'diary'
+export interface Doc {
+  key: string
+  kind: DocKind
+  /** 后端 id：draftId / sourceId / noteId。还没保存过的首稿没有 */
+  id?: string
+  sceneId?: string
+  /** 候选稿写作时依据的场景修订 */
+  sceneRevision?: number
+  name: string
+  rev: number
+  body: string
+  sep: Sep
+  /** 本次会话里最后一次保存成功的时间 */
+  savedAt?: number
+  diaryDate?: string
+  href?: string
+}
+
+export interface SceneInfo {
+  sceneId: string
+  title: string
+  revision: number
+  chapterId?: string
+  projectId?: string
+  adopted?: { draftId: string, revision: number }
+  /** 列表里这一幕的行：候选稿 key，没有候选时是一个 empty 占位 */
+  rows: string[]
+  detail?: Scene
+}
+
+export interface ChapterInfo {
+  chapterId: string
+  projectId: string
+  title: string
+  sceneIds: string[]
+  sourceKeys: string[]
+  state: 'idle' | 'loading' | 'ready' | 'error'
+}
+
+export const DOCS = reactive<Record<string, Doc>>({})
+export const SCENES = reactive<Record<string, SceneInfo>>({})
+export const CHAPTERS = reactive<Record<string, ChapterInfo>>({})
+
+export const keyOf = { draft: (id: string) => `d:${id}`, source: (id: string) => `s:${id}`, diary: (id: string) => `n:${id}`, empty: (sceneId: string) => `e:${sceneId}` }
+
+/** 本页新建的首稿保存后拿到 draftId，之后读到同一份稿件时要落回原来的 key */
+const ALIAS: Record<string, string> = {}
+export function aliasDraft(draftId: string, key: string) { ALIAS[draftId] = key }
+
+/**
+ * 写入一份从后端读到的文稿。正在编辑或有未保存改动的文稿由 store 管，
+ * 这里只更新元数据，不覆盖本地正文（`keepBody` 为 true 时）。
+ */
+function put(key: string, fresh: Omit<Doc, 'key' | 'sep'>, keepBody: (key: string) => boolean) {
+  const cur = DOCS[key]
+  if (!cur) { DOCS[key] = { key, sep: sepOf(fresh.body), ...fresh }; return key }
+  const { body, rev, ...meta } = fresh
+  Object.assign(cur, meta)
+  if (!keepBody(key)) Object.assign(cur, { body, rev, sep: sepOf(body) })
+  return key
+}
+let keepLocal: (key: string) => boolean = () => false
+/** store 注册「哪些文稿有本地改动」，避免后台刷新覆盖作者正在写的内容 */
+export function protectLocal(fn: (key: string) => boolean) { keepLocal = fn }
+
+export function putDraft(d: Draft) {
+  return put(ALIAS[d.draftId] ?? keyOf.draft(d.draftId), { kind: 'cand', id: d.draftId, sceneId: d.sceneId, sceneRevision: d.sceneRevision, name: d.title, rev: d.revision, body: d.body, href: d.href }, keepLocal)
+}
+export function putSource(s: Source) {
+  return put(keyOf.source(s.sourceId), { kind: 'mat', id: s.sourceId, name: s.title, rev: s.revision, body: s.body, href: s.href }, keepLocal)
+}
+export function putDiary(n: Diary) {
+  return put(keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
+}
+function putEmpty(sceneId: string) {
+  const key = keyOf.empty(sceneId)
+  DOCS[key] ??= { key, kind: 'empty', sceneId, name: '开始写第一稿', rev: 0, body: '', sep: '\n' }
+  return key
+}
+
+/** 场景的元数据，不含候选稿 */
+export function putScene(s: SceneSummary, chapterId?: string) {
+  const cur = SCENES[s.sceneId]
+  const info = { title: s.title, revision: s.revision, adopted: s.adopted, chapterId: chapterId ?? s.placement?.chapterId ?? cur?.chapterId, projectId: s.placement?.projectId ?? cur?.projectId }
+  if (cur) Object.assign(cur, info)
+  else SCENES[s.sceneId] = { sceneId: s.sceneId, rows: [], ...info }
+  if ('characters' in s) SCENES[s.sceneId]!.detail = s as Scene
+  return SCENES[s.sceneId]!
+}
+
+async function all<T>(operationId: string, input: object): Promise<T[]> {
+  const out: T[] = []
+  for (let offset = 0; ; offset += 50) {
+    const page = await invoke<List<T>>(operationId, { ...input, limit: 50, offset })
+    out.push(...page.items)
+    if (page.items.length < 50) return out
+  }
+}
+
+/** 读一幕的全部候选稿正文，刷新这一幕的行 */
+export async function loadSceneDrafts(sceneId: string) {
+  const list = await all<DraftSummary>('draft.list', { sceneId })
+  const drafts = await Promise.all(list.map(d => invoke<Draft>('draft.read', { draftId: d.draftId })))
+  const keys = drafts.map(putDraft)
+  // 本页新建、还没保存的首稿不在后端列表里，保留在原位置
+  const local = (SCENES[sceneId]?.rows ?? []).filter(k => DOCS[k]?.kind === 'cand' && !DOCS[k]!.id)
+  const rows = [...keys, ...local]
+  SCENES[sceneId]!.rows = rows.length ? rows : [putEmpty(sceneId)]
+}
+
+export async function loadChapter(chapterId: string, projectId: string, title: string) {
+  const ch = (CHAPTERS[chapterId] ??= { chapterId, projectId, title, sceneIds: [], sourceKeys: [], state: 'idle' })
+  if (ch.state === 'loading' || ch.state === 'ready') return
+  ch.state = 'loading'
+  try {
+    const [chapter, sources] = await Promise.all([
+      invoke<Chapter>('chapter.read', { chapterId, limit: 50 }),
+      all<SourceSummary>('source.list', { projectId }),
+    ])
+    chapter.scenes.forEach(s => putScene(s, chapterId))
+    await Promise.all(chapter.scenes.map(s => loadSceneDrafts(s.sceneId)))
+    const bodies = await Promise.all(sources.map(s => invoke<Source>('source.read', { sourceId: s.sourceId })))
+    ch.title = chapter.title
+    ch.sceneIds = chapter.scenes.map(s => s.sceneId)
+    ch.sourceKeys = bodies.map(putSource)
+    ch.state = 'ready'
+  } catch (error) {
+    ch.state = 'error'
+    throw error
+  }
+}
+
+export async function loadSceneDetail(sceneId: string) {
+  return putScene(await invoke<Scene>('scene.read', { sceneId }))
+}
+
+export interface RecentGroup { head: string, rows: string[] }
+export async function loadRecent(): Promise<RecentGroup[]> {
+  const { items } = await invoke<{ items: RecentItem[] }>('manuscript.recent', { limit: 20 })
+  const today = new Date().toDateString()
+  const groups: RecentGroup[] = [{ head: '今天', rows: [] }, { head: '更早', rows: [] }]
+  for (const item of items) {
+    let key: string | undefined
+    if (item.kind === 'draft') key = putDraft(await invoke<Draft>('draft.read', { draftId: item.id }))
+    else if (item.kind === 'diary') key = putDiary(await invoke<Diary>('diary.read', { noteId: item.id }))
+    if (!key) continue // 场景本身的修订不单独成行，它的候选稿会出现在列表里
+    const d = DOCS[key]!
+    if (d.kind === 'cand' && d.sceneId && !SCENES[d.sceneId]) await loadSceneDetail(d.sceneId)
+    const fresh = item.updatedAt > 0 && new Date(item.updatedAt).toDateString() === today
+    const group = groups[fresh ? 0 : 1]!
+    if (!group.rows.includes(key)) group.rows.push(key)
+  }
+  return groups.filter(g => g.rows.length)
+}
+
+export async function loadDiaries(): Promise<RecentGroup[]> {
+  const items = await all<Diary>('diary.list', {})
+  const groups = new Map<string, string[]>()
+  for (const n of items) {
+    const [y, m] = n.diaryDate.split('-')
+    const head = `${y} 年 ${Number(m)} 月`
+    groups.set(head, [...(groups.get(head) ?? []), putDiary(n)])
+  }
+  return [...groups].map(([head, rows]) => ({ head, rows }))
+}

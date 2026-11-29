@@ -1,15 +1,22 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 
 const apiOrigin = new URL(process.env.STH_DEV_API_ORIGIN || 'http://127.0.0.1:9321').origin;
+const frontend = (path: string) => fileURLToPath(new URL(`./frontend/${path}`, import.meta.url));
 
 export default defineConfig({
   root: fileURLToPath(new URL('./web/', import.meta.url)),
   publicDir: false,
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   resolve: {
-    alias: { '/frontend': fileURLToPath(new URL('./frontend/', import.meta.url)) },
+    alias: [
+      // shadcn-vue CLI 生成的组件写成了 from "cn"，统一指回本地 cn 工具
+      { find: /^cn$/, replacement: frontend('lib/utils.ts') },
+      { find: /^@\//, replacement: frontend('') },
+      { find: /^\/frontend\//, replacement: frontend('') },
+    ],
   },
   server: {
     proxy: {

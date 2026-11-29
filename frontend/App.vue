@@ -1,257 +1,242 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onErrorCaptured, ref } from 'vue';
-import AppIcon from './AppIcon.vue';
-import RouteDocument from './RouteDocument.vue';
-import { characterRoute } from './characters/routes.ts';
-import ManuscriptFrame from './manuscript/ManuscriptFrame.vue';
-import { manuscriptRoute } from './manuscript/routes.ts';
-import { manuscriptReturn } from './manuscript/return-link.ts';
-import { readingPosition, restoreReadingPosition } from './navigation-state.ts';
-import type { ReadingPosition } from './navigation-state.ts';
-import { currentNavigation } from './routes.ts';
-import { sourceRoute } from './sources/routes.ts';
-import { writingRoute } from './writing/routes.ts';
+import type { Component } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { BookOpen, FileText, Lightbulb } from '@lucide/vue'
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Kbd } from '@/components/ui/kbd'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { DOCS, SCENES } from './writing/docs'
+import type { Col } from './writing/store'
+import { S, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView } from './writing/store'
+import { P } from './panel/panel'
+import EditorPane from './writing/EditorPane.vue'
+import LibraryPane from './library/LibraryPane.vue'
+import ListPane from './writing/ListPane.vue'
+import PanelPane from './panel/PanelPane.vue'
 
-const url = ref(new URL(location.href));
-const refreshVersion = ref(0);
-const announcement = ref('');
-const routeError = ref(false);
-const returnToManuscript = ref<string | undefined>(referenceReturn(url.value, history.state));
-let announcementTimer: ReturnType<typeof setTimeout> | undefined;
-let focusNextMount = false;
-let evidencePosition: ReadingPosition | undefined;
-let cancelReadingRestore: (() => void) | undefined;
-let routeChange = 0;
-let returning = false;
-let requestedReturn: { href: string; token: string } | undefined;
-let returnTimer: ReturnType<typeof setTimeout> | undefined;
-const destinations = [
-  { href: '/diaries', name: '日记', icon: 'diary' },
-  { href: '/create', name: '创作', icon: 'pen' },
-  { href: '/characters', name: '角色', icon: 'people' },
-  { href: '/sources', name: '资料', icon: 'book' },
-  { href: '/jobs', name: '任务', icon: 'tasks' },
-];
-const active = computed(() => currentNavigation(url.value));
-const isHome = computed(() => url.value.pathname === '/' && !url.value.searchParams.has('projectId'));
-const workbench = computed(() => manuscriptRoute(url.value));
-const navigationTitle = computed(() => isHome.value ? '首页' : active.value === '/settings' ? '设置'
-  : destinations.find(item => item.href === active.value)?.name ?? 'Sth');
-const ownsReferenceReturn = computed(() => Boolean(manuscriptReturn(url.value)));
+const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 
-function referencePage(target: URL) { return Boolean(characterRoute(target) || sourceRoute(target)); }
-function referenceDetail(target: URL) {
-  return characterRoute(target)?.page === 'detail' || sourceRoute(target)?.page === 'detail';
-}
-function referenceReturn(target: URL, state?: Record<string, unknown> | null): string | undefined {
-  if (!referencePage(target)) return;
-  const direct = manuscriptReturn(target);
-  if (direct) return new URL(direct, target.origin).href;
-  // Old in-app reference links have no URL parameter. Validate their saved
-  // fallback with the same rule, but never infer a history depth from it.
-  if (!referenceDetail(target) || target.searchParams.has('returnTo') || typeof state?.sthManuscriptReturn !== 'string') return;
-  const legacy = new URL(target);
-  legacy.searchParams.set('returnTo', state.sthManuscriptReturn);
-  const validated = manuscriptReturn(legacy);
-  return validated ? new URL(validated, target.origin).href : undefined;
-}
-function returnDepth(target: URL, state: Record<string, unknown> | null) {
-  const depth = state?.sthManuscriptReturnDepth;
-  const reader = referenceReturn(target, state);
-  return reader && typeof state?.sthManuscriptReturnToken === 'string' && state.sthManuscriptReturnToken.length > 0 &&
-    Number.isSafeInteger(depth) && Number(depth) > 0 && Number(depth) < history.length &&
-    state?.sthManuscriptReturn === reader ? Number(depth) : undefined;
+const adoptDoc = computed(() => S.adoptPending ? DOCS[S.adoptPending] : undefined)
+const adoptScene = computed(() => sceneOf(S.adoptPending))
+const adoptCur = computed(() => {
+  void S.tick
+  const a = adoptScene.value?.adopted
+  if (!a) return '无'
+  return `${Object.values(DOCS).find(d => d.id === a.draftId)?.name ?? '另一份稿件'} · 修订 ${a.revision}`
+})
+function focusAdopt(e: Event) {
+  e.preventDefault()
+  requestAnimationFrame(() => (document.querySelector('[data-adopt-ok]') as HTMLElement | null)?.focus())
 }
 
-function visibleContent() {
-  const main = document.getElementById('main');
-  if (main?.getClientRects().length) return main;
-  return Array.from(document.querySelectorAll<HTMLElement>('.manuscript-library, .manuscript-sheets'))
-    .find(pane => pane.getClientRects().length > 0);
-}
-
-function skipToContent(event: MouseEvent) {
-  const target = visibleContent();
-  if (!target || target.id === 'main') return;
-  event.preventDefault();
-  target.setAttribute('tabindex', '-1');
-  target.focus();
-}
-
-async function updateRoute(position?: ReadingPosition) {
-  const change = ++routeChange;
-  cancelReadingRestore?.();
-  cancelReadingRestore = undefined;
-  evidencePosition = undefined;
-  returning = false;
-  requestedReturn = undefined;
-  clearTimeout(returnTimer);
-  returnToManuscript.value = referenceReturn(new URL(location.href), history.state);
-  focusNextMount = !position;
-  routeError.value = false;
-  url.value = new URL(location.href);
-  if (isHome.value) document.title = '首页 · Sth';
-  await nextTick();
-  if (change !== routeChange) return;
-  const main = visibleContent();
-  if (position && main?.id === 'main') {
-    cancelReadingRestore = restoreReadingPosition(position, main);
-    return;
+// 命令面板只搜已经读进来的内容：打开过的章节、最近写过、日记、判断
+const palette = computed(() => {
+  void S.tick
+  const docs = Object.values(DOCS).filter(d => d.kind !== 'empty' && (d.kind !== 'cand' || d.id))
+  const judgments = Object.values(P.judgments).flatMap(j => j.value ?? [])
+  return {
+    稿件: docs.filter(d => d.kind === 'cand').map(d => ({ id: d.key, t: `${sceneOf(d.key)?.title ?? '场景'} · ${d.name}`, s: isAdoptedDoc(d.key) ? '采用稿' : '', go: () => openDoc(d.key) })),
+    素材与日记: docs.filter(d => d.kind !== 'cand').map(d => ({ id: d.key, t: d.name, s: d.kind === 'mat' ? '素材' : '日记', go: () => openDoc(d.key) })),
+    判断: [...new Map(judgments.map(j => [j.judgmentId, j])).values()].map(j => ({ id: j.judgmentId, t: j.title, s: j.scope ?? '', go: () => hotJudgment(j.judgmentId) })),
   }
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  const target = main?.querySelector<HTMLElement>('h1, h2') ?? main;
-  target?.setAttribute('tabindex', '-1');
-  target?.focus({ preventScroll: true });
-}
+})
+const GROUP_ICON: Record<string, Component> = { 稿件: FileText, 素材与日记: BookOpen, 判断: Lightbulb }
+function runPalette(go: () => unknown) { hold(); S.palette = false; void go() }
 
-function focusPage() {
-  if (!focusNextMount) return;
-  const heading = visibleContent()?.querySelector<HTMLElement>('h1, h2');
-  if (!heading) return;
-  heading.setAttribute('tabindex', '-1');
-  heading.focus({ preventScroll: true });
-  focusNextMount = false;
-}
+const HELP: [string, string][] = [
+  ['← →', '在资料库、列表、正文、本稿面板之间移动'],
+  ['↑ ↓', '在当前栏里选择；正文里滚动'],
+  ['↩', '进入下一栏；在正文里开始编辑'],
+  ['Esc', '结束编辑，或逐级返回'],
+  ['Shift ↑ ↓', '在列表里选第二份稿件并排比稿'],
+  ['Ctrl K', '快速打开稿件、素材、判断'],
+  ['?', '显示这份说明'],
+]
 
-function navigate(href: string, replace = false) {
-  const destination = new URL(href, location.href);
-  if (destination.origin !== location.origin || !['http:', 'https:'].includes(destination.protocol)) return;
-  if (destination.href === location.href) return;
-  const depth = returnDepth(url.value, history.state);
-  if (!replace && depth && destination.href === returnToManuscript.value) {
-    if (!returning) {
-      const source = location.href;
-      const token = history.state.sthManuscriptReturnToken as string;
-      requestedReturn = { href: destination.href, token };
-      returning = true;
-      // A canceled traversal must not consume every subsequent click. Only
-      // revoke this entry's traversal hint; never navigate from a timer.
-      returnTimer = setTimeout(() => {
-        if (location.href === source && history.state?.sthManuscriptReturnToken === token &&
-          history.state?.sthManuscriptReturnDepth === depth) {
-          const state = { ...history.state };
-          delete state.sthManuscriptReturnDepth;
-          delete state.sthManuscriptReturnToken;
-          history.replaceState(state, '');
-        }
-        returning = false;
-        requestedReturn = undefined;
-      }, 1500);
-      history.go(-depth);
-    }
-    return;
+const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape']
+function onKey(e: KeyboardEvent) {
+  pointerDown = false // 有键盘输入就不再是指针操作中，否则松开鼠标后立刻按键会跳过焦点同步
+  if (e.defaultPrevented || e.isComposing) return
+  const t = e.target as HTMLElement
+  // 采用确认框和菜单打开时不允许切换上下文，Ctrl K 也不例外
+  if (S.adoptTarget || t.closest('[role="menu"], [role="alertdialog"]')) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); endEdit(); S.help = false; S.palette = !S.palette; return }
+  if (S.palette || S.help) return
+  if (t.closest('[role="dialog"]')) return
+  if (S.editing) {
+    if (e.key === 'Escape') { e.preventDefault(); endEdit(); editor.value?.focusPaper() }
+    return
   }
-  const nextReturn = referenceReturn(destination);
-  const continuing = depth && nextReturn === returnToManuscript.value;
-  if (replace) {
-    let state = history.state;
-    if (state?.sthManuscriptPosition || state?.sthManuscriptReturn || state?.sthManuscriptReturnDepth || state?.sthManuscriptReturnToken) {
-      state = { ...state };
-      delete state.sthManuscriptPosition;
-      if (!continuing) {
-        delete state.sthManuscriptReturn;
-        delete state.sthManuscriptReturnDepth;
-        delete state.sthManuscriptReturnToken;
-      }
-    }
-    history.replaceState(state, '', destination);
-  } else {
-    // Global tools also preserve the reader's entry for ordinary browser Back.
-    rememberReader();
-    const auxiliary = referencePage(destination);
-    const matchesReader = nextReturn === url.value.href ||
-      (!destination.searchParams.has('returnTo') && referenceDetail(destination));
-    const position = auxiliary && matchesReader && writingRoute(url.value)?.page === 'read'
-      ? evidencePosition ?? readingPosition() : undefined;
-    const token = position ? crypto.getRandomValues(new Uint32Array(4)).join('-') : history.state?.sthManuscriptReturnToken;
-    if (position) history.replaceState({ ...history.state, sthManuscriptPosition: position, sthManuscriptReturnToken: token }, '');
-    const state = position ? { sthManuscriptReturn: position.href,
-      ...(nextReturn === position.href ? { sthManuscriptReturnDepth: 1, sthManuscriptReturnToken: token } : {}) }
-      : continuing ? { sthManuscriptReturn: nextReturn, sthManuscriptReturnDepth: depth + 1, sthManuscriptReturnToken: token } : null;
-    history.pushState(state, '', destination);
+  if (t.closest('input, textarea, [contenteditable="true"]')) return
+  if (e.key === '?') { e.preventDefault(); S.help = true; return }
+  if (!NAV_KEYS.includes(e.key)) return
+  // 焦点在普通按钮、页签等控件上时，回车和上下键交给控件自己处理
+  const onNav = t === document.body || !!t.closest('[data-nav]')
+  if (!onNav && (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) return
+  e.preventDefault()
+  if (S.multi && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return stepList(e.key === 'ArrowDown' ? 1 : -1, true)
+  if (e.key === 'Escape') return escape()
+  if (e.key === 'ArrowLeft') return moveCol(-1)
+  if (e.key === 'ArrowRight') return moveCol(1)
+  const dir = e.key === 'ArrowDown' ? 1 : -1
+  if (S.focus === 'lib') { if (e.key === 'Enter') return moveCol(1); return stepLib(dir) }
+  if (S.focus === 'list') { if (e.key === 'Enter') return moveCol(1); return stepList(dir, e.shiftKey) }
+  if (S.focus === 'editor') {
+    if (e.key === 'Enter') return beginEdit()
+    return editor.value?.scrollBy(dir * 120)
   }
-  void updateRoute();
+  if (S.focus === 'panel' && e.key !== 'Enter') stepView(dir)
+}
+// 实际焦点 → 逻辑焦点：Tab、读屏器或脚本把焦点移到另一栏时，S.focus 跟过去；
+// 离开正文会经 store 里的 watch 结束编辑。浮层渲染在 portal 里，没有 data-col，不参与同步。
+function onFocusIn(e: FocusEvent) {
+  if (holdFocus) return // 浮层关闭途中焦点陷阱和恢复逻辑造成的焦点跳动，不代表用户意图
+  const col = (e.target as HTMLElement).closest<HTMLElement>('[data-col]')?.dataset.col as Col | undefined
+  if (col && col !== S.focus) S.focus = col
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('focusin', onFocusIn)
+  window.addEventListener('pointerdown', onPointerDown, true)
+  window.addEventListener('pointerup', onPointerUp, true)
+  void start()
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('focusin', onFocusIn)
+  window.removeEventListener('pointerdown', onPointerDown, true)
+  window.removeEventListener('pointerup', onPointerUp, true)
+})
+
+// 逻辑焦点 → 实际焦点：把浏览器焦点移到该栏的当前项，读屏器和 Tab 顺序与界面一致。
+// 两种情况不同步：
+//  - 指针按下到松开之间：点击自己会把焦点放到点中的元素，提前聚焦旧当前项会把长列表滚回去、让点击落空；
+//  - 浮层正在关闭（holdFocus）：焦点陷阱还在，抢焦点会被拉回，关闭完成后由 close-auto-focus 统一落点。
+let pointerDown = false
+let holdFocus = false
+const onPointerDown = () => { pointerDown = true }
+const onPointerUp = () => { setTimeout(() => { pointerDown = false }) }
+/**
+ * 当前栏的当前项。`fallback` 只给浮层关闭落点用：那时焦点不能停在 body。
+ * 平时的同步不退到正文，否则列表还在加载时焦点会被抢到正文，逻辑焦点也跟着跳过去。
+ */
+function currentNav(fallback = false) {
+  return document.querySelector<HTMLElement>(`[data-col="${S.focus}"] [data-nav][data-current="true"]`)
+    ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
+}
+// listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.listState[S.lib]], async () => {
+  await nextTick()
+  if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
+  const a = document.activeElement as HTMLElement | null
+  if (a && a !== document.body && a.closest(`[data-col="${S.focus}"]`) && !a.closest('[data-nav]')) return
+  const el = currentNav()
+  if (!el) return
+  if (el !== a) el.focus({ preventScroll: true })
+  // 键盘移动后把当前项滚进可视区（指针操作已在上面排除，不会把列表拉回旧选中项）
+  if (S.focus !== 'editor') el.scrollIntoView({ block: 'nearest' })
+})
+/** 浮层关闭完成后的统一落点：跳过默认的「恢复到打开前的元素」，聚焦当前栏的当前项 */
+function landAfterOverlay(e: Event) {
+  e.preventDefault()
+  holdFocus = false
+  requestAnimationFrame(() => currentNav(true)?.focus({ preventScroll: true }))
+}
+// 命令面板：执行了命令才改落点；取消搜索时保留默认行为，回到打开前的位置
+function onPaletteClose(e: Event) { if (holdFocus) landAfterOverlay(e) }
+// 采用确认框：无论确认还是取消，打开它的菜单项都已卸载，必须显式落点
+watch(() => S.adoptTarget, (v, old) => { if (old && !v) hold() }, { flush: 'sync' })
+/**
+ * 进入「浮层关闭中」。确认采用时内容层会随 v-if 立刻卸载，close-auto-focus 不一定触发，
+ * 所以留一个兜底：退出动画（约 200ms）结束后仍未落点，就由这里落点并解除。
+ */
+let holdSeq = 0
+function hold() {
+  holdFocus = true
+  const mine = ++holdSeq // 只认最新一轮：上一轮的兜底不能提前解除这一轮
+  setTimeout(() => {
+    if (!holdFocus || mine !== holdSeq) return
+    holdFocus = false
+    currentNav(true)?.focus({ preventScroll: true })
+  }, 320)
 }
 
-function refresh() {
-  refreshVersion.value++;
-  void updateRoute();
-}
+function claim(c: Col) { if (S.focus !== c) S.focus = c }
 
-function rememberReader() {
-  if (writingRoute(url.value)?.page !== 'read') return;
-  const position = readingPosition();
-  if (position) history.replaceState({ ...history.state, sthManuscriptPosition: position }, '');
-}
-
-function rememberEvidencePosition(event: Event) {
-  if (event.type === 'click' && !(event.target instanceof Element &&
-    event.target.closest('.evidence-trigger[aria-expanded="false"]'))) return;
-  evidencePosition = readingPosition();
-}
-
-function evidenceStateChanged(event: Event) {
-  if (!(event as CustomEvent<{ open: boolean }>).detail?.open) evidencePosition = undefined;
-}
-
-function onClick(event: MouseEvent) {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-  if (!anchor || anchor.target || anchor.hasAttribute('download') || anchor.relList.contains('external')) return;
-  const destination = new URL(anchor.href);
-  if (destination.origin !== location.origin || (destination.hash && destination.href !== returnToManuscript.value) ||
-    /^\/(api|assets|vue|frontend)(\/|$)/.test(destination.pathname)) return;
-  event.preventDefault();
-  navigate(destination.href);
-}
-
-function announce(message: string) {
-  clearTimeout(announcementTimer);
-  announcement.value = message;
-  announcementTimer = setTimeout(() => { announcement.value = ''; }, 4200);
-}
-
-function onReplace(event: Event) { navigate((event as CustomEvent<string>).detail, true); }
-function onAnnounce(event: Event) { announce((event as CustomEvent<string>).detail); }
-function onPopstate(event: PopStateEvent) {
-  const position: ReadingPosition | undefined = event.state?.sthManuscriptPosition;
-  const expected = !requestedReturn || (requestedReturn.href === location.href &&
-    event.state?.sthManuscriptReturnToken === requestedReturn.token);
-  void updateRoute(expected && position?.href === location.href ? position : undefined);
-}
-
-window.addEventListener('popstate', onPopstate);
-onBeforeUnmount(() => {
-  window.removeEventListener('popstate', onPopstate);
-  clearTimeout(announcementTimer);
-  clearTimeout(returnTimer);
-  routeChange++;
-  cancelReadingRestore?.();
-});
-onErrorCaptured(() => {
-  cancelReadingRestore?.();
-  routeError.value = true;
-  document.title = '页面暂时无法打开 · Sth';
-  return false;
-});
+const hideSides = computed(() => S.focusMode)
+const hidePanel = computed(() => !S.panel || S.focusMode || !!S.multi)
+const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
 </script>
 
 <template>
-  <div class="sth-app" @click.capture="rememberEvidencePosition" @click="onClick" @sth:open-evidence.capture="rememberEvidencePosition"
-    @sth:evidence-state="evidenceStateChanged" @sth:replace="onReplace" @sth:announce="onAnnounce">
-    <a class="skip-link" href="#main" @click="skipToContent">跳到正文</a>
-    <ManuscriptFrame :url="url" :workbench="workbench && !routeError" :label="navigationTitle" @navigate="navigate" @remember-reading="rememberReader" v-slot="{ editorUrl }">
-      <div :class="{ 'sth-page-content': !workbench || routeError, 'sth-home-main': isHome }">
-        <a v-if="returnToManuscript && (!ownsReferenceReturn || routeError)" :href="returnToManuscript" class="button quiet"><AppIcon name="back" />返回原稿</a>
-        <div v-if="routeError" class="sth-route-error">
-          <h1 tabindex="-1">页面暂时无法打开</h1>
-          <p role="alert">页面加载失败，请重试。</p>
-          <button type="button" class="button primary" @click="refresh">重试</button>
-          <a href="/" class="button quiet">返回首页</a>
-        </div>
-        <RouteDocument v-else :key="editorUrl.href + ':' + refreshVersion" :url="editorUrl" @navigate="navigate" @refresh="refresh" @ready="focusPage" />
+  <TooltipProvider :delay-duration="500">
+    <div class="flex h-screen">
+      <div :class="cn(colBase, 'flex-none', hideSides ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideSides" @mousedown="claim('lib')">
+        <div class="h-full w-[236px]"><LibraryPane /></div>
       </div>
-    </ManuscriptFrame>
-    <div id="announcement" class="toast" role="status" aria-atomic="true">{{ announcement }}</div>
-  </div>
+      <div :class="cn(colBase, 'flex-none border-r', hideSides ? 'w-0 border-0 opacity-0' : 'w-[300px]')" :inert="hideSides" @mousedown="claim('list')">
+        <div class="h-full w-[300px]"><ListPane /></div>
+      </div>
+      <div :class="cn(colBase, 'min-w-0 flex-1')"><EditorPane ref="editor" /></div>
+      <div :class="cn(colBase, 'flex-none', hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
+        <div class="h-full w-[340px]"><PanelPane /></div>
+      </div>
+    </div>
+
+    <CommandDialog v-model:open="S.palette" title="快速打开" description="搜索稿件、素材、判断" @close-auto-focus="onPaletteClose">
+      <CommandInput placeholder="搜索稿件、素材、判断" />
+      <CommandList class="max-h-[380px]">
+        <CommandEmpty>没有找到。只搜索已经打开过的章节、最近写过和日记。</CommandEmpty>
+        <template v-for="(items, g) in palette" :key="g">
+          <CommandGroup v-if="items.length" :heading="g">
+            <CommandItem v-for="x in items" :key="x.id" :value="`${g} ${x.t} ${x.id}`" @select="runPalette(x.go)">
+              <component :is="GROUP_ICON[g]" class="text-ink-3" />
+              <span class="truncate">{{ x.t }}</span>
+              <span class="ml-auto text-meta text-ink-3">{{ x.s }}</span>
+            </CommandItem>
+          </CommandGroup>
+        </template>
+      </CommandList>
+    </CommandDialog>
+
+    <Dialog v-model:open="S.help">
+      <DialogContent class="gap-5 sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle class="text-base">键盘操作</DialogTitle>
+          <DialogDescription class="text-meta">整个读写页只用方向键、回车、Esc 和 Ctrl K。</DialogDescription>
+        </DialogHeader>
+        <dl class="divide-y">
+          <div v-for="[k, l] in HELP" :key="k" class="flex items-center gap-4 py-2.5">
+            <dt class="w-[88px] flex-none"><Kbd>{{ k }}</Kbd></dt>
+            <dd class="text-ink-2">{{ l }}</dd>
+          </div>
+        </dl>
+      </DialogContent>
+    </Dialog>
+
+    <AlertDialog :open="!!S.adoptTarget" @update:open="v => { if (!v && !S.adopting) S.adoptTarget = null }">
+      <AlertDialogContent v-if="adoptDoc" class="gap-5 sm:max-w-[440px]" @open-auto-focus="focusAdopt" @close-auto-focus="landAfterOverlay">
+        <AlertDialogHeader>
+          <AlertDialogTitle class="text-base">采用「{{ adoptDoc.name }}」？</AlertDialogTitle>
+          <AlertDialogDescription class="text-meta leading-relaxed">「{{ adoptScene?.title }}」的章节采用记录会改指这份稿件。原采用稿留在候选里，随时可以换回。</AlertDialogDescription>
+        </AlertDialogHeader>
+        <dl class="divide-y border-y text-ui">
+          <div class="flex py-2.5"><dt class="w-[88px] text-ink-3">当前采用</dt><dd class="text-ink-2">{{ adoptCur }}</dd></div>
+          <div class="flex py-2.5"><dt class="w-[88px] text-ink-3">改为</dt><dd class="font-semibold">{{ adoptDoc.name }} · 修订 {{ adoptDoc.rev }}</dd></div>
+        </dl>
+        <p v-if="S.adoptNote" role="alert" class="text-meta text-brand">{{ S.adoptNote }}</p>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="S.adopting">取消</AlertDialogCancel>
+          <Button data-adopt-ok class="bg-brand text-brand-foreground hover:bg-brand/90" :disabled="S.adopting" @click="doAdopt()">{{ S.adopting ? '正在采用' : '采用' }}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <Toaster position="bottom-right" />
+  </TooltipProvider>
 </template>
