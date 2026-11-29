@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
-import { coversAll, paragraphs, readerFor, toHtml } from './text'
+import { fromDom, lines, toHtml } from './text'
 import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
@@ -23,15 +23,8 @@ const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
 // 正文只在换稿或非编辑状态下写入 DOM；编辑中不回写，否则每次保存都会重置光标
 const shown = ref('')
 let shownFor: string | null = null
-// 读回函数和渲染绑在一起：编辑中的 DOM 从这次渲染的正文演变而来，读回时只和它比
-let read = readerFor('')
 watch(() => [S.row, S.tick, S.editing, doc.value?.body], () => {
-  if (S.row !== shownFor || !S.editing) {
-    const body = doc.value?.body ?? ''
-    shown.value = doc.value ? toHtml(body) : ''
-    read = readerFor(body)
-    shownFor = S.row
-  }
+  if (S.row !== shownFor || !S.editing) { shown.value = doc.value ? toHtml(doc.value.body) : ''; shownFor = S.row }
 }, { immediate: true })
 
 let clickPoint: { x: number, y: number } | null = null
@@ -54,23 +47,24 @@ function onPaperClick(e: MouseEvent) {
 function onInput() {
   const d = doc.value
   if (!d || !prose.value) return
-  d.body = read.read(prose.value)
+  d.body = fromDom(prose.value, d.body)
   markDirty(d.key)
   markCur()
 }
 /**
- * 段首退格、段尾删除由这里合段。交给浏览器合段时，Chromium 会把后一段的计算样式写成带 style 的 span，
- * 被 style-src 'self' 拦下。做法：选中「两段之间的边界 + 后一段全部」，用 insertText 写回后一段的纯文字。
- * 这样不产生行内样式，合段也进浏览器自己的撤销栈，Ctrl Z 按步撤回。
+ * 删除跨越行边界时由这里处理。交给浏览器时，Chromium 会把后一行的计算样式写成带 style 的 span，
+ * 被 style-src 'self' 拦下。两种情况：
+ * - 光标在行首退格、行尾删除：选中「两行之间的边界 + 后一行全部」，用 insertText 写回后一行的纯文字；
+ * - 选区跨行：选区换成「首行起点到末行全部」，写回末行选区之后的文字。
+ * 都只用 execCommand，不产生行内样式，也进浏览器自己的撤销栈，Ctrl Z 按步撤回。
  */
 function onBeforeInput(e: InputEvent) {
   const root = prose.value
   const sel = getSelection()
-  // 选中全文后输入、删除：原文看不见的首尾空白随之作废。撤销、格式快捷键不算
-  if (root && /^(insert|delete)/.test(e.inputType) && coversAll(root, sel)) read.replacedAll()
   // 输入法组合中不接管，交给浏览器
-  if (e.isComposing) return
-  if (!root || !sel?.isCollapsed || !sel.anchorNode || !e.inputType.startsWith('delete')) return
+  if (!root || !sel?.anchorNode || e.isComposing) return
+  if (!sel.isCollapsed) { if (/^(insert|delete)/.test(e.inputType) && replaceAcross(root, sel, e)) e.preventDefault(); return }
+  if (!e.inputType.startsWith('delete')) return
   const back = e.inputType.endsWith('Backward')
   if (!back && !e.inputType.endsWith('Forward')) return
   const p = (sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode as Element : sel.anchorNode.parentElement)?.closest('p')
@@ -108,8 +102,46 @@ function onBeforeInput(e: InputEvent) {
   const n = [...new Intl.Segmenter().segment(text)].length
   for (let i = 0; i < n; i++) after?.modify('move', 'backward', 'character')
 }
+const lineOf = (root: HTMLElement, n: Node) => {
+  let el: Node | null = n
+  while (el && el.parentNode !== root) el = el.parentNode
+  return el?.nodeName === 'P' ? el as HTMLElement : null
+}
+/**
+ * 选区跨了几行时的输入、删除、粘贴：自己把首行改写成「首行选区之前 + 新文字 + 末行选区之后」，
+ * 中间的行一起删掉。只处理跨行的选区；同一行里的选区交给浏览器，它不会插样式。返回是否已处理。
+ */
+function replaceAcross(root: HTMLElement, sel: Selection, e: InputEvent | null, text?: string): boolean {
+  const r = sel.getRangeAt(0)
+  const first = lineOf(root, r.startContainer)
+  const last = lineOf(root, r.endContainer)
+  if (!first || !last || first === last) return false
+  const insert = text ?? (e?.inputType === 'insertText' || e?.inputType === 'insertReplacementText' ? e.data ?? e.dataTransfer?.getData('text/plain') ?? '' : e?.inputType.startsWith('delete') ? '' : null)
+  if (insert === null) return false
+  const tail = document.createRange()
+  tail.setStart(r.endContainer, r.endOffset)
+  tail.setEnd(last, last.childNodes.length)
+  const rest = blockOf(tail.cloneContents() as unknown as Element)
+  const span = document.createRange()
+  span.setStart(r.startContainer, r.startOffset)
+  span.setEnd(last, last.childNodes.length)
+  sel.removeAllRanges()
+  sel.addRange(span)
+  const all = insert.replace(/\r\n?/g, '\n') + rest
+  if (!all) document.execCommand('delete')
+  // 逐行写，行间用 insertParagraph 拆出新行
+  all.split('\n').forEach((line, i) => {
+    if (i) document.execCommand('insertParagraph')
+    if (line) document.execCommand('insertText', false, line)
+  })
+  const after = getSelection()
+  const n = [...new Intl.Segmenter().segment(rest)].length
+  for (let i = 0; i < n; i++) after?.modify('move', 'backward', 'character')
+  return true
+}
+
 /** 段落里的纯文字，段内换行（<br>）记为换行，末尾占位 <br> 不算 */
-function blockOf(el: Element): string {
+function blockOf(el: Element | DocumentFragment): string {
   let out = ''
   el.childNodes.forEach((n, i, all) => {
     if (n.nodeName === 'BR') { if (i < all.length - 1) out += '\n' }
@@ -121,9 +153,9 @@ function blockOf(el: Element): string {
 /** 只接受纯文本粘贴，后端正文是纯文本 */
 function onPaste(e: ClipboardEvent) {
   e.preventDefault()
-  const text = e.clipboardData?.getData('text/plain') ?? ''
-  // 粘贴被拦下后走 execCommand，不会再经过 beforeinput，全文替换要在这里判断
-  if (prose.value && coversAll(prose.value, getSelection())) read.replacedAll()
+  const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')
+  const sel = getSelection()
+  if (prose.value && sel && !sel.isCollapsed && replaceAcross(prose.value, sel, null, text)) return
   document.execCommand('insertText', false, text)
 }
 function markCur() {
@@ -256,7 +288,7 @@ function onMenuClose(e: Event) {
           <Button v-if="canAdopt(key)" variant="ghost" size="sm" class="text-ink-2" @click="askAdopt(key)">采用这份…</Button>
         </div>
         <h2 class="mb-6 mt-3 text-head font-semibold">{{ sceneOf(key)?.title }}</h2>
-        <p v-for="(p, i) in paragraphs(d.body)" :key="i">{{ p }}</p>
+        <p v-for="(p, i) in lines(d.body)" :key="i">{{ p }}<br v-if="!p"></p>
       </section>
     </div>
 

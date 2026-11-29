@@ -139,16 +139,16 @@
 }
 
 /* 正文排版：阅读与编辑共用一套 */
+/* 所见即所存：每行一个 <p>，行间不加段距；空行就是一个空 <p>，留白等于一行 */
 .prose-sth p {
   font-size: var(--text-body);
   line-height: var(--text-body--line-height);
   color: var(--ink);
-  margin-bottom: 1.1em;
   transition: opacity .2s;
 }
 .prose-sth[data-editing="true"] p { opacity: .35; }
 .prose-sth[data-editing="true"] p.cur { opacity: 1; }
-.cmp-sth p { font-size: 15.5px; line-height: 1.85; margin-bottom: 1em; color: var(--ink); }
+.cmp-sth p { font-size: 15.5px; line-height: 1.85; color: var(--ink); }
 .prose-sth mark, .cmp-sth mark {
   color: inherit;
   cursor: pointer;

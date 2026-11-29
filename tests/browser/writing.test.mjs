@@ -54,8 +54,10 @@ function helpers(page) {
       await page.waitForTimeout(200);
       if (item) await page.getByRole('menuitem', { name: item }).click();
     },
+    /** 第 n 个有字的行（空行不算） */
+    line: n => page.locator('.prose-sth p').filter({ hasText: /\S/ }).nth(n),
     async edit(text, nth = 0) {
-      await page.locator('.prose-sth p').nth(nth).click();
+      await h.line(nth).click();
       await page.keyboard.type(text);
     },
     /** 等这份稿件的保存落地：标题旁的未保存小点消失 */
@@ -332,7 +334,7 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
     assert.ok((await x.firstP()).includes('戊'));
     await page.keyboard.press('Escape');
     await wait(150);
-    const p1 = await page.locator('.prose-sth p').nth(1).boundingBox();
+    const p1 = await x.line(1).boundingBox();
     await page.mouse.move(p0.x + 4, p0.y + 10);
     await page.mouse.down();
     await page.mouse.move(p1.x + 80, p1.y + 10, { steps: 6 });
@@ -742,26 +744,40 @@ test('读写页：超过一页的章节和幕都能读全', async t => {
   assert.equal(groups.at(-1), '第 51 幕');
 });
 
-test('读写页：正文编辑后段落分隔、空段、首尾空白按实际改动保存', async t => {
+// 所见即所存：编辑区每行一个 <p>，空行是空的 <p>。下面的「第几行」把空行也算在内
+const paste = (p, text) => p.evaluate(text => {
+  const dt = new DataTransfer();
+  dt.setData('text/plain', text);
+  document.querySelector('.prose-sth').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+}, text);
+
+test('读写页：正文所见即所存，换行、空行、首尾空白按实际编辑保存', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
   const browser = await launch(t);
   const cases = [
-    // [说明, 原文, 第几段, 操作, 期望保存的正文]
-    ['只在末尾加字，其余分隔不变', '第一行\n\n第二行\n第三行', 2, async k => { await k.press('End'); await k.type('末'); }, '第一行\n\n第二行\n第三行末'],
-    ['删空一段，空段保留', '甲\n乙\n\n丙', 1, async k => { await k.press('End'); await k.press('Shift+Home'); await k.press('Backspace'); }, '甲\n\n\n丙'],
-    ['段内换行不重复附加', '甲', 0, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('乙'); await k.press('Shift+Enter'); await k.type('丙'); }, '甲\n乙\n丙'],
-    ['全文替换后不带原首尾空白', '\n\n甲\n\n', 0, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('全文替换'); }, '全文替换'],
-    ['全选后直接输入，也不带原首尾空白', '\n\n甲\n\n', 0, async k => { await k.press('Control+a'); await k.type('全文替换'); }, '全文替换'],
-    // 撤销后选区覆盖恢复的全文，End 落在全文末尾
-    ['全选删除后撤销，原文原样恢复', '\n\n甲\n乙\n\n丙\n', 0, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('Z'); await k.press('Control+z'); await k.press('Control+z'); await k.press('End'); await k.type('X'); }, '\n\n甲\n乙\n\n丙X\n'],
-    ['同一次编辑改两处，中间的分隔不变', '甲\n乙\n\n丙\n丁', 0, async (k, p) => { await k.press('End'); await k.type('X'); await p.locator('.prose-sth p').nth(3).click(); await k.press('End'); await k.type('Y'); }, '甲X\n乙\n\n丙\n丁Y'],
-    // 三段相同，看不出新段插在哪一处，只要求不丢字、原有的空行不被吞掉
-    ['两段相同时在中间插入同样的一段', '同\n\n同\n异', 0, async k => { await k.press('End'); await k.press('Enter'); await k.type('同'); }, body => body.replace(/\n+/g, '|') === '同|同|同|异' && body.startsWith('同\n\n同')],
-    ['合段后保留下来的边界用原分隔', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
-    ['段首退格合段，接着在接缝处打字', '甲\n\n乙\n丙', 1, async k => { await k.press('Home'); await k.press('Backspace'); await k.type('X'); }, '甲X乙\n丙'],
-    ['合段后 Ctrl Z 撤回', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.type('A'); await k.press('Delete'); await k.press('Control+z'); }, '甲A\n\n乙\n丙'],
-    ['后一段带段内换行也能合段', '甲\n\n乙', 1, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('丙'); await k.press('ArrowUp'); await k.press('ArrowUp'); await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
+    // [说明, 原文, 第几行, 操作, 期望保存的正文]
+    ['只在末尾加字，其余换行不变', '第一行\n\n第二行\n第三行', 3, async k => { await k.press('End'); await k.type('末'); }, '第一行\n\n第二行\n第三行末'],
+    ['删空一行，空行保留', '甲\n乙\n\n丙', 1, async k => { await k.press('End'); await k.press('Shift+Home'); await k.press('Backspace'); }, '甲\n\n\n丙'],
+    ['回车两次留下空行', '甲\n乙', 0, async k => { await k.press('End'); await k.press('Enter'); await k.press('Enter'); await k.type('丙'); }, '甲\n\n丙\n乙'],
+    ['Shift+Enter 也是换一行', '甲', 0, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('乙'); await k.press('Shift+Enter'); await k.type('丙'); }, '甲\n乙\n丙'],
+    ['全选删除后输入', '\n\n甲\n\n', 2, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('全文替换'); }, '全文替换'],
+    ['全选后直接输入', '\n\n甲\n\n', 2, async k => { await k.press('Control+a'); await k.type('全文替换'); }, '全文替换'],
+    ['全选后逐字输入与原文重合', '\n\n甲\n\n', 2, async k => { await k.press('Control+a'); await k.type('甲'); await k.type('方'); }, '甲方'],
+    ['全选粘贴单换行正文', '甲\n\n乙', 0, async (k, p) => { await k.press('Control+a'); await paste(p, '甲\n乙'); }, '甲\n乙'],
+    ['全选粘贴与原首段重合的正文', '\n\n首段\n\n尾段\n', 2, async (k, p) => { await k.press('Control+a'); await paste(p, '首段\n全新尾段'); }, '首段\n全新尾段'],
+    ['全选删除后撤销，原文原样恢复', '\n\n甲\n乙\n\n丙\n', 2, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('Z'); await k.press('Control+z'); await k.press('Control+z'); await k.press('Control+End'); await k.type('X'); }, '\n\n甲\n乙\n\n丙\nX'],
+    ['同一次编辑改两处，中间的空行不变', '甲\n乙\n\n丙\n丁', 0, async (k, p) => { await k.press('End'); await k.type('X'); await p.locator('.prose-sth p').nth(4).click(); await k.press('End'); await k.type('Y'); }, '甲X\n乙\n\n丙\n丁Y'],
+    ['删掉甲后的换行和整行乙', '甲\n\n乙\n丙\n丁', 0, async k => { await k.press('End'); await k.press('Shift+ArrowDown'); await k.press('Shift+ArrowDown'); await k.press('Shift+End'); await k.press('Backspace'); }, '甲\n丙\n丁'],
+    ['从乙行首删到丙行首', '甲\n\n乙\n丙\n丁', 2, async k => { await k.press('Home'); await k.press('Shift+ArrowDown'); await k.press('Backspace'); }, '甲\n\n丙\n丁'],
+    ['拆行后再改相邻行', '甲\n\n乙\n丙\n丁', 0, async (k, p) => { await k.press('End'); await k.type('X'); await k.press('Enter'); await k.type('新'); await p.locator('.prose-sth p').nth(3).click(); await k.press('End'); await k.type('Y'); }, '甲X\n新\n\n乙Y\n丙\n丁'],
+    ['行尾删除合行', '甲\n乙\n丙', 0, async k => { await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
+    ['删掉空行', '甲\n\n乙', 1, async k => { await k.press('Delete'); }, '甲\n乙'],
+    ['行首退格合行，接着在接缝处打字', '甲\n乙\n丙', 1, async k => { await k.press('Home'); await k.press('Backspace'); await k.type('X'); }, '甲X乙\n丙'],
+    ['合行后 Ctrl Z 撤回', '甲\n乙\n丙', 0, async k => { await k.press('End'); await k.type('A'); await k.press('Delete'); await k.press('Control+z'); }, '甲A\n乙\n丙'],
+    ['跨行选中后打字', '甲一\n乙\n丙二', 0, async k => { await k.press('End'); await k.press('ArrowLeft'); await k.press('Shift+ArrowDown'); await k.press('Shift+ArrowDown'); await k.type('X'); }, '甲X二'],
+    ['跨行选中后粘贴多行', '甲\n乙\n丙', 0, async (k, p) => { await k.press('End'); await k.press('Shift+ArrowDown'); await paste(p, '一\n\n二'); }, '甲一\n\n二\n丙'],
+    ['原文是 CRLF，保存仍用 CRLF', '甲\r\n\r\n乙', 2, async k => { await k.press('End'); await k.type('丙'); }, '甲\r\n\r\n乙丙'],
   ];
   for (const [name, body, nth, act, want] of cases) {
     await t.test(name, async () => {
@@ -770,6 +786,7 @@ test('读写页：正文编辑后段落分隔、空段、首尾空白按实际�
       const x = await open(t, browser, origin, `/drafts/${d.draftId}`);
       const { page } = x;
       await page.waitForFunction(n => document.querySelectorAll('.prose-sth p').length > n, nth);
+      assert.equal(await page.locator('.prose-sth p').count(), body.split(/\r?\n/).length, '每行一个段落');
       await page.locator('.prose-sth p').nth(nth).click();
       await x.wait(150);
       await act(page.keyboard, page);
