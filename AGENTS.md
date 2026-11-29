@@ -5,7 +5,7 @@
 Sth 是个人创作工作区：作品、角色、日记、资料引用、场景候选稿的对照与采用、委托模型生成和批量出图。网页、Hermes 私聊和 MCP 客户端共用同一套后端操作。
 
 - 后端：Node.js 24.15+，TypeScript 直接运行（`src/main.ts`），SQLite（默认 `.data/sth.sqlite`），默认只监听本机回环地址（容器模式 `STH_CONTAINER=1` 时监听 `0.0.0.0`），默认端口 9321。
-- 前端：Vue 3 + Vite，源码在 `frontend/`，静态资源在 `web/`。**前端正在全量重建**，见下文「前端重建」。
+- 前端：Vue 3 + Vite + shadcn-vue + Tailwind v4，源码在 `frontend/`，`web/` 只剩 `index.html` 和站点图标。**前端正在全量重建**，见下文「前端重建」。
 - 适配器：`adapters/hermes_plugin`、`adapters/mcp`。
 
 ## 构建与开发命令
@@ -28,25 +28,33 @@ node scripts/architecture-baseline.mjs --check
 
 - `src/`：后端。`server.ts` 是 HTTP 入口，`core/` 放操作注册与调用，`library/`、`manuscripts.ts`、`story/`、`generation/`、`jobs/`、`sources/`、`assets/` 是各业务域。
 - 前端调用后端统一走 `POST /api/web/invoke`，参数带 `operationId` 和 `stepId`。契约说明见 `docs/FRONTEND_BACKEND.md`。字段形状以 `node scripts/contract.ts` 的输出为准。
-- `tests/`：后端用 `node:test`；`tests/browser/` 是浏览器回归。
+- `tests/`：后端用 `node:test`；`tests/browser/` 是浏览器回归（`harness.mjs` 起隔离服务，`writing-fixture.mjs` 经接口造读写页数据）。
+- `frontend/` 目录（按功能切分）：
+  - `main.ts`、`App.vue`：四栏外壳、全局按键、焦点双向同步、命令面板、采用确认框。
+  - `theme.css`：唯一的主题文件（token、正文排版）。
+  - `api/`：`invoke.ts` 调后端（stepId、receipt 恢复、错误分类），`types.ts` 是读写页用到的后端结构。
+  - `library/`：资料库数据（作品、章、固定入口）和资料库栏。
+  - `writing/`：`docs.ts` 数据缓存，`store.ts` 状态与动作（保存、冲突、采用、导航），`text.ts` 纯文本与段落互转，列表和正文组件。
+  - `panel/`：本稿面板七个视图及其数据。
+  - `components/ui/`：shadcn-vue 组件源码。`build-if-needed.mjs`、`node-runtime.mjs` 是服务端启动用的，不是界面代码。
 
 ## 前端重建（2026-11 起）
 
-- `frontend/` 和 `web/assets/` 的旧实现会整体删除重写，交互逻辑也重新设计。不要在旧实现上修补，也不要把旧行为当成既定规格迁移。
+- 旧实现已删除（分支 `feat/frontend-rebuild`）。目前只有读写页（首页「最近写过」、日记、章节、稿件深链接）接了后端，其他页面是占位，会在后续阶段逐个重做。不要把旧行为当成既定规格迁移。
 - 改前端之前，先读这三份文档：
   1. `DESIGN.md`：视觉取值和用户已拍板的决定。
   2. `docs/FRONTEND_DESIGN_GUIDELINES.md`：Sth 的交互模型、界面克制规则、令牌、组件、契约对接规则、检查清单。
   3. `docs/FRONTEND_PLAYBOOK.md`：Vue + shadcn-vue + Tailwind v4 的通用做法和已知坑。
 - 技术栈：shadcn-vue 全套 + Tailwind v4 + `@lucide/vue`。通用控件只用 `components/ui` 里的组件。
 - 用户已否决、不要再提的方案：数字快捷键、宋体或衬线正文、多个独立面板按钮、多种底色、常驻快捷键条。
-- 读写页原型在 `.pai/temp/proto`，回归脚本是 `.pai/temp/flow3.mjs`（都不进 git）。计划见 `.pai/plan/frontend/20261129_全站前端重建.md`。
+- 读写页回归是 `tests/browser/writing.test.mjs`，交互改动要在这里补用例。原型和计划在 `.pai/` 下，不进 git。
 
 ## 开发约定
 
 - 颜色和字号只走 token，领域组件里不写十六进制色值，也不写 `text-[..px]`。
 - 业务状态放在 store，组件不负责保存、采用、历史或焦点恢复。
 - 调用后端：每次新请求都生成新的 `stepId`；超时后先查 `receipt` 再决定是否重发；修订提交带 `expectedRevision`；遇到 `409` 保留草稿，不得覆盖用户输入。
-- 不要改项目根目录的依赖来服务原型。原型依赖只装在 `.pai/temp/proto`。
+- 服务端 CSP 是 `style-src 'self'`：不能用会在运行时插入 `<style>` 元素的组件（Reka ScrollArea 就是，已换成原生滚动容器）。浏览器回归把 CSP 违规当错误。
 
 ## 测试与验证要求
 
