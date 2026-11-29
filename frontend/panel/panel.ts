@@ -12,7 +12,7 @@ export const P = reactive({
   prompt: {} as Record<string, Load<Prompt | null>>,
   compositions: {} as Record<string, Load<Composition[]>>,
   plans: undefined as Load<PlanSummary[]> | undefined,
-  /** 本次会话里从面板提交的任务，按场景分组 */
+  /** 本次会话里从面板提交的出图任务，按场景分组。完整的任务列表与轮询在任务页 */
   submitted: {} as Record<string, { id: string, title: string, href: string, status: string }[]>,
   busy: false,
 })
@@ -97,8 +97,8 @@ export async function submitDraft(sceneId: string, plan: PlanSummary) {
       manuscript: { sceneId, sceneRevision: scene.revision },
       references: [{ kind: 'scene', id: sceneId, revision: scene.revision }],
     }, { stepId: newStep(), write: true })
-    const batch = await invoke<Batch>('generation.batches.create', { title: `${scene.title} · 对照稿`, planId: plan.planId, planRevision: plan.revision, generationIds: [prepared.generationId] }, { stepId: newStep(), write: true })
-    ;(P.submitted[sceneId] ??= []).push({ id: batch.batchId, title: batch.title, href: batch.href, status: batch.status })
+    // 批次里的执行记录也指向这一幕，面板从 generations.evidence.list 读它的状态
+    await invoke<Batch>('generation.batches.create', { title: `${scene.title} · 对照稿`, planId: plan.planId, planRevision: plan.revision, generationIds: [prepared.generationId] }, { stepId: newStep(), write: true })
     void loadEvidence(sceneId, scene.revision, true)
     toast('已提交对照稿任务', { description: '完成后会出现在任务里，不会覆盖本稿' })
   } catch (error) {

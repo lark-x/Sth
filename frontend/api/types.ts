@@ -49,7 +49,8 @@ export interface Judgment extends JudgmentSummary {
 }
 
 export type GenerationStatus = 'prepared' | 'queued' | 'running' | 'succeeded' | 'failed' | 'uncertain' | 'canceled'
-export interface GenerationSummary { generationId: string, title: string, href: string, status: GenerationStatus, createdAt: string }
+/** mode：current-chat 是准备好的上下文；delegation 是按方案真正执行的那一次，带 sourceGenerationId */
+export interface GenerationSummary { generationId: string, title: string, href: string, status: GenerationStatus, createdAt: string, mode: 'current-chat' | 'delegation', sourceGenerationId?: string }
 
 export interface PlanSummary extends Rev { planId: string, title: string, href: string }
 

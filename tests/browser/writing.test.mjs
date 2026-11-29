@@ -1,0 +1,557 @@
+// 读写页浏览器回归：真实服务 + 隔离数据库，用真实键盘和指针事件验证交互与后端写入。
+// 覆盖原型回归（.pai/temp/flow3.mjs）的全部路径，外加保存冲突、结果不明后查回执、采用时场景修订冲突。
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { chromium } from 'playwright';
+import { screenshot, startService } from './harness.mjs';
+import { seedWriting } from './writing-fixture.mjs';
+
+async function launch(t) {
+  for (const options of [{ channel: 'msedge' }, { channel: 'chrome' }, {}]) {
+    try {
+      const browser = await chromium.launch(options);
+      t.after(() => browser.close());
+      return browser;
+    } catch { /* 换下一个浏览器 */ }
+  }
+  throw new Error('No Chromium browser is available');
+}
+
+async function open(t, browser, origin, path, viewport = { width: 1440, height: 900 }) {
+  const context = await browser.newContext({ baseURL: origin, viewport });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(5_000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
+  t.after(() => assert.deepEqual(errors, [], 'uncaught browser errors and CSP violations'));
+  await page.goto(path);
+  await page.locator('[data-col="list"] [role="option"]').first().waitFor();
+  return helpers(page);
+}
+
+function helpers(page) {
+  const ev = fn => page.evaluate(fn);
+  const h = {
+    page,
+    wait: ms => page.waitForTimeout(ms),
+    ev,
+    h1: () => ev(() => document.querySelector('[data-col="editor"] h1')?.textContent?.trim()),
+    firstP: () => ev(() => document.querySelector('.prose-sth p')?.textContent ?? ''),
+    editable: () => ev(() => document.querySelector('.prose-sth')?.getAttribute('contenteditable') === 'true'),
+    selTitle: () => ev(() => document.querySelector('[data-col="list"] [data-current="true"] h3')?.textContent?.trim()),
+    active: () => ev(() => {
+      const a = document.activeElement;
+      return { col: a?.closest('[data-col]')?.dataset.col, tag: a?.tagName, label: a?.getAttribute('aria-label') || a?.textContent?.trim().slice(0, 16) };
+    }),
+    row: name => page.locator('[data-col="list"] [role="option"]', { hasText: name }).first(),
+    lib: name => page.locator('[data-col="lib"] [role="treeitem"]', { hasText: name }).first(),
+    unsavedDot: () => ev(() => !!document.querySelector('[data-col="editor"] h1 [role="status"]')),
+    tags: () => ev(() => [...document.querySelectorAll('[data-col="list"] [role="option"]')].map(r => `${r.querySelector('h3')?.textContent.trim()}:${r.querySelector('span.inline-block')?.textContent ?? ''}`)),
+    async menu(item) {
+      await page.getByRole('button', { name: '稿件与版本' }).click();
+      await page.waitForTimeout(200);
+      if (item) await page.getByRole('menuitem', { name: item }).click();
+    },
+    async edit(text, nth = 0) {
+      await page.locator('.prose-sth p').nth(nth).click();
+      await page.keyboard.type(text);
+    },
+    /** 等这份稿件的保存落地：标题旁的未保存小点消失 */
+    async saved() { await page.waitForFunction(() => !document.querySelector('[data-col="editor"] h1 [role="status"]'), null, { timeout: 6000 }); },
+  };
+  return h;
+}
+
+test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦点', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const api = f.invoke;
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page, wait, active, row } = x;
+  await screenshot(page, 'desktop', 'writing-chapter');
+
+  await t.test('打开章节：列表按场景分组，正文显示第一份候选', async () => {
+    assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '渡口');
+    assert.deepEqual(await x.ev(() => [...document.querySelectorAll('[data-col="list"] [role="group"]')].map(g => g.getAttribute('aria-label'))), ['栈桥', '渡口', '售票亭', '素材']);
+    assert.equal(await x.h1(), '栈桥');
+    assert.ok((await x.firstP()).startsWith('栈桥是新修的'));
+  });
+
+  await t.test('键盘移动与实际焦点同步', async () => {
+    await row('候选 1').click(); // 栈桥 · 候选 1
+    await row('阿舟站在栈桥边').click();
+    await page.keyboard.press('ArrowDown');
+    assert.equal((await active()).col, 'list');
+    assert.equal(await x.selTitle(), '候选 2');
+    await page.keyboard.press('Enter');
+    assert.equal((await active()).col, 'editor');
+    await page.keyboard.press('ArrowRight');
+    assert.equal((await active()).col, 'panel');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await x.ev(() => document.querySelector('[data-col="panel"] [role="tab"][data-state="active"]')?.getAttribute('aria-label')), '依据', '面板 ↓ 只切一格');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal((await active()).col, 'editor');
+  });
+
+  await t.test('编辑中换稿：正文跟着换，编辑结束，旧稿已提交', async () => {
+    await x.edit('甲');
+    assert.ok(await x.editable());
+    await row('十点。船没来').click();
+    await wait(150);
+    assert.ok((await x.firstP()).startsWith('十点。船没来'));
+    assert.ok(!(await x.editable()));
+    await x.edit('');
+    assert.ok(await x.editable(), '新稿可以编辑');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[data-col="list"] [role="option"] .text-brand'), null, { timeout: 6000 });
+    const d2 = await api('draft.read', { draftId: f.drafts.d2.draftId });
+    assert.equal(d2.revision, 2);
+    assert.ok(d2.body.includes('甲'));
+    assert.ok(d2.body.includes('\n\n'), '保存时保留原来的段落分隔');
+  });
+
+  await t.test('1.1 秒内连续编辑两稿：两稿各自保存', async () => {
+    await row('末班船要到十点').click();
+    await x.edit('乙');
+    await row('十点。船没来').click();
+    await x.edit('丙');
+    assert.ok(await x.unsavedDot(), '未保存时标题旁出现小点');
+    await screenshot(page, 'desktop', 'writing-editing');
+    await x.saved();
+    await page.keyboard.press('Escape');
+    const [d2, d3] = await Promise.all([api('draft.read', { draftId: f.drafts.d2.draftId }), api('draft.read', { draftId: f.drafts.d3.draftId })]);
+    assert.equal(d2.revision, 3);
+    assert.ok(d2.body.includes('乙'));
+    assert.equal(d3.revision, 2);
+    assert.ok(d3.body.includes('丙'));
+    await page.getByRole('tab', { name: '概览' }).click();
+    await row('十点。船没来').click();
+    assert.ok((await x.ev(() => [...document.querySelectorAll('[data-col="panel"] dl div')].find(d => d.textContent.includes('修订'))?.textContent))?.includes('2'));
+  });
+
+  await t.test('焦点在按钮上按 Enter 交给按钮', async () => {
+    await page.getByRole('button', { name: '快速打开' }).focus();
+    await page.keyboard.press('Enter');
+    await wait(250);
+    assert.ok(await x.ev(() => !!document.querySelector('[role="dialog"] input')));
+    await page.keyboard.press('Escape');
+    await wait(300);
+  });
+
+  await t.test('采用：确认框写明前后修订，确认后写入场景', async () => {
+    await row('末班船要到十点').click();
+    await x.menu('采用此稿…');
+    await page.getByRole('alertdialog').waitFor();
+    const dlg = await x.ev(() => document.querySelector('[role="alertdialog"]')?.textContent);
+    assert.ok(dlg.includes('候选 1 · 修订 1') && dlg.includes('候选 2 · 修订 3'), dlg);
+    await screenshot(page, 'desktop', 'writing-adopt');
+    await wait(100);
+    assert.equal((await active()).label, '采用', '确认框默认聚焦主操作');
+    await page.keyboard.press('Enter');
+    await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+    const scene = await api('scene.read', { sceneId: f.scenes.ferry });
+    assert.deepEqual([scene.adopted.draftId, scene.adopted.revision], [f.drafts.d2.draftId, 3]);
+    const tags = await x.tags();
+    assert.ok(tags.includes('候选 2:采用稿') && tags.includes('候选 1:'), JSON.stringify(tags));
+  });
+
+  await t.test('比稿：Shift+↓ 并排，Esc 退出', async () => {
+    await row('末班船要到十点').click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await wait(200);
+    assert.equal(await x.ev(() => document.querySelectorAll('.cmp-sth').length), 2);
+    await screenshot(page, 'desktop', 'writing-compare');
+    await page.keyboard.press('Escape');
+    assert.equal(await x.ev(() => document.querySelectorAll('.cmp-sth').length), 0);
+  });
+
+  await t.test('专注模式：隐藏的三栏 inert；→ 退出专注并进面板', async () => {
+    await page.locator('[data-col="editor"] article').click({ position: { x: 30, y: 30 } });
+    await page.getByRole('button', { name: '专注' }).click();
+    await wait(300);
+    assert.equal(await x.ev(() => document.querySelectorAll('[inert]').length), 3);
+    await page.locator('[data-col="editor"] article').focus();
+    await page.keyboard.press('ArrowRight');
+    await wait(300);
+    assert.ok(await x.ev(() => document.querySelector('[data-col="panel"]').getBoundingClientRect().width > 100));
+    assert.equal((await active()).col, 'panel');
+  });
+
+  await t.test('空场景首稿：只替换占位，输入后在后端建稿', async () => {
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await row('开始写第一稿').click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await wait(250);
+    assert.ok(await x.editable(), '空场景 ↩ 直接落笔');
+    await page.keyboard.type('售票亭的窗是绿色的。');
+    await x.saved();
+    await page.keyboard.press('Escape');
+    const rows = await x.ev(() => document.querySelector('[data-col="list"] [role="group"][aria-label="售票亭"]')?.querySelectorAll('[role="option"]').length);
+    assert.equal(rows, 1);
+    assert.ok((await x.firstP()).includes('售票亭的窗是绿色的'));
+    const { items } = await api('draft.list', { sceneId: f.scenes.booth });
+    assert.equal(items.length, 1);
+    assert.equal((await api('draft.read', { draftId: items[0].draftId })).body, '售票亭的窗是绿色的。');
+    // 建稿后继续写，改的是同一份稿件
+    await x.edit('窗台上有灰。');
+    await x.saved();
+    await page.keyboard.press('Escape');
+    const after = await api('draft.list', { sceneId: f.scenes.booth });
+    assert.equal(after.items.length, 1);
+    assert.equal(after.items[0].revision, 2);
+  });
+
+  await t.test('采用稿改出新修订后可以再次采用', async () => {
+    await row('末班船要到十点').click();
+    await x.edit('丁');
+    await page.keyboard.press('Escape');
+    await x.saved();
+    await x.menu();
+    const label = await x.ev(() => [...document.querySelectorAll('[role="menuitem"]')].find(m => m.textContent.includes('采用'))?.textContent.trim());
+    assert.equal(label, '采用修订 4…');
+    await page.getByRole('menuitem', { name: '采用修订 4…' }).click();
+    await page.getByRole('alertdialog').waitFor();
+    const dlg = await x.ev(() => document.querySelector('[role="alertdialog"]')?.textContent);
+    assert.ok(dlg.includes('候选 2 · 修订 3') && dlg.includes('候选 2 · 修订 4'), dlg);
+    await page.keyboard.press('Control+k');
+    await wait(250);
+    assert.ok(!(await x.ev(() => !!document.querySelector('[role="dialog"] input'))), '确认框打开时 Ctrl K 无效');
+    await page.keyboard.press('Enter');
+    await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+    assert.equal((await api('scene.read', { sceneId: f.scenes.ferry })).adopted.revision, 4);
+    assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '渡口');
+    assert.equal(await x.h1(), '渡口');
+  });
+
+  await t.test('编辑中焦点离开正文会结束编辑；Tab 到列表行后 ↩ 进入正文', async () => {
+    await page.locator('.prose-sth p').first().click();
+    assert.ok(await x.editable());
+    await page.getByRole('tab', { name: '判断' }).focus();
+    await wait(150);
+    assert.ok(!(await x.editable()));
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    await wait(150);
+    assert.equal((await active()).col, 'lib');
+    await row('十点。船没来').focus();
+    await wait(150);
+    await page.keyboard.press('Enter');
+    await wait(150);
+    assert.equal((await active()).col, 'editor');
+  });
+
+  await t.test('「查看修订与字数」后焦点在面板；正文焦点可见', async () => {
+    await x.menu('查看修订与字数');
+    await wait(300);
+    assert.equal((await active()).col, 'panel');
+    await page.keyboard.press('ArrowLeft');
+    await wait(300);
+    const ring = await x.ev(() => getComputedStyle(document.querySelector('[data-col="editor"] article')).boxShadow);
+    assert.ok(ring && ring !== 'none', ring);
+  });
+
+  await t.test('采用确认框取消或确认后焦点不在 body', async () => {
+    await row('十点。船没来').click();
+    for (const act of ['取消', '采用']) {
+      await x.menu(/采用/);
+      await page.getByRole('alertdialog').waitFor();
+      await page.getByRole('button', { name: act, exact: true }).click();
+      await wait(450);
+      const a = await active();
+      assert.ok(a.tag !== 'BODY' && a.col, `${act}: ${JSON.stringify(a)}`);
+    }
+  });
+
+  await t.test('Ctrl K 打开素材后焦点在正文；Esc 取消回到原处', async () => {
+    for (let i = 0; i < 4; i++) {
+      const from = i % 2 ? '[data-col="panel"] [role="tab"][data-state="active"]' : '[data-col="lib"] [data-current="true"]';
+      await page.locator(from).focus();
+      await wait(120);
+      await page.keyboard.press('Control+k');
+      await wait(250);
+      await page.keyboard.type('北港');
+      await wait(100);
+      await page.keyboard.press('Enter');
+      await wait(500);
+      assert.equal((await active()).col, 'editor', `第 ${i + 1} 次`);
+      assert.equal(await x.h1(), '北港渡船');
+    }
+    await page.locator('[data-col="lib"] [data-current="true"]').focus();
+    await wait(120);
+    await page.keyboard.press('Control+k');
+    await wait(250);
+    await page.keyboard.press('Escape');
+    await wait(450);
+    assert.equal((await active()).col, 'lib');
+  });
+
+  await t.test('长列表：滚到底直接点底部行，不被拉回', async () => {
+    await x.lib('渡口').click();
+    await wait(300);
+    await row('栈桥是新修的').click();
+    await page.keyboard.press('Enter');
+    await wait(200);
+    await page.setViewportSize({ width: 1440, height: 560 });
+    await wait(300);
+    const vp = page.locator('[data-col="list"] [data-slot="scroll-area"]').first();
+    await vp.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await wait(200);
+    const before = await vp.evaluate(el => el.scrollTop);
+    const box = await row('渡轮时刻表 1987').boundingBox();
+    await page.mouse.move(box.x + 40, box.y + box.height / 2);
+    await page.mouse.down();
+    await wait(80);
+    const mid = await vp.evaluate(el => el.scrollTop);
+    await page.mouse.up();
+    await wait(250);
+    assert.ok(before > 0 && Math.abs(mid - before) < 2, `before=${before} mid=${mid}`);
+    assert.equal(await x.h1(), '渡轮时刻表 1987');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await wait(300);
+  });
+
+  await t.test('阅读态拖选：保留选区不进入编辑；再单击选区内部进入编辑', async () => {
+    await row('十点。船没来').click();
+    await wait(150);
+    const p0 = await page.locator('.prose-sth p').first().boundingBox();
+    await page.mouse.move(p0.x + 4, p0.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(p0.x + 120, p0.y + 10, { steps: 6 });
+    await page.mouse.up();
+    await wait(200);
+    assert.ok(!(await x.editable()));
+    assert.ok((await x.ev(() => getSelection()?.toString() ?? '')).length > 0);
+    await page.mouse.click(p0.x + 60, p0.y + 10);
+    await wait(200);
+    assert.ok(await x.editable());
+    await page.keyboard.type('戊');
+    assert.ok((await x.firstP()).includes('戊'));
+    await page.keyboard.press('Escape');
+    await wait(150);
+    const p1 = await page.locator('.prose-sth p').nth(1).boundingBox();
+    await page.mouse.move(p0.x + 4, p0.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(p1.x + 80, p1.y + 10, { steps: 6 });
+    await page.mouse.up();
+    await wait(200);
+    assert.ok(!(await x.editable()) && (await x.ev(() => getSelection()?.toString().length ?? 0)) > 0, '跨段拖选');
+    await page.mouse.click(p0.x + 30, p0.y + 10);
+    await wait(200);
+    assert.ok(await x.editable());
+    await page.keyboard.press('Escape');
+    await x.saved();
+  });
+
+  await t.test('连续两次 Ctrl K：焦点落在第二次的目的地', async () => {
+    await page.locator('[data-col="lib"] [data-current="true"]').focus();
+    await wait(120);
+    for (const q of ['北港', '时刻表']) {
+      await page.keyboard.press('Control+k');
+      await wait(150);
+      await page.keyboard.type(q);
+      await wait(80);
+      await page.keyboard.press('Enter');
+      await wait(120);
+    }
+    await wait(500);
+    assert.equal((await active()).col, 'editor');
+    assert.equal(await x.h1(), '渡轮时刻表 1987');
+  });
+
+  await t.test('矮窗口：资料库键盘移动后当前项在可视区内', async () => {
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await wait(300);
+    await x.lib('最近写过').click();
+    await wait(300);
+    for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowDown'); await wait(80); }
+    await wait(400);
+    const vis = await x.ev(() => {
+      const el = document.querySelector('[data-col="lib"] [data-current="true"]');
+      const vp = el.closest('[data-slot="scroll-area"]') ?? el.parentElement;
+      const a = el.getBoundingClientRect(); const b = vp.getBoundingClientRect();
+      return { label: el.textContent.trim(), inside: a.top >= b.top - 1 && a.bottom <= b.bottom + 1 };
+    });
+    assert.ok(vis.inside, JSON.stringify(vis));
+    assert.equal((await active()).col, 'lib');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await wait(300);
+  });
+
+  await t.test('? 打开键盘说明；资料库 ↑ 焦点跟随', async () => {
+    await x.lib('渡口').click();
+    await wait(300);
+    await page.locator('[data-col="editor"] article').focus();
+    await page.mouse.move(700, 600);
+    await page.keyboard.press('?');
+    await wait(250);
+    assert.ok(await x.ev(() => document.querySelector('[role="dialog"]')?.textContent.includes('键盘操作')));
+    await page.keyboard.press('Escape');
+    await wait(300);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp');
+    await wait(200);
+    assert.equal((await active()).col, 'lib');
+  });
+});
+
+test('读写页：本稿面板读真实数据，对照稿提交任务', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const plan = await f.invoke('generation.plans.create', { title: '长文 · 稳定', executor: 'openai-compatible', provider: 'none', model: 'test-model', parameters: {} });
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('阿舟站在栈桥边').click();
+  const panel = page.locator('[data-col="panel"]');
+
+  await page.getByRole('tab', { name: '依据' }).click();
+  await panel.getByText('北港末班渡船是晚上十点。').waitFor();
+  await page.getByRole('tab', { name: '角色' }).click();
+  await panel.getByText('阿舟').first().waitFor();
+  await page.getByRole('tab', { name: '判断' }).click();
+  await panel.getByText('“十点”是心理时限，不是航运时刻。').waitFor();
+  assert.ok(await panel.getByText('末班，二十二时。').isVisible(), '判断列出相反出处');
+  await screenshot(page, 'desktop', 'writing-judgments');
+
+  await page.getByRole('tab', { name: '依据' }).click();
+  await panel.getByRole('button', { name: '打开' }).first().click();
+  await page.waitForFunction(() => document.querySelector('[data-col="editor"] h1')?.textContent?.trim() === '北港渡船');
+
+  await x.lib('渡口').click();
+  await x.row('阿舟站在栈桥边').click();
+  await page.getByRole('tab', { name: '对照稿' }).click();
+  await panel.getByText(plan.title).waitFor();
+  await panel.getByRole('button', { name: '生成' }).click();
+  await panel.getByText('本幕任务').waitFor();
+  const { items } = await f.invoke('generation.batches.list', { limit: 10 });
+  assert.equal(items.length, 1, '提交了一个批次');
+  const evidence = await f.invoke('generations.evidence.list', { sceneId: f.scenes.ferry, sceneRevision: (await f.invoke('scene.read', { sceneId: f.scenes.ferry })).revision });
+  // 准备记录一条，按方案执行的委托记录一条，都指向这一幕；面板只列执行的那条
+  assert.deepEqual(evidence.items.map(e => e.generation.mode).sort(), ['current-chat', 'delegation']);
+  await page.waitForFunction(() => document.querySelectorAll('[data-col="panel"] li').length === 1, null, { timeout: 5000 })
+    .catch(() => assert.fail('委托执行记录列在本幕任务里'));
+  await page.waitForTimeout(300);
+  assert.equal(await panel.locator('li').count(), 1, '已被委托的准备记录不单列');
+  assert.equal((await f.invoke('draft.list', { sceneId: f.scenes.ferry })).items.length, 3, '提交对照稿不改动已有候选');
+});
+
+test('读写页：保存冲突保留草稿，作者选择后继续', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('十点。船没来').click();
+  // 别处先改了一版
+  await f.invoke('draft.revise', { draftId: f.drafts.d3.draftId, expectedRevision: 1, body: '十点。船来了。' });
+  await x.edit('己');
+  const alert = page.getByRole('alert');
+  await alert.waitFor({ timeout: 6000 });
+  assert.ok((await alert.textContent()).includes('最新是修订 2'));
+  assert.ok((await x.firstP()).includes('己'), '本地草稿还在');
+  assert.ok((await x.tags()).some(s => s.endsWith(':冲突')));
+  await screenshot(page, 'desktop', 'writing-conflict');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '保留我的改动' }).click();
+  await x.saved();
+  const d3 = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
+  assert.equal(d3.revision, 3);
+  assert.ok(d3.body.includes('己'));
+
+  // 改用最新版本：丢弃本地改动，正文换成别处的版本
+  await f.invoke('draft.revise', { draftId: f.drafts.d3.draftId, expectedRevision: 3, body: '十点。雾很大。' });
+  await x.edit('庚');
+  await alert.waitFor({ timeout: 6000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '改用最新版本' }).click();
+  await page.waitForFunction(() => document.querySelector('.prose-sth p')?.textContent === '十点。雾很大。');
+  assert.ok(!(await x.unsavedDot()));
+  assert.equal((await f.invoke('draft.read', { draftId: f.drafts.d3.draftId })).revision, 4);
+});
+
+test('读写页：保存响应丢失后先查回执，不重复建修订', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  // 第一次 draft.revise 请求送到后端，但响应在回程丢失
+  let dropped = 0;
+  await page.route('**/api/web/invoke', async route => {
+    const body = route.request().postDataJSON();
+    if (body.operationId === 'draft.revise' && dropped === 0) {
+      dropped++;
+      await route.fetch();
+      await route.abort('connectionreset');
+      return;
+    }
+    await route.continue();
+  });
+  const receipts = [];
+  page.on('request', r => { if (r.url().endsWith('/api/web/receipt')) receipts.push(r.postDataJSON()); });
+  await x.row('十点。船没来').click();
+  await x.edit('辛');
+  await x.saved();
+  assert.equal(dropped, 1);
+  assert.equal(receipts.length, 1, '响应丢失后先查回执');
+  assert.equal(receipts[0].operationId, 'draft.revise');
+  const d3 = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
+  assert.equal(d3.revision, 2, '只产生一个新修订');
+  assert.ok(d3.body.includes('辛'));
+  // 下一次保存以回执里的修订号为基础，不会误报冲突
+  await x.edit('壬');
+  await x.saved();
+  assert.equal((await f.invoke('draft.read', { draftId: f.drafts.d3.draftId })).revision, 3);
+  assert.equal(await page.getByRole('alert').count(), 0);
+});
+
+test('读写页：采用时场景已在别处更新，确认框刷新后再确认', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('十点。船没来').click();
+  await x.menu('采用此稿…');
+  await page.getByRole('alertdialog').waitFor();
+  // 确认框打开期间，别处采用了候选 2
+  const scene = await f.invoke('scene.read', { sceneId: f.scenes.ferry });
+  await f.invoke('scene.adopt', { sceneId: f.scenes.ferry, expectedRevision: scene.revision, draftId: f.drafts.d2.draftId, draftRevision: 1 });
+  await page.getByRole('button', { name: '采用', exact: true }).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('alert').waitFor();
+  assert.ok((await dialog.textContent()).includes('候选 2 · 修订 1'), '确认框显示最新的采用记录');
+  assert.equal((await f.invoke('scene.read', { sceneId: f.scenes.ferry })).adopted.draftId, f.drafts.d2.draftId, '冲突时没有覆盖');
+  await page.getByRole('button', { name: '采用', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal((await f.invoke('scene.read', { sceneId: f.scenes.ferry })).adopted.draftId, f.drafts.d3.draftId);
+});
+
+test('读写页：最近写过、日记与深链接', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, '/');
+  const { page } = x;
+  assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '最近写过');
+  assert.ok((await x.tags()).some(s => s.startsWith('渡口 · 候选 1')));
+  await x.lib('日记').click();
+  await page.waitForURL('**/diaries');
+  await x.row('11 月 28 日').click();
+  await x.edit('还是留着。');
+  await x.saved();
+  const diaries = await f.invoke('diary.list', {});
+  assert.ok(diaries.items.find(n => n.title === '11 月 28 日').body.includes('还是留着。'));
+  await page.goto(`/drafts/${f.drafts.d3.draftId}`);
+  await page.waitForFunction(() => document.querySelector('.prose-sth p')?.textContent.startsWith('十点。船没来'));
+  assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '渡口');
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector('[data-col="list"] h2')?.textContent === '日记');
+  await page.locator('[data-col="lib"] button', { hasText: '任务' }).click();
+  assert.ok(await page.getByText('「任务」这一页正在重建').isVisible());
+});

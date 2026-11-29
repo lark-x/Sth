@@ -32,14 +32,23 @@ watch(() => [S.view, S.row, scene.value?.revision, S.panel] as const, () => {
   if (S.view === 'jd') void loadJudgments(s?.projectId)
   if (!s || !isCand.value) return
   if ((S.view === 'ev' || S.view === 'ch') && (!s.detail || s.detail.revision !== s.revision)) void loadSceneDetail(s.sceneId).catch(() => {})
-  if (S.view === 'bt' || S.view === 'pr') void loadEvidence(s.sceneId, doc.value?.sceneRevision ?? s.revision)
+  // 对照稿：这一幕当前修订下的任务；提示词：写这份稿件时依据的那个修订下的生成记录
+  if (S.view === 'bt') void loadEvidence(s.sceneId, s.revision)
+  if (S.view === 'pr') void loadEvidence(s.sceneId, doc.value?.sceneRevision ?? s.revision)
   if (S.view === 'bt') loadPlans()
   if (S.view === 'im' && s.projectId) void loadCompositions(s.projectId, s.sceneId)
 }, { immediate: true })
 
-const evidence = computed(() => { const s = scene.value; return s ? P.evidence[`${s.sceneId}@${doc.value?.sceneRevision ?? s.revision}`] : undefined })
-const generations = computed(() => evidence.value?.value?.map(e => e.generation) ?? [])
-const promptFor = computed(() => generations.value.find(g => g.status === 'succeeded') ?? generations.value[0])
+const evidenceAt = (rev?: number) => { const s = scene.value; return s ? P.evidence[`${s.sceneId}@${rev ?? s.revision}`] : undefined }
+// 委托执行会从准备记录派生一条新记录，两条都指向这一幕。已被委托的准备记录不再单列，只显示执行的那条
+function executed(e: ReturnType<typeof evidenceAt>) {
+  const all = e?.value?.map(x => x.generation) ?? []
+  const delegated = new Set(all.map(g => g.sourceGenerationId).filter(Boolean))
+  return all.filter(g => !delegated.has(g.generationId))
+}
+const generations = computed(() => executed(evidenceAt()))
+const evidence = computed(() => evidenceAt(doc.value?.sceneRevision))
+const promptFor = computed(() => { const gs = executed(evidence.value); return gs.find(g => g.status === 'succeeded') ?? gs[0] })
 watch(() => [S.view, promptFor.value?.generationId], () => { if (S.view === 'pr' && promptFor.value) void loadPrompt(promptFor.value.generationId) }, { immediate: true })
 const prompt = computed(() => promptFor.value ? P.prompt[promptFor.value.generationId] : undefined)
 
@@ -178,6 +187,15 @@ const hint = 'pt-3 text-meta text-ink-3'
                   </div>
                   <Button variant="outline" size="sm" class="mt-3 w-full bg-paper" :disabled="!c.selectedCandidateId || P.busy" @click="submitImage(scene!.sceneId, c)">按选中构图出图</Button>
                 </template>
+                <template v-if="submitted.length">
+                  <div :class="cap">本次提交</div>
+                  <ul class="text-ui">
+                    <li v-for="t in submitted" :key="t.id" class="flex items-center justify-between gap-3 py-1.5">
+                      <span class="truncate">{{ t.title }}</span>
+                      <span :class="cn('flex-none text-meta', BAD.has(t.status) ? 'text-brand' : 'text-ink-3')">{{ STATUS[t.status] ?? t.status }}</span>
+                    </li>
+                  </ul>
+                </template>
               </template>
             </TabsContent>
 
@@ -192,13 +210,9 @@ const hint = 'pt-3 text-meta text-ink-3'
                   <span class="truncate text-ui text-ink">{{ p.title }}</span>
                   <Button variant="ghost" size="sm" class="-mr-2 h-7 gap-1.5 px-2 text-ui font-normal text-ink-2" :disabled="P.busy" @click="submitDraft(scene!.sceneId, p)"><Sparkles class="size-3.5" />生成</Button>
                 </div>
-                <template v-if="submitted.length || generations.length">
+                <template v-if="generations.length">
                   <div :class="cap">本幕任务</div>
                   <ul class="text-ui">
-                    <li v-for="t in submitted" :key="t.id" class="flex items-center justify-between gap-3 py-1.5">
-                      <span class="truncate">{{ t.title }}</span>
-                      <span :class="cn('flex-none text-meta', BAD.has(t.status) ? 'text-brand' : 'text-ink-3')">{{ STATUS[t.status] ?? t.status }}</span>
-                    </li>
                     <li v-for="g in generations" :key="g.generationId" class="flex items-center justify-between gap-3 py-1.5">
                       <span class="truncate">{{ g.title }}</span>
                       <span :class="cn('flex-none text-meta', BAD.has(g.status) ? 'text-brand' : 'text-ink-3')">{{ STATUS[g.status] ?? g.status }}</span>
