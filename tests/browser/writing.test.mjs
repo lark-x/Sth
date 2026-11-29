@@ -752,6 +752,12 @@ test('读写页：正文编辑后段落分隔、空段、首尾空白按实际�
     ['删空一段，空段保留', '甲\n乙\n\n丙', 1, async k => { await k.press('End'); await k.press('Shift+Home'); await k.press('Backspace'); }, '甲\n\n\n丙'],
     ['段内换行不重复附加', '甲', 0, async k => { await k.press('End'); await k.press('Shift+Enter'); await k.type('乙'); await k.press('Shift+Enter'); await k.type('丙'); }, '甲\n乙\n丙'],
     ['全文替换后不带原首尾空白', '\n\n甲\n\n', 0, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('全文替换'); }, '全文替换'],
+    ['全选后直接输入，也不带原首尾空白', '\n\n甲\n\n', 0, async k => { await k.press('Control+a'); await k.type('全文替换'); }, '全文替换'],
+    // 撤销后选区覆盖恢复的全文，End 落在全文末尾
+    ['全选删除后撤销，原文原样恢复', '\n\n甲\n乙\n\n丙\n', 0, async k => { await k.press('Control+a'); await k.press('Backspace'); await k.type('Z'); await k.press('Control+z'); await k.press('Control+z'); await k.press('End'); await k.type('X'); }, '\n\n甲\n乙\n\n丙X\n'],
+    ['同一次编辑改两处，中间的分隔不变', '甲\n乙\n\n丙\n丁', 0, async (k, p) => { await k.press('End'); await k.type('X'); await p.locator('.prose-sth p').nth(3).click(); await k.press('End'); await k.type('Y'); }, '甲X\n乙\n\n丙\n丁Y'],
+    // 三段相同，看不出新段插在哪一处，只要求不丢字、原有的空行不被吞掉
+    ['两段相同时在中间插入同样的一段', '同\n\n同\n异', 0, async k => { await k.press('End'); await k.press('Enter'); await k.type('同'); }, body => body.replace(/\n+/g, '|') === '同|同|同|异' && body.startsWith('同\n\n同')],
     ['合段后保留下来的边界用原分隔', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.press('Delete'); }, '甲乙\n丙'],
     ['段首退格合段，接着在接缝处打字', '甲\n\n乙\n丙', 1, async k => { await k.press('Home'); await k.press('Backspace'); await k.type('X'); }, '甲X乙\n丙'],
     ['合段后 Ctrl Z 撤回', '甲\n\n乙\n丙', 0, async k => { await k.press('End'); await k.type('A'); await k.press('Delete'); await k.press('Control+z'); }, '甲A\n\n乙\n丙'],
@@ -766,9 +772,11 @@ test('读写页：正文编辑后段落分隔、空段、首尾空白按实际�
       await page.waitForFunction(n => document.querySelectorAll('.prose-sth p').length > n, nth);
       await page.locator('.prose-sth p').nth(nth).click();
       await x.wait(150);
-      await act(page.keyboard);
+      await act(page.keyboard, page);
       await x.saved();
-      assert.equal((await f.invoke('draft.read', { draftId: d.draftId })).body, want);
+      const saved = (await f.invoke('draft.read', { draftId: d.draftId })).body;
+      if (typeof want === 'function') assert.ok(want(saved), JSON.stringify(saved));
+      else assert.equal(saved, want);
     });
   }
 });

@@ -49,62 +49,128 @@ function blockText(el: Node): string {
   return out
 }
 
-const SEP = '\u0000'
+/** 把 DOM 读成块列表：每个块元素一项，游离的非空文字节点也算一项 */
+function blocksOf(root: HTMLElement): string[] {
+  const blocks: string[] = []
+  root.childNodes.forEach(n => {
+    if (n.nodeType === Node.ELEMENT_NODE) blocks.push(blockText(n))
+    else if (n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '') blocks.push(n.textContent!)
+  })
+  return blocks
+}
+
+/** 两个段落列表按内容相等求最长公共子序列，返回配对的下标 [旧, 新]，按顺序排列 */
+function lcs(a: string[], b: string[]): [number, number][] {
+  // 先去掉相同的头尾，中间才需要动态规划
+  let s = 0
+  while (s < a.length && s < b.length && a[s] === b[s]) s++
+  let e = 0
+  while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++
+  const A = a.slice(s, a.length - e)
+  const B = b.slice(s, b.length - e)
+  // 中间段太多（整篇粘贴替换之类）就不找锚点，只靠头尾；分隔最多退回成常见写法，不会丢字
+  if (A.length * B.length > 250_000) {
+    return [...Array.from({ length: s }, (_, k) => [k, k] as [number, number]), ...Array.from({ length: e }, (_, k) => [a.length - e + k, b.length - e + k] as [number, number])]
+  }
+  const W = B.length + 1
+  const dp = new Uint32Array((A.length + 1) * W)
+  for (let i = A.length - 1; i >= 0; i--) {
+    for (let j = B.length - 1; j >= 0; j--) {
+      dp[i * W + j] = A[i] === B[j] ? dp[(i + 1) * W + j + 1]! + 1 : Math.max(dp[(i + 1) * W + j]!, dp[i * W + j + 1]!)
+    }
+  }
+  const out: [number, number][] = []
+  for (let k = 0; k < s; k++) out.push([k, k])
+  for (let i = 0, j = 0; i < A.length && j < B.length;) {
+    if (A[i] === B[j]) { out.push([s + i, s + j]); i++; j++ }
+    else if (dp[(i + 1) * W + j]! >= dp[i * W + j + 1]!) i++
+    else j++
+  }
+  for (let k = e; k > 0; k--) out.push([a.length - k, b.length - k])
+  return out
+}
+
+export interface Reader {
+  /** 从 contenteditable 读回纯文本 */
+  read(root: HTMLElement): string
+  /** 这次输入覆盖了全文（全选后输入、删除或粘贴）：原文看不见的首尾空白不再保留 */
+  replacedAll(): void
+}
 
 /**
- * 为一次渲染建一个读回函数。`body` 必须是渲染出当前 DOM 的那份正文：编辑期间 DOM 从它演变而来，
- * 每次读回都和它比，而不是和上一次输入后的正文比，这样首尾空白不会被反复叠加。
+ * 为一次渲染建一个读回器。`body` 必须是渲染出当前 DOM 的那份正文：编辑期间 DOM 从它演变而来，
+ * 每次读回都和它比，而不是和上一次输入后的正文比，这样首尾空白不会被反复叠加。基线本身从不改写，
+ * 浏览器撤销把 DOM 恢复成原样时，读回的也是原文。
  *
- * 分隔的还原：把渲染时的段落和此刻的块各自用分隔符连起来，取公共前缀和公共后缀。
- * 落在没改动区域里的边界还是原来那一处，沿用原分隔；落在改动区域里的是新边界，用原文最常见的分隔。
- * 合段、拆段、跨段删除都按这个规则处理，不依赖浏览器会复制或丢掉的属性。
- * 作者留下的空段照样计入（变成多出来的空行），不会在保存时消失。
+ * 分隔的还原：先按内容对齐渲染时的段落和此刻的块。内容没变的段落是锚点；两个锚点之间，
+ * 新旧段数相同的就逐个配对（这一段被改了字）。相邻两块对应原文里相邻两段时，沿用原来那一处分隔；
+ * 只有一侧对得上时，沿用那一侧挨着的原分隔（合段、拆段）；都对不上才用原文最常见的分隔。
+ * 一次编辑里改几处都可以，没碰过的分隔不会变。作者留下的空段照样计入，变成多出来的空行。
  */
-export function readerFor(body: string): (root: HTMLElement) => string {
-  let { prefix, paras, gaps, suffix } = parse(body)
+export function readerFor(body: string): Reader {
+  const { prefix, paras, gaps, suffix } = parse(body)
   const keep = paras.map((p, i) => ({ p, i })).filter(x => x.p.trim() !== '')
   // 渲染时跳过的空段并入相邻分隔，基线只保留实际显示出来的段落
-  let base = keep.map(x => x.p)
-  let baseGaps = keep.slice(0, -1).map((x, k) => {
+  const base = keep.map(x => x.p)
+  const baseGaps = keep.slice(0, -1).map((x, k) => {
     let g = ''
     for (let j = x.i; j < keep[k + 1]!.i; j++) g += gaps[j]! + (j + 1 < keep[k + 1]!.i ? paras[j + 1]! : '')
     return g
   })
   const fallback = commonGap(gaps)
+  let replaced = false
 
-  return root => {
-    const blocks: string[] = []
-    root.childNodes.forEach(n => {
-      if (n.nodeType === Node.ELEMENT_NODE) blocks.push(blockText(n))
-      else if (n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '') blocks.push(n.textContent!)
-    })
-    if (blocks.every(b => b.trim() === '')) {
-      // 编辑区被清空（全选删除）：原来的首尾空白和分隔都不再有意义，之后按新内容重新开始
-      prefix = suffix = ''
-      base = []
-      baseGaps = []
-      return ''
-    }
-    const before = base.join(SEP)
-    const after = blocks.join(SEP)
-    let head = 0
-    while (head < before.length && head < after.length && before[head] === after[head]) head++
-    let tail = 0
-    const room = Math.min(before.length, after.length) - head
-    while (tail < room && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++
+  function read(root: HTMLElement): string {
+    const blocks = blocksOf(root)
+    if (blocks.every(b => b.trim() === '')) { replaced = true; return '' }
+    // 和渲染时完全一样（没改，或撤销回了原样）：原文原样返回
+    if (blocks.length === base.length && blocks.every((b, i) => b === base[i])) { replaced = false; return body }
 
-    // 旧串里每个分隔符的位置 → 它是第几处边界
-    const oldAt = new Map<number, number>()
-    for (let i = 0, k = 0; i < before.length; i++) if (before[i] === SEP) oldAt.set(i, k++)
-    let out = ''
-    for (let i = 0; i < after.length; i++) {
-      if (after[i] !== SEP) { out += after[i]; continue }
-      const old = i < head ? i : i >= after.length - tail ? i - after.length + before.length : -1
-      const k = old >= 0 ? oldAt.get(old) : undefined
-      out += k === undefined ? fallback : baseGaps[k]!
+    const map: (number | undefined)[] = new Array(blocks.length)
+    const anchors = lcs(base, blocks)
+    for (const [o, n] of anchors) map[n] = o
+    // 锚点之间新旧段数相同：逐个配对
+    let po = -1
+    let pn = -1
+    for (const [o, n] of [...anchors, [base.length, blocks.length] as [number, number]]) {
+      if (o - po === n - pn) for (let k = 1; k < n - pn; k++) map[pn + k] = po + k
+      po = o
+      pn = n
     }
-    return prefix + out + suffix
+
+    let out = blocks[0]!
+    for (let i = 1; i < blocks.length; i++) {
+      const l = map[i - 1]
+      const r = map[i]
+      let gap = fallback
+      if (l !== undefined && r === l + 1) gap = baseGaps[l]!
+      else if (l !== undefined && l < baseGaps.length) gap = baseGaps[l]!
+      else if (r !== undefined && r > 0) gap = baseGaps[r - 1]!
+      out += gap + blocks[i]
+    }
+    // 全文被替换过之后，只有原来的首段（或末段）原样回来（撤销、重新粘回），那一头的空白才保留。
+    // 只认内容相同的锚点，不认按段数配对出来的段：全选后输入一段新文字时，段数也是一对一
+    const exact = new Set(anchors.map(([o, n]) => `${o}:${n}`))
+    const keepHead = !replaced || exact.has(`0:0`)
+    const keepTail = !replaced || exact.has(`${base.length - 1}:${blocks.length - 1}`)
+    return (keepHead ? prefix : '') + out + (keepTail ? suffix : '')
   }
+
+  return { read, replacedAll() { replaced = true } }
+}
+
+/** 选区是否覆盖了编辑区里的全部文字（两头之外只剩空白） */
+export function coversAll(root: HTMLElement, sel: Selection | null): boolean {
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return false
+  const r = sel.getRangeAt(0)
+  if (!root.contains(r.commonAncestorContainer)) return false
+  const head = document.createRange()
+  head.setStart(root, 0)
+  head.setEnd(r.startContainer, r.startOffset)
+  const tail = document.createRange()
+  tail.setStart(r.endContainer, r.endOffset)
+  tail.setEnd(root, root.childNodes.length)
+  return head.toString().trim() === '' && tail.toString().trim() === ''
 }
 
 const PUNCT = /[\s，。、；：“”‘’！？…—（）《》,.;:!?'"()\-]/g

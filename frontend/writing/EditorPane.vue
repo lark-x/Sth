@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
-import { paragraphs, readerFor, toHtml } from './text'
+import { coversAll, paragraphs, readerFor, toHtml } from './text'
 import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
@@ -54,7 +54,7 @@ function onPaperClick(e: MouseEvent) {
 function onInput() {
   const d = doc.value
   if (!d || !prose.value) return
-  d.body = read(prose.value)
+  d.body = read.read(prose.value)
   markDirty(d.key)
   markCur()
 }
@@ -66,6 +66,10 @@ function onInput() {
 function onBeforeInput(e: InputEvent) {
   const root = prose.value
   const sel = getSelection()
+  // 选中全文后输入、删除：原文看不见的首尾空白随之作废。撤销、格式快捷键不算
+  if (root && /^(insert|delete)/.test(e.inputType) && coversAll(root, sel)) read.replacedAll()
+  // 输入法组合中不接管，交给浏览器
+  if (e.isComposing) return
   if (!root || !sel?.isCollapsed || !sel.anchorNode || !e.inputType.startsWith('delete')) return
   const back = e.inputType.endsWith('Backward')
   if (!back && !e.inputType.endsWith('Forward')) return
@@ -118,6 +122,8 @@ function blockOf(el: Element): string {
 function onPaste(e: ClipboardEvent) {
   e.preventDefault()
   const text = e.clipboardData?.getData('text/plain') ?? ''
+  // 粘贴被拦下后走 execCommand，不会再经过 beforeinput，全文替换要在这里判断
+  if (prose.value && coversAll(prose.value, getSelection())) read.replacedAll()
   document.execCommand('insertText', false, text)
 }
 function markCur() {
