@@ -64,6 +64,17 @@ function onBeforeInput(e: InputEvent) {
   // 输入法组合中不接管，交给浏览器
   if (!root || !sel?.anchorNode || e.isComposing) return
   if (!sel.isCollapsed) { if (/^(insert|delete)/.test(e.inputType) && replaceAcross(root, sel, e)) e.preventDefault(); return }
+  // Enter / Shift+Enter：自己分段，避免浏览器插带 style 的元素
+  if (e.inputType === 'insertParagraph') {
+    e.preventDefault()
+    document.execCommand('insertParagraph')
+    return
+  }
+  if (e.inputType === 'insertLineBreak') {
+    e.preventDefault()
+    document.execCommand('insertLineBreak')
+    return
+  }
   if (!e.inputType.startsWith('delete')) return
   const back = e.inputType.endsWith('Backward')
   if (!back && !e.inputType.endsWith('Forward')) return
@@ -128,9 +139,16 @@ function replaceAcross(root: HTMLElement, sel: Selection, e: InputEvent | null, 
   sel.removeAllRanges()
   sel.addRange(span)
   const all = insert.replace(/\r\n?/g, '\n') + rest
-  if (!all) document.execCommand('delete')
-  // 逐行写，行间用 insertParagraph 拆出新行
-  all.split('\n').forEach((line, i) => {
+  if (!all) {
+    // 全删除：让浏览器用 delete 命令处理，它会进撤销栈、触发 input 事件、自动处理光标和 DOM
+    // 只需要选区已经改成「首行起点到末行末尾」（之前已做）并调用 delete，然后阻止浏览器再执行
+    document.execCommand('delete')
+    return true
+  }
+  // 逐行写，行间用 insertParagraph 拆出新行。若首行为空且后续有内容，先 insertParagraph 才能撑出新行
+  const lines = all.split('\n')
+  if (lines[0] === '' && lines.length > 1) document.execCommand('insertParagraph')
+  lines.forEach((line, i) => {
     if (i) document.execCommand('insertParagraph')
     if (line) document.execCommand('insertText', false, line)
   })
@@ -153,11 +171,40 @@ function blockOf(el: Element | DocumentFragment): string {
 /** 只接受纯文本粘贴，后端正文是纯文本 */
 function onPaste(e: ClipboardEvent) {
   e.preventDefault()
-  const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')
+  let text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')
   const sel = getSelection()
   if (prose.value && sel && !sel.isCollapsed && replaceAcross(prose.value, sel, null, text)) return
+  // 修剪尾部 \n，因为 insertText 在行尾写 \n 会多开一段
+  text = text.replace(/\n+$/, '')
   document.execCommand('insertText', false, text)
 }
+/** 拦截 Chromium 复制：把 \r\n\r\n 改成纯 \n 分隔的纯文本 */
+function onCopy(e: ClipboardEvent) {
+  const sel = getSelection()
+  if (!sel || sel.isCollapsed || !prose.value) return
+  e.preventDefault()
+  // 用 fromDom 把选区范围内的 DOM 读成纯文本
+  const range = sel.getRangeAt(0)
+  const frag = range.cloneContents()
+  const tmp = document.createElement('div')
+  tmp.appendChild(frag)
+  // 把 fragment 里的每个 p 当作独立段落
+  const paras: string[] = []
+  for (const child of Array.from(tmp.childNodes)) {
+    if (child.nodeName === 'P') {
+      paras.push(blockOf(child as Element))
+    } else if (child.nodeName === 'BR') {
+      // 顶层 br（通常是选区不完整时出现）忽略
+    } else {
+      // 文本节点或其他内联节点，合并到上一段或新建一段
+      const t = child.textContent ?? ''
+      if (paras.length) paras[paras.length - 1] += t
+      else paras.push(t)
+    }
+  }
+  e.clipboardData!.setData('text/plain', paras.join('\n'))
+}
+
 function markCur() {
   if (!S.editing || !prose.value) return
   const n = getSelection()?.anchorNode
@@ -288,7 +335,7 @@ function onMenuClose(e: Event) {
           <Button v-if="canAdopt(key)" variant="ghost" size="sm" class="text-ink-2" @click="askAdopt(key)">采用这份…</Button>
         </div>
         <h2 class="mb-6 mt-3 text-head font-semibold">{{ sceneOf(key)?.title }}</h2>
-        <p v-for="(p, i) in lines(d.body)" :key="i">{{ p }}<br v-if="!p"></p>
+        <p v-for="(p, i) in lines(d.body)" :key="i">{{ p }}<br v-if="!p.trim()"></p>
       </section>
     </div>
 
@@ -317,7 +364,7 @@ function onMenuClose(e: Event) {
           </div>
           <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="-mt-5 mb-8 text-meta text-brand">{{ SAVE_TEXT[saveState] }}</p>
           <p v-if="doc.kind === 'empty'" class="text-body leading-[1.9] text-ink-3">这一幕还没有稿件。按 <Kbd>↩</Kbd> 开始写，或在本稿面板的对照稿里让助手先写一稿。</p>
-          <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @beforeinput="onBeforeInput" @input="onInput" @keyup="markCur" @paste="onPaste" />
+          <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @beforeinput="onBeforeInput" @input="onInput" @keyup="markCur" @paste="onPaste" @copy="onCopy" />
         </template>
       </div>
     </article>
