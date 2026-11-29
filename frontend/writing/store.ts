@@ -6,7 +6,6 @@ import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
 import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
-import { sepOf } from './text'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
 export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
@@ -25,6 +24,9 @@ export const S = reactive({
   save: {} as Record<string, SaveState | undefined>,
   /** 保存冲突时读到的最新版本，交给作者选择保留哪一份 */
   conflict: {} as Record<string, { rev: number, body: string } | undefined>,
+  conflictLoad: {} as Record<string, 'loading' | 'error' | undefined>,
+  /** 正在为这份稿件准备采用（保存、重读场景）。期间不能编辑，确认框里的修订号才可靠 */
+  adoptPreparing: null as string | null,
   palette: false,
   help: false,
   adoptTarget: null as string | null,
@@ -84,8 +86,9 @@ export function reloadLib() {
 }
 const firstReadable = () => { const rows = flatRows.value; return rows.find(r => DOCS[r]?.kind !== 'empty') ?? rows[0] ?? null }
 async function selectAfterLoad(id: string) {
+  const mine = navSeq
   await ensureLib(id)
-  if (S.lib === id && (!S.row || !flatRows.value.includes(S.row))) S.row = firstReadable()
+  if (mine === navSeq && S.lib === id && (!S.row || !flatRows.value.includes(S.row))) S.row = firstReadable()
 }
 
 // ---- 采用 ----
@@ -141,26 +144,30 @@ async function send(key: string): Promise<boolean> {
     return false
   }
   S.save[key] = 'saving'
-  const body = d.body
   try {
-    let { operationId, input } = request(key)
+    let req = request(key)
     let stepId = newStep()
     const pending = unresolved.get(key)
-    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(input)) {
+    if (pending && pending.operationId === req.operationId && pending.input === JSON.stringify(req.input)) {
       stepId = pending.stepId // 同一份内容：原样重发，后端按 stepId 去重
     } else if (pending) {
       // 内容已经变了：先确认上一次有没有落地，落地了就以它的修订号为基础
       const landed = await receipt<Draft | Source | Diary>(pending.operationId, pending.stepId)
+      if (landed) applySaved(key, landed)
       unresolved.delete(key)
-      if (landed) { applySaved(key, landed); ({ operationId, input } = request(key)) }
+      // 等回执期间作者可能又改了，按此刻的正文重新组请求
+      req = request(key)
+      if (!DOCS[key]!.body.trim()) { S.save[key] = undefined; return false }
     }
-    unresolved.set(key, { operationId, stepId, input: JSON.stringify(input) })
-    const result = await invoke<Draft | Source | Diary>(operationId, input, { stepId, write: true })
-    unresolved.delete(key)
+    // 判断「保存后有没有新改动」只能和实际发出去的正文比
+    const sent = (req.input as { body: string }).body
+    unresolved.set(key, { operationId: req.operationId, stepId, input: JSON.stringify(req.input) })
+    const result = await invoke<Draft | Source | Diary>(req.operationId, req.input, { stepId, write: true })
     applySaved(key, result)
+    unresolved.delete(key)
     S.save[key] = undefined
     // 请求途中作者又改了，接着保存
-    if (DOCS[key]!.body !== body) { schedule(key, 300); return false }
+    if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
     S.dirty[key] = false
     S.tick++
     return true
@@ -181,6 +188,8 @@ function request(key: string): { operationId: string, input: object } {
 }
 
 function applySaved(key: string, result: Draft | Source | Diary) {
+  // 没有修订号的结果不可信，按结果不明处理，保留这次请求的 stepId 等下次查回执
+  if (!result || typeof result.revision !== 'number') throw new ApiError('network', 0, 'truncated', '网络没有响应')
   const d = DOCS[key]!
   if ('draftId' in result && !d.id) { aliasDraft(result.draftId, key); d.id = result.draftId; d.href = result.href; d.sceneRevision = result.sceneRevision }
   d.rev = result.revision
@@ -191,13 +200,7 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     unresolved.delete(key)
     S.save[key] = 'conflict'
-    try {
-      const d = DOCS[key]!
-      const latest = d.kind === 'cand' ? await invoke<Draft>('draft.read', { draftId: d.id })
-        : d.kind === 'mat' ? await invoke<Source>('source.read', { sourceId: d.id })
-        : await invoke<Diary>('diary.read', { noteId: d.id })
-      S.conflict[key] = { rev: latest.revision, body: latest.body }
-    } catch { S.conflict[key] = undefined }
+    await loadConflict(key)
     return false
   }
   if (error instanceof ApiError && error.kind === 'network') {
@@ -210,6 +213,24 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
   S.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
+}
+
+/** 读取冲突的最新版本。失败时保留草稿，界面给出重试入口，几秒后也会自动再试一次 */
+export async function loadConflict(key: string) {
+  if (S.conflictLoad[key] === 'loading') return
+  S.conflictLoad[key] = 'loading'
+  try {
+    const d = DOCS[key]!
+    const latest = d.kind === 'cand' ? await invoke<Draft>('draft.read', { draftId: d.id })
+      : d.kind === 'mat' ? await invoke<Source>('source.read', { sourceId: d.id })
+      : await invoke<Diary>('diary.read', { noteId: d.id })
+    S.conflict[key] = { rev: latest.revision, body: latest.body }
+    S.conflictLoad[key] = undefined
+  } catch {
+    S.conflict[key] = undefined
+    S.conflictLoad[key] = 'error'
+    setTimeout(() => { if (S.save[key] === 'conflict' && S.conflictLoad[key] === 'error') void loadConflict(key) }, 5000)
+  }
 }
 
 /** 冲突处理：用我的改动覆盖最新版本 */
@@ -226,7 +247,7 @@ export function takeTheirs(key: string) {
   const c = S.conflict[key]
   if (!c) return
   if (S.row === key) S.editing = false
-  Object.assign(DOCS[key]!, { rev: c.rev, body: c.body, sep: sepOf(c.body) })
+  Object.assign(DOCS[key]!, { rev: c.rev, body: c.body })
   S.conflict[key] = undefined
   S.save[key] = undefined
   S.dirty[key] = false
@@ -249,6 +270,7 @@ export function beginEdit() {
   const d = doc.value
   if (!d || listModel.value.page) return
   if (S.save[d.key] === 'conflict') { toast('先处理保存冲突，再继续编辑'); return }
+  if (S.adoptPreparing === d.key || S.adoptTarget === d.key) return
   if (d.kind === 'empty') createFirstDraft()
   S.editing = true
 }
@@ -261,7 +283,7 @@ export function createFirstDraft() {
   const scene = SCENES[d.sceneId!]!
   const key = `new:${d.sceneId}:${++seq}`
   const n = scene.rows.filter(k => DOCS[k]?.kind === 'cand').length + 1
-  DOCS[key] = { key, kind: 'cand', sceneId: d.sceneId, name: `候选 ${n}`, rev: 0, body: '', sep: '\n\n' }
+  DOCS[key] = { key, kind: 'cand', sceneId: d.sceneId, name: `候选 ${n}`, rev: 0, body: '' }
   scene.rows = [...scene.rows.filter(k => DOCS[k]?.kind !== 'empty'), key]
   S.row = key
   S.tick++
@@ -270,9 +292,18 @@ export function createFirstDraft() {
 // ---- 导航 ----
 function pushPath(path: string) { if (location.pathname !== path) history.pushState(null, '', path) }
 
+/**
+ * 导航意图序号。每个改变「看哪里」的入口都取一个新号；异步读取回来后号已经变了，
+ * 说明作者又去了别处，这次读取的结果只进缓存，不再改当前页面。
+ */
+let navSeq = 0
+const navigate = () => ++navSeq
+const superseded = (mine: number) => mine !== navSeq
+
 export function pickLib(id: string) {
   const item = libItem(id)
   if (!item) return
+  navigate()
   S.lib = id
   S.multi = null
   S.row = null
@@ -285,16 +316,22 @@ export function pickRow(key: string, shift = false) {
   const cur = S.row ? DOCS[S.row] : undefined
   const d = DOCS[key]!
   if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') S.multi = key
-  else { S.row = key; S.multi = null }
+  else { navigate(); S.row = key; S.multi = null }
   S.focus = 'list'
 }
 /** 打开一份文稿：列表跟着回到它所在的章节 */
 export async function openDoc(key: string, focus: Col = 'editor') {
   const d = DOCS[key]
   if (!d) return
+  const mine = navigate()
   const chapterId = sceneOf(key)?.chapterId
   const lib = d.kind === 'diary' ? 'diary' : chapterId ? chapterLib(chapterId) : S.lib
-  if (lib !== S.lib) { S.lib = lib; pushPath(libItem(lib)?.path ?? '/'); await ensureLib(lib) }
+  if (lib !== S.lib) {
+    S.lib = lib
+    pushPath(libItem(lib)?.path ?? '/')
+    await ensureLib(lib)
+    if (superseded(mine)) return
+  }
   S.row = key
   S.multi = null
   S.focusMode = false
@@ -303,7 +340,9 @@ export async function openDoc(key: string, focus: Col = 'editor') {
 export async function openSource(sourceId: string) {
   const key = keyOf.source(sourceId)
   if (!DOCS[key]) {
+    const mine = navigate()
     try { putSource(await invoke<Source>('source.read', { sourceId })) } catch (error) { toast.error('资料没有读出来', { description: describe(error) }); return }
+    if (superseded(mine)) return
   }
   await openDoc(key)
 }
@@ -331,14 +370,19 @@ export function compareNext() {
 export async function askAdopt(key?: string | null) {
   const target = key ?? S.row
   endEdit()
-  if (!target || !canAdopt(target)) return
-  // 先保存，确认框里显示的修订号才是真实要采用的那个；再读一次场景，拿到最新的采用记录
-  if (!await commit(target)) { toast.error('这份稿件还没保存，暂时不能采用', { description: '保存成功后再采用' }); return }
-  try { await loadSceneDetail(DOCS[target]!.sceneId!) } catch (error) { toast.error('读取这一幕失败', { description: describe(error) }); return }
-  if (!canAdopt(target)) return
-  S.adoptNote = ''
-  S.adoptPending = target
-  S.adoptTarget = target
+  if (!target || !canAdopt(target) || S.adoptPreparing) return
+  // 准备期间锁住编辑：先保存，确认框里显示的修订号才是真实要采用的那个；再读一次场景，拿到最新的采用记录
+  S.adoptPreparing = target
+  try {
+    if (!await commit(target)) { toast.error('这份稿件还没保存，暂时不能采用', { description: '保存成功后再采用' }); return }
+    try { await loadSceneDetail(DOCS[target]!.sceneId!) } catch (error) { toast.error('读取这一幕失败', { description: describe(error) }); return }
+    if (!canAdopt(target) || S.dirty[target]) return
+    S.adoptNote = ''
+    S.adoptPending = target
+    S.adoptTarget = target
+  } finally {
+    S.adoptPreparing = null
+  }
 }
 let adoptStep: { key: string, sceneRevision: number, draftRevision: number, stepId: string } | null = null
 export async function doAdopt() {
@@ -421,6 +465,7 @@ export function escape() {
 
 // ---- 启动与地址 ----
 export async function applyPath(path: string) {
+  const mine = navigate()
   const target = libForPath(path)
   if (typeof target === 'string') {
     S.lib = target
@@ -433,14 +478,18 @@ export async function applyPath(path: string) {
     const scene = await loadSceneDetail(sceneId)
     await loadSceneDrafts(sceneId)
     const key = 'draftId' in target ? (scene.rows.find(k => DOCS[k]?.id === target.draftId) ?? putDraft(await invoke<Draft>('draft.read', { draftId: target.draftId }))) : null
+    if (superseded(mine)) return
     if (scene.chapterId) {
       S.lib = chapterLib(scene.chapterId)
       await ensureLib(S.lib)
+      if (superseded(mine)) return
     }
     S.row = key ?? scene.rows.find(k => DOCS[k]?.id === scene.adopted?.draftId) ?? scene.rows[0] ?? null
     S.focus = 'editor'
   } catch (error) {
+    if (superseded(mine)) return
     toast.error('这个链接打不开', { description: describe(error) })
+    navigate()
     S.lib = 'recent'
     await selectAfterLoad('recent')
   }

@@ -30,11 +30,18 @@ async function post<T>(path: 'invoke' | 'receipt', body: object, timeoutMs: numb
   } catch (error) {
     throw new ApiError('network', 0, (error as Error).name === 'TimeoutError' ? 'timeout' : 'network', '网络没有响应')
   }
-  const value = await response.json().catch(() => ({})) as { result?: T, code?: string, error?: string, message?: string }
+  let value: { result?: T, code?: string, error?: string, message?: string } | undefined
+  try {
+    value = await response.json()
+  } catch {
+    // 响应头到了、正文没读完（断流、超时、截断）：请求可能已经落地，按「网络没有确定结果」处理，交给回执恢复
+    if (response.ok) throw new ApiError('network', 0, 'truncated', '网络没有响应')
+  }
   if (!response.ok) {
     const kind = KIND[response.status] ?? 'server'
-    throw new ApiError(kind, response.status, value.code ?? value.error ?? 'unknown', value.message ?? `请求失败（${response.status}）`)
+    throw new ApiError(kind, response.status, value?.code ?? value?.error ?? 'unknown', value?.message ?? `请求失败（${response.status}）`)
   }
+  if (!value || typeof value !== 'object' || !('result' in value)) throw new ApiError('network', 0, 'truncated', '网络没有响应')
   return value.result as T
 }
 

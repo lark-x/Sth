@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
 import { fromDom, paragraphs, toHtml } from './text'
-import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, isAdopted, isAdoptedDoc, keepMine, listModel, markDirty, sceneOf, setView, takeTheirs } from './store'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
 const paper = ref<HTMLElement | null>(null)
@@ -47,7 +47,7 @@ function onPaperClick(e: MouseEvent) {
 function onInput() {
   const d = doc.value
   if (!d || !prose.value) return
-  d.body = fromDom(prose.value, d.sep)
+  d.body = fromDom(prose.value, d.body)
   markDirty(d.key)
   markCur()
 }
@@ -205,9 +205,13 @@ function onMenuClose(e: Event) {
           </h1>
           <div v-if="saveState === 'conflict'" role="alert" class="-mt-5 mb-8 border-l-2 border-brand pl-3 text-ui text-ink-2" @click.stop>
             <p>这份稿件在别处改过了<template v-if="conflict">，最新是修订 {{ conflict.rev }}</template>。你的改动还在这里，没有丢。</p>
+            <p v-if="S.conflictLoad[doc.key] === 'error'" class="text-meta text-brand">最新版本没有读出来，5 秒后自动再试。</p>
             <div class="mt-1 flex gap-1">
-              <Button variant="ghost" size="sm" class="-ml-2.5 text-ink" :disabled="!conflict" @click="keepMine(doc.key)">保留我的改动</Button>
-              <Button variant="ghost" size="sm" class="text-ink-2" :disabled="!conflict" @click="takeTheirs(doc.key)">改用最新版本</Button>
+              <Button v-if="S.conflictLoad[doc.key] === 'error'" variant="ghost" size="sm" class="-ml-2.5 text-ink" @click="loadConflict(doc.key)">重新读取</Button>
+              <template v-else>
+                <Button variant="ghost" size="sm" class="-ml-2.5 text-ink" :disabled="!conflict" @click="keepMine(doc.key)">保留我的改动</Button>
+                <Button variant="ghost" size="sm" class="text-ink-2" :disabled="!conflict" @click="takeTheirs(doc.key)">改用最新版本</Button>
+              </template>
             </div>
           </div>
           <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="-mt-5 mb-8 text-meta text-brand">{{ SAVE_TEXT[saveState] }}</p>

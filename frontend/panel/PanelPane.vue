@@ -30,12 +30,13 @@ watch(() => [S.view, S.row, scene.value?.revision, S.panel] as const, () => {
   const s = scene.value
   if (!S.panel) return
   if (S.view === 'jd') void loadJudgments(s?.projectId)
-  if (!s || !isCand.value) return
+  if (!s) return
+  // 对照稿属于这一幕，空场景（还没有稿件）也要能列出方案、提交生成
+  if (S.view === 'bt') { void loadEvidence(s.sceneId, s.revision); loadPlans() }
+  if (!isCand.value) return
   if ((S.view === 'ev' || S.view === 'ch') && (!s.detail || s.detail.revision !== s.revision)) void loadSceneDetail(s.sceneId).catch(() => {})
-  // 对照稿：这一幕当前修订下的任务；提示词：写这份稿件时依据的那个修订下的生成记录
-  if (S.view === 'bt') void loadEvidence(s.sceneId, s.revision)
+  // 提示词：写这份稿件时依据的那个修订下的生成记录
   if (S.view === 'pr') void loadEvidence(s.sceneId, doc.value?.sceneRevision ?? s.revision)
-  if (S.view === 'bt') loadPlans()
   if (S.view === 'im' && s.projectId) void loadCompositions(s.projectId, s.sceneId)
 }, { immediate: true })
 

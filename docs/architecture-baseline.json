@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "inputSha256": "6a0a7a8873d60dc424ac63360e9ab96160efccc09ae722801110df81ae864de4",
+  "inputSha256": "4ae0007145c87d96ded385506d4bdb59f065b54a7bd1c4a09af5681378dc1053",
   "inputs": [
     {
       "file": "package.json",
@@ -105,14 +105,14 @@
         "files": 2
       },
       "frontend/source/ts": {
-        "bytes": 55545,
+        "bytes": 60236,
         "complexity": 27,
         "dependencies": 27,
         "duplicates": 27,
         "files": 27
       },
       "frontend/source/vue": {
-        "bytes": 106880,
+        "bytes": 107315,
         "complexity": 78,
         "dependencies": 78,
         "duplicates": 78,
@@ -154,7 +154,7 @@
         "files": 61
       },
       "tests/test/mjs": {
-        "bytes": 66893,
+        "bytes": 77789,
         "complexity": 7,
         "dependencies": 7,
         "duplicates": 7,
@@ -937,18 +937,24 @@
       "file": "frontend/api/invoke.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 4640,
-      "sha256": "a428a7cdd562b1d14bed502a74991f7995f437e04121e28d4f370c871c795cdc",
+      "bytes": 5052,
+      "sha256": "8cb8a1445203c0d01a628941295aeb0d987d61eb2db90d93ccf83ad032526eb8",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 8,
-        "total": 33,
-        "max": 8,
-        "hotspots": []
+        "functions": 7,
+        "total": 39,
+        "max": 14,
+        "hotspots": [
+          {
+            "name": "post",
+            "line": 21,
+            "score": 14
+          }
+        ]
       }
     },
     {
@@ -2671,8 +2677,8 @@
       "file": "frontend/library/library.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 3883,
-      "sha256": "d8afb077a08c7b07c937494dfd1eddf917573581e38d83604d4f73b2522ec104",
+      "bytes": 3826,
+      "sha256": "f22c18ddd268eab8833bcb6be86b4dc907259f87269c08128af97aed933b6478",
       "analysis": [
         "complexity",
         "dependencies",
@@ -2731,8 +2737,8 @@
       "file": "frontend/panel/PanelPane.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 16794,
-      "sha256": "3b8ceedbe3d3edb706c39e4756237fdb916b91a6bfb0ec730bb57c197b97e72e",
+      "bytes": 16838,
+      "sha256": "34a51e3cfa311e3d17ed4eca0cfe5e403c283312765d2b43197378d21aa2ca62",
       "analysis": [
         "complexity",
         "dependencies",
@@ -2740,17 +2746,17 @@
       ],
       "complexity": {
         "functions": 33,
-        "total": 47,
+        "total": 46,
         "max": 14,
         "hotspots": [
           {
             "name": "<anonymous>",
             "line": 29,
-            "score": 14
+            "score": 13
           },
           {
             "name": "<anonymous>",
-            "line": 56,
+            "line": 57,
             "score": 14
           }
         ]
@@ -2794,8 +2800,8 @@
       "file": "frontend/writing/EditorPane.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 12052,
-      "sha256": "e2e4bc198285141ded7a43b2f53ae1ae65b8d78fc9aa0ae890647e2c14ebb330",
+      "bytes": 12443,
+      "sha256": "f59567025817b4a0b1052b6e5399ef87cde678de946e603100d7f174ad37c0db",
       "analysis": [
         "complexity",
         "dependencies",
@@ -2830,21 +2836,21 @@
       "file": "frontend/writing/docs.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 7596,
-      "sha256": "c92302105b97482d1d30040c2ceb2caf20cd1a4d4f2f3ea0de24cb2151c40120",
+      "bytes": 7960,
+      "sha256": "fb0744db99cd2da7029e4d27415c8096bb4233a6062fbe7ff5453a7c5116678e",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 27,
-        "total": 36,
+        "functions": 28,
+        "total": 41,
         "max": 17,
         "hotspots": [
           {
             "name": "loadRecent",
-            "line": 146,
+            "line": 156,
             "score": 17
           }
         ]
@@ -2854,37 +2860,37 @@
       "file": "frontend/writing/store.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 19374,
-      "sha256": "225a6be47f79abca6881ffa2cde076da00d2fcd50a39739f4d3be7d7aab91e4d",
+      "bytes": 21417,
+      "sha256": "1b35b7b3691f9a0dda0287f5085afc1e4194b85674d38caa148ca253f35dbe32",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 66,
-        "total": 182,
-        "max": 14,
+        "functions": 70,
+        "total": 201,
+        "max": 17,
         "hotspots": [
           {
             "name": "send",
-            "line": 135,
-            "score": 14
-          },
-          {
-            "name": "onSaveError",
-            "line": 190,
-            "score": 12
+            "line": 138,
+            "score": 17
           },
           {
             "name": "doAdopt",
-            "line": 344,
+            "line": 388,
             "score": 14
           },
           {
             "name": "stepList",
-            "line": 394,
+            "line": 438,
             "score": 12
+          },
+          {
+            "name": "applyPath",
+            "line": 467,
+            "score": 14
           }
         ]
       }
@@ -2893,17 +2899,17 @@
       "file": "frontend/writing/text.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 1481,
-      "sha256": "3c1e502e29611daa85c48b2480a95bb54bdc579229426f2b8af60169fd9beff8",
+      "bytes": 3410,
+      "sha256": "de29166f56fb24ce77ccf65ef31d78055700587b21c0c816e9a0f2a1aadcadc2",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 12,
-        "total": 7,
-        "max": 5,
+        "functions": 20,
+        "total": 23,
+        "max": 7,
         "hotspots": []
       }
     },
@@ -4773,17 +4779,17 @@
       "file": "tests/browser/writing.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 27929,
-      "sha256": "1ffb25399f7c6365cafc24bda4b494dfed67d02fff48fca1b67240bceec175d4",
+      "bytes": 38825,
+      "sha256": "bc5939a326da8095854c7407e4e5f896f6f38128f00d513dbf894deaae4c8e2c",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 97,
-        "total": 30,
-        "max": 3,
+        "functions": 127,
+        "total": 51,
+        "max": 5,
         "hotspots": []
       }
     },
@@ -6267,15 +6273,15 @@
       },
       {
         "from": "frontend/library/library.ts",
-        "to": "frontend/api/invoke.ts",
-        "type": "static",
+        "to": "frontend/api/types.ts",
+        "type": "type",
         "line": 3,
         "column": 1
       },
       {
         "from": "frontend/library/library.ts",
-        "to": "frontend/api/types.ts",
-        "type": "type",
+        "to": "frontend/writing/docs.ts",
+        "type": "static",
         "line": 4,
         "column": 1
       },
@@ -6406,13 +6412,6 @@
         "column": 1
       },
       {
-        "from": "frontend/writing/docs.ts",
-        "to": "frontend/writing/text.ts",
-        "type": "static",
-        "line": 6,
-        "column": 1
-      },
-      {
         "from": "frontend/writing/store.ts",
         "to": "frontend/api/invoke.ts",
         "type": "static",
@@ -6438,13 +6437,6 @@
         "to": "frontend/writing/docs.ts",
         "type": "static",
         "line": 8,
-        "column": 1
-      },
-      {
-        "from": "frontend/writing/store.ts",
-        "to": "frontend/writing/text.ts",
-        "type": "static",
-        "line": 9,
         "column": 1
       },
       {
@@ -9358,7 +9350,7 @@
       "adapters -> adapters (python)": 18,
       "adapters -> adapters (static)": 29,
       "adapters -> src (static)": 2,
-      "frontend -> frontend (static)": 112,
+      "frontend -> frontend (static)": 110,
       "frontend -> frontend (type)": 8,
       "scripts -> frontend (dynamic)": 1,
       "scripts -> scripts (static)": 9,
@@ -11054,22 +11046,22 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 437496,
+    "bytes": 439653,
     "files": [
       {
         "file": "index.html",
         "bytes": 533,
-        "sha256": "68ed316ffb39ba2543183852a4da1a222f8957ab47aedad810a9ba9cab658b6a"
+        "sha256": "0bd27963e937c028f85669e976f5855425a14d0298a59467f2d54d24a2606db8"
       },
       {
-        "file": "vue/TooltipContentHoverable-DA_47AdK.js",
+        "file": "vue/TooltipContentHoverable-CGu7y6OR.js",
         "bytes": 3857,
-        "sha256": "e937a3e9c69d63e1de51d0af924fed29d09760decd7e4df3b9763845a5855508"
+        "sha256": "3a5f6c6ffd2a4304484291cca50cdfecd46a68a0a1d6b220bbefdc0cd64ae1e7"
       },
       {
-        "file": "vue/TooltipContentImpl-c4Ln-bHm.js",
+        "file": "vue/TooltipContentImpl-Cx7YWS-l.js",
         "bytes": 3255,
-        "sha256": "1a45559df3cb794c8a6d868dc4d81ff9989fefb1ed1eb942a5a5719e5bc047a2"
+        "sha256": "98b10c6532a22023d69fadf197ae498dda94f2eb9ab62a1d08dd4aa282449275"
       },
       {
         "file": "vue/book-B8oqh9NX.svg",
@@ -11077,14 +11069,14 @@
         "sha256": "ee727ed018202f9f86258425ecc522264e205483b045671409dd400e960f1e9b"
       },
       {
+        "file": "vue/index-BSbOO5kQ.js",
+        "bytes": 368827,
+        "sha256": "564b4dee39da8b111104be76b0a281feec0459b036146ac5cbe2d2f0ece5d702"
+      },
+      {
         "file": "vue/index-Cwexj9cN.css",
         "bytes": 62843,
         "sha256": "5f92e6bc045492dbe83ac0daadee99c498e75c04fdb7203234eedfac31def7c3"
-      },
-      {
-        "file": "vue/index-Y1Tm2io8.js",
-        "bytes": 366670,
-        "sha256": "461fd1c178b664d330337d5d45077fd4aa3745e90122f6156fb983a1ef4cfa8a"
       }
     ]
   }

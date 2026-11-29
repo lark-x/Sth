@@ -555,3 +555,219 @@ test('读写页：最近写过、日记与深链接', async t => {
   await page.locator('[data-col="lib"] button', { hasText: '任务' }).click();
   assert.ok(await page.getByText('「任务」这一页正在重建').isVisible());
 });
+
+// ---- 复审补充：保存一致性、导航竞争、分页、段落分隔、空场景对照稿 ----
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const isOp = (r, op) => r.url().endsWith('/api/web/invoke') && r.postDataJSON()?.operationId === op;
+
+test('读写页：结果不明后又改，等回执时再改又撤回，最终与后端一致', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  // 前两次 draft.revise 都没送到后端：首发和恢复时的重发各丢一次，界面进入「结果不明」
+  let lose = 2;
+  let slowReceipt = false;
+  let slowSend = false;
+  await page.route('**/api/web/invoke', async route => {
+    if (route.request().postDataJSON().operationId === 'draft.revise') {
+      if (lose > 0) { lose--; await route.abort('connectionreset'); return; }
+      if (slowSend) { slowSend = false; await sleep(1000); }
+    }
+    await route.continue();
+  });
+  await page.route('**/api/web/receipt', async route => {
+    if (slowReceipt) { slowReceipt = false; await sleep(1500); }
+    await route.continue();
+  });
+  await x.row('十点。船没来').click();
+  await x.edit('甲');
+  await page.waitForFunction(() => document.querySelector('[data-col="editor"] h1 [role="status"]')?.getAttribute('aria-label') === '保存结果未确认，稍后再试', null, { timeout: 8000 });
+  // 改成 B：先查上一次的回执，回执慢；等待期间改成 C
+  slowReceipt = true;
+  const receiptSent = page.waitForRequest(r => r.url().endsWith('/api/web/receipt'));
+  await page.keyboard.type('乙');
+  await receiptSent;
+  slowSend = true;
+  const cSent = page.waitForRequest(r => isOp(r, 'draft.revise') && r.postDataJSON().input.body.includes('丙'));
+  await page.keyboard.type('丙');
+  await cSent;
+  // C 在路上时撤回成 B
+  await page.keyboard.press('Backspace');
+  await x.saved();
+  const local = await x.firstP();
+  const d3 = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
+  assert.ok(local.includes('甲乙') && !local.includes('丙'), local);
+  assert.equal(d3.body.split('\n\n')[0], local, '后端正文与本地一致');
+});
+
+test('读写页：首稿成功响应被截断，先查回执，只建一份', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  let cut = 0;
+  await page.route('**/api/web/invoke', async route => {
+    if (route.request().postDataJSON().operationId === 'draft.create' && cut === 0) {
+      cut++;
+      const text = await (await route.fetch()).text();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: text.slice(0, Math.floor(text.length / 2)) });
+      return;
+    }
+    await route.continue();
+  });
+  const receipts = [];
+  page.on('request', r => { if (r.url().endsWith('/api/web/receipt')) receipts.push(r.postDataJSON()); });
+  await x.row('开始写第一稿').click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await x.wait(250);
+  await page.keyboard.type('售票亭的窗是绿色的。');
+  await x.saved();
+  assert.equal(cut, 1);
+  assert.ok(receipts.some(r => r.operationId === 'draft.create'), '截断后查了回执');
+  assert.equal((await f.invoke('draft.list', { sceneId: f.scenes.booth })).items.length, 1);
+  // 后续改动修订同一份稿件
+  await page.keyboard.type('又');
+  await x.saved();
+  const { items } = await f.invoke('draft.list', { sceneId: f.scenes.booth });
+  assert.equal(items.length, 1);
+  assert.ok((await f.invoke('draft.read', { draftId: items[0].draftId })).body.endsWith('又'));
+});
+
+test('读写页：冲突后读取最新版本失败，可以重新读取再处理', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('十点。船没来').click();
+  await f.invoke('draft.revise', { draftId: f.drafts.d3.draftId, expectedRevision: 1, body: '十点。船来了。' });
+  let failRead = true;
+  await page.route('**/api/web/invoke', async route => {
+    if (failRead && route.request().postDataJSON().operationId === 'draft.read') { failRead = false; await route.abort('connectionreset'); return; }
+    await route.continue();
+  });
+  await x.edit('己');
+  await page.getByRole('alert').waitFor({ timeout: 6000 });
+  const retry = page.getByRole('button', { name: '重新读取' });
+  await retry.waitFor();
+  assert.equal(await page.getByRole('button', { name: '保留我的改动' }).count(), 0, '读取失败时不显示无法使用的按钮');
+  await page.keyboard.press('Escape');
+  await retry.click();
+  await page.getByRole('alert').getByText('最新是修订 2').waitFor();
+  const keep = page.getByRole('button', { name: '保留我的改动' });
+  assert.ok(await keep.isEnabled());
+  await keep.click();
+  await x.saved();
+  const d3 = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
+  assert.equal(d3.revision, 3);
+  assert.ok(d3.body.includes('己'));
+});
+
+test('读写页：准备采用期间不能编辑，采用的修订包含全部已保存内容', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('十点。船没来').click();
+  await x.edit('丁');
+  let slowScene = false;
+  await page.route('**/api/web/invoke', async route => {
+    if (slowScene && route.request().postDataJSON().operationId === 'scene.read') { slowScene = false; await sleep(1500); }
+    await route.continue();
+  });
+  slowScene = true;
+  const sceneRead = page.waitForRequest(r => isOp(r, 'scene.read'));
+  await x.menu('采用此稿…');
+  await sceneRead;
+  // 采用前重读场景还没回来，这时点正文打字
+  await page.locator('.prose-sth p').first().click();
+  await page.keyboard.type('戊');
+  assert.ok(!(await x.editable()), '准备采用期间不进入编辑');
+  assert.ok(!(await x.firstP()).includes('戊'));
+  await page.getByRole('alertdialog').waitFor();
+  await page.getByRole('button', { name: '采用', exact: true }).click();
+  await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+  const scene = await f.invoke('scene.read', { sceneId: f.scenes.ferry });
+  const d3 = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
+  assert.equal(scene.adopted.draftId, f.drafts.d3.draftId);
+  assert.equal(scene.adopted.revision, d3.revision, '采用的是最新修订');
+  assert.ok(d3.body.includes('丁') && !d3.body.includes('戊'));
+});
+
+test('读写页：Ctrl K 打开未加载章节的稿件，读取期间点日记，结果留在日记', async t => {
+  const origin = await startService(t);
+  await seedWriting(origin);
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, '/');
+  const { page } = x;
+  let slowChapter = true;
+  await page.route('**/api/web/invoke', async route => {
+    if (slowChapter && route.request().postDataJSON().operationId === 'chapter.read') { slowChapter = false; await sleep(1500); }
+    await route.continue();
+  });
+  const chapterRead = page.waitForRequest(r => isOp(r, 'chapter.read'));
+  await page.keyboard.press('Control+k');
+  await x.wait(250);
+  await page.keyboard.type('克制版');
+  await x.wait(100);
+  await page.keyboard.press('Enter');
+  await chapterRead;
+  await x.lib('日记').click();
+  await x.wait(2200);
+  assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '日记');
+  assert.ok(page.url().endsWith('/diaries'));
+  assert.match(await x.h1(), /^11 月/);
+});
+
+test('读写页：超过一页的章节和幕都能读全', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  // 作品下共 54 章，最后一章 51 幕：章列表和幕列表都要翻页
+  for (let i = 1; i <= 50; i++) await f.invoke('chapter.create', { projectId: f.projectId, title: `附章 ${i}` });
+  const long = await f.invoke('chapter.create', { projectId: f.projectId, title: '长章' });
+  const ids = [];
+  for (let i = 1; i <= 51; i++) ids.push((await f.invoke('scene.create', { title: `第 ${i} 幕` })).sceneId);
+  await f.invoke('chapter.arrange', { chapterId: long.chapterId, expectedRevision: long.revision, sceneIds: ids });
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${long.chapterId}`);
+  assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '长章');
+  assert.equal(await x.lib('长章').count(), 1, '资料库列出第 54 章');
+  const groups = (await x.ev(() => [...document.querySelectorAll('[data-col="list"] [role="group"]')].map(g => g.getAttribute('aria-label')))).filter(g => g !== '素材');
+  assert.equal(groups.length, 51);
+  assert.equal(groups.at(-1), '第 51 幕');
+});
+
+test('读写页：只在末尾加字，其余段落分隔原样保留', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const booth = await f.invoke('scene.read', { sceneId: f.scenes.booth });
+  const d = await f.invoke('draft.create', { sceneId: f.scenes.booth, sceneRevision: booth.revision, title: '分隔', body: '第一行\n\n第二行\n第三行' });
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/drafts/${d.draftId}`);
+  const { page } = x;
+  await page.waitForFunction(() => document.querySelectorAll('.prose-sth p').length === 3);
+  await page.locator('.prose-sth p').nth(2).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('末');
+  await x.saved();
+  assert.equal((await f.invoke('draft.read', { draftId: d.draftId })).body, '第一行\n\n第二行\n第三行末');
+});
+
+test('读写页：空场景打开对照稿能列出方案', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const plan = await f.invoke('generation.plans.create', { title: '长文 · 稳定', executor: 'openai-compatible', provider: 'none', model: 'test-model', parameters: {} });
+  const browser = await launch(t);
+  const x = await open(t, browser, origin, `/chapters/${f.chapters.ferry}`);
+  const { page } = x;
+  await x.row('开始写第一稿').click();
+  await page.getByRole('tab', { name: '对照稿' }).click();
+  const panel = page.locator('[data-col="panel"]');
+  await panel.getByText(plan.title).waitFor();
+  assert.ok(await panel.getByRole('button', { name: '生成' }).isVisible());
+});

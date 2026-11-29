@@ -1,7 +1,7 @@
 // 资料库：最近写过、日记、各作品的章、全书浏览入口、任务与设置。
 import { computed, reactive } from 'vue'
-import { invoke } from '../api/invoke'
-import type { ChapterSummary, List, ProjectSummary } from '../api/types'
+import type { ChapterSummary, ProjectSummary } from '../api/types'
+import { all } from '../writing/docs'
 
 export type LibIcon = 'clock' | 'diary' | 'people' | 'grid' | 'img' | 'tasks' | 'gear'
 export interface LibItem {
@@ -57,10 +57,10 @@ export const projectTitle = (projectId?: string) => LIBRARY.projects.find(p => p
 export async function loadLibrary() {
   LIBRARY.state = 'loading'
   try {
-    const { items } = await invoke<List<ProjectSummary>>('project.list', { limit: 50 })
-    const chapters = await Promise.all(items.map(p => invoke<List<ChapterSummary>>('chapter.list', { projectId: p.projectId, limit: 50 })))
+    const items = await all<ProjectSummary>('project.list', {})
+    const chapters = await Promise.all(items.map(p => all<ChapterSummary>('chapter.list', { projectId: p.projectId })))
     LIBRARY.projects = items
-    LIBRARY.chapters = Object.fromEntries(items.map((p, i) => [p.projectId, chapters[i]!.items]))
+    LIBRARY.chapters = Object.fromEntries(items.map((p, i) => [p.projectId, chapters[i]!]))
     LIBRARY.state = 'ready'
   } catch (error) {
     LIBRARY.state = 'error'

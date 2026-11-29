@@ -3,7 +3,6 @@
 import { reactive } from 'vue'
 import { invoke } from '../api/invoke'
 import type { Chapter, Diary, Draft, DraftSummary, List, RecentItem, Scene, SceneSummary, Source, SourceSummary } from '../api/types'
-import { sepOf, type Sep } from './text'
 
 export type DocKind = 'cand' | 'empty' | 'mat' | 'diary'
 export interface Doc {
@@ -17,7 +16,6 @@ export interface Doc {
   name: string
   rev: number
   body: string
-  sep: Sep
   /** 本次会话里最后一次保存成功的时间 */
   savedAt?: number
   diaryDate?: string
@@ -59,12 +57,12 @@ export function aliasDraft(draftId: string, key: string) { ALIAS[draftId] = key 
  * 写入一份从后端读到的文稿。正在编辑或有未保存改动的文稿由 store 管，
  * 这里只更新元数据，不覆盖本地正文（`keepBody` 为 true 时）。
  */
-function put(key: string, fresh: Omit<Doc, 'key' | 'sep'>, keepBody: (key: string) => boolean) {
+function put(key: string, fresh: Omit<Doc, 'key'>, keepBody: (key: string) => boolean) {
   const cur = DOCS[key]
-  if (!cur) { DOCS[key] = { key, sep: sepOf(fresh.body), ...fresh }; return key }
+  if (!cur) { DOCS[key] = { key, ...fresh }; return key }
   const { body, rev, ...meta } = fresh
   Object.assign(cur, meta)
-  if (!keepBody(key)) Object.assign(cur, { body, rev, sep: sepOf(body) })
+  if (!keepBody(key)) Object.assign(cur, { body, rev })
   return key
 }
 let keepLocal: (key: string) => boolean = () => false
@@ -82,7 +80,7 @@ export function putDiary(n: Diary) {
 }
 function putEmpty(sceneId: string) {
   const key = keyOf.empty(sceneId)
-  DOCS[key] ??= { key, kind: 'empty', sceneId, name: '开始写第一稿', rev: 0, body: '', sep: '\n' }
+  DOCS[key] ??= { key, kind: 'empty', sceneId, name: '开始写第一稿', rev: 0, body: '' }
   return key
 }
 
@@ -96,12 +94,24 @@ export function putScene(s: SceneSummary, chapterId?: string) {
   return SCENES[s.sceneId]!
 }
 
-async function all<T>(operationId: string, input: object): Promise<T[]> {
+/** 分页接口每页最多 50 条，按页读到不满一页为止 */
+export async function all<T>(operationId: string, input: object): Promise<T[]> {
   const out: T[] = []
   for (let offset = 0; ; offset += 50) {
     const page = await invoke<List<T>>(operationId, { ...input, limit: 50, offset })
     out.push(...page.items)
     if (page.items.length < 50) return out
+  }
+}
+
+/** chapter.read 的幕列表也是分页的，按页读全 */
+async function readChapterAll(chapterId: string): Promise<Chapter> {
+  let chapter: Chapter | undefined
+  for (let offset = 0; ; offset += 50) {
+    const page = await invoke<Chapter>('chapter.read', { chapterId, limit: 50, offset })
+    if (!chapter) chapter = page
+    else chapter.scenes.push(...page.scenes)
+    if (page.scenes.length < 50) return chapter
   }
 }
 
@@ -122,7 +132,7 @@ export async function loadChapter(chapterId: string, projectId: string, title: s
   ch.state = 'loading'
   try {
     const [chapter, sources] = await Promise.all([
-      invoke<Chapter>('chapter.read', { chapterId, limit: 50 }),
+      readChapterAll(chapterId),
       all<SourceSummary>('source.list', { projectId }),
     ])
     chapter.scenes.forEach(s => putScene(s, chapterId))
