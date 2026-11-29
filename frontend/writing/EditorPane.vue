@@ -145,11 +145,12 @@ function replaceAcross(root: HTMLElement, sel: Selection, e: InputEvent | null, 
     document.execCommand('delete')
     return true
   }
-  // 逐行写，行间用 insertParagraph 拆出新行。若首行为空且后续有内容，先 insertParagraph 才能撑出新行
+  // 逐行写，行间用 insertParagraph 拆出新行；首行为空时的那次分段已经在预处理里做过，循环不再重复插入
   const lines = all.split('\n')
-  if (lines[0] === '' && lines.length > 1) document.execCommand('insertParagraph')
+  const presplit = lines[0] === '' && lines.length > 1
+  if (presplit) document.execCommand('insertParagraph')
   lines.forEach((line, i) => {
-    if (i) document.execCommand('insertParagraph')
+    if (i && !(presplit && i === 1)) document.execCommand('insertParagraph')
     if (line) document.execCommand('insertText', false, line)
   })
   const after = getSelection()
@@ -171,12 +172,14 @@ function blockOf(el: Element | DocumentFragment): string {
 /** 只接受纯文本粘贴，后端正文是纯文本 */
 function onPaste(e: ClipboardEvent) {
   e.preventDefault()
-  let text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')
+  const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')
   const sel = getSelection()
   if (prose.value && sel && !sel.isCollapsed && replaceAcross(prose.value, sel, null, text)) return
-  // 修剪尾部 \n，因为 insertText 在行尾写 \n 会多开一段
-  text = text.replace(/\n+$/, '')
-  document.execCommand('insertText', false, text)
+  // 逐行写，行间插入新段；不依赖浏览器对 \n 的原生解读，首尾空行按原样保留
+  text.split('\n').forEach((line, i) => {
+    if (i) document.execCommand('insertParagraph')
+    if (line) document.execCommand('insertText', false, line)
+  })
 }
 /** 拦截 Chromium 复制：把 \r\n\r\n 改成纯 \n 分隔的纯文本 */
 function onCopy(e: ClipboardEvent) {
