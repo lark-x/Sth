@@ -181,6 +181,32 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     await page.close();
   });
 
+  await t.test('768×1024：资料详情编辑态的原生 select ≥44px（粗指针）', async st => {
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 768, height: 1024 }, hasTouch: true });
+    st.after(() => context.close());
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    await page.goto(`/sources/${f.sources.ferry.sourceId}`);
+    // 进入编辑态，原生「类型」select 出现后再量触控目标
+    await page.getByRole('button', { name: '编辑' }).click();
+    await page.locator('[data-pane="editor"] select').first().waitFor();
+    await assertTouchTargets(page, 'editor');
+    await page.close();
+  });
+
+  await t.test('768×1024：模板详情编辑态的原生 select ≥44px（粗指针）', async st => {
+    const template = await f.invoke('templates.create', { title: '触控验收模板', kind: 'short-story', fields: [{ key: 'goal', label: '目标', type: 'text', required: false }] });
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 768, height: 1024 }, hasTouch: true });
+    st.after(() => context.close());
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    await page.goto(`/templates/${template.templateId}`);
+    // 定义详情 ready 即展开编辑表单：类型、字段类型等原生 select 就绪后再量
+    await page.locator('[data-pane="editor"] select').first().waitFor();
+    await assertTouchTargets(page, 'editor');
+    await page.close();
+  });
+
   await t.test('1023×800（<64rem）：比稿只显示正文区，两列并排、无内部横向滚动', async st => {
     const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 1023, height: 800 });
     await page.locator('[data-col="list"] [role="option"]', { hasText: '末班船要到十点' }).first().click();

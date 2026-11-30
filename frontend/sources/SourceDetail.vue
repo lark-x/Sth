@@ -151,7 +151,7 @@ function backHref() {
           <div class="mx-auto max-w-[36em] space-y-5">
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">类型</span>
-              <select v-model="draft.kind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9" @change="markDirty(props.sourceId ?? 'new')">
+              <select v-model="draft.kind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="markDirty(props.sourceId ?? 'new')">
                 <option v-for="(label, k) in KIND_LABEL" :key="k" :value="k">{{ label }}</option>
               </select>
             </label>
@@ -170,7 +170,7 @@ function backHref() {
             <fieldset>
               <legend class="mb-1.5 text-ui text-ink-2">所属作品</legend>
               <label v-for="project in LIBRARY.projects" :key="project.projectId" class="flex min-h-11 items-center gap-2 text-ui text-ink sm:min-h-9">
-                <input v-model="draft.projectIds" type="checkbox" :value="project.projectId" class="size-4 accent-ink" @change="markDirty(props.sourceId ?? 'new')" />
+                <input v-model="draft.projectIds" type="checkbox" :value="project.projectId" class="size-4 shrink-0 accent-ink coarse:size-11" @change="markDirty(props.sourceId ?? 'new')" />
                 <span>{{ project.title }}</span>
               </label>
               <p class="mt-1 text-meta text-ink-3">不选任何作品就是个人资料。</p>

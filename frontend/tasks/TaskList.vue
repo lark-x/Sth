@@ -58,7 +58,7 @@ void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
     </header>
 
     <div v-if="filtersOpen" class="flex-none border-b border-line/70 px-5 py-2">
-      <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9" aria-label="类型" @change="setKind">
+      <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" aria-label="类型" @change="setKind">
         <option value="">全部类型</option>
         <option value="media">媒体</option>
         <option value="batch">文本批次</option>
