@@ -481,10 +481,10 @@ export async function applyPath(path: string) {
   const mine = navigate()
   const [pathname] = path.split('?')
   const head = pathname.split('/').filter(Boolean)[0]
-  // 角色与资料由独立领域模块接管；这里只定位资料库选中项，不静默回首页
+  // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
   if (head === 'characters' || head === 'sources') {
     S.lib = 'g-chars'
-    S.focus = 'list'
+    S.focus = 'editor'
     return
   }
   const target = libForPath(pathname)
@@ -521,7 +521,6 @@ export async function applyPath(path: string) {
 export async function start() {
   try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
   await applyPath(location.pathname + location.search)
-  window.addEventListener('popstate', () => { void applyPath(location.pathname + location.search) })
   window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })
 }
 export { LIBRARY, putDiary }

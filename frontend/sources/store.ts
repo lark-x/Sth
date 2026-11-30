@@ -1,7 +1,7 @@
 // 资料领域状态与动作。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { ImpactList, List, Source, SourceBacklink, SourceHistoryItem, SourceImpact, SourceKind, SourceSearchItem, SourceSummary } from './types'
 
 export const SOURCES = reactive({
@@ -12,6 +12,7 @@ export const SOURCES = reactive({
   projectId: undefined as string | undefined,
   query: '' as string,
   current: null as Source | null,
+  selectedId: null as string | null,
   detailState: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   detailError: '' as string,
   editing: null as string | null,
@@ -25,6 +26,12 @@ export const SOURCES = reactive({
   excerpt: {} as Record<string, string>,
 })
 
+let listSeq = 0
+let detailSeq = 0
+
+export const hasUnsaved = () => Object.values(SOURCES.dirty).some(Boolean)
+  || Object.values(SOURCES.save).some(state => state === 'uncertain' || state === 'saving')
+
 async function readAll(input: Record<string, unknown> = {}): Promise<SourceSummary[]> {
   const out: SourceSummary[] = []
   for (let offset = 0; ; offset += 50) {
@@ -36,12 +43,14 @@ async function readAll(input: Record<string, unknown> = {}): Promise<SourceSumma
 
 export async function loadSources(options: { kind?: SourceKind, projectId?: string, q?: string } = {}, force = false) {
   if (!force && SOURCES.state === 'loading') return
+  const mine = ++listSeq
   SOURCES.state = 'loading'
   SOURCES.error = ''
   SOURCES.kind = options.kind
   SOURCES.projectId = options.projectId
   SOURCES.query = options.q ?? ''
   try {
+    let list: SourceSummary[]
     if (SOURCES.query) {
       const out: SourceSearchItem[] = []
       for (let offset = 0; ; offset += 50) {
@@ -55,12 +64,15 @@ export async function loadSources(options: { kind?: SourceKind, projectId?: stri
         out.push(...page.items)
         if (page.items.length < 50) break
       }
-      SOURCES.list = out.map(({ matches: _matches, ...s }) => s)
+      list = out.map(({ matches: _matches, ...s }) => s)
     } else {
-      SOURCES.list = await readAll({ kind: SOURCES.kind, projectId: SOURCES.projectId })
+      list = await readAll({ kind: SOURCES.kind, projectId: SOURCES.projectId })
     }
+    if (mine !== listSeq) return
+    SOURCES.list = list
     SOURCES.state = 'ready'
   } catch (error) {
+    if (mine !== listSeq) return
     SOURCES.state = 'error'
     SOURCES.error = describe(error)
     throw error
@@ -68,6 +80,7 @@ export async function loadSources(options: { kind?: SourceKind, projectId?: stri
 }
 
 export async function loadSource(sourceId: string, revision?: number) {
+  const mine = ++detailSeq
   SOURCES.detailState = 'loading'
   SOURCES.detailError = ''
   // 打开另一份资料或历史快照时复位编辑状态，避免上一次的编辑残留挡住按钮
@@ -75,10 +88,22 @@ export async function loadSource(sourceId: string, revision?: number) {
   try {
     const input: Record<string, unknown> = { sourceId }
     if (revision !== undefined) input.revision = revision
-    SOURCES.current = await invoke<Source>('source.read', input)
+    const fresh = await invoke<Source>('source.read', input)
+    if (mine !== detailSeq) return SOURCES.current
+    // 旧读取不得覆盖作者正在编辑的当前版本；只更新列表元数据
+    if (SOURCES.editing !== null && SOURCES.editing !== 'new' && revision === undefined) {
+      const i = SOURCES.list.findIndex(s => s.sourceId === sourceId)
+      if (i >= 0) {
+        const { sourceId: id, revision: rev, kind, title, href, projectIds, origin } = fresh
+        Object.assign(SOURCES.list[i]!, { sourceId: id, revision: rev, kind, title, href, projectIds, origin })
+      }
+      return SOURCES.current
+    }
+    SOURCES.current = fresh
     SOURCES.detailState = 'ready'
-    return SOURCES.current
+    return fresh
   } catch (error) {
+    if (mine !== detailSeq) return SOURCES.current
     SOURCES.detailState = 'error'
     SOURCES.detailError = describe(error)
     throw error
@@ -86,8 +111,8 @@ export async function loadSource(sourceId: string, revision?: number) {
 }
 
 /** 按需读取可见条目的摘要。失败时静默，列表仍显示标题。 */
-export async function loadExcerpt(sourceId: string) {
-  if (SOURCES.excerpt[sourceId]) return
+export async function loadExcerpt(sourceId: string, force = false) {
+  if (!force && SOURCES.excerpt[sourceId]) return
   try {
     const s = await invoke<Source>('source.read', { sourceId })
     SOURCES.excerpt[sourceId] = s.body.slice(0, 120)
@@ -138,27 +163,46 @@ export function markDirty(key: string) {
   if (SOURCES.save[key] === 'error' || SOURCES.save[key] === 'uncertain') SOURCES.save[key] = undefined
 }
 
+/** 结果不明的写请求：同输入沿用 stepId；输入变化先查回执，再基于真实结果提交。 */
+const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
+
 export async function saveSource(
   key: string,
   input: { kind?: SourceKind, title?: string, body?: string, origin?: string | null, projectIds?: string[] },
   expectedRevision?: number,
 ): Promise<Source | null> {
   if (SOURCES.save[key] === 'conflict') return null
-  const stepId = newStep()
   SOURCES.save[key] = 'saving'
   try {
-    let result: Source
-    if (key === 'new') {
-      result = await invoke<Source>('source.create', input, { stepId, write: true })
-    } else {
-      result = await invoke<Source>('source.revise', { sourceId: key, expectedRevision, ...input }, { stepId, write: true })
+    let operationId = key === 'new' ? 'source.create' : 'source.revise'
+    let reqInput: Record<string, unknown> = key === 'new' ? { ...input } : { sourceId: key, expectedRevision, ...input }
+    let stepId = newStep()
+    const pending = unresolved.get(key)
+    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
+      stepId = pending.stepId
+    } else if (pending) {
+      const landed = await receipt<Source>(pending.operationId, pending.stepId)
+      unresolved.delete(key)
+      if (landed) {
+        applySaved(key, landed)
+        if (key === 'new' || SOURCES.current?.sourceId === landed.sourceId) SOURCES.current = landed
+        reqInput = key === 'new'
+          ? { sourceId: landed.sourceId, expectedRevision: landed.revision, ...input }
+          : { ...reqInput, expectedRevision: landed.revision }
+        if (key === 'new') operationId = 'source.revise'
+      }
     }
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    const result = await invoke<Source>(operationId, reqInput, { stepId, write: true })
     applySaved(key, result)
+    delete SOURCES.excerpt[result.sourceId]
+    void loadExcerpt(result.sourceId).catch(() => { /* 摘要重读失败不阻塞保存 */ })
+    unresolved.delete(key)
     SOURCES.dirty[key] = false
     SOURCES.save[key] = undefined
-    // 保存成功后回到只读视图；新建与已有资料一致
+    // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     SOURCES.editing = null
-    if (SOURCES.current?.sourceId === result.sourceId) SOURCES.current = result
+    if (key === 'new' || SOURCES.current?.sourceId === result.sourceId) SOURCES.current = result
     return result
   } catch (error) {
     await onSaveError(key, error)
@@ -170,7 +214,7 @@ function applySaved(key: string, result: Source) {
   if (!result || typeof result.revision !== 'number') throw new ApiError('network', 0, 'truncated', '网络没有响应')
   const summary: SourceSummary = { sourceId: result.sourceId, revision: result.revision, kind: result.kind, title: result.title, href: result.href, projectIds: result.projectIds, origin: result.origin }
   if (key === 'new') {
-    SOURCES.list = [summary, ...SOURCES.list]
+    SOURCES.list = [summary, ...SOURCES.list.filter(s => s.sourceId !== result.sourceId)]
   } else {
     const i = SOURCES.list.findIndex(s => s.sourceId === key)
     if (i >= 0) SOURCES.list.splice(i, 1, summary)
@@ -179,15 +223,17 @@ function applySaved(key: string, result: Source) {
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
+    unresolved.delete(key)
     SOURCES.save[key] = 'conflict'
     await loadConflict(key)
     return false
   }
   if (error instanceof ApiError && error.kind === 'network') {
+    // 保留 unresolved 和草稿；下一次保存按输入是否变化决定原样重发或先查回执
     SOURCES.save[key] = 'uncertain'
-    setTimeout(() => { if (SOURCES.save[key] === 'uncertain') SOURCES.save[key] = undefined }, 5000)
     return false
   }
+  unresolved.delete(key)
   SOURCES.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
@@ -206,6 +252,10 @@ export async function loadConflict(sourceId: string) {
 export function keepMine(sourceId: string) {
   const c = SOURCES.conflict[sourceId]
   if (!c) return
+  // 本地草稿不动，只把下一次提交的 expectedRevision 推到已读到的最新版本
+  const listed = SOURCES.list.find(x => x.sourceId === sourceId)
+  if (listed) listed.revision = c.revision
+  if (SOURCES.current?.sourceId === sourceId) SOURCES.current.revision = c.revision
   SOURCES.conflict[sourceId] = undefined
   SOURCES.save[sourceId] = undefined
 }

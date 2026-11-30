@@ -1,7 +1,7 @@
 // 角色领域状态与动作。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { Character, CharacterEntry, List } from './types'
 
 export const CHARACTERS = reactive({
@@ -9,6 +9,7 @@ export const CHARACTERS = reactive({
   state: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   error: '' as string,
   current: null as Character | null,
+  selectedId: null as string | null,
   detailState: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   detailError: '' as string,
   /** 正在编辑的角色 key。创建时用 'new' */
@@ -17,6 +18,12 @@ export const CHARACTERS = reactive({
   save: {} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>,
   conflict: {} as Record<string, { revision: number, name: string, description?: string, persona?: string, entries: CharacterEntry[] } | undefined>,
 })
+
+let listSeq = 0
+let detailSeq = 0
+
+export const hasUnsaved = () => Object.values(CHARACTERS.dirty).some(Boolean)
+  || Object.values(CHARACTERS.save).some(state => state === 'uncertain' || state === 'saving')
 
 async function readAll(input: Record<string, unknown> = {}): Promise<Character[]> {
   const out: Character[] = []
@@ -30,6 +37,7 @@ async function readAll(input: Record<string, unknown> = {}): Promise<Character[]
 /** 分页读全。projectId 提供时先读该作品角色，再读个人角色并去重。 */
 export async function loadCharacters(projectId?: string, force = false) {
   if (!force && (CHARACTERS.state === 'loading' || CHARACTERS.state === 'ready')) return
+  const mine = ++listSeq
   CHARACTERS.state = 'loading'
   CHARACTERS.error = ''
   try {
@@ -41,9 +49,11 @@ export async function loadCharacters(projectId?: string, force = false) {
     } else {
       all = await readAll()
     }
+    if (mine !== listSeq) return
     CHARACTERS.list = all
     CHARACTERS.state = 'ready'
   } catch (error) {
+    if (mine !== listSeq) return
     CHARACTERS.state = 'error'
     CHARACTERS.error = describe(error)
     throw error
@@ -60,6 +70,7 @@ function dedupe(items: Character[]): Character[] {
 }
 
 export async function loadCharacter(characterId: string, revision?: number) {
+  const mine = ++detailSeq
   CHARACTERS.detailState = 'loading'
   CHARACTERS.detailError = ''
   // 打开另一个角色或历史快照时复位编辑状态，避免上一次的编辑残留挡住按钮
@@ -67,10 +78,22 @@ export async function loadCharacter(characterId: string, revision?: number) {
   try {
     const input: Record<string, unknown> = { characterId }
     if (revision !== undefined) input.revision = revision
-    CHARACTERS.current = await invoke<Character>('character.read', input)
+    const fresh = await invoke<Character>('character.read', input)
+    if (mine !== detailSeq) return CHARACTERS.current
+    // 旧读取不得覆盖作者正在编辑的当前版本；只更新列表元数据
+    if (CHARACTERS.editing !== null && CHARACTERS.editing !== 'new' && revision === undefined) {
+      const i = CHARACTERS.list.findIndex(c => c.characterId === characterId)
+      if (i >= 0) {
+        const { characterId: id, name, href, projectId } = fresh
+        Object.assign(CHARACTERS.list[i]!, { characterId: id, name, href, projectId })
+      }
+      return CHARACTERS.current
+    }
+    CHARACTERS.current = fresh
     CHARACTERS.detailState = 'ready'
-    return CHARACTERS.current
+    return fresh
   } catch (error) {
+    if (mine !== detailSeq) return CHARACTERS.current
     CHARACTERS.detailState = 'error'
     CHARACTERS.detailError = describe(error)
     throw error
@@ -90,6 +113,9 @@ export function markDirty(key: string) {
   if (CHARACTERS.save[key] === 'error' || CHARACTERS.save[key] === 'uncertain') CHARACTERS.save[key] = undefined
 }
 
+/** 结果不明的写请求：同输入沿用 stepId；输入变化先查回执，再基于真实结果提交。 */
+const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
+
 /** 保存创建或修订。无变化时不提交；409 保留草稿并读取最新版本。 */
 export async function saveCharacter(
   key: string,
@@ -97,21 +123,38 @@ export async function saveCharacter(
   expectedRevision?: number,
 ): Promise<Character | null> {
   if (CHARACTERS.save[key] === 'conflict') return null
-  const stepId = newStep()
   CHARACTERS.save[key] = 'saving'
   try {
-    let result: Character
-    if (key === 'new') {
-      result = await invoke<Character>('character.create', input, { stepId, write: true })
-    } else {
-      result = await invoke<Character>('character.revise', { characterId: key, expectedRevision, ...input }, { stepId, write: true })
+    let operationId = key === 'new' ? 'character.create' : 'character.revise'
+    let reqInput: Record<string, unknown> = key === 'new' ? { ...input } : { characterId: key, expectedRevision, ...input }
+    let stepId = newStep()
+    const pending = unresolved.get(key)
+    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
+      stepId = pending.stepId
+    } else if (pending) {
+      const landed = await receipt<Character>(pending.operationId, pending.stepId)
+      unresolved.delete(key)
+      if (landed) {
+        applySaved(key, landed)
+        if (key === 'new' || CHARACTERS.current?.characterId === landed.characterId) CHARACTERS.current = landed
+        if (key === 'new') {
+          operationId = 'character.revise'
+          const { projectId: _projectId, ...revisionInput } = input
+          reqInput = { characterId: landed.characterId, expectedRevision: landed.revision, ...revisionInput }
+        } else {
+          reqInput = { ...reqInput, expectedRevision: landed.revision }
+        }
+      }
     }
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    const result = await invoke<Character>(operationId, reqInput, { stepId, write: true })
     applySaved(key, result)
+    unresolved.delete(key)
     CHARACTERS.dirty[key] = false
     CHARACTERS.save[key] = undefined
-    // 保存成功后回到只读视图；新建与已有角色一致
+    // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     CHARACTERS.editing = null
-    if (CHARACTERS.current?.characterId === result.characterId) CHARACTERS.current = result
+    if (key === 'new' || CHARACTERS.current?.characterId === result.characterId) CHARACTERS.current = result
     return result
   } catch (error) {
     await onSaveError(key, error)
@@ -131,16 +174,17 @@ function applySaved(key: string, result: Character) {
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
+    unresolved.delete(key)
     CHARACTERS.save[key] = 'conflict'
     await loadConflict(key)
     return false
   }
   if (error instanceof ApiError && error.kind === 'network') {
+    // 保留 unresolved 和草稿；下一次保存按输入是否变化决定原样重发或先查回执
     CHARACTERS.save[key] = 'uncertain'
-    // 结果不明时不自动重发；由作者再次触发保存。这里只清状态，避免一直卡住。
-    setTimeout(() => { if (CHARACTERS.save[key] === 'uncertain') CHARACTERS.save[key] = undefined }, 5000)
     return false
   }
+  unresolved.delete(key)
   CHARACTERS.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
@@ -159,6 +203,10 @@ export async function loadConflict(characterId: string) {
 export function keepMine(characterId: string) {
   const c = CHARACTERS.conflict[characterId]
   if (!c) return
+  // 本地草稿不动，只把下一次提交的 expectedRevision 推到已读到的最新版本
+  const listed = CHARACTERS.list.find(x => x.characterId === characterId)
+  if (listed) listed.revision = c.revision
+  if (CHARACTERS.current?.characterId === characterId) CHARACTERS.current.revision = c.revision
   CHARACTERS.conflict[characterId] = undefined
   CHARACTERS.save[characterId] = undefined
 }

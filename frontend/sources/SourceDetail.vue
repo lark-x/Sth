@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { LIBRARY } from '../library/library'
 import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, saveSource, takeTheirs } from './store'
 import type { SourceKind } from './types'
 
-const props = defineProps<{ sourceId?: string, revision?: number, projectId?: string, isNew?: boolean }>()
+const props = defineProps<{ sourceId?: string, revision?: number, projectId?: string, kind?: SourceKind, q?: string, isNew?: boolean }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
 
 const isNew = computed(() => props.isNew === true)
@@ -55,13 +56,14 @@ watch(() => [props.sourceId, props.revision, isNew.value], async () => {
   try {
     await loadSource(props.sourceId, props.revision)
     resetDraft()
-    void loadHistory(props.sourceId)
-    void loadBacklinks(props.sourceId)
-    void loadImpact(props.sourceId)
+    void loadHistory(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
+    void loadBacklinks(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
+    void loadImpact(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 
-watch(() => current.value, () => { if (!editing.value) resetDraft() })
+let savingSnapshot: string | null = null
+watch(() => current.value, () => { if (savingSnapshot === null && !editing.value) resetDraft() })
 
 const dirty = computed(() => SOURCES.dirty[props.sourceId ?? 'new'])
 const saveState = computed(() => SOURCES.save[props.sourceId ?? 'new'])
@@ -78,13 +80,12 @@ const unchanged = computed(() => {
     && JSON.stringify([...draft.projectIds].sort()) === JSON.stringify([...s.projectIds].sort())
 })
 
-async function save() {
-  const key = isNew.value ? 'new' : props.sourceId!
-  const input: Record<string, unknown> = {
+function draftInput(): { kind: SourceKind, title: string, body: string, origin?: string | null, projectIds: string[] } {
+  const input: { kind: SourceKind, title: string, body: string, origin?: string | null, projectIds: string[] } = {
     kind: draft.kind,
     title: draft.title,
     body: draft.body,
-    projectIds: draft.projectIds,
+    projectIds: [...draft.projectIds],
   }
   // source.create 不接受 origin: null；修订时传 null 表示清除
   if (isNew.value) {
@@ -92,21 +93,44 @@ async function save() {
   } else {
     input.origin = draft.origin || null
   }
-  const result = await saveSource(key, input, isNew.value ? undefined : current.value?.revision)
-  if (result && isNew.value) {
-    navigate(`/sources/${result.sourceId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+  return input
+}
+function snapshotUnchanged() {
+  return JSON.stringify(draftInput()) === savingSnapshot
+}
+async function save() {
+  const key = isNew.value ? 'new' : props.sourceId!
+  const input = draftInput()
+  const sent = JSON.stringify(input)
+  savingSnapshot = sent
+  try {
+    const result = await saveSource(key, input, isNew.value ? undefined : current.value?.revision)
+    if (!result) return
+    const newerDraft = !snapshotUnchanged()
+    if (isNew.value) navigate(`/sources/${result.sourceId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+    if (newerDraft) {
+      // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
+      beginEdit(result.sourceId)
+      markDirty(result.sourceId)
+    }
+  } finally {
+    savingSnapshot = null
   }
 }
 
 function backHref() {
-  return props.projectId ? `/sources?projectId=${encodeURIComponent(props.projectId)}` : '/sources'
+  const params = new URLSearchParams()
+  if (props.projectId) params.set('projectId', props.projectId)
+  if (props.kind) params.set('kind', props.kind)
+  if (props.q) params.set('q', props.q)
+  return `/sources${params.size ? `?${params}` : ''}`
 }
 </script>
 
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料列表" class="-ml-2 flex-none text-ink-2" as="a" :href="backHref()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料列表" class="-ml-2 flex-none text-ink-2" as="a" :href="backHref()" data-nav data-current="true" @click.prevent="navigate(backHref())"><ArrowLeft class="size-4" /></Button>
       <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">
         {{ isNew ? '新建资料' : current?.title }}
       </h1>
@@ -143,6 +167,14 @@ function backHref() {
               <span class="mb-1.5 block text-ui text-ink-2">来源（可选）</span>
               <Input v-model="draft.origin" class="h-11 text-ui sm:h-9" @input="markDirty(props.sourceId ?? 'new')" />
             </label>
+            <fieldset>
+              <legend class="mb-1.5 text-ui text-ink-2">所属作品</legend>
+              <label v-for="project in LIBRARY.projects" :key="project.projectId" class="flex min-h-11 items-center gap-2 text-ui text-ink sm:min-h-9">
+                <input v-model="draft.projectIds" type="checkbox" :value="project.projectId" class="size-4 accent-ink" @change="markDirty(props.sourceId ?? 'new')" />
+                <span>{{ project.title }}</span>
+              </label>
+              <p class="mt-1 text-meta text-ink-3">不选任何作品就是个人资料。</p>
+            </fieldset>
 
             <div v-if="saveState === 'conflict'" role="alert" class="rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">
               <p>这份资料在别处改过了<template v-if="conflict">，最新是修订 {{ conflict.revision }}</template>。你的改动还在这里，没有丢。</p>

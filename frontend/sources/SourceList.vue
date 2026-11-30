@@ -6,12 +6,13 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { LIBRARY } from '../library/library'
-import { S, escape } from '../writing/store'
+import { S } from '../writing/store'
 import { KIND_LABEL, SOURCES, loadExcerpt, loadSources } from './store'
 import type { SourceKind } from './types'
 
 const props = defineProps<{ projectId?: string, kind?: SourceKind, q?: string }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
 
 const state = computed(() => SOURCES.state)
 const list = computed(() => SOURCES.list)
@@ -19,10 +20,11 @@ const title = computed(() => props.projectId ? `资料 · ${LIBRARY.projects.fin
 const filtersOpen = ref(false)
 
 watch(() => [props.projectId, props.kind, props.q], () => {
-  void loadSources({ kind: props.kind, projectId: props.projectId, q: props.q }, true)
+  void loadSources({ kind: props.kind, projectId: props.projectId, q: props.q }, true).catch(() => { /* 错误状态由模板展示 */ })
 }, { immediate: true })
 
 watch(list, items => {
+  if (!items.some(s => s.sourceId === SOURCES.selectedId)) SOURCES.selectedId = items[0]?.sourceId ?? null
   // 只读当前可见条目的摘要；这里简化为前 20 条，避免 N+1 全量
   items.slice(0, 20).forEach(s => { if (!SOURCES.excerpt[s.sourceId]) void loadExcerpt(s.sourceId) })
 }, { immediate: true })
@@ -30,6 +32,8 @@ watch(list, items => {
 function href(s: { sourceId: string }) {
   const params = new URLSearchParams()
   if (props.projectId) params.set('projectId', props.projectId)
+  if (props.kind) params.set('kind', props.kind)
+  if (props.q) params.set('q', props.q)
   return `/sources/${s.sourceId}${params.size ? `?${params}` : ''}`
 }
 function createHref() {
@@ -37,8 +41,9 @@ function createHref() {
   if (props.projectId) params.set('projectId', props.projectId)
   return `/sources/new${params.size ? `?${params}` : ''}`
 }
-function pick(id: string) {
-  S.row = id
+function pick(s: { sourceId: string }) {
+  SOURCES.selectedId = s.sourceId
+  navigate(href(s))
 }
 function applySearch(e: Event) {
   const value = (e.target as HTMLInputElement).value
@@ -59,10 +64,11 @@ function setKind(e: Event) {
 </script>
 
 <template>
-  <section data-col="list" class="flex h-full flex-col bg-paper">
+  <section data-col="editor" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
       <h2 class="truncate text-head font-bold">{{ title }}</h2>
+      <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
       <span class="ml-auto flex-none">
         <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" as="a" :href="createHref()"><Plus class="size-4" />新建资料</Button>
       </span>
@@ -98,18 +104,17 @@ function setKind(e: Event) {
           v-for="s in list" :key="s.sourceId"
           :href="href(s)"
           role="option" data-nav
-          :aria-selected="S.row === s.sourceId"
-          :data-current="S.row === s.sourceId"
-          :tabindex="S.row === s.sourceId ? 0 : -1"
+          :aria-selected="SOURCES.selectedId === s.sourceId"
+          :data-current="SOURCES.selectedId === s.sourceId"
+          :tabindex="SOURCES.selectedId === s.sourceId ? 0 : -1"
           :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0',
-            S.row === s.sourceId ? (S.focus === 'list' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
-          @click="pick(s.sourceId)"
+            SOURCES.selectedId === s.sourceId ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+          @click.prevent="pick(s)"
         >
           <h3 class="truncate text-row font-semibold">{{ s.title }}</h3>
           <p v-if="SOURCES.excerpt[s.sourceId]" class="mt-0.5 line-clamp-2 text-excerpt text-ink-2">{{ SOURCES.excerpt[s.sourceId] }}</p>
           <div class="mt-1.5 flex gap-1.5">
-            <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ KIND_LABEL[s.kind] }}</span>
-            <span v-if="!s.projectIds.length" class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">个人</span>
+            <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ s.projectIds.length ? KIND_LABEL[s.kind] : '个人' }}</span>
           </div>
         </a>
       </div>

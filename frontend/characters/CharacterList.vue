@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { ArrowLeft, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { LIBRARY } from '../library/library'
-import { S, escape } from '../writing/store'
+import { S } from '../writing/store'
 import { CHARACTERS, displayName, loadCharacters } from './store'
 
 const props = defineProps<{ projectId?: string }>()
+const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
 
 const state = computed(() => CHARACTERS.state)
 const list = computed(() => CHARACTERS.list)
 const title = computed(() => props.projectId ? `角色 · ${LIBRARY.projects.find(p => p.projectId === props.projectId)?.title ?? '作品'}` : '角色')
 
-watch(() => props.projectId, id => { void loadCharacters(id, true) }, { immediate: true })
+watch(() => props.projectId, id => { void loadCharacters(id, true).catch(() => { /* 错误状态由模板展示 */ }) }, { immediate: true })
+watch(list, items => {
+  if (!items.some(c => c.characterId === CHARACTERS.selectedId)) CHARACTERS.selectedId = items[0]?.characterId ?? null
+}, { immediate: true })
 
 function href(c: { characterId: string }) {
   return props.projectId ? `/characters/${c.characterId}?projectId=${encodeURIComponent(props.projectId)}` : `/characters/${c.characterId}`
@@ -22,16 +27,18 @@ function href(c: { characterId: string }) {
 function createHref() {
   return props.projectId ? `/characters/new?projectId=${encodeURIComponent(props.projectId)}` : '/characters/new'
 }
-function pick(id: string) {
-  S.row = id
+function pick(c: { characterId: string }) {
+  CHARACTERS.selectedId = c.characterId
+  navigate(href(c))
 }
 </script>
 
 <template>
-  <section data-col="list" class="flex h-full flex-col bg-paper">
+  <section data-col="editor" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
       <h2 class="truncate text-head font-bold">{{ title }}</h2>
+      <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
       <span class="ml-auto flex-none">
         <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" as="a" :href="createHref()"><Plus class="size-4" />新建角色</Button>
       </span>
@@ -49,12 +56,12 @@ function pick(id: string) {
           v-for="c in list" :key="c.characterId"
           :href="href(c)"
           role="option" data-nav
-          :aria-selected="S.row === c.characterId"
-          :data-current="S.row === c.characterId"
-          :tabindex="S.row === c.characterId ? 0 : -1"
+          :aria-selected="CHARACTERS.selectedId === c.characterId"
+          :data-current="CHARACTERS.selectedId === c.characterId"
+          :tabindex="CHARACTERS.selectedId === c.characterId ? 0 : -1"
           :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0',
-            S.row === c.characterId ? (S.focus === 'list' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
-          @click="pick(c.characterId)"
+            CHARACTERS.selectedId === c.characterId ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+          @click.prevent="pick(c)"
         >
           <h3 class="truncate text-row font-semibold">{{ displayName(c) }}</h3>
           <p v-if="c.persona ?? c.description" class="mt-0.5 line-clamp-2 text-excerpt text-ink-2">{{ c.persona ?? c.description }}</p>

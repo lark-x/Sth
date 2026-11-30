@@ -36,7 +36,7 @@ function resetDraft() {
   }
   const c = current.value
   if (!c) return
-  draft.name = c.authorName ?? c.name ?? ''
+  draft.name = c.authorName ?? ''
   draft.persona = c.persona ?? c.description ?? ''
   draft.entries = c.entries.map(e => ({ ...e, blocks: e.blocks.map(b => ({ ...b })) }))
 }
@@ -55,7 +55,8 @@ watch(() => [props.characterId, props.revision, isNew.value], async () => {
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 
-watch(() => current.value, () => { if (!editing.value) resetDraft() })
+let savingSnapshot: string | null = null
+watch(() => current.value, () => { if (savingSnapshot === null && !editing.value) resetDraft() })
 
 function addEntry() {
   draft.entries.push({ label: '', blocks: [{ type: 'text', text: '' }] })
@@ -86,22 +87,39 @@ const unchanged = computed(() => {
   if (isNew.value) return !draft.name.trim() && !draft.persona.trim() && !draft.entries.length
   const c = current.value
   if (!c) return true
-  return draft.name === (c.authorName ?? c.name ?? '')
+  return draft.name === (c.authorName ?? '')
     && draft.persona === (c.persona ?? c.description ?? '')
     && JSON.stringify(draft.entries) === JSON.stringify(c.entries)
 })
 
-async function save() {
-  const key = isNew.value ? 'new' : props.characterId!
-  const input = {
+function draftInput() {
+  return {
     name: draft.name,
     persona: draft.persona,
-    entries: draft.entries,
+    entries: draft.entries.map(entry => ({ ...entry, blocks: entry.blocks.map(block => ({ ...block })) })),
     ...(isNew.value && props.projectId ? { projectId: props.projectId } : {}),
   }
-  const result = await saveCharacter(key, input, isNew.value ? undefined : current.value?.revision)
-  if (result && isNew.value) {
-    navigate(`/characters/${result.characterId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+}
+function snapshotUnchanged() {
+  return JSON.stringify(draftInput()) === savingSnapshot
+}
+async function save() {
+  const key = isNew.value ? 'new' : props.characterId!
+  const input = draftInput()
+  const sent = JSON.stringify(input)
+  savingSnapshot = sent
+  try {
+    const result = await saveCharacter(key, input, isNew.value ? undefined : current.value?.revision)
+    if (!result) return
+    const newerDraft = !snapshotUnchanged()
+    if (isNew.value) navigate(`/characters/${result.characterId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+    if (newerDraft) {
+      // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
+      beginEdit(result.characterId)
+      markDirty(result.characterId)
+    }
+  } finally {
+    savingSnapshot = null
   }
 }
 
@@ -117,7 +135,7 @@ function backHref() {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-      <Button variant="ghost" size="icon-sm" aria-label="返回角色列表" class="-ml-2 flex-none text-ink-2" as="a" :href="backHref()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回角色列表" class="-ml-2 flex-none text-ink-2" as="a" :href="backHref()" data-nav data-current="true" @click.prevent="navigate(backHref())"><ArrowLeft class="size-4" /></Button>
       <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">
         {{ isNew ? '新建角色' : displayName(current) }}
       </h1>

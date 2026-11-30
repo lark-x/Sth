@@ -12,14 +12,16 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView } from './writing/store'
+import { S, applyPath, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView } from './writing/store'
 import { P } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
+import { CHARACTERS, hasUnsaved as charactersUnsaved } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
+import { SOURCES, hasUnsaved as sourcesUnsaved } from './sources/store'
 import type { SourceKind } from './sources/types'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
@@ -27,6 +29,10 @@ const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 /** 完整地址（含查询）驱动正文区路由；popstate 与 pushState 都从这里进 */
 const routePath = ref(location.pathname + location.search)
 function syncRoute() { routePath.value = location.pathname + location.search }
+function onBeforeUnload(e: BeforeUnloadEvent) {
+  if (charactersUnsaved() || sourcesUnsaved()) e.preventDefault()
+}
+function onPopState() { syncRoute(); void applyPath(location.pathname + location.search) }
 function navigate(path: string) { history.pushState(null, '', path); syncRoute() }
 provide('navigate', navigate)
 
@@ -37,15 +43,92 @@ const route = computed(() => {
   const head = segments[0]
   const id = segments[1]
   const revisionRaw = params.get('revision')
-  const revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
+  let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
+  let invalid = segments.length > 2
+  if (revisionRaw !== null && revision === undefined) {
+    revision = -1
+    invalid = true
+  }
   const projectId = params.get('projectId') ?? undefined
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
   const q = params.get('q') ?? undefined
-  if (head === 'characters') return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid: segments.length > 2 }
-  if (head === 'sources') return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid: segments.length > 2 }
+  if (head === 'characters') return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  if (head === 'sources') return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   return { page: 'writing' as const, path: pathname, id: undefined, revision: undefined, projectId: undefined, kind: undefined, q: undefined, invalid: false }
 })
+
+// 角色与资料的集合在正文区，选中项属于各自领域 store，不复用读写页 DOCS 行状态。
+function domainIds() {
+  if (route.value.page === 'characters') return CHARACTERS.list.map(c => c.characterId)
+  if (route.value.page === 'sources') return SOURCES.list.map(s => s.sourceId)
+  return [] as string[]
+}
+function domainSelected() {
+  return route.value.page === 'characters' ? CHARACTERS.selectedId : SOURCES.selectedId
+}
+function selectDomain(id: string | null) {
+  if (route.value.page === 'characters') CHARACTERS.selectedId = id
+  else if (route.value.page === 'sources') SOURCES.selectedId = id
+}
+function domainCollectionHref() {
+  const page = route.value.page
+  const params = new URLSearchParams()
+  if (route.value.projectId) params.set('projectId', route.value.projectId)
+  if (route.value.page === 'sources') {
+    if (route.value.kind) params.set('kind', route.value.kind)
+    if (route.value.q) params.set('q', route.value.q)
+  }
+  return `/${page}${params.size ? `?${params}` : ''}`
+}
+function domainDetailHref(id: string) {
+  const page = route.value.page
+  const params = new URLSearchParams()
+  if (route.value.projectId) params.set('projectId', route.value.projectId)
+  if (route.value.page === 'sources') {
+    if (route.value.kind) params.set('kind', route.value.kind)
+    if (route.value.q) params.set('q', route.value.q)
+  }
+  return `/${page}/${id}${params.size ? `?${params}` : ''}`
+}
+function domainCollection() { return route.value.path === `/${route.value.page}` }
+function stepDomain(dir: number) {
+  const ids = domainIds()
+  if (!ids.length) return
+  const current = ids.indexOf(domainSelected() ?? '')
+  const next = current < 0 ? (dir > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, current + dir))
+  selectDomain(ids[next]!)
+}
+function openDomain() {
+  const id = domainSelected() ?? domainIds()[0]
+  if (!id) return
+  selectDomain(id)
+  navigate(domainDetailHref(id))
+}
+function escapeDomain() {
+  if (!domainCollection()) navigate(domainCollectionHref())
+  else S.focus = 'lib'
+}
+provide('domainEscape', escapeDomain)
+function onDomainKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') { if (S.focus !== 'lib') escapeDomain(); return }
+  if (S.focus === 'lib') {
+    if (e.key === 'ArrowRight' || e.key === 'Enter') S.focus = 'editor'
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stepLib(e.key === 'ArrowDown' ? 1 : -1)
+    return
+  }
+  if (S.focus !== 'editor') return
+  if (e.key === 'ArrowLeft') { S.focus = 'lib'; return }
+  if (domainCollection()) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stepDomain(e.key === 'ArrowDown' ? 1 : -1)
+    else if (e.key === 'Enter') openDomain()
+    return
+  }
+  if (e.key === 'Enter') { escapeDomain(); return }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
+  }
+}
 
 const adoptDoc = computed(() => S.adoptPending ? DOCS[S.adoptPending] : undefined)
 const adoptScene = computed(() => sceneOf(S.adoptPending))
@@ -105,6 +188,7 @@ function onKey(e: KeyboardEvent) {
   const onNav = t === document.body || !!t.closest('[data-nav]')
   if (!onNav && (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) return
   e.preventDefault()
+  if (route.value.page !== 'writing') return onDomainKey(e)
   if (S.multi && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return stepList(e.key === 'ArrowDown' ? 1 : -1, true)
   if (e.key === 'Escape') return escape()
   if (e.key === 'ArrowLeft') return moveCol(-1)
@@ -136,7 +220,8 @@ onMounted(() => {
   window.addEventListener('focusin', onFocusIn)
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('pointerup', onPointerUp, true)
-  window.addEventListener('popstate', syncRoute)
+  window.addEventListener('popstate', onPopState)
+  window.addEventListener('beforeunload', onBeforeUnload)
   void start()
 })
 onUnmounted(() => {
@@ -145,7 +230,8 @@ onUnmounted(() => {
   window.removeEventListener('focusin', onFocusIn)
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('pointerup', onPointerUp, true)
-  window.removeEventListener('popstate', syncRoute)
+  window.removeEventListener('popstate', onPopState)
+  window.removeEventListener('beforeunload', onBeforeUnload)
 })
 
 // 逻辑焦点 → 实际焦点：把浏览器焦点移到该栏的当前项，读屏器和 Tab 顺序与界面一致。
@@ -157,8 +243,7 @@ let holdFocus = false
 const onPointerDown = () => { pointerDown = true }
 const onPointerUp = () => { setTimeout(() => {
   pointerDown = false
-  if (!S.mobile) return
-  // 手机切 pane 会把刚才点击的节点设为 inert；指针保护结束后，把焦点补到新的当前项
+  // 路由切换会卸载被点击的行；桌面和手机都要在指针保护结束后把焦点补到新栏的当前项。
   const active = document.activeElement as HTMLElement | null
   if (!active?.closest(`[data-col="${S.focus}"]`)) currentNav()?.focus({ preventScroll: true })
 }) }
@@ -171,7 +256,7 @@ function currentNav(fallback = false) {
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
-watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.mobile, S.listState[S.lib]], async () => {
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.mobile, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length], async () => {
   await nextTick()
   if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
@@ -179,8 +264,12 @@ watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.mob
   const el = currentNav()
   if (!el) return
   if (el !== a) el.focus({ preventScroll: true })
+  await nextTick()
+  // 路由切换可能同时改变当前栏与当前项；焦点可能在同一轮被另一处的旧当前项抢占，这里以最终状态为准
+  const active = document.activeElement as HTMLElement | null
+  if (!pointerDown && !holdFocus && active !== el && el.isConnected) el.focus({ preventScroll: true })
   // 键盘移动后把当前项滚进可视区（指针操作已在上面排除，不会把列表拉回旧选中项）
-  if (S.focus !== 'editor') el.scrollIntoView({ block: 'nearest' })
+  if (S.focus !== 'editor' || route.value.page !== 'writing') el.scrollIntoView({ block: 'nearest' })
 })
 /** 浮层关闭完成后的统一落点：跳过默认的「恢复到打开前的元素」，聚焦当前栏的当前项 */
 function landAfterOverlay(e: Event) {
@@ -207,20 +296,24 @@ function hold() {
   }, 320)
 }
 
-function claim(c: Col) { if (S.focus !== c) S.focus = c }
+function claim(c: Col, e?: MouseEvent) {
+  // 领域页资料库保持可见，但点击其空白处不应把详情正文的逻辑焦点抢走；真实导航项仍可通过 focusin 认领。
+  if (route.value.page !== 'writing' && c === 'lib' && !(e?.target instanceof Element && e.target.closest('[data-nav]'))) return
+  if (S.focus !== c) S.focus = c
+}
 
 // 桌面保留原四栏显隐；手机复用同一实例，只显示逻辑焦点所在 pane。所有隐藏栏都 inert。
 const hideLib = computed(() => S.mobile ? S.focus !== 'lib' : S.focusMode)
-const hideList = computed(() => S.mobile ? S.focus !== 'list' : S.focusMode)
+const hideList = computed(() => route.value.page !== 'writing' || (S.mobile ? S.focus !== 'list' : S.focusMode))
 const hideEditor = computed(() => S.mobile && S.focus !== 'editor')
-const hidePanel = computed(() => S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi)
+const hidePanel = computed(() => route.value.page !== 'writing' || (S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
 const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
 </script>
 
 <template>
   <TooltipProvider :delay-duration="500">
     <div class="flex h-screen w-full overflow-hidden">
-      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.mobile ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib')">
+      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.mobile ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib', $event)">
         <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[236px]')"><LibraryPane /></div>
       </div>
       <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.mobile ? (hideList ? 'w-0 opacity-0' : 'w-full') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import SourceDetail from './SourceDetail.vue'
 import SourceList from './SourceList.vue'
+import { SOURCES } from './store'
 import type { SourceKind } from './types'
 
 const props = defineProps<{
@@ -21,6 +22,9 @@ const unknown = computed(() => {
   if (props.invalid) return true
   return !segment.value
 })
+watch(() => props.id, id => {
+  if (id && id !== 'new') SOURCES.selectedId = id
+}, { immediate: true })
 </script>
 
 <template>
@@ -39,5 +43,7 @@ const unknown = computed(() => {
     :source-id="segment"
     :revision="revision ?? undefined"
     :project-id="projectId"
+    :kind="kind"
+    :q="q"
   />
 </template>

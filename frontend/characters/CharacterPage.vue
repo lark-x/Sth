@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import CharacterDetail from './CharacterDetail.vue'
 import CharacterList from './CharacterList.vue'
+import { CHARACTERS } from './store'
 import type { SourceKind } from '../sources/types'
 
 const props = defineProps<{
@@ -21,6 +22,9 @@ const unknown = computed(() => {
   if (props.invalid) return true
   return !segment.value
 })
+watch(() => props.id, id => {
+  if (id && id !== 'new') CHARACTERS.selectedId = id
+}, { immediate: true })
 </script>
 
 <template>
