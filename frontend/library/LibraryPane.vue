@@ -9,7 +9,7 @@ import { S, pickLib } from '../writing/store'
 
 const ICONS: Record<LibIcon, Component> = { clock: Clock3, diary: FileText, people: Users, grid: LayoutGrid, img: Image, tasks: ListChecks, gear: Settings }
 const rowCls = (id: string) => cn(
-  'h-11 w-full justify-start gap-2.5 px-2.5 text-ui font-normal text-ink-2 sm:h-8',
+  'h-11 w-full justify-start gap-2.5 px-2.5 text-ui font-normal text-ink-2 sm:h-8 coarse:h-11',
   S.lib === id ? (S.focus === 'lib' ? 'bg-sel-side-strong text-ink hover:bg-sel-side-strong' : 'bg-sel-side text-ink hover:bg-sel-side') : 'hover:bg-sel-side/70',
 )
 const heading = () => LIBRARY.projects.length === 1 ? LIBRARY.projects[0]!.title : 'Sth'

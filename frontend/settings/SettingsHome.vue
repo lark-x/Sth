@@ -27,7 +27,7 @@ const mediaLabel = computed(() => {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 flex-none text-ink-2 md:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
       <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">设置</h1>
     </header>
 

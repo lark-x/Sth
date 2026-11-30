@@ -74,7 +74,7 @@ const submitted = computed(() => scene.value ? P.submitted[scene.value.sceneId] 
 const promptText = (parts: Prompt['messages'][number]['parts']) => parts.map(p => p.type === 'text' ? p.text : `［${p.type === 'image' ? '图片' : '音频'}］`).join('\n')
 
 const cap = 'pb-2 pt-6 text-cap font-semibold tracking-wide text-ink-3 first:pt-1'
-const link = 'h-11 -ml-2 px-2 text-meta font-normal text-ink-2 sm:h-7'
+const link = 'h-11 -ml-2 px-2 text-meta font-normal text-ink-2 sm:h-7 coarse:h-11'
 const hint = 'pt-3 text-meta text-ink-3'
 </script>
 
@@ -83,13 +83,13 @@ const hint = 'pt-3 text-meta text-ink-3'
     <!-- 纵向键盘语义：↑↓ 切换视图，←→ 留给栏间移动 -->
     <Tabs v-model="S.view" orientation="vertical" class="flex min-h-0 flex-1 flex-col gap-0">
       <div class="flex h-[52px] flex-none items-center px-3">
-        <Button variant="ghost" size="icon-sm" aria-label="返回正文" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
-        <TabsList aria-label="本稿面板" class="h-11 w-full justify-between gap-0 bg-transparent p-0 sm:h-8">
+        <Button variant="ghost" size="icon-sm" aria-label="返回正文" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+        <TabsList aria-label="本稿面板" class="h-11 w-full justify-between gap-0 bg-transparent p-0 sm:h-8 coarse:h-11">
           <Tooltip v-for="[k, l] in VIEWS" :key="k">
             <TooltipTrigger as-child>
               <TabsTrigger
                 :value="k" :aria-label="l" data-nav :data-current="S.view === k"
-                class="size-11 flex-none rounded-md p-0 text-ink-3 shadow-none hover:text-ink data-[state=active]:bg-sel-side-strong data-[state=active]:text-ink data-[state=active]:shadow-none sm:size-8 sm:px-2"
+                class="size-11 flex-none rounded-md p-0 text-ink-3 shadow-none hover:text-ink data-[state=active]:bg-sel-side-strong data-[state=active]:text-ink data-[state=active]:shadow-none sm:size-8 sm:px-2 coarse:size-11 coarse:px-0"
                 @click="S.focus = 'panel'"
               ><component :is="ICON[k]" class="size-4" /></TabsTrigger>
             </TooltipTrigger>

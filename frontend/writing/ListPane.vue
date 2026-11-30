@@ -26,7 +26,7 @@ watch(() => [S.row, S.multi, S.tick], async () => {
 <template>
   <section data-col="list" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
       <h2 class="truncate text-head font-bold">{{ listModel.title }}</h2>
     </header>
     <ScrollArea class="min-h-0 flex-1">
@@ -48,7 +48,7 @@ watch(() => [S.row, S.multi, S.tick], async () => {
             :aria-selected="S.row === id || S.multi === id"
             :data-current="S.row === id"
             :tabindex="S.row === id ? 0 : -1"
-            :class="cn('relative mx-2 min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors sm:min-h-0',
+            :class="cn('relative mx-2 min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors sm:min-h-0 coarse:min-h-11',
               S.row === id || S.multi === id ? (S.focus === 'list' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60',
               'focus-visible:ring-2 focus-visible:ring-ring/45')"
             @click="pickRow(id, $event.shiftKey)"

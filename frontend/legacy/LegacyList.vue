@@ -47,7 +47,7 @@ watch(() => props.kind, () => { void load().catch(() => { /* 错误状态由模�
 <template>
   <section data-col="editor" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
       <h2 class="page-title truncate">{{ title }}</h2>
       <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
     </header>
@@ -65,7 +65,7 @@ watch(() => props.kind, () => { void load().catch(() => { /* 错误状态由模�
           v-for="item in list" :key="(item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId"
           :href="href((item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId)"
           role="option" data-nav
-          class="relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0"
+          class="relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11"
           @click.prevent="pick((item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId)"
         >
           <h3 class="truncate text-row font-semibold">{{ (item as any).title ?? (item as any).name }}</h3>

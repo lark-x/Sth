@@ -66,7 +66,7 @@ function setKind(e: Event) {
 <template>
   <section data-col="editor" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
       <h2 class="truncate text-head font-bold">{{ title }}</h2>
       <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
       <span class="ml-auto flex-none">
@@ -107,7 +107,7 @@ function setKind(e: Event) {
           :aria-selected="SOURCES.selectedId === s.sourceId"
           :data-current="SOURCES.selectedId === s.sourceId"
           :tabindex="SOURCES.selectedId === s.sourceId ? 0 : -1"
-          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0',
+          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
             SOURCES.selectedId === s.sourceId ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
           @click.prevent="pick(s)"
         >
