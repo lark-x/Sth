@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { BookOpen, FileText, Lightbulb } from '@lucide/vue'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -18,8 +18,34 @@ import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
+import CharacterPage from './characters/CharacterPage.vue'
+import SourcePage from './sources/SourcePage.vue'
+import type { SourceKind } from './sources/types'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
+
+/** 完整地址（含查询）驱动正文区路由；popstate 与 pushState 都从这里进 */
+const routePath = ref(location.pathname + location.search)
+function syncRoute() { routePath.value = location.pathname + location.search }
+function navigate(path: string) { history.pushState(null, '', path); syncRoute() }
+provide('navigate', navigate)
+
+const route = computed(() => {
+  const [pathname, search = ''] = routePath.value.split('?')
+  const params = new URLSearchParams(search)
+  const segments = pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  const head = segments[0]
+  const id = segments[1]
+  const revisionRaw = params.get('revision')
+  const revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
+  const projectId = params.get('projectId') ?? undefined
+  const kindRaw = params.get('kind')
+  const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
+  const q = params.get('q') ?? undefined
+  if (head === 'characters') return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid: segments.length > 2 }
+  if (head === 'sources') return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid: segments.length > 2 }
+  return { page: 'writing' as const, path: pathname, id: undefined, revision: undefined, projectId: undefined, kind: undefined, q: undefined, invalid: false }
+})
 
 const adoptDoc = computed(() => S.adoptPending ? DOCS[S.adoptPending] : undefined)
 const adoptScene = computed(() => sceneOf(S.adoptPending))
@@ -110,6 +136,7 @@ onMounted(() => {
   window.addEventListener('focusin', onFocusIn)
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('pointerup', onPointerUp, true)
+  window.addEventListener('popstate', syncRoute)
   void start()
 })
 onUnmounted(() => {
@@ -118,6 +145,7 @@ onUnmounted(() => {
   window.removeEventListener('focusin', onFocusIn)
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('pointerup', onPointerUp, true)
+  window.removeEventListener('popstate', syncRoute)
 })
 
 // 逻辑焦点 → 实际焦点：把浏览器焦点移到该栏的当前项，读屏器和 Tab 顺序与界面一致。
@@ -198,7 +226,11 @@ const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[2
       <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.mobile ? (hideList ? 'w-0 opacity-0' : 'w-full') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">
         <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[300px]')"><ListPane /></div>
       </div>
-      <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor"><EditorPane ref="editor" /></div>
+      <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor">
+        <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
+        <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
+        <EditorPane v-else ref="editor" />
+      </div>
       <div data-pane="panel" :class="cn(colBase, 'flex-none', S.mobile ? (hidePanel ? 'w-0 opacity-0' : 'w-full') : hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
         <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[340px]')"><PanelPane /></div>
       </div>

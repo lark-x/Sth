@@ -72,12 +72,18 @@
   --text-ui--line-height: 1.5;
   --text-row: 13.5px;
   --text-row--line-height: 1.45;
+  --text-excerpt: 13px;
+  --text-excerpt--line-height: 1.6;
   --text-body: 17px;
   --text-body--line-height: 1.9;
   --text-head: 19px;
   --text-head--line-height: 1.3;
   --text-title: 30px;
   --text-title--line-height: 1.25;
+
+  /* 普通列表、设置与管理页标题（DESIGN.md「视觉方向」） */
+  --page-title-size: 24px;
+  --page-title-leading: 1.4;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -137,6 +143,9 @@
   html, body, #app { height: 100%; }
   body { @apply bg-background text-foreground font-sans text-ui antialiased; }
 }
+
+/* 普通列表、设置与管理页标题（DESIGN.md「视觉方向」） */
+.page-title { font-size: var(--page-title-size); line-height: var(--page-title-leading); font-weight: 600; }
 
 /* 正文排版：阅读与编辑共用一套 */
 /* 所见即所存：每行一个 <p>，行间不加段距；空行就是一个空 <p>，留白等于一行 */

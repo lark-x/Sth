@@ -479,7 +479,15 @@ export function escape() {
 // ---- 启动与地址 ----
 export async function applyPath(path: string) {
   const mine = navigate()
-  const target = libForPath(path)
+  const [pathname] = path.split('?')
+  const head = pathname.split('/').filter(Boolean)[0]
+  // 角色与资料由独立领域模块接管；这里只定位资料库选中项，不静默回首页
+  if (head === 'characters' || head === 'sources') {
+    S.lib = 'g-chars'
+    S.focus = 'list'
+    return
+  }
+  const target = libForPath(pathname)
   if (typeof target === 'string') {
     S.lib = target
     S.row = null
@@ -512,8 +520,8 @@ export async function applyPath(path: string) {
 
 export async function start() {
   try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
-  await applyPath(location.pathname)
-  window.addEventListener('popstate', () => { void applyPath(location.pathname) })
+  await applyPath(location.pathname + location.search)
+  window.addEventListener('popstate', () => { void applyPath(location.pathname + location.search) })
   window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })
 }
 export { LIBRARY, putDiary }
