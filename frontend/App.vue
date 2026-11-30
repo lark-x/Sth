@@ -388,7 +388,7 @@ const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[2
         <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" />
         <section v-else-if="route.page === 'generation-batches'" data-col="editor" class="flex h-full flex-col bg-paper">
           <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight" data-nav data-current="true" tabindex="-1">生成批次</h1>
+            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">生成批次</h1>
           </header>
           <div class="px-5 py-4 text-ui leading-7 text-ink-2">
             <p>批次详情从任务列表进入；这里承接地址，批次列表页在后续批次接回。</p>
@@ -398,7 +398,7 @@ const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[2
         <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" />
         <section v-else-if="route.page === 'not-found'" data-col="editor" class="flex h-full flex-col bg-paper">
           <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight" data-nav data-current="true" tabindex="-1">没有这个页面</h1>
+            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">没有这个页面</h1>
           </header>
           <div class="px-5 py-4 text-ui leading-7 text-ink-2">
             <p>「{{ route.path }}」不是 Sth 的页面。地址可能抄错了，也可能来自已经删除的旧链接。</p>
