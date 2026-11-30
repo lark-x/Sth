@@ -375,16 +375,17 @@ function claim(c: Col, e?: MouseEvent) {
 // 资料库以浮层盖在正文上（DESIGN.md：窄于 64rem 主动打开资料库时以浮层呈现），不占栏宽。
 // 所有隐藏栏都 inert；浮层开着时只有正文 inert。
 const hideLib = computed(() => S.tier === 'xs' ? S.focus !== 'lib' : S.tier === 'md' ? route.value.page === 'writing' ? S.focus !== 'lib' : true : S.focusMode)
-// 资料库浮层开着时，下面的列表+正文保持展开（DESIGN.md：浮层盖在正文上，正文体宽度保留）。
-const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !libOverlay.value && !(S.focus === 'list' || S.focus === 'editor') || !!S.multi : S.focusMode))
+// 资料库浮层开着时，下面的列表+正文保持展开（DESIGN.md：浮层盖在正文上，正文体宽度保留；比稿中也不让列表塌缩）。
+const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !libOverlay.value && (!(S.focus === 'list' || S.focus === 'editor') || !!S.multi) : S.focusMode))
 const hideEditor = computed(() => S.tier === 'xs' ? S.focus !== 'editor' : false)
 const hidePanel = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'panel' : S.tier === 'md' ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
-// 窄档（<64rem）读写页里，焦点进入资料库时它浮在列表+正文之上；浮层保持栏流内（参与 inert 与 data-pane），
-// 自身脱离文档流并脱离宽度过渡，下面的列表和正文保持原宽、继续可读。
-const libOverlay = computed(() => S.tier !== 'lg' && route.value.page === 'writing' && !hideLib.value)
+// 平板档（md）读写页里，焦点进入资料库时它以侧边浮层盖在左侧：自身脱离文档流并脱离宽度过渡，
+// 宽度与列表栏一致（300px），右侧正文保持原宽、继续可读（DESIGN.md：浮层盖在正文上，不整宽替换）。
+// 手机档（xs）不走浮层：资料库整宽占满单 pane。浮层保持栏流内（参与 inert 与 data-pane），开着时只有列表+正文 inert。
+const libOverlay = computed(() => S.tier === 'md' && route.value.page === 'writing' && !hideLib.value)
 const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
 const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
-  ? 'absolute inset-y-0 left-0 z-10 w-full transition-none shadow-xl shadow-ink/10'
+  ? 'absolute inset-y-0 left-0 z-10 w-[300px] border-r border-line transition-none shadow-xl shadow-ink/10'
   : S.tier !== 'lg'
     ? hideLib.value ? 'w-0 opacity-0' : 'w-full'
     : hideLib.value ? 'w-0 opacity-0' : 'w-[236px]'))

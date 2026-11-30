@@ -139,26 +139,37 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     await page.close();
   });
 
-  await t.test('768×1024：比稿时打开资料库是浮层，正文保持可读宽度', async st => {
+  await t.test('768×1024：比稿时打开资料库是侧边浮层，正文右侧仍可见', async st => {
     const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 768, height: 1024 });
     await page.locator('[data-col="list"] [role="option"]', { hasText: '末班船要到十点' }).first().click();
     await page.keyboard.press('Shift+ArrowDown');
     await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 2);
-    // 按左方向键打开资料库：浮层覆盖正文，正文宽度保持（不被挤成 0）
+    // 按左方向键打开资料库：侧边浮层盖在左侧，正文宽度保持（不被挤成 0）。
+    // 比稿时列表原本塌缩为 0，打开浮层后重新展开，等 240ms 宽度过渡结束再测量。
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(() => {
       const lib = document.querySelector('[data-pane="lib"]');
+      const list = document.querySelector('[data-pane="list"]');
       const editor = document.querySelector('[data-pane="editor"]');
       const libW = lib.getBoundingClientRect().width;
-      return !lib.inert && libW > 100 && editor.getBoundingClientRect().width > 100 && editor.inert;
+      return !lib.inert && libW > 100 && list.getBoundingClientRect().width >= 299 && editor.getBoundingClientRect().width > 100 && editor.inert;
     });
     const overlay = await page.evaluate(() => {
       const lib = document.querySelector('[data-pane="lib"]');
+      const editor = document.querySelector('[data-pane="editor"]');
       const rect = lib.getBoundingClientRect();
-      return { width: rect.width, position: getComputedStyle(lib).position, zIndex: getComputedStyle(lib).zIndex };
+      const er = editor.getBoundingClientRect();
+      return { left: rect.left, width: rect.width, right: rect.right, position: getComputedStyle(lib).position, zIndex: getComputedStyle(lib).zIndex, editorLeft: er.left, editorRight: er.right, editorWidth: er.width };
     });
     assert.equal(overlay.position, 'absolute', '资料库浮层脱离文档流');
-    assert.ok(overlay.width > 300, `浮层可读宽度：${overlay.width}`);
+    assert.ok(overlay.width >= 236 && overlay.width <= 300, `浮层是侧边宽度（236-300px）：${overlay.width}`);
+    assert.ok(overlay.width < 768, `浮层不整宽替换正文：${overlay.width} < 768`);
+    assert.equal(overlay.left, 0, '浮层从左侧滑出');
+    // 正文在浮层右侧完整露出：右边缘顶到视口右缘（允许 1px 取整误差），宽度可读
+    assert.ok(Math.abs(overlay.editorRight - 768) <= 1, `正文右缘顶到视口右缘：${overlay.editorRight}`);
+    assert.ok(overlay.editorWidth > 100, `正文保持可读宽度：${overlay.editorWidth}`);
+    assert.ok(overlay.editorLeft >= overlay.right - 1, `正文不被浮层完全遮盖：editorLeft=${overlay.editorLeft} overlayRight=${overlay.right}`);
+    await screenshot(page, 'tablet-768', 'writing-lib-overlay');
     // Esc 关闭浮层，恢复正文
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => {
