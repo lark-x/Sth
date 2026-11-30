@@ -19,12 +19,12 @@ const readable = computed(() => !!doc.value && !listModel.value.page)
 const dirty = computed(() => !!(S.row && (S.dirty[S.row] || S.save[S.row])))
 const saveState = computed(() => S.row ? S.save[S.row] : undefined)
 const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
-const panelShown = computed(() => S.mobile ? S.focus === 'panel' : S.panel && !S.focusMode)
+const panelShown = computed(() => S.tier !== 'lg' ? S.focus === 'panel' : S.panel && !S.focusMode)
 function togglePanel() {
-  const show = S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode
+  const show = S.tier !== 'lg' ? S.focus !== 'panel' : !S.panel || S.focusMode
   S.panel = show
   S.focusMode = false
-  if (S.mobile) S.focus = show ? 'panel' : 'editor'
+  if (S.tier !== 'lg') S.focus = show ? 'panel' : 'editor'
   else if (!show && S.focus === 'panel') S.focus = 'editor'
 }
 
@@ -286,7 +286,7 @@ function onMenuClose(e: Event) {
   <main data-col="editor" class="flex h-full min-w-0 flex-col bg-paper" @mousedown="S.focus !== 'editor' && !S.multi && (S.focus = 'editor')">
     <!-- 工具栏：只放图标 -->
     <div class="flex h-[52px] flex-none items-center gap-0.5 px-3">
-      <Button variant="ghost" size="icon-sm" aria-label="返回列表" class="-ml-2 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回列表" class="-ml-2 flex-none text-ink-2 md:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
       <Tooltip v-if="S.focusMode">
         <TooltipTrigger as-child>
           <Button variant="ghost" size="icon-sm" aria-label="退出专注" class="text-ink-2" @click="S.focusMode = false"><X class="size-4" /></Button>
@@ -340,8 +340,13 @@ function onMenuClose(e: Event) {
     </div>
 
     <!-- 比稿 -->
+    <!-- 比稿：<64rem 候选占满正文区宽度，不设固定内边距；≥64rem 与列表并排时有 padding -->
     <div v-if="cmp" class="grid min-h-0 flex-1 grid-cols-2 overflow-auto">
-      <section v-for="{ key, d } in cmp" :key="key" class="cmp-sth border-r px-12 pb-28 pt-10 last:border-0">
+      <section
+        v-for="{ key, d } in cmp" :key="key"
+        class="cmp-sth overflow-hidden border-r pb-28 pt-10 last:border-0"
+        :class="S.tier === 'lg' ? 'px-12' : 'px-5'"
+      >
         <div class="flex h-8 items-center justify-between">
           <span class="text-meta text-ink-3">{{ d.name }} · 修订 {{ d.rev || '—' }}{{ isAdopted(key) ? ' · 采用稿' : '' }}</span>
           <Button v-if="canAdopt(key)" variant="ghost" size="sm" class="text-ink-2" @click="askAdopt(key)">采用这份…</Button>

@@ -13,8 +13,8 @@ export const VIEWS: [string, string][] = [['ov', '概览'], ['ev', '依据'], ['
 
 export const S = reactive({
   focus: 'list' as Col,
-  /** 小于 40rem 时外壳只显示焦点所在 pane，由 App 的媒体查询维护 */
-  mobile: false,
+  /** 视口档位：<40rem 手机、40-64rem 平板、≥64rem 桌面；与 theme.css 断点一致，由 App 的媒体查询维护 */
+  tier: 'lg' as 'xs' | 'md' | 'lg',
   lib: 'recent',
   row: null as string | null,
   multi: null as string | null,
@@ -317,7 +317,7 @@ export function pickLib(id: string, advance = true) {
   S.multi = null
   S.row = null
   // 手机点击后进入列表；方向键只是移动资料库选择，仍留在资料库
-  S.focus = S.mobile && advance ? 'list' : 'lib'
+  S.focus = S.tier === 'xs' && advance ? 'list' : 'lib'
   pushPath(item.path)
   void selectAfterLoad(id)
   S.row = firstReadable()
@@ -328,7 +328,7 @@ export function pickRow(key: string, shift = false) {
   navigate()
   if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') S.multi = key
   else { S.row = key; S.multi = null }
-  S.focus = S.mobile && !S.multi ? 'editor' : 'list'
+  S.focus = S.tier === 'xs' && !S.multi ? 'editor' : 'list'
 }
 /** 打开一份文稿：列表跟着回到它所在的章节 */
 export async function openDoc(key: string, focus: Col = 'editor') {

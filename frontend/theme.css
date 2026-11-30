@@ -9,6 +9,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* 断点只有四档：40/64/80/96rem（GUIDELINES「令牌」）。Tailwind 默认 md 是 48rem，属于反面案例，
+   这里按四档覆盖：sm=手机/桌面门槛、md=平板/桌面门槛（与 S.tier 的 'md' 一致）、lg/xl 备用。
+   粗指针覆盖档位：pointer 是媒体特性不是视口断点，触控尺寸用它单独放大 */
+@theme {
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 64rem;
+  --breakpoint-lg: 80rem;
+  --breakpoint-xl: 96rem;
+}
+
+@custom-variant coarse (@media (pointer: coarse));
+
 /*
  * 两种底色：side（资料库、本稿面板）与 paper（文稿列表、正文）。
  * 唯一强调色 brand 只用于：未保存、失败、确认采用。选中态一律用灰。

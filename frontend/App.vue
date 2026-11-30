@@ -268,13 +268,20 @@ function onFocusIn(e: FocusEvent) {
   const col = (e.target as HTMLElement).closest<HTMLElement>('[data-col]')?.dataset.col as Col | undefined
   if (col && col !== S.focus) S.focus = col
 }
-let mobileQuery: MediaQueryList | null = null
-function onMobileChange(e: MediaQueryListEvent) { S.mobile = e.matches }
+/** 视口档位媒体查询：<40rem 手机（xs）、40-64rem 平板（md）、≥64rem 桌面（lg）。
+   断点与 theme.css 的 --breakpoint-* 一致；80/96rem 预留，不设 JS 门槛。
+   只用 xs/lg 两条不重叠的查询，md 取中间兜底，避免 calc 边界在 64rem 处两侧同时命中。 */
+const mq: { xs?: MediaQueryList, lg?: MediaQueryList } = {}
+function syncTier() {
+  S.tier = mq.xs?.matches ? 'xs' : mq.lg?.matches ? 'lg' : 'md'
+}
 onMounted(() => {
-  // 与 Tailwind 的 sm（40rem）互补；先于 start() 设置，手机深链接和资料库路由才能选对初始 pane
-  mobileQuery = window.matchMedia('(width < 40rem)')
-  S.mobile = mobileQuery.matches
-  mobileQuery.addEventListener('change', onMobileChange)
+  // 先于 start() 设置档位，手机/平板深链接和资料库路由才能选对初始 pane
+  mq.xs = window.matchMedia('(width < 40rem)')
+  mq.lg = window.matchMedia('(width >= 64rem)')
+  syncTier()
+  mq.xs.addEventListener('change', syncTier)
+  mq.lg.addEventListener('change', syncTier)
   window.addEventListener('keydown', onKey)
   window.addEventListener('focusin', onFocusIn)
   window.addEventListener('pointerdown', onPointerDown, true)
@@ -285,7 +292,8 @@ onMounted(() => {
   void start()
 })
 onUnmounted(() => {
-  mobileQuery?.removeEventListener('change', onMobileChange)
+  mq.xs?.removeEventListener('change', syncTier)
+  mq.lg?.removeEventListener('change', syncTier)
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('focusin', onFocusIn)
   window.removeEventListener('pointerdown', onPointerDown, true)
@@ -317,7 +325,7 @@ function currentNav(fallback = false) {
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
-watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.mobile, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length], async () => {
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length], async () => {
   await nextTick()
   if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
@@ -363,22 +371,24 @@ function claim(c: Col, e?: MouseEvent) {
   if (S.focus !== c) S.focus = c
 }
 
-// 桌面保留原四栏显隐；手机复用同一实例，只显示逻辑焦点所在 pane。所有隐藏栏都 inert。
-const hideLib = computed(() => S.mobile ? S.focus !== 'lib' : S.focusMode)
-const hideList = computed(() => route.value.page !== 'writing' || (S.mobile ? S.focus !== 'list' : S.focusMode))
-const hideEditor = computed(() => S.mobile && S.focus !== 'editor')
-const hidePanel = computed(() => route.value.page !== 'writing' || (S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
+// 手机（xs）复用同一四栏实例，只显示逻辑焦点所在 pane；平板（md）读写页默认列表+正文两栏，
+// 资料库收起为浮层式单 pane；比稿在 <64rem 时只显示正文区，两份候选占满可读宽度。
+// 所有隐藏栏都 inert。
+const hideLib = computed(() => S.tier === 'xs' ? S.focus !== 'lib' : S.tier === 'md' ? route.value.page === 'writing' ? S.focus !== 'lib' : true : S.focusMode)
+const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !(S.focus === 'list' || S.focus === 'editor') || !!S.multi : S.focusMode))
+const hideEditor = computed(() => S.tier === 'xs' ? S.focus !== 'editor' : false)
+const hidePanel = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'panel' : S.tier === 'md' ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
 const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
 </script>
 
 <template>
   <TooltipProvider :delay-duration="500">
     <div class="flex h-screen w-full overflow-hidden">
-      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.mobile ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib', $event)">
-        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[236px]')"><LibraryPane /></div>
+      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.tier !== 'lg' ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib', $event)">
+        <div :class="cn('h-full', S.tier !== 'lg' ? 'w-full' : 'w-[236px]')"><LibraryPane /></div>
       </div>
-      <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.mobile ? (hideList ? 'w-0 opacity-0' : 'w-full') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">
-        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[300px]')"><ListPane /></div>
+      <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.tier === 'xs' ? (hideList ? 'w-0 opacity-0' : 'w-full') : S.tier === 'md' ? (hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">
+        <div :class="cn('h-full', S.tier !== 'lg' ? 'w-full' : 'w-[300px]')"><ListPane /></div>
       </div>
       <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor">
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
@@ -409,8 +419,8 @@ const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[2
         </section>
         <EditorPane v-else ref="editor" />
       </div>
-      <div data-pane="panel" :class="cn(colBase, 'flex-none', S.mobile ? (hidePanel ? 'w-0 opacity-0' : 'w-full') : hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
-        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[340px]')"><PanelPane /></div>
+      <div data-pane="panel" :class="cn(colBase, 'flex-none', S.tier !== 'lg' ? (hidePanel ? 'w-0 opacity-0' : 'w-full') : hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
+        <div :class="cn('h-full', S.tier !== 'lg' ? 'w-full' : 'w-[340px]')"><PanelPane /></div>
       </div>
     </div>
 
