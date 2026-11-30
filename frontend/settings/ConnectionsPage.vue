@@ -226,7 +226,7 @@ function onRevokeOpen(v: boolean) {
     <AlertDialog :open="revokeOpen" @update:open="onRevokeOpen">
       <AlertDialogContent v-if="SETTINGS.revokeTarget" class="gap-5 sm:max-w-[420px]">
         <AlertDialogHeader>
-          <AlertDialogTitle class="text-base">撤销「{{ SETTINGS.revokeTarget.clientName }}」的连接？</AlertDialogTitle>
+          <AlertDialogTitle class="text-head">撤销「{{ SETTINGS.revokeTarget.clientName }}」的连接？</AlertDialogTitle>
           <AlertDialogDescription class="text-meta leading-relaxed">撤销后这个助手立刻连不上本工作区，需要重新生成连接码再配对。撤销记录会保留在列表里。</AlertDialogDescription>
         </AlertDialogHeader>
         <p v-if="SETTINGS.revokeError" role="alert" class="text-meta text-brand">{{ SETTINGS.revokeError }}</p>

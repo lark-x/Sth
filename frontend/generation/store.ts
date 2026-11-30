@@ -173,7 +173,15 @@ export async function saveDefinition(kind: 'template' | 'requirement' | 'plan', 
     unresolved.delete(key)
     if (error instanceof ApiError && error.status === 409) {
       GENERATION.save[key] = 'conflict'
-      GENERATION.conflict[key] = { revision: expectedRevision ?? 0 }
+      // 409 后用该类型的 get 读回真实最新修订号，不能拿被拒绝的 expectedRevision 当最新
+      let latest = expectedRevision ?? 0
+      try {
+        const detail = await invoke<{ revision: number }>(
+          kind === 'template' ? 'templates.get' : kind === 'requirement' ? 'writing.requirements.get' : 'generation.plans.get',
+          { [defIdField(kind)]: id })
+        latest = detail.revision
+      } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
+      GENERATION.conflict[key] = { revision: latest }
     } else {
       GENERATION.save[key] = 'error'
     }

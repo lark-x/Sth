@@ -197,10 +197,16 @@ test('阶段四：设置与连接', async t => {
     await pair(origin, 'MobileCheck');
     const page = await open(t, browser, origin, '/settings/connections', { width: 390, height: 844 });
     await assertFitsViewport(page);
+    // 配对码生成后界面才覆盖全部触控目标：按钮、icon 按钮、只读输入、连接行的撤销
+    await page.locator('[data-generate]').click();
+    await page.waitForSelector('[data-pairing-code]');
     const visiblePanes = p => p.$$eval('[data-pane]', els => els.filter(e => !e.inert && e.getBoundingClientRect().width > 0).map(e => e.getAttribute('data-pane')));
     assert.deepEqual(await visiblePanes(page), ['editor']);
-    const targets = await page.$$eval('[data-col="editor"] button, [data-col="editor"] a, [data-col="editor"] input', els => els.map(e => e.getBoundingClientRect().height));
-    assert.ok(targets.every(h => h >= 40), `触控目标：${targets.join(',')}`);
+    const targets = await page.$$eval('[data-col="editor"] button, [data-col="editor"] a, [data-col="editor"] input', els =>
+      els.filter(e => e.getBoundingClientRect().width > 0).map(e => ({ label: e.textContent?.trim() || e.getAttribute('aria-label') || e.tagName, height: e.getBoundingClientRect().height })));
+    assert.ok(targets.length >= 4, `触控目标应覆盖生成/刷新/撤销/输入，实际 ${targets.length} 个`);
+    const short = targets.filter(x => x.height < 44);
+    assert.equal(short.length, 0, `触控目标不足 44px：${JSON.stringify(short)}`);
     await screenshot(page, 'mobile', 'stage4-connections');
   });
 

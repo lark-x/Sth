@@ -145,3 +145,22 @@ export async function researchRetry(jobId: string) {
     TASK_DETAIL.actionPending = ''
   }
 }
+
+/** 外部研究归档结果：成功记录归档来源链接，失败走 actionError */
+export interface ArchivedResult { title: string, href: string }
+export const researchArchived = reactive({ link: null as ArchivedResult | null })
+export async function researchArchive(jobId: string, docId: string) {
+  if (TASK_DETAIL.actionPending) return
+  TASK_DETAIL.actionPending = 'archive'
+  TASK_DETAIL.actionError = ''
+  researchArchived.link = null
+  try {
+    const result = await invoke<ArchivedResult>('external.archive', { jobId, docId }, { write: true })
+    researchArchived.link = { title: result.title, href: result.href }
+  } catch (error) {
+    TASK_DETAIL.actionError = describe(error)
+    throw error
+  } finally {
+    TASK_DETAIL.actionPending = ''
+  }
+}

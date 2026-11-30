@@ -149,15 +149,61 @@ test('路由矩阵：所有承接路径不白屏、不报错', async t => {
   const origin = await startService(t)
   const browser = await launch(t)
   await seed(origin)
+  // 每个路径配一个明确就绪标记：open() 只保证外壳出现，内容断言前先等目标页面真正的标记。
+  // 列表页统一等 ready 态的计数徽标或空态（error 态有 t.after 的 console 错误断言兜底）。
   const paths = [
-    '/jobs', '/tasks', '/generations', '/generation-batches',
-    '/templates', '/writing-requirements', '/generation-plans',
-    '/judgments', '/events', '/narratives', '/branches', '/media', '/compositions', '/research',
+    ['/jobs', 'text=任务', '[data-count], text=还没有任务'],
+    ['/tasks', 'text=任务', '[data-count], text=还没有任务'],
+    ['/generations', 'text=生成记录', '[data-count], text=还没有生成记录'],
+    ['/generation-batches', 'text=生成批次', 'text=批次详情从任务列表进入'],
+    ['/templates', 'text=内容模板', '[data-count]'],
+    ['/writing-requirements', 'text=写作要求', '[data-count]'],
+    ['/generation-plans', 'text=生成计划', '[data-count]'],
+    ['/judgments', 'text=判断', '[data-count], text=还没有判断'],
+    ['/events', 'text=事件', '[data-count], text=还没有事件'],
+    ['/narratives', 'text=讲述', '[data-count], text=还没有讲述'],
+    ['/branches', 'text=IF 分支', '[data-count], text=还没有IF 分支'],
+    ['/media', 'text=媒体', '[data-count], text=还没有媒体'],
+    ['/compositions', 'text=构图', '[data-count], text=还没有构图'],
+    ['/research', 'text=研究', '[data-count], text=还没有任务'],
   ]
-  for (const path of paths) {
+  for (const [path, title, ready] of paths) {
     const page = await open(t, browser, origin, path)
+    await page.locator('[data-col="editor"] .page-title', { hasText: title }).waitFor()
+    await page.waitForSelector(`[data-col="editor"] :is(${ready})`, { state: 'attached' })
     const text = await page.locator('[data-col="editor"]').innerText()
     assert.ok(text.length > 0, `${path} 不应白屏`)
     await page.close()
   }
+})
+
+test('生成定义 409：保留我的改动按真实最新修订重发成功', async t => {
+  const origin = await startService(t)
+  const browser = await launch(t)
+  const seeded = await seed(origin)
+
+  // 造真实冲突：放一个挂起请求——服务对带 receipt 的写请求必须先落地再响应，
+  // 而挂起期间页面没有 input 派发，draft 保持旧值
+  let release
+  const hold = new Promise(resolve => { release = resolve })
+  await seeded.invoke('templates.update', { templateId: seeded.template.templateId, expectedRevision: 1, title: '别处改动' }, `hold:${seeded.template.templateId}`)
+
+  const page = await open(t, browser, origin, `/templates/${seeded.template.templateId}`)
+  await page.waitForSelector('input[placeholder="未命名"]')
+  await page.fill('input[placeholder="未命名"]', '本地改动')
+  await page.click('button:has-text("保存修订")')
+  // 409 后 store 应读回真实最新修订（2），不是被拒绝的 expectedRevision（1）
+  await page.waitForSelector('[role="alert"]:has-text("最新是修订 2")', { timeout: 10_000 })
+
+  // 挂起的同内容请求（expectedRevision=1）落地后也必然 409：真实修订变成 3，但本地草稿原样保留
+  release()
+  await page.waitForSelector('[role="alert"]:has-text("最新是修订 3")', { timeout: 10_000 })
+  assert.equal(await page.inputValue('input[placeholder="未命名"]'), '本地改动', '冲突再冲突后草稿不得被重置')
+
+  // 保留我的改动：以读回的真实修订 3 提交，这一次必须成功落地为修订 4
+  await page.click('button:has-text("保留我的改动")')
+  await page.waitForSelector('text=修订 4', { timeout: 10_000 })
+  const reread = await seeded.invoke('templates.get', { templateId: seeded.template.templateId })
+  assert.equal(reread.revision, 4)
+  assert.equal(reread.title, '本地改动')
 })

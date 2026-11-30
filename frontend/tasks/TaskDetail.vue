@@ -3,7 +3,7 @@ import { computed, inject, onUnmounted, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { TASK_DETAIL, batchAction, jobAction, loadTaskDetail, researchRetry } from './store'
+import { TASK_DETAIL, batchAction, jobAction, loadTaskDetail, researchArchive, researchArchived, researchRetry } from './store'
 import GenerationDetailEmbed from '../generation/GenerationDetailEmbed.vue'
 import type { TaskItem } from './types'
 import type { GenerationDetail } from '../generation/types'
@@ -49,6 +49,13 @@ function act(action: 'cancel' | 'retry' | 'reconcile') {
   if (props.kind === 'media') void jobAction(action, id).catch(() => { /* actionError 展示 */ })
   else if (props.kind === 'batch' && action !== 'reconcile') void batchAction(action, id).catch(() => { /* actionError 展示 */ })
   else if (props.kind === 'research' && action === 'retry') void researchRetry(id).catch(() => { /* actionError 展示 */ })
+}
+
+// 归档成功的来源链接在 store，换任务或重读详情时清掉
+watch(() => [props.kind, props.href], () => { researchArchived.link = null })
+
+function archive(docId: string) {
+  void researchArchive(taskId.value, docId).catch(() => { /* actionError 展示 */ })
 }
 
 function back() {
@@ -167,17 +174,26 @@ function statusLabel(status: string) {
             <div v-if="TASK_DETAIL.research.error" role="alert" class="rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">
               {{ TASK_DETAIL.research.error.message }}
             </div>
+            <div v-if="researchArchived.link" role="status" data-archive-done class="rounded-md border border-line bg-chip p-3 text-ui text-ink-2">
+              已归档：<a :href="researchArchived.link.href" class="text-ink underline">{{ researchArchived.link.title }}</a>
+            </div>
             <template v-if="TASK_DETAIL.research.result && 'items' in TASK_DETAIL.research.result">
               <section v-for="item in TASK_DETAIL.research.result.items" :key="`${item.provider}:${item.docId}`" class="rounded-md border border-line p-3">
                 <h4 class="text-ui font-semibold">{{ item.title }}</h4>
                 <p class="mt-1 text-meta text-ink-3">{{ item.origin }}</p>
                 <p v-if="item.snippet" class="mt-2 text-ui text-ink-2">{{ item.snippet }}</p>
               </section>
+              <p class="text-meta text-ink-3">归档正文需先排「读取」任务：读成功后在本页归档。</p>
             </template>
             <template v-else-if="TASK_DETAIL.research.result && 'documents' in TASK_DETAIL.research.result">
               <section v-for="doc in TASK_DETAIL.research.result.documents" :key="`${doc.provider}:${doc.docId}`" class="rounded-md border border-line p-3">
-                <h4 class="text-ui font-semibold">{{ doc.title }}</h4>
-                <p class="mt-1 text-meta text-ink-3">{{ doc.origin }}</p>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h4 class="text-ui font-semibold">{{ doc.title }}</h4>
+                    <p class="mt-1 text-meta text-ink-3">{{ doc.origin }}</p>
+                  </div>
+                  <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="archive(doc.docId)">{{ TASK_DETAIL.actionPending === 'archive' ? '归档中' : '归档到资料库' }}</Button>
+                </div>
                 <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ doc.body }}</p>
               </section>
             </template>
