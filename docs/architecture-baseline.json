@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "inputSha256": "5d26a96ff0887cc1ac6e597218ea782bf8952d8978fcda3c5224d9124816726e",
+  "inputSha256": "caaa26bedd0f1cde7eccf483ba8a4712f4901302a10b19c1642ae195b1a682ea",
   "inputs": [
     {
       "file": "package.json",
@@ -112,7 +112,7 @@
         "files": 39
       },
       "frontend/source/vue": {
-        "bytes": 252293,
+        "bytes": 252427,
         "complexity": 100,
         "dependencies": 100,
         "duplicates": 100,
@@ -154,7 +154,7 @@
         "files": 61
       },
       "tests/test/mjs": {
-        "bytes": 178263,
+        "bytes": 179798,
         "complexity": 12,
         "dependencies": 12,
         "duplicates": 12,
@@ -2752,8 +2752,8 @@
       "file": "frontend/generation/DefinitionDetail.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 16505,
-      "sha256": "9918b970ce54696bdf3a2c2e3f360ac666227e66c256ac7168a067c628019baf",
+      "bytes": 16591,
+      "sha256": "a44b42d546fe2f553a85bffbd3cb791a288f93c6eb8cce3d8a64a131fe78a560",
       "analysis": [
         "complexity",
         "dependencies",
@@ -3314,8 +3314,8 @@
       "file": "frontend/sources/SourceDetail.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 12312,
-      "sha256": "bf0a431256ac489637ace8c6e5f930af9106241e83c39ef897e628150e076e28",
+      "bytes": 12348,
+      "sha256": "4aea5303e0a8c29f0637d6c6b35d1a930dd2d4d010b4ab49c5e50108b9c65837",
       "analysis": [
         "complexity",
         "dependencies",
@@ -3444,8 +3444,8 @@
       "file": "frontend/tasks/TaskList.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 5290,
-      "sha256": "5e59c8ce372d268dd2ae69f358af71e8f847b253c5f47617b93be71e06a83eea",
+      "bytes": 5302,
+      "sha256": "40c2520056548238935dcb7921fb1a8f765d81870c8a86c2e6b9a6c6fd1b72a8",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5599,15 +5599,15 @@
       "file": "tests/browser/stage5-viewports.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 14364,
-      "sha256": "ad857e8d75f7802c216ebf9af9c7daf5d3894f058bbb6befab363951c4c0e14a",
+      "bytes": 15899,
+      "sha256": "66f4310b3c2c3a03d89d9853a7dbc52733b2b22ff3be9a88a4e7fd15a2b4a317",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 56,
+        "functions": 60,
         "total": 40,
         "max": 7,
         "hotspots": []
@@ -12915,22 +12915,22 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 579378,
+    "bytes": 579512,
     "files": [
       {
         "file": "index.html",
         "bytes": 533,
-        "sha256": "33b8ab7614de235f039c95c16ac0a4f545f6fa94aa8692774f28ae463fd7709b"
+        "sha256": "c151a16fe8c2d7d984354af9a02d95649921a97ffe30ac990568c44d65c34854"
       },
       {
-        "file": "vue/TooltipContentHoverable-BL84L0EZ.js",
+        "file": "vue/TooltipContentHoverable-iq85h168.js",
         "bytes": 3857,
-        "sha256": "dd289d6f76929cc3ff14c08b901e8871367f0cd050747af5a1640b01c012ee7e"
+        "sha256": "a8b0c4eca74b710760767845f08fb75331d444bcaa3c1a4b7bfc92ff155b93d8"
       },
       {
-        "file": "vue/TooltipContentImpl-BfN8Gg7G.js",
+        "file": "vue/TooltipContentImpl-BOik8Ulc.js",
         "bytes": 3255,
-        "sha256": "f72789b71e55341fcb486453b45bf0505f42efaefdb6ce8482e0dba98857d431"
+        "sha256": "eaf7be61e8cf4110a8bcc5fa6207bcb669f848477dc857321c0657c1f99483fc"
       },
       {
         "file": "vue/book-B8oqh9NX.svg",
@@ -12938,9 +12938,9 @@
         "sha256": "ee727ed018202f9f86258425ecc522264e205483b045671409dd400e960f1e9b"
       },
       {
-        "file": "vue/index-7fEWcSDr.js",
-        "bytes": 503840,
-        "sha256": "e92e2285721dc71ebab00478a6a5140e956cba9bef32e6acd720eaf22d289e51"
+        "file": "vue/index-B46jPhMT.js",
+        "bytes": 503974,
+        "sha256": "5a143c21c1045ad38dbc9370d337ebd0603e74599ef9bd2ff1812f78523e04d7"
       },
       {
         "file": "vue/index-qHZALzme.css",
