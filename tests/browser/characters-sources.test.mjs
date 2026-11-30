@@ -251,6 +251,17 @@ test('阶段三：角色与资料', async t => {
     const clear = await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
     assert.equal(clear, false)
 
+    // 取消编辑是明确丢弃当前草稿：不再误报未保存，读回仍保持已保存版本
+    await editButton.click()
+    await textarea.fill('取消后不保存。')
+    const cancelBlocked = await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
+    assert.equal(cancelBlocked, true)
+    await page.getByRole('button', { name: '取消' }).click()
+    await page.waitForFunction(() => !document.querySelector('[data-col="editor"] textarea'))
+    assert.equal((await f.invoke('character.read', { characterId: f.characters.lin.characterId })).persona, '又一处未保存。')
+    const cancelClear = await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
+    assert.equal(cancelClear, false)
+
     // 保存途中继续输入：成功响应只推进服务器版本，不得清掉较新的草稿
     const inflight = await open(t, browser, origin, `/characters/${f.characters.lin.characterId}`)
     await inflight.getByRole('button', { name: '编辑' }).click()
@@ -394,6 +405,18 @@ test('阶段三：角色与资料', async t => {
     await page2.waitForFunction(() => !document.querySelector('[data-col="editor"] [role="status"]')?.textContent?.includes('正在保存'), null, { timeout: 6000 })
     const readback = await f.invoke('source.read', { sourceId: found.sourceId })
     assert.deepEqual(readback.projectIds, wasChecked ? [] : [f.projectId])
+
+    // 取消编辑同样清理当前草稿的未保存保护
+    const cancelPage = await open(t, browser, origin, `/sources/${found.sourceId}`)
+    await cancelPage.getByRole('button', { name: '编辑' }).click()
+    await cancelPage.getByRole('textbox', { name: '标题' }).fill('取消后不保存。')
+    const sourceCancelBlocked = await cancelPage.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
+    assert.equal(sourceCancelBlocked, true)
+    await cancelPage.getByRole('button', { name: '取消' }).click()
+    await cancelPage.waitForFunction(() => !document.querySelector('[data-col="editor"] textarea'))
+    assert.equal((await f.invoke('source.read', { sourceId: found.sourceId })).title, '新资料标题')
+    const sourceCancelClear = await cancelPage.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
+    assert.equal(sourceCancelClear, false)
 
     // 首次创建已落地、响应与回执都丢失：同输入的下一次保存沿用 stepId，不得重复创建
     const retry = await open(t, browser, origin, '/sources/new')

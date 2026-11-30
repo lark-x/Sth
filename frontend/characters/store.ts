@@ -104,8 +104,10 @@ export function beginEdit(characterId: string | 'new') {
   CHARACTERS.editing = characterId
 }
 
-export function cancelEdit() {
+export function cancelEdit(key?: string) {
   CHARACTERS.editing = null
+  // 只有明确的取消动作才传 key：取消表示作者丢弃当前草稿；切换条目不传 key，不能静默清掉旧草稿的未保存保护
+  if (key) CHARACTERS.dirty[key] = false
 }
 
 export function markDirty(key: string) {

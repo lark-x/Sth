@@ -187,7 +187,7 @@ function backHref() {
 
             <div class="flex gap-2">
               <Button class="h-11 flex-1 sm:h-9" :disabled="unchanged || saveState === 'saving' || saveState === 'conflict'" @click="save">{{ saveState === 'saving' ? '正在保存' : '保存' }}</Button>
-              <Button variant="outline" class="h-11 sm:h-9" @click="cancelEdit(); resetDraft()">取消</Button>
+              <Button variant="outline" class="h-11 sm:h-9" @click="cancelEdit(props.sourceId ?? 'new'); resetDraft()">取消</Button>
             </div>
           </div>
         </template>
