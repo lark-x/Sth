@@ -99,7 +99,13 @@ function onFocusIn(e: FocusEvent) {
   const col = (e.target as HTMLElement).closest<HTMLElement>('[data-col]')?.dataset.col as Col | undefined
   if (col && col !== S.focus) S.focus = col
 }
+let mobileQuery: MediaQueryList | null = null
+function onMobileChange(e: MediaQueryListEvent) { S.mobile = e.matches }
 onMounted(() => {
+  // 与 Tailwind 的 sm（40rem）互补；先于 start() 设置，手机深链接和资料库路由才能选对初始 pane
+  mobileQuery = window.matchMedia('(width < 40rem)')
+  S.mobile = mobileQuery.matches
+  mobileQuery.addEventListener('change', onMobileChange)
   window.addEventListener('keydown', onKey)
   window.addEventListener('focusin', onFocusIn)
   window.addEventListener('pointerdown', onPointerDown, true)
@@ -107,6 +113,7 @@ onMounted(() => {
   void start()
 })
 onUnmounted(() => {
+  mobileQuery?.removeEventListener('change', onMobileChange)
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('focusin', onFocusIn)
   window.removeEventListener('pointerdown', onPointerDown, true)
@@ -120,7 +127,13 @@ onUnmounted(() => {
 let pointerDown = false
 let holdFocus = false
 const onPointerDown = () => { pointerDown = true }
-const onPointerUp = () => { setTimeout(() => { pointerDown = false }) }
+const onPointerUp = () => { setTimeout(() => {
+  pointerDown = false
+  if (!S.mobile) return
+  // 手机切 pane 会把刚才点击的节点设为 inert；指针保护结束后，把焦点补到新的当前项
+  const active = document.activeElement as HTMLElement | null
+  if (!active?.closest(`[data-col="${S.focus}"]`)) currentNav()?.focus({ preventScroll: true })
+}) }
 /**
  * 当前栏的当前项。`fallback` 只给浮层关闭落点用：那时焦点不能停在 body。
  * 平时的同步不退到正文，否则列表还在加载时焦点会被抢到正文，逻辑焦点也跟着跳过去。
@@ -130,7 +143,7 @@ function currentNav(fallback = false) {
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
-watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.listState[S.lib]], async () => {
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.mobile, S.listState[S.lib]], async () => {
   await nextTick()
   if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
@@ -168,23 +181,26 @@ function hold() {
 
 function claim(c: Col) { if (S.focus !== c) S.focus = c }
 
-const hideSides = computed(() => S.focusMode)
-const hidePanel = computed(() => !S.panel || S.focusMode || !!S.multi)
+// 桌面保留原四栏显隐；手机复用同一实例，只显示逻辑焦点所在 pane。所有隐藏栏都 inert。
+const hideLib = computed(() => S.mobile ? S.focus !== 'lib' : S.focusMode)
+const hideList = computed(() => S.mobile ? S.focus !== 'list' : S.focusMode)
+const hideEditor = computed(() => S.mobile && S.focus !== 'editor')
+const hidePanel = computed(() => S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi)
 const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
 </script>
 
 <template>
   <TooltipProvider :delay-duration="500">
-    <div class="flex h-screen">
-      <div :class="cn(colBase, 'flex-none', hideSides ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideSides" @mousedown="claim('lib')">
-        <div class="h-full w-[236px]"><LibraryPane /></div>
+    <div class="flex h-screen w-full overflow-hidden">
+      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.mobile ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib')">
+        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[236px]')"><LibraryPane /></div>
       </div>
-      <div :class="cn(colBase, 'flex-none border-r', hideSides ? 'w-0 border-0 opacity-0' : 'w-[300px]')" :inert="hideSides" @mousedown="claim('list')">
-        <div class="h-full w-[300px]"><ListPane /></div>
+      <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.mobile ? (hideList ? 'w-0 opacity-0' : 'w-full') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">
+        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[300px]')"><ListPane /></div>
       </div>
-      <div :class="cn(colBase, 'min-w-0 flex-1')"><EditorPane ref="editor" /></div>
-      <div :class="cn(colBase, 'flex-none', hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
-        <div class="h-full w-[340px]"><PanelPane /></div>
+      <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor"><EditorPane ref="editor" /></div>
+      <div data-pane="panel" :class="cn(colBase, 'flex-none', S.mobile ? (hidePanel ? 'w-0 opacity-0' : 'w-full') : hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">
+        <div :class="cn('h-full', S.mobile ? 'w-full' : 'w-[340px]')"><PanelPane /></div>
       </div>
     </div>
 

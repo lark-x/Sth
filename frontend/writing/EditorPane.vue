@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { Check, Columns2, Ellipsis, Maximize, PanelRight, Search, Sparkles, X } from '@lucide/vue'
+import { ArrowLeft, Check, Columns2, Ellipsis, Maximize, PanelRight, Search, Sparkles, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
 import { fromDom, lines, toHtml } from './text'
-import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
 const paper = ref<HTMLElement | null>(null)
@@ -19,6 +19,14 @@ const readable = computed(() => !!doc.value && !listModel.value.page)
 const dirty = computed(() => !!(S.row && (S.dirty[S.row] || S.save[S.row])))
 const saveState = computed(() => S.row ? S.save[S.row] : undefined)
 const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
+const panelShown = computed(() => S.mobile ? S.focus === 'panel' : S.panel && !S.focusMode)
+function togglePanel() {
+  const show = S.mobile ? S.focus !== 'panel' : !S.panel || S.focusMode
+  S.panel = show
+  S.focusMode = false
+  if (S.mobile) S.focus = show ? 'panel' : 'editor'
+  else if (!show && S.focus === 'panel') S.focus = 'editor'
+}
 
 // 正文只在换稿或非编辑状态下写入 DOM；编辑中不回写，否则每次保存都会重置光标
 const shown = ref('')
@@ -278,6 +286,7 @@ function onMenuClose(e: Event) {
   <main data-col="editor" class="flex h-full min-w-0 flex-col bg-paper" @mousedown="S.focus !== 'editor' && !S.multi && (S.focus = 'editor')">
     <!-- 工具栏：只放图标 -->
     <div class="flex h-[52px] flex-none items-center gap-0.5 px-3">
+      <Button variant="ghost" size="icon-sm" aria-label="返回列表" class="-ml-2 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
       <Tooltip v-if="S.focusMode">
         <TooltipTrigger as-child>
           <Button variant="ghost" size="icon-sm" aria-label="退出专注" class="text-ink-2" @click="S.focusMode = false"><X class="size-4" /></Button>
@@ -324,7 +333,7 @@ function onMenuClose(e: Event) {
       </template>
       <Tooltip v-if="!cmp">
         <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon-sm" aria-label="本稿面板" :aria-pressed="S.panel && !S.focusMode" :class="cn('text-ink-2', S.panel && !S.focusMode && 'bg-sel-paper')" @click="S.panel = !S.panel || S.focusMode; S.focusMode = false; if (!S.panel && S.focus === 'panel') S.focus = 'editor'"><PanelRight class="size-4" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="本稿面板" :aria-pressed="panelShown" :class="cn('text-ink-2', panelShown && 'bg-sel-paper')" @click="togglePanel"><PanelRight class="size-4" /></Button>
         </TooltipTrigger>
         <TooltipContent>本稿面板 <Kbd>→</Kbd></TooltipContent>
       </Tooltip>
@@ -345,7 +354,7 @@ function onMenuClose(e: Event) {
     <!-- 阅读与编辑 -->
     <article
       v-else ref="paper" data-nav :data-current="true" tabindex="0" aria-label="正文"
-      class="min-h-0 flex-1 overflow-auto scroll-smooth px-14 pb-40 pt-10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/45" @pointerdown="onPaperDown" @click="onPaperClick"
+      class="min-h-0 flex-1 overflow-auto scroll-smooth px-5 pb-40 pt-10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/45 sm:px-14" @pointerdown="onPaperDown" @click="onPaperClick"
     >
       <div class="mx-auto max-w-[36em]">
         <p v-if="!readable" class="pt-24 text-center text-ink-3">从列表选一份稿件，或按 <Kbd>Ctrl K</Kbd> 搜索。</p>

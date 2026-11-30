@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import { computed, nextTick, watch } from 'vue'
 import type { Prompt } from '../api/types'
-import { ArrowUpRight, FileStack, Image, Info, Lightbulb, Sparkles, SquareTerminal, User } from '@lucide/vue'
+import { ArrowLeft, ArrowUpRight, FileStack, Image, Info, Lightbulb, Sparkles, SquareTerminal, User } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { CHAPTERS, DOCS, SCENES, loadSceneDetail } from '../writing/docs'
 import { countOf, paragraphs } from '../writing/text'
-import { S, VIEWS, doc, isAdoptedDoc, jumpScene, openSource, sceneOf } from '../writing/store'
+import { S, VIEWS, doc, escape, isAdoptedDoc, jumpScene, openSource, sceneOf } from '../writing/store'
 import { BAD, P, STATUS, loadCompositions, loadEvidence, loadJudgments, loadPlans, loadPrompt, selectComposition, submitDraft, submitImage } from './panel'
 
 const ICON: Record<string, Component> = { ov: Info, ev: FileStack, jd: Lightbulb, ch: User, im: Image, bt: Sparkles, pr: SquareTerminal }
@@ -74,7 +74,7 @@ const submitted = computed(() => scene.value ? P.submitted[scene.value.sceneId] 
 const promptText = (parts: Prompt['messages'][number]['parts']) => parts.map(p => p.type === 'text' ? p.text : `［${p.type === 'image' ? '图片' : '音频'}］`).join('\n')
 
 const cap = 'pb-2 pt-6 text-cap font-semibold tracking-wide text-ink-3 first:pt-1'
-const link = 'h-7 -ml-2 px-2 text-meta font-normal text-ink-2'
+const link = 'h-11 -ml-2 px-2 text-meta font-normal text-ink-2 sm:h-7'
 const hint = 'pt-3 text-meta text-ink-3'
 </script>
 
@@ -83,12 +83,13 @@ const hint = 'pt-3 text-meta text-ink-3'
     <!-- 纵向键盘语义：↑↓ 切换视图，←→ 留给栏间移动 -->
     <Tabs v-model="S.view" orientation="vertical" class="flex min-h-0 flex-1 flex-col gap-0">
       <div class="flex h-[52px] flex-none items-center px-3">
-        <TabsList aria-label="本稿面板" class="h-8 w-full justify-between gap-0 bg-transparent p-0">
+        <Button variant="ghost" size="icon-sm" aria-label="返回正文" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
+        <TabsList aria-label="本稿面板" class="h-11 w-full justify-between gap-0 bg-transparent p-0 sm:h-8">
           <Tooltip v-for="[k, l] in VIEWS" :key="k">
             <TooltipTrigger as-child>
               <TabsTrigger
                 :value="k" :aria-label="l" data-nav :data-current="S.view === k"
-                class="h-8 flex-none rounded-md px-2 text-ink-3 shadow-none hover:text-ink data-[state=active]:bg-sel-side-strong data-[state=active]:text-ink data-[state=active]:shadow-none"
+                class="size-11 flex-none rounded-md p-0 text-ink-3 shadow-none hover:text-ink data-[state=active]:bg-sel-side-strong data-[state=active]:text-ink data-[state=active]:shadow-none sm:size-8 sm:px-2"
                 @click="S.focus = 'panel'"
               ><component :is="ICON[k]" class="size-4" /></TabsTrigger>
             </TooltipTrigger>
@@ -111,7 +112,7 @@ const hint = 'pt-3 text-meta text-ink-3'
                 <div :class="cap">本章</div>
                 <Button
                   v-for="s in chapterScenes" :key="s" variant="ghost"
-                  :class="cn('-mx-2 h-8 w-[calc(100%+1rem)] justify-start px-2 text-ui font-normal text-ink-2 hover:bg-sel-side', s === scene?.sceneId && 'font-semibold text-ink')"
+                  :class="cn('-mx-2 h-11 w-[calc(100%+1rem)] justify-start px-2 text-ui font-normal text-ink-2 hover:bg-sel-side sm:h-8', s === scene?.sceneId && 'font-semibold text-ink')"
                   @click="jumpScene(s)"
                 >
                   <span class="truncate">{{ SCENES[s]!.title }}</span>
@@ -209,7 +210,7 @@ const hint = 'pt-3 text-meta text-ink-3'
                 <p v-else-if="!plans.length" class="text-meta text-ink-3">还没有命名方案。在设置里添加一个写作方案后，就能从这里委托。</p>
                 <div v-for="p in plans" :key="p.planId" class="flex items-center justify-between py-1">
                   <span class="truncate text-ui text-ink">{{ p.title }}</span>
-                  <Button variant="ghost" size="sm" class="-mr-2 h-7 gap-1.5 px-2 text-ui font-normal text-ink-2" :disabled="P.busy" @click="submitDraft(scene!.sceneId, p)"><Sparkles class="size-3.5" />生成</Button>
+                  <Button variant="ghost" size="sm" class="-mr-2 h-11 gap-1.5 px-2 text-ui font-normal text-ink-2 sm:h-7" :disabled="P.busy" @click="submitDraft(scene!.sceneId, p)"><Sparkles class="size-3.5" />生成</Button>
                 </div>
                 <template v-if="generations.length">
                   <div :class="cap">本幕任务</div>

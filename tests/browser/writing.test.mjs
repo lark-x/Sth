@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { screenshot, startService } from './harness.mjs';
+import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
 async function launch(t) {
@@ -23,12 +23,45 @@ async function open(t, browser, origin, path, viewport = { width: 1440, height: 
   const page = await context.newPage();
   page.setDefaultTimeout(5_000);
   const errors = [];
+  const violations = [];
+  const network = [];
+  const startedAt = Date.now();
+  page.on('request', r => {
+    let operationId;
+    try { operationId = r.postDataJSON()?.operationId; } catch { /* 非 JSON 请求 */ }
+    network.push({ at: Date.now() - startedAt, event: 'request', method: r.method(), url: r.url(), operationId });
+  });
+  page.on('response', r => network.push({ at: Date.now() - startedAt, event: 'response', status: r.status(), url: r.url() }));
+  page.on('requestfailed', r => network.push({ at: Date.now() - startedAt, event: 'failed', url: r.url(), error: r.failure()?.errorText }));
   page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
-  t.after(() => assert.deepEqual(errors, [], 'uncaught browser errors and CSP violations'));
-  await page.goto(path);
-  await page.locator('[data-col="list"] [role="option"]').first().waitFor();
-  return helpers(page);
+  await page.exposeFunction('__recordCspViolation', detail => violations.push(detail));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', e => {
+      void window.__recordCspViolation({ sourceFile: e.sourceFile, line: e.lineNumber, column: e.columnNumber,
+        directive: e.violatedDirective, blockedURI: e.blockedURI, sample: e.sample });
+    });
+  });
+  t.after(() => assert.deepEqual({ errors, violations }, { errors: [], violations: [] }, 'uncaught browser errors and CSP violations'));
+  try {
+    await page.goto(path);
+    // 手机深链接可能只显示正文或资料库，不能要求被裁掉的列表元素“可见”
+    if (await page.evaluate(() => matchMedia('(width < 40rem)').matches)) {
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-pane]')].some(p => !p.inert && p.getBoundingClientRect().width > 0));
+    }
+    else await page.locator('[data-col="list"] [role="option"]').first().waitFor();
+    return helpers(page);
+  } catch (error) {
+    // ready 失败必须留下现场：不能只凭 timeout 推断是慢、CSP、导航还是接口问题
+    const state = await page.evaluate(() => ({
+      readyState: document.readyState,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      activeElement: document.activeElement?.outerHTML,
+      dom: document.documentElement.outerHTML,
+    })).catch(evaluationError => ({ evaluationError: String(evaluationError) }));
+    throw new Error(`Page ready failed: ${path}\n${JSON.stringify({ url: page.url(), viewport: page.viewportSize(), state, errors, violations, network }, null, 2)}`, { cause: error });
+  }
 }
 
 function helpers(page) {
@@ -744,6 +777,106 @@ test('读写页：超过一页的章节和幕都能读全', async t => {
   assert.equal(groups.at(-1), '第 51 幕');
 });
 
+test('读写页：手机直接 URL、单 pane 触摸导航与编辑保存', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const viewport = { width: 390, height: 844 };
+
+  async function expectPane(page, wanted) {
+    await page.waitForFunction(wanted => {
+      const panes = [...document.querySelectorAll('[data-pane]')];
+      return panes.length === 4 && panes.every(p => {
+        const width = p.getBoundingClientRect().width;
+        return p.dataset.pane === wanted
+          ? !p.inert && Math.abs(width - window.innerWidth) <= 1
+          : p.inert && width <= 1;
+      });
+    }, wanted);
+    await assertFitsViewport(page);
+  }
+  async function expectFocus(page, wanted) {
+    await page.waitForFunction(wanted => document.activeElement?.closest(`[data-col="${wanted}"]`), wanted);
+  }
+  async function assertTouchTargets(page, pane) {
+    const small = await page.evaluate(pane => {
+      const root = document.querySelector(`[data-pane="${pane}"]`);
+      return [...root.querySelectorAll('button, [role="option"], [role="treeitem"], [role="tab"]')].flatMap(el => {
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        if (!r.width || !r.height || style.display === 'none' || style.visibility === 'hidden' || (r.width >= 44 && r.height >= 44)) return [];
+        return [{ label: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20), width: r.width, height: r.height }];
+      });
+    }, pane);
+    assert.deepEqual(small, [], `${pane} 的手机触控目标都至少 44px`);
+  }
+
+  await t.test('最近、日记、章落到列表，稿件和场景落到正文', async st => {
+    const urls = [
+      ['/', 'list', '最近写过'],
+      ['/diaries', 'list', '日记'],
+      [`/chapters/${f.chapters.ferry}`, 'list', '渡口'],
+      [`/drafts/${f.drafts.d2.draftId}`, 'editor', '渡口'],
+      [`/scenes/${f.scenes.ferry}`, 'editor', '渡口'],
+    ];
+    for (const [path, pane, title] of urls) {
+      const x = await open(st, browser, origin, path, viewport);
+      await x.page.locator(`[data-pane="${pane}"] ${pane === 'list' ? 'h2' : 'h1'}`).filter({ hasText: title }).waitFor();
+      await expectPane(x.page, pane);
+      await x.page.close();
+    }
+  });
+
+  await t.test('真实点击逐级进出，保留焦点、44px 目标并保存正文', async st => {
+    const x = await open(st, browser, origin, '/', viewport);
+    const { page } = x;
+    await page.locator('[data-pane="list"] h2').filter({ hasText: '最近写过' }).waitFor();
+    await expectPane(page, 'list');
+    await expectFocus(page, 'list');
+    await assertTouchTargets(page, 'list');
+
+    await page.getByRole('button', { name: '返回资料库' }).click();
+    await expectPane(page, 'lib');
+    await expectFocus(page, 'lib');
+    await assertTouchTargets(page, 'lib');
+
+    await x.lib('渡口').click();
+    await expectPane(page, 'list');
+    await expectFocus(page, 'list');
+    assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '渡口');
+    await assertTouchTargets(page, 'list');
+
+    await x.row('候选 2').click();
+    await expectPane(page, 'editor');
+    await expectFocus(page, 'editor');
+    await assertTouchTargets(page, 'editor');
+
+    await page.getByRole('button', { name: '本稿面板' }).click();
+    await expectPane(page, 'panel');
+    await expectFocus(page, 'panel');
+    await assertTouchTargets(page, 'panel');
+    await page.getByRole('button', { name: '返回正文' }).click();
+    await expectPane(page, 'editor');
+    await expectFocus(page, 'editor');
+
+    const before = await f.invoke('draft.read', { draftId: f.drafts.d2.draftId });
+    await page.locator('.prose-sth p').first().click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('手机');
+    await x.saved();
+    const after = await f.invoke('draft.read', { draftId: f.drafts.d2.draftId });
+    assert.equal(after.body, before.body + '手机');
+    assert.equal(after.revision, before.revision + 1);
+
+    await page.getByRole('button', { name: '返回列表' }).click();
+    await expectPane(page, 'list');
+    await expectFocus(page, 'list');
+    await page.getByRole('button', { name: '返回资料库' }).click();
+    await expectPane(page, 'lib');
+    await expectFocus(page, 'lib');
+  });
+});
+
 // 所见即所存：编辑区每行一个 <p>，空行是空的 <p>。下面的「第几行」把空行也算在内
 const paste = (p, text) => p.evaluate(text => {
   const dt = new DataTransfer();
@@ -778,12 +911,14 @@ test('读写页：正文所见即所存，换行、空行、首尾空白按实�
     ['跨行选中后打字', '甲一\n乙\n丙二', 0, async k => { await k.press('End'); await k.press('ArrowLeft'); await k.press('Shift+ArrowDown'); await k.press('Shift+ArrowDown'); await k.type('X'); }, '甲X二'],
     ['跨行选中后粘贴多行', '甲\n乙\n丙', 0, async (k, p) => { await k.press('End'); await k.press('Shift+ArrowDown'); await paste(p, '一\n\n二'); }, '甲一\n\n二\n丙'],
     ['原文是 CRLF，保存仍用 CRLF', '甲\r\n\r\n乙', 2, async k => { await k.press('End'); await k.type('丙'); }, '甲\r\n\r\n乙丙'],
+    ['保留纯空格行和行内首尾空白', '  甲  \n   \n乙', 2, async k => { await k.press('End'); await k.type('丙'); }, '  甲  \n   \n乙丙'],
+    ['保留作者输入的不换行空格', '甲\u00A0乙\n丙', 1, async k => { await k.press('End'); await k.type('丁'); }, '甲\u00A0乙\n丙丁'],
   ];
   for (const [name, body, nth, act, want] of cases) {
-    await t.test(name, async () => {
+    await t.test(name, async st => {
       const booth = await f.invoke('scene.read', { sceneId: f.scenes.booth });
       const d = await f.invoke('draft.create', { sceneId: f.scenes.booth, sceneRevision: booth.revision, title: name, body });
-      const x = await open(t, browser, origin, `/drafts/${d.draftId}`);
+      const x = await open(st, browser, origin, `/drafts/${d.draftId}`);
       const { page } = x;
       await page.waitForFunction(n => document.querySelectorAll('.prose-sth p').length > n, nth);
       assert.equal(await page.locator('.prose-sth p').count(), body.split(/\r?\n/).length, '每行一个段落');
