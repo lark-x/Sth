@@ -1,0 +1,227 @@
+// 阶段五：四档视口与断点统一的回归。覆盖 320 手机档、768 平板档、1024 比稿边界、粗指针 44px 触控。
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { chromium } from 'playwright';
+import { assertFitsViewport, screenshot, startService } from './harness.mjs';
+import { seedWriting } from './writing-fixture.mjs';
+
+async function launch(t) {
+  for (const options of [{ channel: 'msedge' }, { channel: 'chrome' }, {}]) {
+    try {
+      const browser = await chromium.launch(options);
+      t.after(() => browser.close());
+      return browser;
+    } catch { /* 换下一个浏览器 */ }
+  }
+  throw new Error('No Chromium browser is available');
+}
+
+async function open(t, browser, origin, path, viewport = { width: 1440, height: 900 }) {
+  const context = await browser.newContext({ baseURL: origin, viewport });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(5_000);
+  const errors = [];
+  const violations = [];
+  page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
+  await page.exposeFunction('__recordCspViolation', detail => violations.push(detail));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', e => {
+      void window.__recordCspViolation({ sourceFile: e.sourceFile, line: e.lineNumber, column: e.columnNumber,
+        directive: e.violatedDirective, blockedURI: e.blockedURI, sample: e.sample });
+    });
+  });
+  t.after(() => assert.deepEqual({ errors, violations }, { errors: [], violations: [] }, 'uncaught browser errors and CSP violations'));
+  try {
+    await page.goto(path);
+    // 手机和平板深链接可能只显示正文或资料库，不能要求被裁掉的列表元素“可见”
+    if (await page.evaluate(() => matchMedia('(width < 64rem)').matches)) {
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-pane]')].some(p => !p.inert && p.getBoundingClientRect().width > 0));
+    }
+    else await page.locator('[data-col="list"] [role="option"]').first().waitFor();
+    return page;
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      readyState: document.readyState,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      activeElement: document.activeElement?.outerHTML,
+      dom: document.documentElement.outerHTML,
+    })).catch(evaluationError => ({ evaluationError: String(evaluationError) }));
+    throw new Error(`Page ready failed: ${path}\n${JSON.stringify({ url: page.url(), viewport: page.viewportSize(), state, errors, violations }, null, 2)}`, { cause: error });
+  }
+}
+
+// 手机档单 pane：只有 wanted 一栏可见且占满整宽，其余三栏 inert 且 0 宽。
+async function expectPane(page, wanted) {
+  await page.waitForFunction(wanted => {
+    const panes = [...document.querySelectorAll('[data-pane]')];
+    return panes.length === 4 && panes.every(p => {
+      const width = p.getBoundingClientRect().width;
+      return p.dataset.pane === wanted
+        ? !p.inert && Math.abs(width - window.innerWidth) <= 1
+        : p.inert && width <= 1;
+    });
+  }, wanted);
+  await assertFitsViewport(page);
+}
+
+// 粗指针触控：给定 pane 里的交互目标都不小于 44px。
+async function assertTouchTargets(page, pane) {
+  const small = await page.evaluate(pane => {
+    const root = document.querySelector(`[data-pane="${pane}"]`);
+    return [...root.querySelectorAll('button, [role="option"], [role="treeitem"], [role="tab"]')].flatMap(el => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (!r.width || !r.height || style.display === 'none' || style.visibility === 'hidden' || (r.width >= 44 && r.height >= 44)) return [];
+      return [{ label: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20), width: r.width, height: r.height }];
+    });
+  }, pane);
+  assert.deepEqual(small, [], `${pane} 的粗指针触控目标都至少 44px`);
+}
+
+// 编辑器容器内部没有横向滚动（比稿两列不超宽）。
+async function assertNoInternalHScroll(page) {
+  const offenders = await page.evaluate(() => [...document.querySelectorAll('[data-pane="editor"] *')]
+    .filter(el => el.scrollWidth > el.clientWidth + 1)
+    .map(el => `${el.tagName}.${el.className}`).slice(0, 8));
+  assert.deepEqual(offenders, [], '编辑器容器没有内部横向滚动');
+}
+
+test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触控', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+
+  await t.test('320×640：读写页单 pane 不溢出，触控目标 ≥44px', async st => {
+    const viewport = { width: 320, height: 640 };
+    const context = await browser.newContext({ baseURL: origin, viewport, hasTouch: true });
+    st.after(() => context.close());
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    await page.goto('/');
+    await page.locator('[data-pane="list"] h2').filter({ hasText: '最近写过' }).waitFor();
+    await expectPane(page, 'list');
+    await assertTouchTargets(page, 'list');
+
+    await page.getByRole('button', { name: '返回资料库' }).click();
+    await expectPane(page, 'lib');
+    await assertTouchTargets(page, 'lib');
+    await screenshot(page, 'phone-320', 'writing-lib');
+    await page.close();
+  });
+
+  await t.test('768×1024：列表+正文两栏默认、编辑器非零宽、无溢出', async st => {
+    const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 768, height: 1024 });
+    await page.locator('[data-col="list"] h2').filter({ hasText: '渡口' }).waitFor();
+    await page.waitForFunction(() => {
+      const list = document.querySelector('[data-pane="list"]').getBoundingClientRect().width;
+      const editor = document.querySelector('[data-pane="editor"]').getBoundingClientRect().width;
+      return list > 100 && editor > 100;
+    });
+    const widths = await page.evaluate(() => ({
+      lib: document.querySelector('[data-pane="lib"]').getBoundingClientRect().width,
+      list: document.querySelector('[data-pane="list"]').getBoundingClientRect().width,
+      editor: document.querySelector('[data-pane="editor"]').getBoundingClientRect().width,
+      panel: document.querySelector('[data-pane="panel"]').getBoundingClientRect().width,
+      listInert: document.querySelector('[data-pane="list"]').inert,
+      editorInert: document.querySelector('[data-pane="editor"]').inert,
+      libInert: document.querySelector('[data-pane="lib"]').inert,
+      panelInert: document.querySelector('[data-pane="panel"]').inert,
+    }));
+    assert.ok(widths.list > 100 && widths.editor > 100, `768 默认列表+正文两栏：list=${widths.list} editor=${widths.editor}`);
+    assert.ok(!widths.listInert && !widths.editorInert, '列表与正文都未隐藏');
+    assert.ok(widths.lib <= 1 && widths.libInert, '资料库收起');
+    assert.ok(widths.panel <= 1 && widths.panelInert, '本稿面板收起');
+    await assertFitsViewport(page);
+    await assertNoInternalHScroll(page);
+    await screenshot(page, 'tablet-768', 'writing-chapter');
+    await page.close();
+  });
+
+  await t.test('768×1024：粗指针触控目标 ≥44px', async st => {
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 768, height: 1024 }, hasTouch: true });
+    st.after(() => context.close());
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    await page.goto(`/chapters/${f.chapters.ferry}`);
+    await page.locator('[data-col="list"] h2').filter({ hasText: '渡口' }).waitFor();
+    await assertTouchTargets(page, 'list');
+    await assertTouchTargets(page, 'editor');
+    await page.close();
+  });
+
+  await t.test('1023×800（<64rem）：比稿只显示正文区，两列并排、无内部横向滚动', async st => {
+    const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 1023, height: 800 });
+    await page.locator('[data-col="list"] [role="option"]', { hasText: '末班船要到十点' }).first().click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 2);
+    // 栏位宽度有 240ms 过渡，等收缩动画结束再测量
+    await page.waitForFunction(() => {
+      const w = rems => document.querySelector(`[data-pane="${rems}"]`).getBoundingClientRect().width;
+      return w('list') <= 1 && w('lib') <= 1 && w('panel') <= 1;
+    });
+    const layout = await page.evaluate(() => ({
+      lib: document.querySelector('[data-pane="lib"]').getBoundingClientRect().width,
+      list: document.querySelector('[data-pane="list"]').getBoundingClientRect().width,
+      panel: document.querySelector('[data-pane="panel"]').getBoundingClientRect().width,
+      libInert: document.querySelector('[data-pane="lib"]').inert,
+      listInert: document.querySelector('[data-pane="list"]').inert,
+      panelInert: document.querySelector('[data-pane="panel"]').inert,
+      cols: [...document.querySelectorAll('.cmp-sth')].map(el => el.getBoundingClientRect().width),
+    }));
+    assert.ok(layout.lib <= 1 && layout.libInert, '<64rem 比稿：资料库让位');
+    assert.ok(layout.list <= 1 && layout.listInert, '<64rem 比稿：列表让位');
+    assert.ok(layout.panel <= 1 && layout.panelInert, '<64rem 比稿：面板让位');
+    assert.equal(layout.cols.length, 2, '两份候选并排');
+    assert.ok(layout.cols.every(w => w > 300), `两列占满可读宽度：${layout.cols}`);
+    await assertFitsViewport(page);
+    await assertNoInternalHScroll(page);
+    await screenshot(page, 'tablet-1023', 'compare');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 0);
+    await page.close();
+  });
+
+  await t.test('1024×800（≥64rem）：比稿保留资料库+列表、正文并排两列、无内部横向滚动', async st => {
+    const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 1024, height: 800 });
+    await page.locator('[data-col="list"] [role="option"]', { hasText: '末班船要到十点' }).first().click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 2);
+    // 等 240ms 宽度过渡结束：列表保持展开、面板收起到 0
+    await page.waitForFunction(() => {
+      const w = rems => document.querySelector(`[data-pane="${rems}"]`).getBoundingClientRect().width;
+      return w('list') > 100 && w('panel') <= 1;
+    });
+    const layout = await page.evaluate(() => ({
+      lib: document.querySelector('[data-pane="lib"]').getBoundingClientRect().width,
+      list: document.querySelector('[data-pane="list"]').getBoundingClientRect().width,
+      panel: document.querySelector('[data-pane="panel"]').getBoundingClientRect().width,
+      libInert: document.querySelector('[data-pane="lib"]').inert,
+      listInert: document.querySelector('[data-pane="list"]').inert,
+      panelInert: document.querySelector('[data-pane="panel"]').inert,
+      cols: [...document.querySelectorAll('.cmp-sth')].map(el => el.getBoundingClientRect().width),
+    }));
+    // 列表取得焦点时资料库本就收起（读稿布局），比稿只要求列表保留、正文并排、其余让位
+    assert.ok(layout.list > 100 && !layout.listInert, '≥64rem 比稿：列表保留');
+    assert.ok(layout.panel <= 1 && layout.panelInert, '≥64rem 比稿：面板收起');
+    assert.equal(layout.cols.length, 2, '正文区并排两份候选');
+    assert.ok(layout.cols.every(w => w > 100), `候选列非零宽：${layout.cols}`);
+    await assertFitsViewport(page);
+    await assertNoInternalHScroll(page);
+    await screenshot(page, 'desktop-1024', 'compare');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 0);
+    await page.close();
+  });
+
+  await t.test('768×1024：任务、设置、生成定义列表无溢出', async st => {
+    for (const path of ['/tasks', '/settings', '/definitions/characters']) {
+      const page = await open(st, browser, origin, path, { width: 768, height: 1024 });
+      await assertFitsViewport(page);
+      await assertNoInternalHScroll(page);
+      await page.close();
+    }
+  });
+});

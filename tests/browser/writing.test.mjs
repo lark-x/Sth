@@ -45,8 +45,8 @@ async function open(t, browser, origin, path, viewport = { width: 1440, height: 
   t.after(() => assert.deepEqual({ errors, violations }, { errors: [], violations: [] }, 'uncaught browser errors and CSP violations'));
   try {
     await page.goto(path);
-    // 手机深链接可能只显示正文或资料库，不能要求被裁掉的列表元素“可见”
-    if (await page.evaluate(() => matchMedia('(width < 40rem)').matches)) {
+    // 手机和平板深链接可能只显示正文或资料库，不能要求被裁掉的列表元素“可见”
+    if (await page.evaluate(() => matchMedia('(width < 64rem)').matches)) {
       await page.waitForFunction(() => [...document.querySelectorAll('[data-pane]')].some(p => !p.inert && p.getBoundingClientRect().width > 0));
     }
     else await page.locator('[data-col="list"] [role="option"]').first().waitFor();
