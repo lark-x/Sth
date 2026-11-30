@@ -126,6 +126,15 @@ export async function loadSceneDrafts(sceneId: string) {
   SCENES[sceneId]!.rows = rows.length ? rows : [putEmpty(sceneId)]
 }
 
+/** 只把某一份稿件按 revision 读进缓存。它会被随后的 loadChapter/loadSceneDrafts 最新版覆盖，
+ *  所以调用方要在覆盖之后把目标修订再读回来（applyPath 的顺序就是这样）。 */
+export async function loadDraftAtRevision(draftId: string, revision: number) {
+  const draft = await invoke<Draft>('draft.read', { draftId, revision })
+  const key = keyOf.draft(draftId)
+  put(ALIAS[draft.draftId] ?? key, { kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href }, () => false)
+  return key
+}
+
 export async function loadChapter(chapterId: string, projectId: string, title: string) {
   const ch = (CHAPTERS[chapterId] ??= { chapterId, projectId, title, sceneIds: [], sourceKeys: [], state: 'idle' })
   if (ch.state === 'loading' || ch.state === 'ready') return
@@ -148,8 +157,8 @@ export async function loadChapter(chapterId: string, projectId: string, title: s
   }
 }
 
-export async function loadSceneDetail(sceneId: string) {
-  return putScene(await invoke<Scene>('scene.read', { sceneId }))
+export async function loadSceneDetail(sceneId: string, revision?: number) {
+  return putScene(await invoke<Scene>('scene.read', revision ? { sceneId, revision } : { sceneId }))
 }
 
 export interface RecentGroup { head: string, rows: string[] }

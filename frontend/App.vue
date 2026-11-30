@@ -22,6 +22,12 @@ import CharacterPage from './characters/CharacterPage.vue'
 import { CHARACTERS, hasUnsaved as charactersUnsaved } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
 import { SOURCES, hasUnsaved as sourcesUnsaved } from './sources/store'
+import SettingsPage from './settings/SettingsPage.vue'
+import TaskPage from './tasks/TaskPage.vue'
+import type { TaskItem } from './tasks/types'
+import GenerationPage from './generation/GenerationPage.vue'
+import DefinitionPage from './generation/DefinitionPage.vue'
+import LegacyPage from './legacy/LegacyPage.vue'
 import type { SourceKind } from './sources/types'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
@@ -33,29 +39,74 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
   if (charactersUnsaved() || sourcesUnsaved()) e.preventDefault()
 }
 function onPopState() { syncRoute(); void applyPath(location.pathname + location.search) }
-function navigate(path: string) { history.pushState(null, '', path); syncRoute() }
+function navigate(path: string) {
+  history.pushState(null, '', path)
+  syncRoute()
+  void applyPath(location.pathname + location.search)
+}
+// writing store 内部导航只通知地址变了，不重新 applyPath（store 已处理焦点与数据）
+function onInternalNavigate() { syncRoute() }
 provide('navigate', navigate)
+
+/** 后端产出链接、但页面尚未重建的路径头：这里承接地址，等对应批次落地真实页面 */
+const PENDING: Record<string, { lib: string, label: string }> = {}
 
 const route = computed(() => {
   const [pathname, search = ''] = routePath.value.split('?')
   const params = new URLSearchParams(search)
   const segments = pathname.split('/').filter(Boolean).map(decodeURIComponent)
-  const head = segments[0]
+  const head = segments[0] ?? ''
   const id = segments[1]
   const revisionRaw = params.get('revision')
   let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
-  let invalid = segments.length > 2
+  let invalid = segments.length > 3
   if (revisionRaw !== null && revision === undefined) {
     revision = -1
     invalid = true
   }
   const projectId = params.get('projectId') ?? undefined
+  const sceneId = params.get('sceneId') ?? undefined
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
+  const taskKind = kindRaw === 'media' || kindRaw === 'batch' || kindRaw === 'writing' || kindRaw === 'research' ? kindRaw : undefined
   const q = params.get('q') ?? undefined
-  if (head === 'characters') return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
-  if (head === 'sources') return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
-  return { page: 'writing' as const, path: pathname, id: undefined, revision: undefined, projectId: undefined, kind: undefined, q: undefined, invalid: false }
+  // characters/sources 的地址形状与非法 revision 都交给领域页处理，领域页显示领域 404 文案
+  if (head === 'characters' && segments.length <= 3) return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  if (head === 'sources' && segments.length <= 3) return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  if (!invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'connections'))) return { page: 'settings' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  // 任务列表：/jobs 与 /tasks 同一页；详情地址是后端产出的任务 href（/jobs/:id、/generation-batches/:id、/generations/:id、/research/:id）
+  if (!invalid && (head === 'jobs' || head === 'tasks')) {
+    if (segments.length === 1) return { page: 'tasks' as const, path: pathname, kind: undefined as TaskItem['kind'] | undefined, href: undefined, revision, projectId, q, invalid }
+    if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: (taskKind ?? 'media') as TaskItem['kind'], href: pathname, revision, projectId, q, invalid }
+  }
+  if (!invalid && head === 'generation-batches') {
+    if (segments.length === 1) return { page: 'generation-batches' as const, path: pathname, revision, projectId, q, invalid }
+    if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: 'batch' as const, href: pathname, revision, projectId, q, invalid }
+  }
+  if (!invalid && head === 'generations') {
+    const sub = segments[2]
+    if (segments.length === 1) return { page: 'generations' as const, path: pathname, id: undefined, sub: 'detail' as const, resultId: undefined, revision, projectId, q, invalid }
+    if (segments.length === 2) return { page: 'generations' as const, path: pathname, id, sub: 'detail' as const, resultId: undefined, revision, projectId, q, invalid }
+    if (segments.length === 3 && sub === 'prompt') return { page: 'generations' as const, path: pathname, id, sub: 'prompt' as const, resultId: undefined, revision, projectId, q, invalid }
+    if (segments.length === 3 && sub === 'result') return { page: 'generations' as const, path: pathname, id: undefined, sub: 'result' as const, resultId: id, revision, projectId, q, invalid }
+  }
+  if (!invalid && ['templates', 'writing-requirements', 'generation-plans'].includes(head) && segments.length <= 2) {
+    const defKind = (head === 'templates' ? 'template' : head === 'writing-requirements' ? 'requirement' : 'plan') as 'template' | 'requirement' | 'plan'
+    return { page: 'definitions' as const, path: pathname, defKind, id, revision, projectId, q, invalid }
+  }
+  if (!invalid && ['judgments', 'events', 'narratives', 'branches', 'media', 'compositions'].includes(head) && segments.length <= 2) {
+    const legacyKind = (head === 'judgments' ? 'judgment' : head === 'events' ? 'event' : head === 'narratives' ? 'narrative' : head === 'branches' ? 'branch' : head === 'media' ? 'media' : 'composition') as 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition'
+    return { page: 'legacy' as const, path: pathname, legacyKind, id, revision, projectId, sceneId, q, invalid }
+  }
+  // 外部研究：/research 为列表承接，/research/:id 是该任务详情（external.get）
+  if (!invalid && head === 'research') {
+    if (segments.length === 1) return { page: 'legacy' as const, path: pathname, legacyKind: 'research' as const, id: undefined, revision, projectId, q, invalid }
+    if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: 'research' as const, href: pathname, revision, projectId, q, invalid }
+  }
+  // 空路径与已有实现的读写页路径头落在读写页；其余一律走可恢复的 404，不再静默兜底回首页
+  const writingHead = !head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)
+  if (!invalid && (writingHead || head.length > 64)) return { page: 'writing' as const, path: pathname, id: undefined, revision: undefined, projectId: undefined, kind: undefined, q: undefined, invalid: false }
+  return { page: 'not-found' as const, path: pathname, id, revision, projectId, kind, q, invalid: true }
 })
 
 // 角色与资料的集合在正文区，选中项属于各自领域 store，不复用读写页 DOCS 行状态。
@@ -119,14 +170,22 @@ function onDomainKey(e: KeyboardEvent) {
   }
   if (S.focus !== 'editor') return
   if (e.key === 'ArrowLeft') { S.focus = 'lib'; return }
-  if (domainCollection()) {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stepDomain(e.key === 'ArrowDown' ? 1 : -1)
-    else if (e.key === 'Enter') openDomain()
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    // 集合页用方向键移动选中项；详情/管理页用方向键滚动正文
+    if (route.value.page === 'characters' || route.value.page === 'sources') {
+      if (!domainCollection()) {
+        document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
+        return
+      }
+      stepDomain(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
     return
   }
-  if (e.key === 'Enter') { escapeDomain(); return }
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
+  if (e.key === 'Enter') {
+    if (domainCollection() && (route.value.page === 'characters' || route.value.page === 'sources')) { openDomain(); return }
+    if (route.value.page === 'characters' || route.value.page === 'sources') escapeDomain()
   }
 }
 
@@ -221,6 +280,7 @@ onMounted(() => {
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('pointerup', onPointerUp, true)
   window.addEventListener('popstate', onPopState)
+  window.addEventListener('sth:navigate', onInternalNavigate)
   window.addEventListener('beforeunload', onBeforeUnload)
   void start()
 })
@@ -231,6 +291,7 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('pointerup', onPointerUp, true)
   window.removeEventListener('popstate', onPopState)
+  window.removeEventListener('sth:navigate', onInternalNavigate)
   window.removeEventListener('beforeunload', onBeforeUnload)
 })
 
@@ -322,6 +383,30 @@ const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[2
       <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor">
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
+        <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" />
+        <TaskPage v-else-if="route.page === 'tasks'" :path="route.path" :kind="route.kind" :href="route.href" />
+        <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" />
+        <section v-else-if="route.page === 'generation-batches'" data-col="editor" class="flex h-full flex-col bg-paper">
+          <header class="flex h-[52px] flex-none items-center gap-2 px-5">
+            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight" data-nav data-current="true" tabindex="-1">生成批次</h1>
+          </header>
+          <div class="px-5 py-4 text-ui leading-7 text-ink-2">
+            <p>批次详情从任务列表进入；这里承接地址，批次列表页在后续批次接回。</p>
+          </div>
+        </section>
+        <DefinitionPage v-else-if="route.page === 'definitions'" :kind="route.defKind" :path="route.path" :id="route.id" :revision="route.revision" />
+        <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" />
+        <section v-else-if="route.page === 'not-found'" data-col="editor" class="flex h-full flex-col bg-paper">
+          <header class="flex h-[52px] flex-none items-center gap-2 px-5">
+            <h1 class="page-title min-w-0 flex-1 truncate tracking-tight" data-nav data-current="true" tabindex="-1">没有这个页面</h1>
+          </header>
+          <div class="px-5 py-4 text-ui leading-7 text-ink-2">
+            <p>「{{ route.path }}」不是 Sth 的页面。地址可能抄错了，也可能来自已经删除的旧链接。</p>
+            <p class="mt-2">
+              <a href="/" class="text-ink underline" @click.prevent="navigate('/')">回到最近写过</a>
+            </p>
+          </div>
+        </section>
         <EditorPane v-else ref="editor" />
       </div>
       <div data-pane="panel" :class="cn(colBase, 'flex-none', S.mobile ? (hidePanel ? 'w-0 opacity-0' : 'w-full') : hidePanel ? 'w-0 opacity-0' : 'w-[340px]')" :inert="hidePanel" @mousedown="claim('panel')">

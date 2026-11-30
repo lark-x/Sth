@@ -20,6 +20,9 @@ const isNew = computed(() => props.path === '/characters/new')
 const unknown = computed(() => {
   if (isNew.value || props.path === '/characters') return false
   if (props.invalid) return true
+  // 三段地址不是角色页的有效形状，按不存在处理
+  const segs = props.path.split('/').filter(Boolean)
+  if (segs.length > 2) return true
   return !segment.value
 })
 watch(() => props.id, id => {

@@ -588,7 +588,9 @@ test('读写页：最近写过、日记与深链接', async t => {
   await page.goBack();
   await page.waitForFunction(() => document.querySelector('[data-col="list"] h2')?.textContent === '日记');
   await page.locator('[data-col="lib"] button', { hasText: '任务' }).click();
-  assert.ok(await page.getByText('「任务」这一页正在重建').isVisible());
+  // 阶段四 C 批次已把任务页接回真实列表：/jobs 显示真实任务页而非占位
+  await page.waitForFunction(() => location.pathname === '/jobs');
+  await page.locator('[data-col="editor"] .page-title', { hasText: /^任务$/ }).waitFor();
 });
 
 // ---- 复审补充：保存一致性、导航竞争、分页、段落分隔、空场景对照稿 ----

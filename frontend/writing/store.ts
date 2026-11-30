@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
-import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
+import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadDraftAtRevision, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
 export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
@@ -293,7 +293,13 @@ export function createFirstDraft() {
 }
 
 // ---- 导航 ----
-function pushPath(path: string) { if (location.pathname !== path) history.pushState(null, '', path) }
+function pushPath(path: string) {
+  if (location.pathname !== path) {
+    history.pushState(null, '', path)
+    // 内部导航通知：App 只同步 routePath，不重新 applyPath（store 已处理焦点与数据）
+    window.dispatchEvent(new CustomEvent('sth:navigate'))
+  }
+}
 
 /**
  * 导航意图序号。每个改变「看哪里」的入口都取一个新号；异步读取回来后号已经变了，
@@ -358,7 +364,9 @@ export function jumpScene(sceneId: string) {
   void openDoc(adopted ?? s.rows[0]!)
 }
 export function setView(v: string) { S.view = v; S.panel = true; S.focusMode = false; S.focus = 'panel' }
-export function hotJudgment(j: string) { setView('jd'); S.hot = null; requestAnimationFrame(() => { S.hot = j }) }
+/** 顶出本稿面板的判断视图并高亮一条判断（Ctrl K 命中、?judgment= 深链接共用） */
+export function showJudgment(judgmentId: string) { setView('jd'); S.hot = null; requestAnimationFrame(() => { S.hot = judgmentId }) }
+export function hotJudgment(j: string) { showJudgment(j) }
 
 const cands = (key: string) => (sceneOf(key)?.rows ?? []).filter(c => DOCS[c]?.kind === 'cand')
 export const canCompare = computed(() => {
@@ -479,7 +487,8 @@ export function escape() {
 // ---- 启动与地址 ----
 export async function applyPath(path: string) {
   const mine = navigate()
-  const [pathname] = path.split('?')
+  const [pathname, search = ''] = path.split('?')
+  const params = new URLSearchParams(search)
   const head = pathname.split('/').filter(Boolean)[0]
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
   if (head === 'characters' || head === 'sources') {
@@ -487,7 +496,35 @@ export async function applyPath(path: string) {
     S.focus = 'editor'
     return
   }
+  // 设置与连接页：正文区落点，手机也只显示这个 pane
+  if (head === 'settings') {
+    S.lib = 'settings'
+    S.focus = 'editor'
+    return
+  }
+  // 判断深链接（命令面板、外部 href 都走这里）：顶出本稿面板的判断视图并高亮
+  if (head === 'judgments') {
+    S.lib = 'g-res'
+    // 面板视图目标与焦点都交给面板，让右栏可见
+    const judgmentId = pathname.split('/').filter(Boolean).map(decodeURIComponent)[1]
+    if (judgmentId) showJudgment(judgmentId)
+    else S.focus = 'editor'
+    return
+  }
+  // 阶段四领域页：集合与详情都在正文区，只同步资料库选中与焦点，不触碰读写页稿件状态
+  if (['tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research', 'settings'].includes(head)) {
+    const target = libForPath(pathname)
+    if (typeof target === 'string') S.lib = target
+    S.focus = 'editor'
+    return
+  }
   const target = libForPath(pathname)
+  // 不是任何已知路径头：404 页。落点在正文区，让 not-found 页在手机也可见。
+  const KNOWN = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
+  if (head && !KNOWN.has(head) && !['characters', 'sources', 'settings', 'judgments', 'tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research'].includes(head)) {
+    S.focus = 'editor'
+    return
+  }
   if (typeof target === 'string') {
     S.lib = target
     S.row = null
@@ -496,18 +533,43 @@ export async function applyPath(path: string) {
     await selectAfterLoad(target)
     return
   }
+  // 精确链接恢复 revision：合法正整数才透传，非法值忽略（路由层已负责 404 提示）
+  const revisionRaw = params.get('revision')
+  const revisionNum = revisionRaw === null ? undefined : Number(revisionRaw)
+  const revision = revisionNum !== undefined && Number.isInteger(revisionNum) && revisionNum >= 1 ? revisionNum : undefined
+  const readDraft = (draftId: string) => invoke<Draft>('draft.read', revision ? { draftId, revision } : { draftId })
   try {
-    const sceneId = 'draftId' in target ? (await invoke<Draft>('draft.read', { draftId: target.draftId })).sceneId : target.sceneId
-    const scene = await loadSceneDetail(sceneId)
-    await loadSceneDrafts(sceneId)
-    const key = 'draftId' in target ? (scene.rows.find(k => DOCS[k]?.id === target.draftId) ?? putDraft(await invoke<Draft>('draft.read', { draftId: target.draftId }))) : null
+    if ('draftId' in target) {
+      // 先确认它落在哪一幕、把章节读进内存（loadChapter 会用最新版覆盖缓存），
+      // 最后按需把目标修订读回缓存——顺序不能反，否则历史版会被最新版覆盖。
+      const draft = await readDraft(target.draftId)
+      const scene = await loadSceneDetail(draft.sceneId)
+      if (superseded(mine)) return
+      if (scene.chapterId) {
+        S.lib = chapterLib(scene.chapterId)
+        await ensureLib(S.lib)
+        if (superseded(mine)) return
+      }
+      // 章节未收编的场景不会经 loadChapter，这里补一次场景稿件
+      if (!scene.chapterId) await loadSceneDrafts(draft.sceneId)
+      const key = revision !== undefined
+        ? await loadDraftAtRevision(target.draftId, revision)
+        : SCENES[draft.sceneId]?.rows.find(k => DOCS[k]?.id === target.draftId) ?? putDraft(draft)
+      if (superseded(mine)) return
+      S.row = key
+      S.focus = 'editor'
+      return
+    }
+    const scene = await loadSceneDetail(target.sceneId, revision)
+    await loadSceneDrafts(target.sceneId)
     if (superseded(mine)) return
     if (scene.chapterId) {
       S.lib = chapterLib(scene.chapterId)
       await ensureLib(S.lib)
       if (superseded(mine)) return
     }
-    S.row = key ?? scene.rows.find(k => DOCS[k]?.id === scene.adopted?.draftId) ?? scene.rows[0] ?? null
+    // 场景本身带 revision：优先采用稿在这一版的记录；没有就落第一行
+    S.row = scene.rows.find(k => DOCS[k]?.id === scene.adopted?.draftId) ?? scene.rows[0] ?? null
     S.focus = 'editor'
   } catch (error) {
     if (superseded(mine)) return

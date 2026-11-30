@@ -29,12 +29,12 @@ const TOP: LibItem[] = [
 ]
 const BROWSE: LibItem[] = [
   { id: 'g-chars', label: '角色与资料', icon: 'people', path: '/characters' },
-  { id: 'g-res', label: '研究', icon: 'grid', page: '研究', path: '/research' },
-  { id: 'g-media', label: '插画与媒体', icon: 'img', page: '插画与媒体', path: '/media' },
+  { id: 'g-res', label: '研究', icon: 'grid', path: '/research' },
+  { id: 'g-media', label: '插画与媒体', icon: 'img', path: '/media' },
 ]
 export const FOOT: LibItem[] = [
-  { id: 'tasks', label: '任务', icon: 'tasks', page: '任务', path: '/jobs' },
-  { id: 'settings', label: '设置', icon: 'gear', page: '设置', path: '/settings' },
+  { id: 'tasks', label: '任务', icon: 'tasks', path: '/jobs' },
+  { id: 'settings', label: '设置', icon: 'gear', path: '/settings' },
 ]
 
 export const chapterLib = (chapterId: string) => `ch:${chapterId}`
@@ -68,7 +68,7 @@ export async function loadLibrary() {
   }
 }
 
-/** 地址 → 资料库条目。稿件和场景的深链接由 store 读取后再定位 */
+/** 地址 → 资料库条目。后端产出 href 的全部路径头都在这里；未重建的页面由 App.vue 的 pending 页承接地址 */
 export function libForPath(path: string): string | { draftId: string } | { sceneId: string } {
   const [head, id] = path.split('/').filter(Boolean).map(decodeURIComponent)
   if (!head) return 'recent'
@@ -81,6 +81,8 @@ export function libForPath(path: string): string | { draftId: string } | { scene
   if (['judgments', 'research'].includes(head)) return 'g-res'
   if (['media', 'compositions'].includes(head)) return 'g-media'
   if (['jobs', 'tasks', 'generations', 'generation-batches'].includes(head)) return 'tasks'
+  // 尚未重建的链接页（IF、事件、讲述、生成定义、判断等）：资料库先落在最近写过，地址由 App.vue 的 pending 承接
+  if (['branches', 'events', 'narratives', 'templates', 'writing-requirements', 'generation-plans'].includes(head)) return 'recent'
   if (head === 'settings') return 'settings'
   return 'recent'
 }

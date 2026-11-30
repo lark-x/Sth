@@ -20,6 +20,8 @@ const isNew = computed(() => props.path === '/sources/new')
 const unknown = computed(() => {
   if (isNew.value || props.path === '/sources') return false
   if (props.invalid) return true
+  const segs = props.path.split('/').filter(Boolean)
+  if (segs.length > 2) return true
   return !segment.value
 })
 watch(() => props.id, id => {

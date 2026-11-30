@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, inject, watch } from 'vue'
+import { ArrowLeft, Filter } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { cn } from '@/lib/utils'
+import { S } from '../writing/store'
+import { TASKS, filteredTasks, loadTasks, setTaskKind } from './store'
+import type { TaskItem } from './types'
+
+const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
+const props = defineProps<{ presetKind?: TaskItem['kind'] }>()
+
+const state = computed(() => TASKS.state)
+const list = computed(() => filteredTasks())
+const filtersOpen = computed({
+  get: () => TASKS.kind !== undefined,
+  set: open => { if (!open) setTaskKind(undefined) },
+})
+
+watch(state, value => {
+  if (value === 'ready' && !TASKS.items.some(x => `${x.kind}:${x.id}` === TASKS.selectedId)) {
+    const first = filteredTasks()[0]
+    TASKS.selectedId = first ? `${first.kind}:${first.id}` : null
+  }
+}, { immediate: true })
+
+function reload() {
+  void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
+}
+function pick(item: TaskItem) {
+  TASKS.selectedId = `${item.kind}:${item.id}`
+  navigate(item.href)
+}
+function setKind(e: Event) {
+  const value = (e.target as HTMLSelectElement).value
+  setTaskKind(value === '' ? undefined : value as TaskItem['kind'])
+  reload()
+}
+function loadMore() {
+  void loadTasks(false).catch(() => { /* 错误状态由模板展示 */ })
+}
+
+if (props.presetKind) setTaskKind(props.presetKind)
+void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
+</script>
+
+<template>
+  <section data-col="editor" class="flex h-full flex-col bg-paper">
+    <header class="flex h-[52px] flex-none items-end px-5 pb-1">
+      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 sm:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <h2 class="page-title truncate">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
+      <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
+      <span class="ml-auto flex-none">
+        <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen"><Filter class="size-4" />筛选</Button>
+      </span>
+    </header>
+
+    <div v-if="filtersOpen" class="flex-none border-b border-line/70 px-5 py-2">
+      <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9" aria-label="类型" @change="setKind">
+        <option value="">全部类型</option>
+        <option value="media">媒体</option>
+        <option value="batch">文本批次</option>
+        <option value="writing">文字委托</option>
+        <option value="research">外部研究</option>
+      </select>
+    </div>
+
+    <ScrollArea class="min-h-0 flex-1">
+      <p v-if="state === 'loading' && !list.length" role="status" class="px-5 py-4 text-ui text-ink-3">正在读取…</p>
+      <div v-else-if="state === 'error'" class="px-5 py-4 text-ui text-ink-2">
+        <p>任务列表没有读出来。</p>
+        <p class="mt-1 text-meta text-ink-3">{{ TASKS.error }}</p>
+        <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="reload()">重试</Button>
+      </div>
+      <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">还没有任务。</p>
+      <div v-else role="listbox" aria-label="任务" class="pb-8">
+        <a
+          v-for="task in list" :key="`${task.kind}:${task.id}`"
+          :href="task.href"
+          role="option" data-nav
+          :aria-selected="TASKS.selectedId === `${task.kind}:${task.id}`"
+          :data-current="TASKS.selectedId === `${task.kind}:${task.id}`"
+          :tabindex="TASKS.selectedId === `${task.kind}:${task.id}` ? 0 : -1"
+          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0',
+            TASKS.selectedId === `${task.kind}:${task.id}` ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+          @click.prevent="pick(task)"
+        >
+          <h3 class="truncate text-row font-semibold">{{ task.title }}</h3>
+          <p class="mt-0.5 line-clamp-2 text-excerpt text-ink-2">{{ task.createdAt }}</p>
+          <div class="mt-1.5 flex gap-1.5">
+            <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ task.kind === 'media' ? '媒体' : task.kind === 'batch' ? '批次' : task.kind === 'writing' ? '文字' : '研究' }}</span>
+            <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ task.status }}</span>
+          </div>
+        </a>
+      </div>
+      <div v-if="TASKS.nextOffset !== undefined" class="px-5 pb-8">
+        <Button variant="outline" class="h-11 sm:h-9" :disabled="state === 'loading'" @click="loadMore">继续读取</Button>
+      </div>
+    </ScrollArea>
+  </section>
+</template>
