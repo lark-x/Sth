@@ -92,6 +92,9 @@
   --text-head--line-height: 1.3;
   --text-title: 30px;
   --text-title--line-height: 1.25;
+  --text-cmp: 15.5px;
+  --text-cmp--line-height: 1.85;
+  --text-sup: 10px;
 
   /* 普通列表、设置与管理页标题（DESIGN.md「视觉方向」） */
   --page-title-size: 24px;
@@ -169,14 +172,14 @@
 }
 .prose-sth[data-editing="true"] p { opacity: .35; }
 .prose-sth[data-editing="true"] p.cur { opacity: 1; }
-.cmp-sth p { font-size: 15.5px; line-height: 1.85; color: var(--ink); }
+.cmp-sth p { font-size: var(--text-cmp); line-height: var(--text-cmp--line-height); color: var(--ink); }
 .prose-sth mark, .cmp-sth mark {
   color: inherit;
   cursor: pointer;
   background: linear-gradient(transparent 64%, var(--mark) 64%);
 }
 .prose-sth mark sup, .cmp-sth mark sup {
-  font-size: 10px;
+  font-size: var(--text-sup);
   font-weight: 600;
   color: var(--ink-3);
   margin-left: 1px;

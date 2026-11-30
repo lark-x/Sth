@@ -71,7 +71,7 @@ async function expectPane(page, wanted) {
 async function assertTouchTargets(page, pane) {
   const small = await page.evaluate(pane => {
     const root = document.querySelector(`[data-pane="${pane}"]`);
-    return [...root.querySelectorAll('button, [role="option"], [role="treeitem"], [role="tab"]')].flatMap(el => {
+    return [...root.querySelectorAll('button, input, select, textarea, [role="option"], [role="treeitem"], [role="tab"]')].flatMap(el => {
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
       if (!r.width || !r.height || style.display === 'none' || style.visibility === 'hidden' || (r.width >= 44 && r.height >= 44)) return [];
@@ -116,9 +116,8 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 768, height: 1024 });
     await page.locator('[data-col="list"] h2').filter({ hasText: '渡口' }).waitFor();
     await page.waitForFunction(() => {
-      const list = document.querySelector('[data-pane="list"]').getBoundingClientRect().width;
-      const editor = document.querySelector('[data-pane="editor"]').getBoundingClientRect().width;
-      return list > 100 && editor > 100;
+      const w = p => document.querySelector(`[data-pane="${p}"]`).getBoundingClientRect().width;
+      return w('list') > 100 && w('editor') > 100 && w('lib') <= 1 && w('panel') <= 1;
     });
     const widths = await page.evaluate(() => ({
       lib: document.querySelector('[data-pane="lib"]').getBoundingClientRect().width,
@@ -137,6 +136,36 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     await assertFitsViewport(page);
     await assertNoInternalHScroll(page);
     await screenshot(page, 'tablet-768', 'writing-chapter');
+    await page.close();
+  });
+
+  await t.test('768×1024：比稿时打开资料库是浮层，正文保持可读宽度', async st => {
+    const page = await open(st, browser, origin, `/chapters/${f.chapters.ferry}`, { width: 768, height: 1024 });
+    await page.locator('[data-col="list"] [role="option"]', { hasText: '末班船要到十点' }).first().click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.waitForFunction(() => document.querySelectorAll('.cmp-sth').length === 2);
+    // 按左方向键打开资料库：浮层覆盖正文，正文宽度保持（不被挤成 0）
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(() => {
+      const lib = document.querySelector('[data-pane="lib"]');
+      const editor = document.querySelector('[data-pane="editor"]');
+      const libW = lib.getBoundingClientRect().width;
+      return !lib.inert && libW > 100 && editor.getBoundingClientRect().width > 100 && editor.inert;
+    });
+    const overlay = await page.evaluate(() => {
+      const lib = document.querySelector('[data-pane="lib"]');
+      const rect = lib.getBoundingClientRect();
+      return { width: rect.width, position: getComputedStyle(lib).position, zIndex: getComputedStyle(lib).zIndex };
+    });
+    assert.equal(overlay.position, 'absolute', '资料库浮层脱离文档流');
+    assert.ok(overlay.width > 300, `浮层可读宽度：${overlay.width}`);
+    // Esc 关闭浮层，恢复正文
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => {
+      const lib = document.querySelector('[data-pane="lib"]');
+      const editor = document.querySelector('[data-pane="editor"]');
+      return lib.inert && lib.getBoundingClientRect().width <= 1 && !editor.inert;
+    });
     await page.close();
   });
 
@@ -207,7 +236,7 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     assert.ok(layout.list > 100 && !layout.listInert, '≥64rem 比稿：列表保留');
     assert.ok(layout.panel <= 1 && layout.panelInert, '≥64rem 比稿：面板收起');
     assert.equal(layout.cols.length, 2, '正文区并排两份候选');
-    assert.ok(layout.cols.every(w => w > 100), `候选列非零宽：${layout.cols}`);
+    assert.ok(layout.cols.every(w => w > 200), `候选列可读：${layout.cols}`);
     await assertFitsViewport(page);
     await assertNoInternalHScroll(page);
     await screenshot(page, 'desktop-1024', 'compare');

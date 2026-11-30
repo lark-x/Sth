@@ -80,13 +80,13 @@ function setKind(e: Event) {
         <ChevronDown class="size-4 transition-transform" :class="filtersOpen && 'rotate-180'" />
       </Button>
       <div v-if="filtersOpen" class="space-y-2 pb-2">
-        <select :value="props.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9" aria-label="类型" @change="setKind">
+        <select :value="props.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" aria-label="类型" @change="setKind">
           <option value="">全部类型</option>
           <option v-for="(label, k) in KIND_LABEL" :key="k" :value="k">{{ label }}</option>
         </select>
         <div class="relative">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-          <Input :value="props.q" placeholder="搜索标题、正文或来源" class="h-11 pl-9 text-ui sm:h-9" @change="applySearch" />
+          <Input :value="props.q" placeholder="搜索标题、正文或来源" class="h-11 pl-9 text-ui sm:h-9 coarse:h-11" @change="applySearch" />
         </div>
       </div>
     </div>

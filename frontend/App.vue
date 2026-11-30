@@ -372,25 +372,34 @@ function claim(c: Col, e?: MouseEvent) {
 }
 
 // 手机（xs）复用同一四栏实例，只显示逻辑焦点所在 pane；平板（md）读写页默认列表+正文两栏，
-// 资料库收起为浮层式单 pane；比稿在 <64rem 时只显示正文区，两份候选占满可读宽度。
-// 所有隐藏栏都 inert。
+// 资料库以浮层盖在正文上（DESIGN.md：窄于 64rem 主动打开资料库时以浮层呈现），不占栏宽。
+// 所有隐藏栏都 inert；浮层开着时只有正文 inert。
 const hideLib = computed(() => S.tier === 'xs' ? S.focus !== 'lib' : S.tier === 'md' ? route.value.page === 'writing' ? S.focus !== 'lib' : true : S.focusMode)
-const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !(S.focus === 'list' || S.focus === 'editor') || !!S.multi : S.focusMode))
+// 资料库浮层开着时，下面的列表+正文保持展开（DESIGN.md：浮层盖在正文上，正文体宽度保留）。
+const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !libOverlay.value && !(S.focus === 'list' || S.focus === 'editor') || !!S.multi : S.focusMode))
 const hideEditor = computed(() => S.tier === 'xs' ? S.focus !== 'editor' : false)
 const hidePanel = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'panel' : S.tier === 'md' ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
+// 窄档（<64rem）读写页里，焦点进入资料库时它浮在列表+正文之上；浮层保持栏流内（参与 inert 与 data-pane），
+// 自身脱离文档流并脱离宽度过渡，下面的列表和正文保持原宽、继续可读。
+const libOverlay = computed(() => S.tier !== 'lg' && route.value.page === 'writing' && !hideLib.value)
 const colBase = 'relative overflow-hidden transition-[width,opacity] duration-[240ms] ease-[cubic-bezier(.2,.7,.2,1)]'
+const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
+  ? 'absolute inset-y-0 left-0 z-10 w-full transition-none shadow-xl shadow-ink/10'
+  : S.tier !== 'lg'
+    ? hideLib.value ? 'w-0 opacity-0' : 'w-full'
+    : hideLib.value ? 'w-0 opacity-0' : 'w-[236px]'))
 </script>
 
 <template>
   <TooltipProvider :delay-duration="500">
     <div class="flex h-screen w-full overflow-hidden">
-      <div data-pane="lib" :class="cn(colBase, 'flex-none', S.tier !== 'lg' ? (hideLib ? 'w-0 opacity-0' : 'w-full') : hideLib ? 'w-0 opacity-0' : 'w-[236px]')" :inert="hideLib" @mousedown="claim('lib', $event)">
-        <div :class="cn('h-full', S.tier !== 'lg' ? 'w-full' : 'w-[236px]')"><LibraryPane /></div>
+      <div data-pane="lib" :class="libCls" :inert="hideLib" @mousedown="claim('lib', $event)">
+        <div class="h-full w-full"><LibraryPane /></div>
       </div>
-      <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.tier === 'xs' ? (hideList ? 'w-0 opacity-0' : 'w-full') : S.tier === 'md' ? (hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList" @mousedown="claim('list')">
+      <div data-pane="list" :class="cn(colBase, 'flex-none sm:border-r', S.tier === 'xs' ? (hideList ? 'w-0 opacity-0' : 'w-full') : S.tier === 'md' ? (hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]') : hideList ? 'w-0 opacity-0 sm:border-0' : 'w-[300px]')" :inert="hideList || libOverlay" @mousedown="claim('list')">
         <div :class="cn('h-full', S.tier !== 'lg' ? 'w-full' : 'w-[300px]')"><ListPane /></div>
       </div>
-      <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor">
+      <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor || libOverlay">
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
         <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" />
