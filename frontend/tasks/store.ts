@@ -139,12 +139,13 @@ async function runAction<T>(target: string, operationId: string, input: object):
     actionOp = undefined
     return result
   } catch (error) {
+    // 迟到错误与成功载荷一样绑定目标：只有详情仍停留在这个目标时才写全局错误（P2-4）
     if (error instanceof UncertainError) {
       actionOp = { ...error.pending, target }
-      TASK_DETAIL.actionError = '结果未确认，再点一次会先查记录，不会重复操作'
+      if (isCurrent(target)) TASK_DETAIL.actionError = '结果未确认，再点一次会先查记录，不会重复操作'
     } else {
       actionOp = undefined
-      TASK_DETAIL.actionError = describe(error)
+      if (isCurrent(target)) TASK_DETAIL.actionError = describe(error)
     }
     throw error
   }
@@ -161,7 +162,8 @@ export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId:
     const result = await runAction<JobDetail>(target, action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile', { jobId })
     if (isCurrent(target)) TASK_DETAIL.media = result
   } finally {
-    TASK_DETAIL.actionPending = ''
+    // finally 也绑定目标：只有仍是当前目标才清 pending，避免覆盖已切换任务的进行态（P2-4）
+    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
   }
 }
 
@@ -175,7 +177,7 @@ export async function batchAction(action: 'cancel' | 'retry', batchId: string) {
     const result = await runAction<BatchDetail>(target, action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures', { batchId })
     if (isCurrent(target)) TASK_DETAIL.batch = result
   } finally {
-    TASK_DETAIL.actionPending = ''
+    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
   }
 }
 
@@ -189,7 +191,7 @@ export async function researchRetry(jobId: string) {
     const result = await runAction<ExternalDetail>(target, 'external.retry', { jobId })
     if (isCurrent(target)) TASK_DETAIL.research = result
   } finally {
-    TASK_DETAIL.actionPending = ''
+    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
   }
 }
 

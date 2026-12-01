@@ -71,20 +71,22 @@ export function pendingWritesSave(map: ReadonlyMap<string, PendingLogEntry>) {
   } catch { /* 隐私模式等写不进去时退化为纯内存行为，保存流程本身不受影响 */ }
 }
 
-/** 启动对账：落地 → landed；没有回执 → null（可安全重发）；查询本身失败 → 抛给调用方保留日志 */
-export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<Map<string, unknown>> {
+/** 启动对账：落地 → landed；没有回执 → 保留在日志里（可安全重发），但绝不能当成已完成交给调用方；
+ *  查询本身失败 → 抛给调用方保留日志。返回 landed 与 retained（没回执、留在日志里的条目） */
+export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
   const landed = new Map<string, unknown>()
+  const retained = new Map<string, PendingLogEntry>()
   for (const [key, p] of [...map]) {
     const result = await receipt(p.operationId, p.stepId).catch((error: unknown) => {
       // 只读请求失败（网络/5xx）不代表写没落地：保留记录，让调用方决定稍后重试
       if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) throw error
       return null
     })
-    if (result !== null) landed.set(key, result)
-    map.delete(key)
+    if (result !== null) { landed.set(key, result); map.delete(key) }
+    else retained.set(key, p)
   }
   pendingWritesSave(map)
-  return landed
+  return { landed, retained }
 }
 
 /** 查某次写请求的结果。返回 null 表示后端没有这次请求的回执（请求没有落地） */
@@ -133,24 +135,69 @@ async function recover<T>(payload: { operationId: string, stepId: string, input:
   }
 }
 
-/** 一次性外部动作（提交任务、批次、对任务的操作）：跨点击记住 stepId 与输入，
-   结果未确认后再次调用先核回执，落地就直接用真实结果，不再重发。 */
 export type PendingOp = { operationId: string, stepId: string, input: object }
 
-export async function once<T>(pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
+/** 共享日志的精准增删：只动自己这一项，绝不整表覆盖其他领域的条目（P1 修复：按键增删接口） */
+export function pendingWritesSet(key: string, entry: PendingLogEntry) {
+  const log = new Map(Object.entries(pendingWritesLoad()))
+  log.set(key, entry)
+  pendingWritesSave(log)
+}
+export function pendingWritesDelete(key: string) {
+  const log = new Map(Object.entries(pendingWritesLoad()))
+  if (!log.delete(key)) return
+  pendingWritesSave(log)
+}
+/** 领域启动恢复的通用骨架：从共享日志筛出本领域条目 → 对账 → 分发 landed / retained / 查询失败。
+ *  返回的 unresolved 装回运行态（retained + 查询失败的全部），调用方据此继续安全重发。 */
+export async function reconcileDomain(
+  ns: string,
+  applyLanded: (key: string, result: unknown) => void,
+): Promise<Map<string, PendingLogEntry>> {
+  const prefix = `${ns}:`
+  const mine = new Map([...Object.entries(pendingWritesLoad())]
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, entry]) => [key.slice(prefix.length), entry] as const))
+  if (!mine.size) return new Map()
+  let landed: Map<string, unknown>
+  let retained: Map<string, PendingLogEntry>
+  try {
+    ({ landed, retained } = await pendingWritesReconcile(new Map(mine)))
+  } catch {
+    // 查询本身失败（网络没回来）：全部装回，本次会话继续按未确认处理
+    return new Map(mine)
+  }
+  for (const [key, result] of landed) applyLanded(key, result)
+  return retained
+}
+
+/** 一次性外部动作（提交任务、批次、对任务的操作）：跨点击记住 stepId 与输入，
+   结果未确认后再次调用先核回执，落地就直接用真实结果，不再重发。 */
+export async function once<T>(pending: PendingOp | undefined, operationId: string, input: object,
+  persist?: { set: (entry: PendingLogEntry) => void, clear: (self: PendingOp) => void }): Promise<{ result: T, pending: PendingOp | undefined }> {
   const same = pending && pending.operationId === operationId && JSON.stringify(pending.input) === JSON.stringify(input)
   if (same) {
-    const landed = await receipt<T>(pending.operationId, pending.stepId)
-    if (landed !== null) return { result: landed, pending: undefined }
+    let landed: T | null
+    try {
+      landed = await receipt<T>(pending.operationId, pending.stepId)
+    } catch {
+      // 回执查询本身失败（网络/5xx）：绝不能当成没落地重发，保留原 pending 等下次再核
+      throw new UncertainError(pending)
+    }
+    if (landed !== null) { persist?.clear(pending); return { result: landed, pending: undefined } }
   }
   const stepId = same ? pending.stepId : newStep()
   const self: PendingOp = { operationId, stepId, input }
+  // 发出请求前先持久化：请求在途时刷新/关页，下次启动仍能找回这笔未确认写请求（P1 修复）
+  persist?.set({ operationId: self.operationId, stepId: self.stepId, input: JSON.stringify(self.input) })
   try {
     const result = await invoke<T>(operationId, input, { stepId, write: true })
+    persist?.clear(self)
     return { result, pending: undefined }
   } catch (error) {
-    // 只有结果未确认（网络）才记住 pending；输入错误、冲突等是确定失败，直接抛出
-    if (error instanceof ApiError && error.kind === 'network') return Promise.reject(new UncertainError(self))
+    // 只有结果未确认（网络）才保留 pending；输入错误、冲突等是确定失败，精准清掉这一项再抛出
+    if (error instanceof ApiError && error.kind === 'network') throw new UncertainError(self)
+    persist?.clear(self)
     throw error
   }
 }
@@ -163,23 +210,14 @@ export class UncertainError extends Error {
   }
 }
 
-/** 带日志键的一次性动作：与 once 相同的回执语义，但每次 pending 变化都写进共享日志，
+/** 带日志键的一次性动作：与 once 相同的回执语义，但发送前写进共享日志，
  *  刷新/重开页面后能用 pendingWritesLoad/pendingWritesReconcile 找回这笔请求（P1-6）。 */
-export async function onceLogged<T>(logKey: string, pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
-  try {
-    const out = await once<T>(pending, operationId, input)
-    const log = new Map(Object.entries(pendingWritesLoad()))
-    log.delete(logKey)
-    pendingWritesSave(log)
-    return out
-  } catch (error) {
-    if (error instanceof UncertainError) {
-      const log = new Map(Object.entries(pendingWritesLoad()))
-      log.set(logKey, { operationId: error.pending.operationId, stepId: error.pending.stepId, input: JSON.stringify(error.pending.input) })
-      pendingWritesSave(log)
-    }
-    throw error
-  }
+export function onceLogged<T>(logKey: string, pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
+  return once<T>(pending, operationId, input, {
+    set: entry => pendingWritesSet(logKey, entry),
+    // 只有当前日志项还是这笔请求自己时才删：后续动作可能已经把日志项换成了新的 stepId
+    clear: self => { if (pendingWritesLoad()[logKey]?.stepId === self.stepId) pendingWritesDelete(logKey) },
+  })
 }
 
 /** 面向作者的一句话错误说明 */

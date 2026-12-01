@@ -2,10 +2,10 @@
 // 交互规则见 docs/FRONTEND_DESIGN_GUIDELINES.md「交互模型」。
 import { computed, reactive, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesReconcile, pendingWritesSave, receipt } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain } from '../api/invoke'
 import type { Chapter, Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
-import { CHAPTERS, DOCS, SCENES, aliasDoc, aliasDraft, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneAtRevision, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, readChapterAll, type RecentGroup } from './docs'
+import { CHAPTERS, DOCS, SCENES, aliasDoc, aliasDraft, isReadonly, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneAtRevision, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, readChapterAll, type RecentGroup } from './docs'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
 export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
@@ -115,10 +115,19 @@ export function canAdopt(key?: string | null) {
 // ---- 保存：每份稿件各自一个定时器，换稿或结束编辑时立即提交 ----
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const inflight = new Map<string, Promise<boolean>>()
-/** 结果不明的写请求：下次提交时，输入没变就沿用 stepId 重发；输入变了先查它的回执 */
+/** 结果不明的写请求：下次提交时，输入没变就沿用 stepId 重发；输入变了先查它的回执。
+ *  持久化日志以 `writing:<key>` 为命名空间，写作域只增删自己的条目，绝不整表覆盖其他领域（P1-1）。 */
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
+const writingLogKey = (key: string) => `writing:${key}`
+/** 共享日志的精准落盘：只动写作域自己的这一条 */
+function persistPending(key: string) {
+  const entry = unresolved.get(key)
+  if (entry) pendingWritesSet(writingLogKey(key), entry)
+  else pendingWritesDelete(writingLogKey(key))
+}
 
 export function markDirty(key: string) {
+  if (isReadonly(key)) return // 历史快照是只读副本：任何输入都不进入保存管线（P1-6）
   S.dirty[key] = true
   if (S.save[key] === 'error' || S.save[key] === 'uncertain') S.save[key] = undefined
   schedule(key, 1100)
@@ -131,6 +140,7 @@ function schedule(key: string, ms: number) {
 /** 提交这份文稿的未保存改动。返回是否已与后端一致 */
 export async function commit(key: string | null | undefined): Promise<boolean> {
   if (!key) return true
+  if (isReadonly(key)) return true // 只读快照没有可提交的改动（P1-6）
   clearTimeout(timers.get(key))
   timers.delete(key)
   const running = inflight.get(key)
@@ -143,7 +153,7 @@ export async function commit(key: string | null | undefined): Promise<boolean> {
 
 async function send(key: string): Promise<boolean> {
   const d = DOCS[key]
-  if (!d) return true
+  if (!d || isReadonly(key)) return true // 只读快照不进保存管线（P1-6）
   if (!d.body.trim()) {
     // 后端不接受空正文。首稿还没落笔就保持本地状态，已有稿件提示作者
     if (d.id) { S.save[key] = 'error'; toast.error('正文不能为空', { description: '写点内容后会自动保存' }) }
@@ -161,6 +171,7 @@ async function send(key: string): Promise<boolean> {
       const landed = await receipt<Draft | Source | Diary>(pending.operationId, pending.stepId)
       if (landed) applySaved(key, landed)
       unresolved.delete(key)
+      persistPending(key)
       // 等回执期间作者可能又改了，按此刻的正文重新组请求
       req = request(key)
       if (!DOCS[key]!.body.trim()) { S.save[key] = undefined; return false }
@@ -169,16 +180,17 @@ async function send(key: string): Promise<boolean> {
     const sent = (req.input as { body: string }).body
     const creating = !d.id
     unresolved.set(key, { operationId: req.operationId, stepId, input: JSON.stringify(req.input) })
-    pendingWritesSave(unresolved)
+    persistPending(key)
     const result = await invoke<Draft | Source | Diary>(req.operationId, req.input, { stepId, write: true })
     applySaved(key, result)
     unresolved.delete(key)
-    pendingWritesSave(unresolved)
+    persistPending(key)
     S.save[key] = undefined
     // 请求途中作者又改了，接着保存
     if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
     S.dirty[key] = false
-    if (creating && DOCS[key]!.href) await openDoc(DOCS[key]!.href!) // 建出来了：补真实 ID 的深链接，列表落点同步到这篇
+    // 建出来了：选中保持原 key（编辑状态跟 key 走），只把浏览器地址补成真实深链接（P2-5）
+    if (creating && DOCS[key]!.href) pushPath(DOCS[key]!.href!)
     S.tick++
     return true
   } catch (error) {
@@ -204,7 +216,7 @@ function applySaved(key: string, result: Draft | Source | Diary) {
   const d = DOCS[key]!
   if ('draftId' in result && !d.id) { aliasDraft(result.draftId, key); d.id = result.draftId; d.href = result.href; d.sceneRevision = result.sceneRevision }
   if ('noteId' in result && !d.id) {
-    aliasDoc(result.noteId, key) // 日记 key 不换：编辑状态跟 key 走，读到同一篇时落回这个 key
+    aliasDoc(result.noteId, key, 'n') // 日记 key 不换：编辑状态跟 key 走，读到同一篇时落回这个 key（P1-5：显式命名空间）
     d.id = result.noteId
     d.href = result.href
     S.listState.diary = undefined
@@ -218,7 +230,7 @@ function applySaved(key: string, result: Draft | Source | Diary) {
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     unresolved.delete(key)
-    pendingWritesSave(unresolved)
+    persistPending(key)
     S.save[key] = 'conflict'
     await loadConflict(key)
     return false
@@ -230,7 +242,7 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
     return false
   }
   unresolved.delete(key)
-  pendingWritesSave(unresolved)
+  persistPending(key)
   S.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
@@ -263,12 +275,13 @@ export function keepMine(key: string) {
   S.save[key] = undefined
   void commit(key)
 }
-/** 冲突处理：放弃本地改动，载入最新版本 */
+/** 冲突处理：放弃本地改动，载入最新版本。正文、修订号、已落盘基线必须原子更新：
+ *  只改正文不配基线，之后「丢弃草稿」会把旧正文配上最新修订号，绕过冲突保护（P1-8）。 */
 export function takeTheirs(key: string) {
   const c = S.conflict[key]
   if (!c) return
   if (S.row === key) S.editing = false
-  Object.assign(DOCS[key]!, { rev: c.rev, body: c.body })
+  Object.assign(DOCS[key]!, { rev: c.rev, body: c.body, baseline: c.body })
   S.conflict[key] = undefined
   S.save[key] = undefined
   S.dirty[key] = false
@@ -278,10 +291,20 @@ export function takeTheirs(key: string) {
 export const hasUnsaved = () => Object.values(S.dirty).some(Boolean) || inflight.size > 0
 
 /** 离页弹窗选「丢弃草稿」：清未保存标记、挂起的定时器与未确认写请求，并回退未落盘的正文（P2-3）。
- *  本地正文是作者输入的唯一载体，不清正文等于没丢弃。409 冲突由编辑界面自己处理，不在这里动。 */
+ *  本地正文是作者输入的唯一载体，不清正文等于没丢弃。409 冲突由编辑界面自己处理，不在这里动。
+ *  P1-7：在途请求不能取消，改用代次标记隔离——discard 之后回执回来，
+ *  发现 key 的代次已变就只落缓存、不再改选中/地址/编辑状态。 */
+const discardGen = new Map<string, number>()
+/** 丢弃动作让这份稿件的迟到回调失效；返回新代次 */
+export function invalidateDoc(key: string) { discardGen.set(key, (discardGen.get(key) ?? 0) + 1) }
+/** 这次回调启动时的代次还新鲜吗；不新鲜说明中途被丢弃/换稿 */
+export function isDocGeneration(key: string, gen: number) { return (discardGen.get(key) ?? 0) === gen }
+export function docGeneration(key: string) { return discardGen.get(key) ?? 0 }
+
 export function discardAllDrafts() {
   for (const key of Object.keys(S.dirty)) {
     if (!S.dirty[key]) continue
+    invalidateDoc(key)
     S.dirty[key] = false
     clearTimeout(timers.get(key))
     timers.delete(key)
@@ -297,9 +320,10 @@ export function discardAllDrafts() {
       d.body = d.baseline ?? d.body
     }
     if (S.save[key] !== 'conflict') S.save[key] = undefined
+    // 写作域自己的 pending 日志项精准删除，不动其他领域（P1-1）
+    unresolved.delete(key)
+    persistPending(key)
   }
-  unresolved.clear()
-  pendingWritesSave(unresolved)
 }
 export function endEdit() {
   if (!S.editing) return
@@ -314,6 +338,7 @@ watch(() => S.focus, f => { if (f !== 'editor') endEdit() }, { flush: 'sync' })
 export function beginEdit() {
   const d = doc.value
   if (!d || listModel.value.page) return
+  if (isReadonly(d.key)) { toast('这是历史快照，只能阅读；要基于它写作用「恢复为当前稿」'); return }
   if (S.save[d.key] === 'conflict') { toast('先处理保存冲突，再继续编辑'); return }
   if (S.adoptPreparing === d.key || S.adoptTarget === d.key) return
   if (d.kind === 'empty') createFirstDraft()
@@ -426,9 +451,13 @@ let navSeq = 0
 const navigate = () => ++navSeq
 const superseded = (mine: number) => mine !== navSeq
 
-export function pickLib(id: string, advance = true) {
+/** 导航必须先过保存守卫：先把当前稿提交出去，再改选中、地址（P1-7）。
+ *  旧实现先 `S.row = null` 再 pushPath，watch 触发的提交和地址变更同帧竞速，
+ *  在途保存的回执回来时会解引用已被换掉的选中项。 */
+export async function pickLib(id: string, advance = true) {
   const item = libItem(id)
   if (!item) return
+  await commit(S.row)
   navigate()
   S.lib = id
   S.multi = null
@@ -442,9 +471,10 @@ export function pickLib(id: string, advance = true) {
   void selectAfterLoad(id)
   S.row = firstReadable()
 }
-export function pickRow(key: string, shift = false) {
+export async function pickRow(key: string, shift = false) {
   const cur = S.row ? DOCS[S.row] : undefined
   const d = DOCS[key]!
+  await commit(S.row)
   navigate()
   if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') { S.multi = key; S.compareSide = 0 }
   else { S.row = key; S.multi = null }
@@ -570,7 +600,7 @@ export function moveCol(dir: number) {
 export function stepLib(dir: number) {
   const ids = libIds.value
   const k = ids.indexOf(S.lib) + dir
-  if (k >= 0 && k < ids.length) pickLib(ids[k]!, false)
+  if (k >= 0 && k < ids.length) void pickLib(ids[k]!, false)
 }
 /** 键盘换稿和改变比稿对象都是新的导航意图，迟到的异步打开不能再改选中项 */
 export function stepList(dir: number, extend: boolean) {
@@ -779,16 +809,9 @@ export async function start() {
   // 启动先对账上次会话「结果未确认」的写请求：落地的补记回执（正文以下次列表读取为准），
   // 没有落地的装回运行中的 unresolved，下一次保存沿用原 stepId 安全重发。
   // 对账本身失败（网络没回来）同样装回并保留日志，本次会话继续按未确认处理。
-  const pending = new Map(Object.entries(pendingWritesLoad()))
-  if (pending.size) {
-    try {
-      await pendingWritesReconcile(pending)
-      unresolved.clear()
-    } catch {
-      // 网络还没恢复：日志留到下次启动，运行中也按未确认对待（先查回执或原样重发）
-      for (const [key, entry] of pending) unresolved.set(key, entry)
-    }
-  }
+  const retained = await reconcileDomain('writing', () => { /* 落地正文以下次列表读取为准，这里只清日志 */ })
+  unresolved.clear()
+  for (const [key, entry] of retained) unresolved.set(key, entry)
   try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
   await applyPath(location.pathname + location.search)
   window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })

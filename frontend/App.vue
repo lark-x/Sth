@@ -19,10 +19,10 @@ import LibraryPane from './library/LibraryPane.vue'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
-import { CHARACTERS, discardAllDrafts as discardCharacterDrafts, hasUnsaved as charactersUnsaved } from './characters/store'
+import { CHARACTERS, discardAllDrafts as discardCharacterDrafts, hasUnsaved as charactersUnsaved, restorePendingWrites as restoreCharacterWrites } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
-import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved } from './sources/store'
-import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved } from './generation/store'
+import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved, restorePendingWrites as restoreSourceWrites } from './sources/store'
+import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved, restorePendingWrites as restoreGenerationWrites } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
@@ -298,11 +298,11 @@ function stepDomain(dir: number) {
   selectDomain(ids[next]!)
 }
 function openDomain() {
-  // 选中值对 definitions/legacy 是 `${kind}:${id}` 行键；detailHref 需要裸业务 ID
+  // 选中值对 definitions/legacy 是 `${kind}:${id}` 行键；先还原成裸 ID，再统一走选中与详情地址（P2-1）
   const sel = domainSelected() ?? domainIds()[0]
   if (!sel) return
-  selectDomain(sel)
   const id = sel.includes(':') && (route.value.page === 'definitions' || route.value.page === 'legacy') ? sel.slice(sel.indexOf(':') + 1) : sel
+  selectDomain(id)
   navigate(domainDetailHref(id))
 }
 function escapeDomain() {
@@ -435,7 +435,12 @@ onMounted(() => {
   window.addEventListener('popstate', onPopState)
   window.addEventListener('sth:navigate', onInternalNavigate)
   window.addEventListener('beforeunload', onBeforeUnload)
+  // 唯一启动恢复协调器：按领域分发 landed/null/查询失败（P1-2）。
+  // 各领域只读自己命名空间的日志项，互不覆盖。
   void start()
+  void restoreCharacterWrites()
+  void restoreSourceWrites()
+  void restoreGenerationWrites()
 })
 onUnmounted(() => {
   mq.xs?.removeEventListener('change', syncTier)

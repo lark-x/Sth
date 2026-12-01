@@ -1,7 +1,7 @@
 // 本稿面板的数据：按当前稿读取依据、判断、角色、生成记录与提示词。只读，提交生成任务除外。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, UncertainError, describe, invoke, once } from '../api/invoke'
+import { ApiError, UncertainError, describe, invoke, onceLogged } from '../api/invoke'
 import type { PendingOp } from '../api/invoke'
 import type { Batch, Composition, GenerationSummary, Job, Judgment, JudgmentSummary, List, PlanSummary, Prompt } from '../api/types'
 import { SCENES } from '../writing/docs'
@@ -83,7 +83,8 @@ export async function submitImage(sceneId: string, c: Composition) {
   P.busy = true
   const input = { projectId: c.projectId, title: `${c.scene.title} · 插图`, items: [{ compositionId: c.compositionId, candidateId: c.selectedCandidateId }] }
   try {
-    const { result: job, pending } = await once<Job>(imagePending, 'jobs.create', input)
+    // 持久化到共享日志（panel: 命名空间）：在途刷新后启动恢复能找回这笔出图任务（P1-3）
+    const { result: job, pending } = await onceLogged<Job>(`panel:image:${c.compositionId}`, imagePending, 'jobs.create', input)
     imagePending = pending
     ;(P.submitted[sceneId] ??= []).push({ id: job.jobId, title: job.title, href: job.href, status: job.items[0]?.status ?? 'queued' })
     toast('已提交出图任务', { description: '进度可在任务里查看' })
@@ -115,21 +116,24 @@ export async function submitDraft(sceneId: string, plan: PlanSummary) {
   const sameIntent = draftPending?.sceneId === sceneId && draftPending.sceneRevision === scene.revision && draftPending.planId === plan.planId
   let pending = sameIntent ? draftPending : undefined
   try {
-    // 第一步准备：未确认后重进先核回执，已落地就直接用已准备的 generationId，不重复准备
+    // 第一步准备：未确认后重进先核回执，已落地就直接用已准备的 generationId，不重复准备。
+    // 保留旧 pending 里的 batch/generationId；只有准备阶段真产生新 generation 才初始化下一阶段（P1-4）。
     const prepared = pending?.generationId
       ? { generationId: pending.generationId } as GenerationSummary
-      : (await once<GenerationSummary>(pending?.prepare, 'generations.prepare', prepareInput)).result
-    pending = { sceneId, sceneRevision: scene.revision, planId: plan.planId, generationId: prepared.generationId }
+      : (await onceLogged<GenerationSummary>(`panel:draft:prepare:${sceneId}`, pending?.prepare, 'generations.prepare', prepareInput)).result
+    // 换新 generation 时清空旧 batch；沿用旧 generation 时保留旧 batch pending
+    const keepBatch = pending?.generationId === prepared.generationId ? pending?.batch : undefined
+    pending = { sceneId, sceneRevision: scene.revision, planId: plan.planId, generationId: prepared.generationId, batch: keepBatch }
     draftPending = pending
-    // 第二步批次：只在没有批次 pending 时新建；批次未确认也按 stepId 核回执
+    // 第二步批次：只在没有批次 pending 时新建；批次未确认也按 stepId 核回执，不重复提交（P1-4）
     const batchInput = { title: `${scene.title} · 对照稿`, planId: plan.planId, planRevision: plan.revision, generationIds: [prepared.generationId] }
-    await once<Batch>(pending.batch, 'generation.batches.create', batchInput)
+    await onceLogged<Batch>(`panel:draft:batch:${prepared.generationId}`, pending.batch, 'generation.batches.create', batchInput)
     draftPending = undefined
     void loadEvidence(sceneId, scene.revision, true)
     toast('已提交对照稿任务', { description: '完成后会出现在任务里，不会覆盖本稿' })
   } catch (error) {
     if (error instanceof UncertainError) {
-      // 记录是哪一步未确认：准备记住 prepare，批次记住 batch，下一步据此继续（仍绑定本次场景/方案）
+      // 记录是哪一步未确认：准备记住 prepare，批次记住 batch（保留已有 generationId），下一步据此继续
       draftPending = pending?.generationId
         ? { ...pending, batch: error.pending }
         : { sceneId, sceneRevision: scene.revision, planId: plan.planId, prepare: error.pending }

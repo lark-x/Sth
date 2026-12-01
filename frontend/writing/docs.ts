@@ -16,6 +16,8 @@ export interface Doc {
   name: string
   rev: number
   body: string
+  /** 历史修订快照（d:id@rev / n:id@rev key）：只读，编辑/保存/采用三层都拦截，绝不提交 */
+  readonly?: boolean
   /** 最近一次从后端读到或保存成功的正文：离页「丢弃草稿」回退到这里 */
   baseline?: string
   /** 本次会话里最后一次保存成功的时间 */
@@ -53,8 +55,9 @@ export const keyOf = { draft: (id: string) => `d:${id}`, source: (id: string) =>
 
 /** 本页新建的首稿/日记保存后拿到真实 ID，之后读到同一份内容时要落回原来的 key（编辑状态跟 key 走，不能换 key） */
 const ALIAS: Record<string, string> = {}
-export function aliasDoc(id: string, key: string) { ALIAS[`${key.slice(0, 1)}:${id}`] = key }
-export function aliasDraft(draftId: string, key: string) { aliasDoc(draftId, key) }
+/** 别名必须显式带文档类型：本地 key（new:scene:1、new:diary:...）首字符是 'n'，绝不能从 key 推导命名空间（P1-5） */
+export function aliasDoc(id: string, key: string, kind: 'd' | 'n') { ALIAS[`${kind}:${id}`] = key }
+export function aliasDraft(draftId: string, key: string) { aliasDoc(draftId, key, 'd') }
 
 /**
  * 写入一份从后端读到的文稿。正在编辑或有未保存改动的文稿由 store 管，
@@ -148,7 +151,7 @@ export async function loadDraftAtRevision(draftId: string, revision: number) {
   const draft = await invoke<Draft>('draft.read', { draftId, revision })
   const key = snapshotKey(draftId, revision)
   // 历史快照永远是只读副本：不存在「本地改动」，直接整份写入自己的 key
-  DOCS[key] = { key, kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href }
+  DOCS[key] = { key, kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href, readonly: true }
   return key
 }
 
@@ -156,9 +159,12 @@ export async function loadDraftAtRevision(draftId: string, revision: number) {
 export async function loadDiaryAtRevision(noteId: string, revision: number) {
   const note = await invoke<Diary>('diary.read', { noteId, revision })
   const key = diarySnapshotKey(noteId, revision)
-  DOCS[key] = { key, kind: 'diary', id: note.noteId, name: note.title, rev: note.revision, body: note.body, diaryDate: note.diaryDate, href: note.href }
+  DOCS[key] = { key, kind: 'diary', id: note.noteId, name: note.title, rev: note.revision, body: note.body, diaryDate: note.diaryDate, href: note.href, readonly: true }
   return key
 }
+
+/** 历史快照是只读副本：编辑、保存必须先走「恢复为当前稿」动作 */
+export function isReadonly(key: string) { return DOCS[key]?.readonly === true }
 
 export async function loadChapter(chapterId: string, projectId: string, title: string) {
   const ch = (CHAPTERS[chapterId] ??= { chapterId, projectId, title, sceneIds: [], sourceKeys: [], state: 'idle' })

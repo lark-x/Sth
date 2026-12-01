@@ -1,7 +1,7 @@
 // 资料领域状态与动作。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesReconcile, pendingWritesSave, receipt } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesSave, receipt, reconcileDomain } from '../api/invoke'
 import type { ImpactList, List, Source, SourceBacklink, SourceHistoryItem, SourceImpact, SourceKind, SourceSearchItem, SourceSummary } from './types'
 
 export const SOURCES = reactive({
@@ -186,25 +186,14 @@ const unresolved = new Map<string, { operationId: string, stepId: string, input:
 
 /** 启动恢复（P1-6）：上次会话没确认的写请求装回运行态；落地的补进列表，没落地的下次保存沿用原 stepId 安全重发。 */
 export async function restorePendingWrites() {
-  const pending = new Map(Object.entries(pendingWritesLoad()))
-  const mine = [...pending].filter(([key]) => key.startsWith('source:')).map(([key, entry]) => [key.slice('source:'.length), entry] as const)
-  if (!mine.length) return
-  const restorable = new Map(mine)
-  let landedKeys: Set<string>
-  try {
-    const landed = await pendingWritesReconcile(restorable)
-    landedKeys = new Set(landed.keys())
-    for (const [key, result] of landed) {
-      if (result && typeof result === 'object' && typeof (result as Source).revision === 'number') {
-        applySaved(key, result as Source)
-        if (!SOURCES.current) SOURCES.current = result as Source
-      }
+  const retained = await reconcileDomain('source', (key, result) => {
+    if (result && typeof result === 'object' && typeof (result as Source).revision === 'number') {
+      applySaved(key, result as Source)
+      if (!SOURCES.current) SOURCES.current = result as Source
     }
-  } catch {
-    for (const [key, entry] of mine) unresolved.set(key, entry)
-    return
-  }
-  for (const [key, entry] of mine) if (!landedKeys.has(key)) unresolved.set(key, entry)
+  })
+  unresolved.clear()
+  for (const [key, entry] of retained) unresolved.set(key, entry)
 }
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */

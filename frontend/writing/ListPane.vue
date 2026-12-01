@@ -69,7 +69,7 @@ watch(() => [S.row, S.multi, S.tick], async () => {
             :class="cn('relative mx-2 min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors sm:min-h-0 coarse:min-h-11',
               S.row === id || S.multi === id ? (S.focus === 'list' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60',
               'focus-visible:ring-2 focus-visible:ring-ring/45')"
-            @click="pickRow(id, $event.shiftKey)"
+            @click="void pickRow(id, $event.shiftKey)"
           >
             <template v-if="DOCS[id]!.kind === 'empty'">
               <h3 class="flex items-center gap-1.5 text-row text-ink-3"><Plus class="size-3.5" />{{ DOCS[id]!.name }}</h3>
