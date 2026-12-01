@@ -27,7 +27,12 @@ const TEMPLATE_KINDS: [string, string][] = [['diary', '日记'], ['short-story',
 const FIELD_TYPES: [string, string][] = [['text', '文本'], ['integer', '整数'], ['boolean', '开关']]
 const RESPONSE_FORMATS: [string, string][] = [['json-object', 'JSON 对象'], ['json-schema', 'JSON Schema']]
 
-// 草稿本体存领域 store（切换条目、离页后再回来都不丢）；这里只做读写视图
+// 草稿本体存领域 store（切换条目、离页后再回来都不丢）；这里只做读写视图。
+// 注意：store 里只保留「真实未保存输入」（带基线修订）；服务端初始化、历史读取、保存成功都不写进去（P1-2）。
+interface StoredDraft {
+  values: Record<string, unknown>
+  baseline: number | 'new'
+}
 interface DefinitionDraft {
   title: string
   templateKind: TemplateDetail['kind']
@@ -49,7 +54,24 @@ function emptyDraft(): DefinitionDraft {
     provider: '', model: '', temperature: undefined, topP: undefined, maxOutputTokens: undefined, responseFormat: '',
   }
 }
-const draft = reactive<DefinitionDraft>(definitionDraft<DefinitionDraft>(props.kind, key.value) ?? emptyDraft())
+/** store 里存的草稿带基线修订：组件以服务端基线为准对齐输入；打开历史修订时绝不创建当前草稿 */
+function draftValues() {
+  return JSON.parse(JSON.stringify(draft)) as Record<string, unknown>
+}
+function persistDraftValues() {
+  if (historical.value) return
+  const baseline = isNew.value ? 'new' as const : GENERATION.revisions[`${props.kind}:${props.id!}`] ?? (current.value as { revision?: number } | null)?.revision
+  if (baseline === undefined) return
+  saveDefinitionDraft(props.kind, key.value, { values: draftValues(), baseline })
+}
+/** 兼容两种存储形状：带基线的新格式；历史遗留的裸草稿按基线 'new' 处理，不能盖过真实当前内容 */
+function readStored(): StoredDraft | undefined {
+  const raw = definitionDraft<Record<string, unknown> & Partial<StoredDraft>>(props.kind, key.value)
+  if (!raw) return undefined
+  if (raw.values && typeof raw.values === 'object') return { values: raw.values as Record<string, unknown>, baseline: raw.baseline ?? 'new' }
+  return { values: raw as Record<string, unknown>, baseline: 'new' }
+}
+const draft = reactive<DefinitionDraft>(emptyDraft())
 
 function resetDraft() {
   // 服务端版本是草稿的唯一来源：保存成功、放弃草稿、改用最新版本时走这里
@@ -79,11 +101,20 @@ function resetDraft() {
     draft.responseFormat = p.parameters.responseFormat ?? ''
   }
 }
-/** 上一次的草稿存在 store：切换条目、离页再回来都先恢复；没有存过的才用服务端版本重置 */
+/** 恢复草稿只看「基线和当前服务端修订一致」的存稿：读历史修订时打开的是快照，绝不能凭存稿覆盖当前内容（P1-2） */
 function hydrateDraft() {
-  const kept = definitionDraft<DefinitionDraft>(props.kind, key.value)
-  if (!kept) { resetDraft(); return }
-  Object.assign(draft, kept, { fields: kept.fields.map(f => ({ ...f })) })
+  const kept = readStored()
+  const baseline = isNew.value ? 'new' : GENERATION.revisions[`${props.kind}:${props.id!}`] ?? (current.value as { revision?: number } | null)?.revision
+  const usable = kept !== undefined && dirty.value && !historical.value
+    && (kept.baseline === 'new' ? isNew.value : baseline !== undefined && kept.baseline === baseline)
+  if (!usable) {
+    // 存稿来自历史读取、服务端初始化或已落盘的旧基线：回收掉，按服务端版本重置
+    if (kept && !dirty.value) discardDefinitionDraft(props.kind, key.value)
+    resetDraft()
+    return
+  }
+  const values = kept.values as unknown as DefinitionDraft
+  Object.assign(draft, values, { fields: (values.fields ?? []).map(f => ({ ...f })) })
 }
 
 watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision]) => {
@@ -98,8 +129,8 @@ watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' |
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 
-// 草稿本体写回领域 store：组件卸载、页面切换后仍可恢复，离页提示只看 store 的 dirty
-watch(draft, value => { saveDefinitionDraft(props.kind, key.value, JSON.parse(JSON.stringify(value)) as Record<string, unknown>) }, { deep: true })
+// 草稿只在「真实未保存输入」时写领域 store（dirtyMark 一路），不做全量 watch：
+// 服务端初始化与历史读取都不再生成当前编辑草稿（P1-2）。
 
 function draftInput(): Record<string, unknown> {
   if (props.kind === 'template') {
@@ -133,7 +164,7 @@ function draftInput(): Record<string, unknown> {
 
 function addField() {
   draft.fields.push({ key: '', label: '', type: 'text' })
-  markDefinitionDirty(props.kind, key.value)
+  dirtyMark()
 }
 // templates.update 的字段按类型分支是 additionalProperties:false：text 只认 maxLength、integer 只认 minimum/maximum、boolean 不带参数。
 // 切换类型时按新分支重建字段，只保留共用元数据（key/label/description/required）与新类型允许的参数，旧参数不带过去（否则 400）。
@@ -149,14 +180,16 @@ function fieldTypeChange(field: TemplateField, type: string) {
   }
   if (type !== 'text') delete (field as Record<string, unknown>).maxLength
   if (type !== 'integer') { delete (field as Record<string, unknown>).minimum; delete (field as Record<string, unknown>).maximum }
-  markDefinitionDirty(props.kind, key.value)
+  dirtyMark()
 }
 function removeField(i: number) {
   draft.fields.splice(i, 1)
-  markDefinitionDirty(props.kind, key.value)
+  dirtyMark()
 }
+/** 唯一把草稿写进领域 store 的入口：先标未保存，再把当前输入带基线存进去（历史视图下不写） */
 function dirtyMark() {
   markDefinitionDirty(props.kind, key.value)
+  persistDraftValues()
 }
 
 const canSave = computed(() => {
@@ -170,8 +203,18 @@ function collectionHref() {
   return props.kind === 'template' ? '/templates' : props.kind === 'requirement' ? '/writing-requirements' : '/generation-plans'
 }
 function back() {
-  discardDefinitionDraft(props.kind, key.value)
+  // 直接导航：有未保存改动时 App 的离开守卫统一弹确认（确认丢弃才真正清草稿），返回键不预先删输入（P2-3）
   navigate(collectionHref())
+}
+
+/** 保存成功后：发送期间的继续输入迁移为明确 dirty 草稿；无后续输入则彻底回收草稿（P1-2/P1-3） */
+function settleSavedDraft(sentKey: string, sentInput: Record<string, unknown>) {
+  if (JSON.stringify(draftInput()) !== JSON.stringify(sentInput)) {
+    markDefinitionDirty(props.kind, sentKey)
+    persistDraftValues()
+  } else {
+    discardDefinitionDraft(props.kind, sentKey)
+  }
 }
 
 async function save() {
@@ -179,23 +222,26 @@ async function save() {
   const id = isNew.value ? undefined : props.id
   const sentKey = key.value
   const sentInput = draftInput()
-  const result = isNew.value
-    ? await createDefinition(kind, sentInput)
-    : await saveDefinition(kind, id!, sentInput, GENERATION.revisions[`${kind}:${id!}`] ?? current.value?.revision)
-  if (!result) return
-  const rec = result as unknown as Record<string, unknown>
   if (isNew.value) {
-    // 新建成功：把保存期间继续输入的内容迁移到新 ID，再跳转；新详情由 watch 恢复该草稿
-    const newId = (rec.templateId ?? rec.requirementId ?? rec.planId) as string | undefined
-    const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
+    const created = await createDefinition(kind, sentInput)
+    if (!created) return
+    const newId = ((created.detail as unknown as Record<string, unknown>).templateId
+      ?? (created.detail as unknown as Record<string, unknown>).requirementId
+      ?? (created.detail as unknown as Record<string, unknown>).planId) as string | undefined
+    // revised=true 表示旧回执落地后本次其实是修订：当前输入已写进新修订，不是旧结果吞掉（P1-3）
+    const stillEditing = created.revised || JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
     discardDefinitionDraft(kind, 'new')
-    if (stillEditing && newId) saveDefinitionDraft(kind, newId, JSON.parse(JSON.stringify(draft)) as Record<string, unknown>)
+    if (stillEditing && newId) {
+      markDefinitionDirty(kind, newId)
+      const baseline = typeof (created.detail as { revision?: number }).revision === 'number' ? (created.detail as { revision: number }).revision : 'new'
+      saveDefinitionDraft(kind, newId, { values: draftValues(), baseline })
+    }
     if (newId) navigate(`${collectionHref()}/${encodeURIComponent(newId)}`)
     return
   }
-  // 已有定义保存成功：store 已推进服务端基线修订；保存期间又有输入则保留草稿并维持未保存标记
-  const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
-  if (stillEditing) markDefinitionDirty(kind, sentKey)
+  const result = await saveDefinition(kind, id!, sentInput, GENERATION.revisions[`${kind}:${id!}`] ?? current.value?.revision)
+  if (!result) return
+  settleSavedDraft(sentKey, sentInput)
 }
 
 async function keepMine() {
@@ -207,8 +253,7 @@ async function keepMine() {
   const sentInput = draftInput()
   const result = await saveDefinition(kind, props.id!, sentInput, c.revision)
   if (!result) return
-  const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
-  if (stillEditing) markDefinitionDirty(kind, sentKey)
+  settleSavedDraft(sentKey, sentInput)
 }
 
 async function takeTheirs() {
