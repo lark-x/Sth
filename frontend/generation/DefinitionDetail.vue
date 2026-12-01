@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { GENERATION, createDefinition, loadGenerationDetail, markDefinitionDirty, saveDefinition } from './store'
+import { GENERATION, createDefinition, definitionDraft, discardDefinitionDraft, loadGenerationDetail, markDefinitionDirty, saveDefinition, saveDefinitionDraft } from './store'
 import type { PlanDetail, RequirementDetail, TemplateDetail, TemplateField } from './types'
 
 const props = defineProps<{ kind: 'template' | 'requirement' | 'plan', id?: string, revision?: number, isNew?: boolean }>()
@@ -27,39 +27,34 @@ const TEMPLATE_KINDS: [string, string][] = [['diary', '日记'], ['short-story',
 const FIELD_TYPES: [string, string][] = [['text', '文本'], ['integer', '整数'], ['boolean', '开关']]
 const RESPONSE_FORMATS: [string, string][] = [['json-object', 'JSON 对象'], ['json-schema', 'JSON Schema']]
 
-// 本地草稿：编辑期间不直接改 store 里的当前版本
-const draft = reactive({
-  title: '',
-  // template
-  templateKind: 'custom' as TemplateDetail['kind'],
-  fields: [] as TemplateField[],
-  // requirement
-  viewpoint: '',
-  tone: '',
-  constraintsText: '',
-  // plan
-  provider: '',
-  model: '',
-  temperature: undefined as number | undefined,
-  topP: undefined as number | undefined,
-  maxOutputTokens: undefined as number | undefined,
-  responseFormat: '' as '' | 'json-object' | 'json-schema',
-})
+// 草稿本体存领域 store（切换条目、离页后再回来都不丢）；这里只做读写视图
+interface DefinitionDraft {
+  title: string
+  templateKind: TemplateDetail['kind']
+  fields: TemplateField[]
+  viewpoint: string
+  tone: string
+  constraintsText: string
+  provider: string
+  model: string
+  temperature: number | undefined
+  topP: number | undefined
+  maxOutputTokens: number | undefined
+  responseFormat: '' | 'json-object' | 'json-schema'
+}
+function emptyDraft(): DefinitionDraft {
+  return {
+    title: '', templateKind: 'custom', fields: [{ key: '', label: '', type: 'text' }],
+    viewpoint: '', tone: '', constraintsText: '',
+    provider: '', model: '', temperature: undefined, topP: undefined, maxOutputTokens: undefined, responseFormat: '',
+  }
+}
+const draft = reactive<DefinitionDraft>(definitionDraft<DefinitionDraft>(props.kind, key.value) ?? emptyDraft())
 
 function resetDraft() {
+  // 服务端版本是草稿的唯一来源：保存成功、放弃草稿、改用最新版本时走这里
   if (isNew.value) {
-    draft.title = ''
-    draft.templateKind = 'custom'
-    draft.fields = [{ key: '', label: '', type: 'text' }]
-    draft.viewpoint = ''
-    draft.tone = ''
-    draft.constraintsText = ''
-    draft.provider = ''
-    draft.model = ''
-    draft.temperature = undefined
-    draft.topP = undefined
-    draft.maxOutputTokens = undefined
-    draft.responseFormat = ''
+    Object.assign(draft, emptyDraft(), { fields: [{ key: '', label: '', type: 'text' }] })
     return
   }
   const c = current.value
@@ -84,32 +79,27 @@ function resetDraft() {
     draft.responseFormat = p.parameters.responseFormat ?? ''
   }
 }
+/** 上一次的草稿存在 store：切换条目、离页再回来都先恢复；没有存过的才用服务端版本重置 */
+function hydrateDraft() {
+  const kept = definitionDraft<DefinitionDraft>(props.kind, key.value)
+  if (!kept) { resetDraft(); return }
+  Object.assign(draft, kept, { fields: kept.fields.map(f => ({ ...f })) })
+}
 
 watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision]) => {
-  if (isNew.value) { resetDraft(); return }
+  if (isNew.value) { hydrateDraft(); return }
   if (!id) return
   // 失效检查：请求完成前已换到另一个定义时，迟到的结果不得重置当前草稿
   const target = id
   try {
     await loadGenerationDetail(kind, target, revision)
     if (props.kind !== kind || props.id !== target || props.revision !== revision || isNew.value) return
-    resetDraft()
+    hydrateDraft()
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 
-let savingSnapshot: string | null = null
-watch(() => current.value, () => { if (savingSnapshot === null && !editing.value) resetDraft() })
-
-function dirtyMark() { markDefinitionDirty(props.kind, key.value) }
-
-function addField() {
-  draft.fields.push({ key: '', label: '', type: 'text' })
-  dirtyMark()
-}
-function removeField(i: number) {
-  draft.fields.splice(i, 1)
-  dirtyMark()
-}
+// 草稿本体写回领域 store：组件卸载、页面切换后仍可恢复，离页提示只看 store 的 dirty
+watch(draft, value => { saveDefinitionDraft(props.kind, key.value, JSON.parse(JSON.stringify(value)) as Record<string, unknown>) }, { deep: true })
 
 function draftInput(): Record<string, unknown> {
   if (props.kind === 'template') {
@@ -136,6 +126,18 @@ function draftInput(): Record<string, unknown> {
   return { title: draft.title, executor: 'openai-compatible', provider: draft.provider, model: draft.model, parameters }
 }
 
+function addField() {
+  draft.fields.push({ key: '', label: '', type: 'text' })
+  markDefinitionDirty(props.kind, key.value)
+}
+function removeField(i: number) {
+  draft.fields.splice(i, 1)
+  markDefinitionDirty(props.kind, key.value)
+}
+function dirtyMark() {
+  markDefinitionDirty(props.kind, key.value)
+}
+
 const canSave = computed(() => {
   if (!draft.title.trim()) return false
   if (props.kind === 'template') return draft.fields.length >= 1 && draft.fields.every(f => f.key.trim() && f.label.trim())
@@ -146,53 +148,53 @@ const canSave = computed(() => {
 function collectionHref() {
   return props.kind === 'template' ? '/templates' : props.kind === 'requirement' ? '/writing-requirements' : '/generation-plans'
 }
-function back() { navigate(collectionHref()) }
+function back() {
+  discardDefinitionDraft(props.kind, key.value)
+  navigate(collectionHref())
+}
 
 async function save() {
-  const input = draftInput()
-  const sent = JSON.stringify(input)
-  savingSnapshot = sent
-  try {
-    const result = (isNew.value
-      ? await createDefinition(props.kind, input)
-      : await saveDefinition(props.kind, props.id!, input, current.value?.revision)) as { templateId?: string, requirementId?: string, planId?: string } | undefined
-    if (!result) return
-    const newerDraft = JSON.stringify(draftInput()) !== sent
-    if (isNew.value) {
-      const id = result.templateId ?? result.requirementId ?? result.planId
-      if (id) navigate(`${collectionHref()}/${encodeURIComponent(id)}`)
-      return
-    }
-    if (newerDraft) {
-      // 请求途中又有输入：结果只推进服务器版本，保留新草稿并维持未保存标记
-      markDefinitionDirty(props.kind, props.id!)
-    } else {
-      await loadGenerationDetail(props.kind, props.id!)
-      resetDraft()
-    }
-  } catch { /* 409 与错误状态由 save/conflict 展示 */ }
-  finally { savingSnapshot = null }
+  const kind = props.kind
+  const id = isNew.value ? undefined : props.id
+  const sentKey = key.value
+  const sentInput = draftInput()
+  const result = isNew.value
+    ? await createDefinition(kind, sentInput)
+    : await saveDefinition(kind, id!, sentInput, GENERATION.revisions[`${kind}:${id!}`] ?? current.value?.revision)
+  if (!result) return
+  const rec = result as unknown as Record<string, unknown>
+  if (isNew.value) {
+    // 新建成功：把保存期间继续输入的内容迁移到新 ID，再跳转；新详情由 watch 恢复该草稿
+    const newId = (rec.templateId ?? rec.requirementId ?? rec.planId) as string | undefined
+    const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
+    discardDefinitionDraft(kind, 'new')
+    if (stillEditing && newId) saveDefinitionDraft(kind, newId, JSON.parse(JSON.stringify(draft)) as Record<string, unknown>)
+    if (newId) navigate(`${collectionHref()}/${encodeURIComponent(newId)}`)
+    return
+  }
+  // 已有定义保存成功：store 已推进服务端基线修订；保存期间又有输入则保留草稿并维持未保存标记
+  const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
+  if (stillEditing) markDefinitionDirty(kind, sentKey)
 }
 
 async function keepMine() {
   // 409 后以读到的最新修订为基准重发我的草稿
-  if (!conflict.value) return
-  const input = draftInput()
-  savingSnapshot = JSON.stringify(input)
-  try {
-    await saveDefinition(props.kind, props.id!, input, conflict.value.revision)
-    await loadGenerationDetail(props.kind, props.id!)
-    resetDraft()
-  } catch { /* 状态由 store 展示 */ }
-  finally { savingSnapshot = null }
+  const c = conflict.value
+  if (!c) return
+  const kind = props.kind
+  const sentKey = key.value
+  const sentInput = draftInput()
+  const result = await saveDefinition(kind, props.id!, sentInput, c.revision)
+  if (!result) return
+  const stillEditing = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
+  if (stillEditing) markDefinitionDirty(kind, sentKey)
 }
+
 async function takeTheirs() {
   if (!conflict.value) return
+  discardDefinitionDraft(props.kind, key.value)
   await loadGenerationDetail(props.kind, props.id!)
   resetDraft()
-  GENERATION.conflict[`${props.kind}:${key.value}`] = undefined
-  GENERATION.save[`${props.kind}:${key.value}`] = undefined
-  GENERATION.dirty[`${props.kind}:${key.value}`] = false
 }
 </script>
 

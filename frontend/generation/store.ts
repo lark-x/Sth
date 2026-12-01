@@ -1,5 +1,6 @@
 // 生成定义与生成链路状态。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
+import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { GenerationDetail, GenerationListItem, GenerationPrompt, GenerationResult, List, PlanDetail, PlanSummary, RequirementDetail, RequirementSummary, TemplateDetail, TemplateSummary } from './types'
 
@@ -23,6 +24,10 @@ export const GENERATION = reactive({
   dirty: {} as Record<string, boolean>,
   save: {} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>,
   conflict: {} as Record<string, { revision: number } | undefined>,
+  /** 各定义的服务端修订基线：保存成功只推进这里的修订号，不覆盖作者草稿 */
+  revisions: {} as Record<string, number>,
+  /** 草稿按定义 key 存这里，离开页面后再回来（含浏览器重开前的离页提示判断）不丢 */
+  drafts: {} as Record<string, Record<string, unknown>>,
 })
 
 let listSeq = 0
@@ -133,96 +138,161 @@ export async function loadGenerationDetail(kind: 'generation' | 'prompt' | 'resu
   }
 }
 
+type DefKind = 'template' | 'requirement' | 'plan'
+type DefDetail = TemplateDetail | RequirementDetail | PlanDetail
+
+export function defKey(kind: DefKind, id: string) { return `${kind}:${id}` }
+function defIdField(kind: DefKind) { return kind === 'template' ? 'templateId' : kind === 'requirement' ? 'requirementId' : 'planId' }
+function defGetOperation(kind: DefKind) { return kind === 'template' ? 'templates.get' : kind === 'requirement' ? 'writing.requirements.get' : 'generation.plans.get' }
+function defUpdateOperation(kind: DefKind) { return kind === 'template' ? 'templates.update' : kind === 'requirement' ? 'writing.requirements.set' : 'generation.plans.update' }
+function defCreateOperation(kind: DefKind) { return kind === 'template' ? 'templates.create' : kind === 'requirement' ? 'writing.requirements.set' : 'generation.plans.create' }
+
+/** 结果不明的写请求：同输入沿用 stepId；输入变化先查上一笔回执，落地就以真实结果推进基线，再提交当前草稿 */
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
 
-function defKey(kind: 'template' | 'requirement' | 'plan', id: string) { return `${kind}:${id}` }
-function defIdField(kind: 'template' | 'requirement' | 'plan') { return kind === 'template' ? 'templateId' : kind === 'requirement' ? 'requirementId' : 'planId' }
-export function markDefinitionDirty(kind: 'template' | 'requirement' | 'plan', id: string) { GENERATION.dirty[defKey(kind, id)] = true }
+export const hasUnsaved = () => Object.values(GENERATION.dirty).some(Boolean)
+  || Object.values(GENERATION.save).some(state => state === 'uncertain' || state === 'saving')
 
-export async function saveDefinition(kind: 'template' | 'requirement' | 'plan', id: string, input: Record<string, unknown>, expectedRevision?: number) {
+/** 草稿写 store：切换条目、换页、刷新前都还能找到；离页保护只看 dirty/save，不用扫草稿 */
+export function saveDefinitionDraft(kind: DefKind, id: string, draft: Record<string, unknown>) {
+  GENERATION.drafts[defKey(kind, id)] = draft
+}
+export function definitionDraft<T>(kind: DefKind, id: string): T | undefined {
+  return GENERATION.drafts[defKey(kind, id)] as T | undefined
+}
+/** 明确放弃草稿（取消、改用最新版本）：真实草稿与未保存标记一起清 */
+export function discardDefinitionDraft(kind: DefKind, id: string) {
   const key = defKey(kind, id)
-  const operationId = kind === 'template' ? 'templates.update' : kind === 'requirement' ? 'writing.requirements.set' : 'generation.plans.update'
-  const reqInput = { [defIdField(kind)]: id, expectedRevision, ...input }
-  GENERATION.save[key] = 'saving'
-  let stepId = newStep()
-  const pending = unresolved.get(key)
-  if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
-    // 同内容重试沿用 stepId，让后端识别为同一请求
-    stepId = pending.stepId
-  } else if (pending) {
-    // 内容变了：先查上一笔回执，已落地就以真实结果为准，不再重发旧输入
-    const landed = await receipt(pending.operationId, pending.stepId)
-    unresolved.delete(key)
-    if (landed) {
-      GENERATION.save[key] = undefined
-      GENERATION.dirty[key] = false
-      return landed
-    }
+  delete GENERATION.drafts[key]
+  GENERATION.dirty[key] = false
+  if (GENERATION.save[key] !== 'saving') GENERATION.save[key] = undefined
+  GENERATION.conflict[key] = undefined
+}
+
+export function markDefinitionDirty(kind: DefKind, id: string) {
+  const key = defKey(kind, id)
+  GENERATION.dirty[key] = true
+  if (GENERATION.save[key] === 'error' || GENERATION.save[key] === 'uncertain') GENERATION.save[key] = undefined
+}
+
+/** 保存成功（或直接拿到回执）后推进服务端基线：列表与详情只更新修订号，不覆盖草稿 */
+function advanceBaseline(kind: DefKind, detail: DefDetail) {
+  const id = String((detail as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
+  if (!id || typeof detail.revision !== 'number') return
+  GENERATION.revisions[defKey(kind, id)] = detail.revision
+  const list = kind === 'template' ? GENERATION.templates : kind === 'requirement' ? GENERATION.requirements : GENERATION.plans
+  const i = list.findIndex(x => String((x as unknown as Record<string, unknown>)[defIdField(kind)]) === id)
+  if (i >= 0) Object.assign(list[i]!, { title: detail.title, revision: detail.revision })
+  else list.unshift({ ...({ templateId: id, requirementId: id, planId: id } as object), title: detail.title, revision: detail.revision, href: (detail as { href?: string }).href ?? '' } as never)
+  const cur = GENERATION.detail as Record<string, unknown> | null
+  if (cur && cur[defIdField(kind)] === id) {
+    Object.assign(cur, { title: detail.title, revision: detail.revision })
   }
-  unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+}
+
+export async function saveDefinition(kind: DefKind, id: string, input: Record<string, unknown>, expectedRevision?: number): Promise<DefDetail | null> {
+  const key = defKey(kind, id)
+  if (GENERATION.save[key] === 'saving') return null
+  GENERATION.save[key] = 'saving'
+  // 回执核对、请求组装、发送都纳入同一个 try：任何失败路径都必须离开 saving
   try {
-    const result = await invoke(operationId, reqInput, { stepId, write: true })
+    let operationId = defUpdateOperation(kind)
+    let reqInput: Record<string, unknown> = { [defIdField(kind)]: id, expectedRevision, ...input }
+    let stepId = newStep()
+    const pending = unresolved.get(key)
+    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
+      // 同内容重试沿用 stepId，让后端识别为同一请求
+      stepId = pending.stepId
+    } else if (pending) {
+      // 内容变了：上一笔回执只确认上一笔。落地就推进基线，再以真实修订提交当前草稿；
+      // 绝不能用旧回执宣布当前草稿已保存
+      const landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
+      unresolved.delete(key)
+      if (landed) {
+        advanceBaseline(kind, landed)
+        if (landed[defIdField(kind) as keyof DefDetail] !== undefined && String((landed as unknown as Record<string, unknown>)[defIdField(kind)]) !== id) {
+          // 上一笔是创建：当前定义已存在，改用修订操作
+          operationId = defUpdateOperation(kind)
+          reqInput = { [defIdField(kind)]: (landed as unknown as Record<string, unknown>)[defIdField(kind)], expectedRevision: landed.revision, ...input }
+        } else {
+          reqInput = { ...reqInput, expectedRevision: landed.revision }
+        }
+      }
+    }
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    const result = await invoke<DefDetail>(operationId, reqInput, { stepId, write: true })
     unresolved.delete(key)
+    advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
     GENERATION.conflict[key] = undefined
     return result
   } catch (error) {
-    if (error instanceof ApiError && error.kind === 'network') {
-      // 结果未确认：保留 unresolved，下一次保存先查回执
-      GENERATION.save[key] = 'uncertain'
-      throw error
-    }
-    unresolved.delete(key)
-    if (error instanceof ApiError && error.status === 409) {
-      GENERATION.save[key] = 'conflict'
-      // 409 后用该类型的 get 读回真实最新修订号，不能拿被拒绝的 expectedRevision 当最新
-      let latest = expectedRevision ?? 0
-      try {
-        const detail = await invoke<{ revision: number }>(
-          kind === 'template' ? 'templates.get' : kind === 'requirement' ? 'writing.requirements.get' : 'generation.plans.get',
-          { [defIdField(kind)]: id })
-        latest = detail.revision
-      } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
-      GENERATION.conflict[key] = { revision: latest }
-    } else {
-      GENERATION.save[key] = 'error'
-    }
-    throw error
+    await onDefSaveError(kind, id, key, expectedRevision, error)
+    return null
   }
 }
 
-export async function createDefinition(kind: 'template' | 'requirement' | 'plan', input: Record<string, unknown>) {
+export async function createDefinition(kind: DefKind, input: Record<string, unknown>): Promise<DefDetail | null> {
   const key = defKey(kind, 'new')
-  const operationId = kind === 'template' ? 'templates.create' : kind === 'requirement' ? 'writing.requirements.set' : 'generation.plans.create'
+  if (GENERATION.save[key] === 'saving') return null
   GENERATION.save[key] = 'saving'
-  let stepId = newStep()
-  const pending = unresolved.get(key)
-  if (pending && pending.operationId === operationId && pending.input === JSON.stringify(input)) {
-    stepId = pending.stepId
-  } else if (pending) {
-    const landed = await receipt(pending.operationId, pending.stepId)
-    unresolved.delete(key)
-    if (landed) {
-      GENERATION.save[key] = undefined
-      GENERATION.dirty[key] = false
-      return landed
-    }
-  }
-  unresolved.set(key, { operationId, stepId, input: JSON.stringify(input) })
   try {
-    const result = await invoke(operationId, input, { stepId, write: true })
+    const operationId = defCreateOperation(kind)
+    let stepId = newStep()
+    const pending = unresolved.get(key)
+    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(input)) {
+      stepId = pending.stepId
+    } else if (pending) {
+      // 上一笔创建结果不明：回执存在说明已经建好，直接返回真实结果，不重复创建；
+      // 作者对当前草稿的后续修改由详情页的 dirty 流程继续修订
+      const landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
+      unresolved.delete(key)
+      if (landed) {
+        advanceBaseline(kind, landed)
+        GENERATION.save[key] = undefined
+        GENERATION.dirty[key] = false
+        return landed
+      }
+    }
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(input) })
+    const result = await invoke<DefDetail>(operationId, input, { stepId, write: true })
     unresolved.delete(key)
+    advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
     return result
   } catch (error) {
     if (error instanceof ApiError && error.kind === 'network') {
+      // 结果未确认：保留 unresolved，下一次保存先查回执
       GENERATION.save[key] = 'uncertain'
-      throw error
+      return null
     }
     unresolved.delete(key)
     GENERATION.save[key] = 'error'
-    throw error
+    toast.error('没有保存', { description: describe(error) })
+    return null
   }
+}
+
+async function onDefSaveError(kind: DefKind, id: string, key: string, expectedRevision: number | undefined, error: unknown) {
+  if (error instanceof ApiError && error.kind === 'network') {
+    // 结果未确认：保留 unresolved，下一次保存先查回执
+    GENERATION.save[key] = 'uncertain'
+    return
+  }
+  unresolved.delete(key)
+  if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
+    GENERATION.save[key] = 'conflict'
+    // 409 后用该类型的 get 读回真实最新修订号，不能拿被拒绝的 expectedRevision 当最新
+    let latest = expectedRevision ?? 0
+    try {
+      const detail = await invoke<DefDetail>(defGetOperation(kind), { [defIdField(kind)]: id })
+      latest = detail.revision
+    } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
+    GENERATION.conflict[key] = { revision: latest }
+    return
+  }
+  GENERATION.save[key] = 'error'
+  toast.error('没有保存', { description: describe(error) })
 }
