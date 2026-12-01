@@ -119,9 +119,14 @@ function draftInput(): Record<string, unknown> {
     }
   }
   const parameters: Record<string, unknown> = {}
-  if (draft.temperature !== undefined) parameters.temperature = draft.temperature
-  if (draft.topP !== undefined) parameters.topP = draft.topP
-  if (draft.maxOutputTokens !== undefined) parameters.maxOutputTokens = draft.maxOutputTokens
+  // number 输入清空时 v-model.number 会写入 '' 而非 undefined：空串不能当数值提交（schema 400），按「未填」略过
+  const numeric = (v: number | '' | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  const temperature = numeric(draft.temperature)
+  const topP = numeric(draft.topP)
+  const maxOutputTokens = numeric(draft.maxOutputTokens)
+  if (temperature !== undefined) parameters.temperature = temperature
+  if (topP !== undefined) parameters.topP = topP
+  if (maxOutputTokens !== undefined) parameters.maxOutputTokens = maxOutputTokens
   if (draft.responseFormat) parameters.responseFormat = draft.responseFormat
   return { title: draft.title, executor: 'openai-compatible', provider: draft.provider, model: draft.model, parameters }
 }
