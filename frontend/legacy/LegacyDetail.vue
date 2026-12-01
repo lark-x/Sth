@@ -3,7 +3,7 @@ import { computed, inject, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { LEGACY, loadLegacyDetail } from './store'
+import { LEGACY, legacyHref, loadLegacyDetail } from './store'
 import type { BranchDetail, CompositionDetail, EventDetail, JudgmentDetail, MediaDetail, NarrativeDetail } from './types'
 
 const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', id: string, revision?: number, sceneId?: string, projectId?: string, q?: string }>()
@@ -22,14 +22,9 @@ const title = computed(() => {
   return '详情'
 })
 
+// 返回列表与键盘 Esc 共用同一个 URL 构造函数：scope 与搜索词 q 统一贯通（P2-2）
 function collectionHref() {
-  const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
-  // 返回列表时保留 scope（sceneId/projectId）与搜索词 q，回到同一份可见集合
-  const params = new URLSearchParams()
-  if (props.sceneId) params.set('sceneId', props.sceneId)
-  if (props.projectId) params.set('projectId', props.projectId)
-  if (props.q) params.set('q', props.q)
-  return `${base}${params.size ? `?${params}` : ''}`
+  return legacyHref(props.kind, undefined, { sceneId: props.sceneId, projectId: props.projectId, q: props.q })
 }
 function back() {
   navigate(collectionHref())

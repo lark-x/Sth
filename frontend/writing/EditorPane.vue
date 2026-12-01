@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { DOCS } from './docs'
+import { DOCS, isReadonly } from './docs'
 import { fromDom, lines, toHtml } from './text'
 import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, switchCompareSide, takeTheirs } from './store'
 
@@ -46,7 +46,7 @@ function onPaperClick(e: MouseEvent) {
   const dragged = !!downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 4
   downAt = null
   if (dragged) return
-  if ((e.target as HTMLElement).closest('.prose-sth') && doc.value?.kind !== 'empty') {
+  if ((e.target as HTMLElement).closest('.prose-sth') && doc.value?.kind !== 'empty' && !(S.row && isReadonly(S.row))) {
     clickPoint = { x: e.clientX, y: e.clientY }
     beginEdit()
   }
@@ -226,7 +226,7 @@ function markCur() {
 async function begin() {
   await nextTick()
   const pr = prose.value
-  if (!pr || !S.editing) return
+  if (!pr || !S.editing || (S.row && isReadonly(S.row))) return
   pr.contentEditable = 'true'
   pr.focus()
   let r: Range | null = null

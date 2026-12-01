@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
+import { S, applyPath, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, flushDirtyWrites, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
@@ -31,9 +31,9 @@ import GenerationPage from './generation/GenerationPage.vue'
 import DefinitionPage from './generation/DefinitionPage.vue'
 import { GENERATION } from './generation/store'
 import LegacyPage from './legacy/LegacyPage.vue'
-import { LEGACY } from './legacy/store'
+import { LEGACY, legacyHref } from './legacy/store'
 import type { SourceKind } from './sources/types'
-import { safeDecode } from './router'
+import { parsePath } from './router'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 
@@ -52,11 +52,14 @@ function requestLeave(proceed: () => void) {
   if (!anyUnsaved()) { proceed(); return }
   leaveGuard.value = { proceed }
 }
-function confirmLeave() {
-  // 确认/取消唯一出口：确认时先按领域真正丢弃草稿与未保存状态，再执行导航（P2-3）
+async function confirmLeave() {
+  // 确认/取消唯一出口。先 flush 写作域还在防抖窗口里的保存（P1-7）：
+  // 不 flush 就丢弃，确认后定时器照发，正在保存的请求会把刚「丢弃」的正文重新落库。
+  // flush 只管写作域；其他领域是手动保存，没有挂起的防抖提交。flush 失败不拦丢弃（作者已明确选择）。
   const g = leaveGuard.value
   leaveGuard.value = null
   if (!g) return
+  await flushDirtyWrites()
   discardWritingDrafts()
   discardCharacterDrafts()
   discardSourceDrafts()
@@ -97,27 +100,15 @@ provide('navigate', navigate)
 const PENDING: Record<string, { lib: string, label: string }> = {}
 
 const route = computed(() => {
-  const [pathname, search = ''] = routePath.value.split('?')
+  const { pathname, search, segments, head, id, revision, invalid } = parsePath(routePath.value)
   const params = new URLSearchParams(search)
-  const rawSegments = pathname.split('/').filter(Boolean)
-  const segments: string[] = []
-  // 严格校验：任何一段解码失败（如 /%）或段数超出已知形状，整个地址走受控 404，不抛异常、不兜底回首页
-  let invalid = rawSegments.length > 3
-  for (const raw of rawSegments) {
-    const decoded = safeDecode(raw)
-    if (decoded === undefined) invalid = true
-    else segments.push(decoded)
-  }
-  const notFound = { page: 'not-found' as const, path: pathname, id: undefined as string | undefined, revision: undefined as number | undefined, projectId: undefined as string | undefined, kind: undefined as SourceKind | undefined, q: undefined as string | undefined, invalid: true }
-  if (invalid) return notFound
-  const head = segments[0] ?? ''
-  const id = segments[1]
-  const revisionRaw = params.get('revision')
-  let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
-  if (revisionRaw !== null && revision === undefined) {
-    revision = -1
-    invalid = true
-  }
+  // 来源地址给 not-found 文案：用解码后的段拼回（如 /diaries/不存在的编号），作者看得懂是抄错还是旧链接。
+  // location.pathname 是浏览器编码后的（%E4%B8%8D…），直接插进文案对中文用户不可读。
+  const displayPath = segments.length ? `/${segments.join('/')}` : pathname
+  const notFound = { page: 'not-found' as const, path: pathname, displayPath, id: undefined as string | undefined, revision: undefined as number | undefined, projectId: undefined as string | undefined, kind: undefined as SourceKind | undefined, q: undefined as string | undefined, invalid: true }
+  // 段数或解码非法在 parsePath 里已判定：整个地址走受控 404，不抛异常、不兜底回首页。
+  // 非法 revision（revision === -1）不算这里的致命非法，透传给各领域页/数据层显示 404。
+  if (invalid && revision !== -1) return notFound
   const projectId = params.get('projectId') ?? undefined
   const sceneId = params.get('sceneId') ?? undefined
   const kindRaw = params.get('kind')
@@ -266,11 +257,13 @@ const DOMAIN: Record<string, DomainAdapter> = {
     ids: legacyIds,
     selected: () => LEGACY.selected,
     select: key => { LEGACY.selected = key },
-    detailHref: id => {
-      const base = route.value.page === 'legacy' ? ({ judgment: '/judgments', event: '/events', narrative: '/narratives', branch: '/branches', media: '/media', composition: '/compositions', research: '/research' } as Record<string, string>)[route.value.legacyKind ?? ''] ?? '/judgments' : '/judgments'
-      return `${base}/${encodeURIComponent(id)}`
-    },
-    collectionHref: () => route.value.page === 'legacy' ? ({ judgment: '/judgments', event: '/events', narrative: '/narratives', branch: '/branches', media: '/media', composition: '/compositions', research: '/research' } as Record<string, string>)[route.value.legacyKind ?? ''] ?? '/judgments' : '/judgments',
+    // 鼠标、Enter、Esc 共用同一个 URL 构造函数：scope 与搜索词 q 由它统一贯通（P2-2）
+    detailHref: id => legacyHref(
+      (route.value.page === 'legacy' ? route.value.legacyKind : undefined) ?? 'judgment', id,
+      { sceneId: route.value.page === 'legacy' ? route.value.sceneId : undefined, projectId: route.value.projectId, q: route.value.q }),
+    collectionHref: () => legacyHref(
+      (route.value.page === 'legacy' ? route.value.legacyKind : undefined) ?? 'judgment', undefined,
+      { sceneId: route.value.page === 'legacy' ? route.value.sceneId : undefined, projectId: route.value.projectId, q: route.value.q }),
     isCollection: () => route.value.page === 'legacy' && !route.value.id,
   },
 }
@@ -572,7 +565,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
             <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">没有这个页面</h1>
           </header>
           <div class="px-5 py-4 text-ui leading-7 text-ink-2">
-            <p>「{{ route.path }}」不是 Sth 的页面。地址可能抄错了，也可能来自已经删除的旧链接。</p>
+            <p>「{{ route.displayPath }}」不是 Sth 的页面。地址可能抄错了，也可能来自已经删除的旧链接。</p>
             <p class="mt-2">
               <a href="/" class="text-ink underline" @click.prevent="navigate('/')">回到最近写过</a>
             </p>

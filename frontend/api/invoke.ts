@@ -72,20 +72,24 @@ export function pendingWritesSave(map: ReadonlyMap<string, PendingLogEntry>) {
 }
 
 /** 启动对账：落地 → landed；没有回执 → 保留在日志里（可安全重发），但绝不能当成已完成交给调用方；
- *  查询本身失败 → 抛给调用方保留日志。返回 landed 与 retained（没回执、留在日志里的条目） */
+ *  查询本身失败 → 抛给调用方保留日志。返回 landed 与 retained（没回执、留在日志里的条目）。
+ *  传入的 map 只是本领域的子集：落盘并回共享全量日志，只删自己落地的那几项，
+ *  绝不用局部子集整表覆盖（否则一次写作保存就会清掉角色/定义/任务域的未确认请求）。 */
 export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
   const landed = new Map<string, unknown>()
   const retained = new Map<string, PendingLogEntry>()
+  // 以共享全量日志为落盘基准；本次只 reconcile 传进来的子集，删也只删子集里已落地的键
+  const full = new Map(Object.entries(pendingWritesLoad()))
   for (const [key, p] of [...map]) {
     const result = await receipt(p.operationId, p.stepId).catch((error: unknown) => {
       // 只读请求失败（网络/5xx）不代表写没落地：保留记录，让调用方决定稍后重试
       if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) throw error
       return null
     })
-    if (result !== null) { landed.set(key, result); map.delete(key) }
+    if (result !== null) { landed.set(key, result); full.delete(key) }
     else retained.set(key, p)
   }
-  pendingWritesSave(map)
+  pendingWritesSave(full)
   return { landed, retained }
 }
 
@@ -169,6 +173,21 @@ export async function reconcileDomain(
   }
   for (const [key, result] of landed) applyLanded(key, result)
   return retained
+}
+
+/** 一次性动作（onceLogged 写入的日志项）的启动恢复：把本命名空间里已落地的项清出日志，返回清单（P1-3）。
+ *  一次性动作的语义是「请求已发出、不能盲重发」：恢复时只核回执，由调用方决定如何补记已落地的结果；
+ *  没回执的项留在日志里，绝不删除——下次同一目标的动作仍会先核回执。 */
+export async function reconcileLogged(ns: string): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
+  const prefix = `${ns}:`
+  const mine = new Map([...Object.entries(pendingWritesLoad())].filter(([key]) => key.startsWith(prefix)))
+  if (!mine.size) return { landed: new Map(), retained: new Map() }
+  try {
+    return await pendingWritesReconcile(mine)
+  } catch {
+    // 查询本身失败（网络没回来）：全部保留在日志，本次会话继续按未确认处理
+    return { landed: new Map(), retained: new Map(mine) }
+  }
 }
 
 /** 一次性外部动作（提交任务、批次、对任务的操作）：跨点击记住 stepId 与输入，

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, reactive, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { describe } from '../api/invoke'
 import { GENERATION, createDefinition, definitionDraft, discardDefinitionDraft, loadGenerationDetail, markDefinitionDirty, saveDefinition, saveDefinitionDraft } from './store'
 import type { PlanDetail, RequirementDetail, TemplateDetail, TemplateField } from './types'
 
@@ -217,27 +219,58 @@ function settleSavedDraft(sentKey: string, sentInput: Record<string, unknown>) {
   }
 }
 
+/** 新建身份迁移专用：绕过离页守卫直接换地址。
+ *  迁移本身不制造 dirty——创建回执刚落地，守卫必定弹窗，选「丢弃」会把刚迁到新 ID 的输入删掉（P1-9）。
+ *  普通路由前进（作者点链接/后退）仍走 navigate 的守卫；守卫看到的 dirty 只来自真实新输入。 */
+function navigateDirect(path: string) {
+  history.pushState(null, '', path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
 async function save() {
   const kind = props.kind
   const id = isNew.value ? undefined : props.id
   const sentKey = key.value
   const sentInput = draftInput()
   if (isNew.value) {
-    const created = await createDefinition(kind, sentInput)
-    if (!created) return
-    const newId = ((created.detail as unknown as Record<string, unknown>).templateId
-      ?? (created.detail as unknown as Record<string, unknown>).requirementId
-      ?? (created.detail as unknown as Record<string, unknown>).planId) as string | undefined
-    // revised=true 表示旧回执落地后本次其实是修订：当前输入已写进新修订，不是旧结果吞掉（P1-3）
-    const stillEditing = created.revised || JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
-    discardDefinitionDraft(kind, 'new')
-    if (stillEditing && newId) {
-      markDefinitionDirty(kind, newId)
-      const baseline = typeof (created.detail as { revision?: number }).revision === 'number' ? (created.detail as { revision: number }).revision : 'new'
-      saveDefinitionDraft(kind, newId, { values: draftValues(), baseline })
+    try {
+      const created = await createDefinition(kind, sentInput)
+      if (!created) return
+      const newId = ((created.detail as unknown as Record<string, unknown>).templateId
+        ?? (created.detail as unknown as Record<string, unknown>).requirementId
+        ?? (created.detail as unknown as Record<string, unknown>).planId) as string | undefined
+      // dirty 只由「真正未提交的新输入」决定（P1-9）：revised=true 只说明这次落地走的是修订，
+      // 当前输入已经写进服务端，不能据此强制 dirty 制造多余的离页拦截。
+      const hasNewInput = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
+      if (hasNewInput && newId) {
+        // 发送期间的继续输入：迁移为新 ID 下的明确 dirty 草稿（基线是刚落地的修订）
+        markDefinitionDirty(kind, newId)
+        const baseline = typeof (created.detail as { revision?: number }).revision === 'number' ? (created.detail as { revision: number }).revision : 'new'
+        saveDefinitionDraft(kind, newId, { values: draftValues(), baseline })
+        discardDefinitionDraft(kind, 'new')
+      } else {
+        // 没有新输入：'new' 草稿已被这次创建消费，彻底回收（discardDefinitionDraft 会把 new 槽的 saving 也清掉）
+        discardDefinitionDraft(kind, 'new')
+      }
+      // 身份迁移不走普通离页流程：守卫只该为真实新输入出现，而 dirty 在新 ID 名下，不能为 'new' 的 saving 弹窗
+      if (newId) navigateDirect(`${collectionHref()}/${encodeURIComponent(newId)}`)
+      return
+    } catch (error) {
+      // 创建的回执已落地、但随后「以真实 ID 修订」的响应丢了：创建身份必须立刻迁走，
+      // 否则作者看到的还是「新建」页，再点保存会走创建（P1-9）。
+      const landedId = (error as { landedId?: string }).landedId
+      if (landedId) {
+        // 把还在表单的输入按新 ID 存成 dirty 草稿；守卫读它，不再读空的 'new' 草稿
+        markDefinitionDirty(kind, landedId)
+        saveDefinitionDraft(kind, landedId, { values: draftValues(), baseline: GENERATION.revisions[`${kind}:${landedId}`] ?? 1 })
+        discardDefinitionDraft(kind, 'new')
+        navigateDirect(`${collectionHref()}/${encodeURIComponent(landedId)}`)
+        toast('保存结果未确认', { description: `已建好${KIND_LABEL[kind]}，请在新条目里继续编辑` })
+      } else {
+        toast.error('没有保存', { description: describe(error) })
+      }
+      return
     }
-    if (newId) navigate(`${collectionHref()}/${encodeURIComponent(newId)}`)
-    return
   }
   const result = await saveDefinition(kind, id!, sentInput, GENERATION.revisions[`${kind}:${id!}`] ?? current.value?.revision)
   if (!result) return

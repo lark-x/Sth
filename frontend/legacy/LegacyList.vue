@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { S } from '../writing/store'
-import { LEGACY, loadBranches, loadCompositions, loadEvents, loadJudgments, loadMedia, loadNarratives } from './store'
+import { LEGACY, legacyHref, loadBranches, loadCompositions, loadEvents, loadJudgments, loadMedia, loadNarratives } from './store'
 import type { BranchSummary, CompositionSummary, EventSummary, JudgmentSummary, MediaSummary, NarrativeSummary } from './types'
 
 const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', q?: string, sceneId?: string, projectId?: string }>()
@@ -36,18 +36,9 @@ function load() {
   if (props.kind === 'media') return loadMedia(true)
   return loadCompositions(true, props.projectId)
 }
+// 鼠标、Enter、Esc 共用同一个 URL 构造函数：scope（讲述 sceneId、构图 projectId）与搜索词 q 统一贯通（P2-2）
 function href(id: string) {
-  const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
-  const params = scopeParams()
-  return `${base}/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`
-}
-// 列表 → 详情 → 返回与搜索统一保留 scope（讲述的 sceneId、构图的 projectId）与搜索词 q
-function scopeParams() {
-  const params = new URLSearchParams()
-  if (props.sceneId) params.set('sceneId', props.sceneId)
-  if (props.projectId) params.set('projectId', props.projectId)
-  if (props.q) params.set('q', props.q)
-  return params
+  return legacyHref(props.kind, id, { sceneId: props.sceneId, projectId: props.projectId, q: props.q })
 }
 function pick(id: string) {
   LEGACY.selected = `${props.kind}:${id}`
@@ -55,10 +46,7 @@ function pick(id: string) {
 }
 function applySearch(e: Event) {
   const value = (e.target as HTMLInputElement).value
-  const params = scopeParams()
-  if (value) params.set('q', value); else params.delete('q')
-  const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
-  navigate(`${base}${params.size ? `?${params}` : ''}`)
+  navigate(legacyHref(props.kind, undefined, { sceneId: props.sceneId, projectId: props.projectId, q: value || undefined }))
 }
 
 watch(() => [props.kind, props.sceneId, props.projectId], () => { void load().catch(() => { /* 错误状态由模板展示 */ }) }, { immediate: true })

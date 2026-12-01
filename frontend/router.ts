@@ -11,3 +11,35 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
   if (raw === null) return undefined
   try { return decodeURIComponent(raw) } catch { return undefined }
 }
+
+/** 读写页地址头（含空路径头「最近写过」首页） */
+export const WRITING_HEADS = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
+
+/** 解析结果：path 原样保留；head/id 来自解码后的段；revision 非法时给 -1 并置 invalid。 */
+export interface ParsedPath {
+  pathname: string
+  search: string
+  segments: string[]
+  head: string
+  id: string | undefined
+  revision: number | undefined
+  invalid: boolean
+}
+
+/** 唯一解析入口：App 路由与数据层共用同一结果，非法地址在数据加载前就被拦下（P2-3）。 */
+export function parsePath(path: string): ParsedPath {
+  const [pathname, search = ''] = path.split('?')
+  const rawSegments = pathname.split('/').filter(Boolean)
+  const segments: string[] = []
+  let invalid = rawSegments.length > 3
+  for (const raw of rawSegments) {
+    const decoded = safeDecode(raw)
+    if (decoded === undefined) invalid = true
+    else segments.push(decoded)
+  }
+  const params = new URLSearchParams(search)
+  const revisionRaw = params.get('revision')
+  let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
+  if (revisionRaw !== null && revision === undefined) { revision = -1; invalid = true }
+  return { pathname, search, segments, head: segments[0] ?? '', id: segments[1], revision, invalid }
+}

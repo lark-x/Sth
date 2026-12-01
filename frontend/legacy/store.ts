@@ -29,6 +29,22 @@ export const LEGACY = reactive({
   selected: null as string | null,
 })
 
+export type LegacyKind = 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition'
+/** 六类旧页面的集合基址：鼠标与键盘共用这一个映射，不各自维护（P2-2） */
+export const LEGACY_BASE: Record<LegacyKind, string> = { judgment: '/judgments', event: '/events', narrative: '/narratives', branch: '/branches', media: '/media', composition: '/compositions' }
+/** 唯一的旧页面 URL 构造函数：scope（讲述 sceneId、构图 projectId）与搜索词 q 由它统一贯通，
+ *  鼠标点击、Enter 进详情、Esc 回集合走同一出处，键盘路径不再丢参（P2-2）。 */
+export function legacyHref(kind: LegacyKind, id?: string, scope?: { sceneId?: string, projectId?: string, q?: string }): string {
+  const params = new URLSearchParams()
+  if (scope?.sceneId) params.set('sceneId', scope.sceneId)
+  if (scope?.projectId) params.set('projectId', scope.projectId)
+  if (scope?.q) params.set('q', scope.q)
+  const base = LEGACY_BASE[kind]
+  return id === undefined
+    ? `${base}${params.size ? `?${params}` : ''}`
+    : `${base}/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`
+}
+
 let listSeq = 0
 let detailSeq = 0
 

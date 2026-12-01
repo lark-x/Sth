@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain } from '../api/invoke'
 import type { Chapter, Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
+import { WRITING_HEADS, parsePath } from '../router'
 import { CHAPTERS, DOCS, SCENES, aliasDoc, aliasDraft, isReadonly, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneAtRevision, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, readChapterAll, type RecentGroup } from './docs'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
@@ -189,8 +190,13 @@ async function send(key: string): Promise<boolean> {
     // 请求途中作者又改了，接着保存
     if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
     S.dirty[key] = false
-    // 建出来了：选中保持原 key（编辑状态跟 key 走），只把浏览器地址补成真实深链接（P2-5）
-    if (creating && DOCS[key]!.href) pushPath(DOCS[key]!.href!)
+    // 建出来了：选中保持原 key（编辑状态跟 key 走）。本地日记的地址还是 /diaries 新建态，
+    // 保存成功后必须补成真实深链接（P2-5）：直改地址只同步路由，不触发 applyPath 重载——
+    // 若走守卫导航，日记列表会把选中重置到首行，把作者从刚保存的日记上挪走。
+    if (creating && d.kind === 'diary' && DOCS[key]!.id) {
+      history.replaceState(null, '', `/diaries/${encodeURIComponent(DOCS[key]!.id!)}`)
+      window.dispatchEvent(new CustomEvent('sth:navigate'))
+    }
     S.tick++
     return true
   } catch (error) {
@@ -295,16 +301,22 @@ export const hasUnsaved = () => Object.values(S.dirty).some(Boolean) || inflight
  *  P1-7：在途请求不能取消，改用代次标记隔离——discard 之后回执回来，
  *  发现 key 的代次已变就只落缓存、不再改选中/地址/编辑状态。 */
 const discardGen = new Map<string, number>()
-/** 丢弃动作让这份稿件的迟到回调失效；返回新代次 */
-export function invalidateDoc(key: string) { discardGen.set(key, (discardGen.get(key) ?? 0) + 1) }
 /** 这次回调启动时的代次还新鲜吗；不新鲜说明中途被丢弃/换稿 */
 export function isDocGeneration(key: string, gen: number) { return (discardGen.get(key) ?? 0) === gen }
 export function docGeneration(key: string) { return discardGen.get(key) ?? 0 }
 
+/** 离页守卫确认「丢弃草稿」前的最后一道闸：先把还没发出去的防抖保存 flush 出去（P1-7）。
+ *  守卫弹窗期间防抖仍在计时：不在丢弃前 flush，确认后正在发送的请求会把「已丢弃」的正文重新落库，
+ *  回执回来又把 dirty 清了——丢弃了个寂寞。flush 失败（网络断）照样继续丢弃：作者已明确选择，
+ *  未确认的请求留在 pending 日志里照常对账，绝不拦在确认框前。 */
+export async function flushDirtyWrites(): Promise<void> {
+  const keys = Object.keys(S.dirty).filter(k => S.dirty[k])
+  for (const key of keys) await commit(key).catch(() => {})
+}
+
 export function discardAllDrafts() {
   for (const key of Object.keys(S.dirty)) {
-    if (!S.dirty[key]) continue
-    invalidateDoc(key)
+    discardGen.set(key, (discardGen.get(key) ?? 0) + 1) // 丢弃动作让这份稿件的迟到回调失效
     S.dirty[key] = false
     clearTimeout(timers.get(key))
     timers.delete(key)
@@ -324,6 +336,10 @@ export function discardAllDrafts() {
     unresolved.delete(key)
     persistPending(key)
   }
+  // 丢弃后必须让依赖 S.tick 的列表与正文重算、并退出编辑态：否则列表行仍显示被丢弃的正文，
+  // 编辑中的 shown 也不会用回退后的基线重渲染（P1-8）
+  S.editing = false
+  S.tick++
 }
 export function endEdit() {
   if (!S.editing) return
@@ -657,9 +673,18 @@ export function escape() {
 // ---- 启动与地址 ----
 export async function applyPath(path: string) {
   const mine = navigate()
-  const [pathname, search = ''] = path.split('?')
-  const params = new URLSearchParams(search)
-  const head = pathname.split('/').filter(Boolean)[0]
+  // 与 App 路由共用唯一解析结果（P2-3）：段数/解码/revision 非法在这里判定，不再各自重解析。
+  const { pathname, head, id, revision: parsedRevision, invalid } = parsePath(path)
+  // 非法地址（段数超出、解码失败、非法 revision）不进入任何数据加载：
+  // 固定可见 404 由 App 的 not-found 页渲染，这里只把焦点落到正文 pane，手机档也能看到。
+  if (invalid) {
+    S.pathNotFound = true
+    S.multi = null
+    S.compareSide = 0
+    S.row = null
+    S.focus = 'editor'
+    return
+  }
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
   if (head === 'characters' || head === 'sources') {
     S.lib = 'g-chars'
@@ -684,7 +709,7 @@ export async function applyPath(path: string) {
     return
   }
   // 阶段四领域页：集合与详情都在正文区，只同步资料库选中与焦点，不触碰读写页稿件状态
-  if (['tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research', 'settings'].includes(head)) {
+  if (['tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research'].includes(head)) {
     const target = libForPath(pathname)
     if (typeof target === 'string') S.lib = target
     S.multi = null
@@ -694,23 +719,21 @@ export async function applyPath(path: string) {
   }
   const target = libForPath(pathname)
   // 不是任何已知路径头：404 页。落点在正文区，让 not-found 页在手机也可见。
-  const KNOWN = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
-  if (head && !KNOWN.has(head) && !['characters', 'sources', 'settings', 'judgments', 'tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research'].includes(head)) {
+  if (!WRITING_HEADS.has(head)) {
     S.pathNotFound = true
     S.focus = 'editor'
     return
   }
+  // 读写页地址形状严格：只收 /head 与 /head/:id 两种；多余片段已在 invalid 分支 404。
   // 合法读写页地址进入领域加载：清掉 404 标记（日记/章节/稿件/场景的 404 由各 catch 分支各自落 editor/list）
   S.pathNotFound = false
-  // 精确链接恢复 revision：合法正整数才透传，非法值忽略（路由层已负责 404 提示）
-  const revisionRaw = params.get('revision')
-  const revisionNum = revisionRaw === null ? undefined : Number(revisionRaw)
-  const revision = revisionNum !== undefined && Number.isInteger(revisionNum) && revisionNum >= 1 ? revisionNum : undefined
+  // 精确链接恢复 revision：parsePath 已保证它是合法正整数（非法会在上面 404）
+  const revision = parsedRevision
   // 新地址与新选中稿都不带上一页的第二候选：比稿状态按地址归一化，恢复点清晰
   S.multi = null
   S.compareSide = 0
   // 日记深链接：/diaries/:id 按 noteId 精确打开，带 ?revision= 读成只读历史快照；/diaries 仍是列表
-  const diaryNoteId = head === 'diaries' ? pathname.split('/').filter(Boolean)[1] : undefined
+  const diaryNoteId = head === 'diaries' ? id : undefined
   if (head === 'diaries' && diaryNoteId) {
     S.lib = 'diary'
     try {
@@ -747,7 +770,7 @@ export async function applyPath(path: string) {
     await selectAfterLoad(target)
     return
   }
-  // 精确链接恢复 revision：合法正整数才透传，非法值忽略（路由层已负责 404 提示）
+  // 精确链接恢复 revision：parsePath 已保证它是合法正整数
   const readDraft = (draftId: string) => invoke<Draft>('draft.read', revision ? { draftId, revision } : { draftId })
   try {
     if ('draftId' in target) {
