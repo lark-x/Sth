@@ -110,7 +110,8 @@ export function isAdopted(key: string) {
 }
 export function canAdopt(key?: string | null) {
   const d = key ? DOCS[key] : undefined
-  return !!d && d.kind === 'cand' && !!sceneOf(key) && (!!d.id || !!S.dirty[key!]) && !isAdopted(key!) && S.save[key!] !== 'conflict'
+  // 历史快照只读：编辑/保存已被拦，采用入口同样不允许（P1-6）
+  return !!d && d.kind === 'cand' && !isReadonly(d.key) && !!sceneOf(key) && (!!d.id || !!S.dirty[key!]) && !isAdopted(key!) && S.save[key!] !== 'conflict'
 }
 
 // ---- 保存：每份稿件各自一个定时器，换稿或结束编辑时立即提交 ----
@@ -570,7 +571,7 @@ export async function askAdopt(key?: string | null) {
 let adoptStep: { key: string, sceneRevision: number, draftRevision: number, stepId: string } | null = null
 export async function doAdopt() {
   const key = S.adoptPending
-  if (!key || !canAdopt(key) || S.adopting) return
+  if (!key || !canAdopt(key) || S.adopting || isReadonly(key)) return
   const d = DOCS[key]!
   const scene = SCENES[d.sceneId!]!
   // 同一次确认的重试沿用 stepId；场景或稿件修订变了就是新的动作
@@ -743,8 +744,8 @@ export async function applyPath(path: string) {
       const latestKey = putDiary(latest)
       await ensureLib('diary')
       if (superseded(mine)) return
-      if (revision !== undefined && revision !== latest.revision) {
-        // 要的是历史修订：放进独立快照 key，不占用列表里的编辑位
+      if (revision !== undefined) {
+        // 显式版本入口永远用独立只读快照 key：即使与最新修订相等，也不能复用活跃编辑对象（P1-6）
         S.row = await loadDiaryAtRevision(diaryNoteId, revision)
       } else {
         // putDiary 会把本页新建后拿到真实 ID 的日记落回原来的 key（aliasDoc）；那里的编辑状态不能丢
@@ -811,9 +812,8 @@ export async function applyPath(path: string) {
     const adopted = scene.adopted
     const rows = SCENES[target.sceneId]?.rows ?? []
     const pinnedKey = revision !== undefined && adopted
-      ? (adopted.revision === DOCS[keyOf.draft(adopted.draftId)]?.rev
-          ? keyOf.draft(adopted.draftId)
-          : await loadDraftAtRevision(adopted.draftId, adopted.revision))
+      // 显式版本入口永远用独立只读快照 key：即使采用稿修订与当前缓存相等，也不复用可编辑对象（P1-6）
+      ? await loadDraftAtRevision(adopted.draftId, adopted.revision)
       : undefined
     if (superseded(mine)) return
     // 场景本身带 revision：落采用稿在那一版指向的稿件修订快照；不带 revision 落最新采用稿，都没有就第一行
