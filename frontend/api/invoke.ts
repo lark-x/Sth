@@ -161,20 +161,25 @@ export async function reconcileDomain(
   applyLanded: (key: string, result: unknown) => void,
 ): Promise<Map<string, PendingLogEntry>> {
   const prefix = `${ns}:`
-  const mine = new Map([...Object.entries(pendingWritesLoad())]
-    .filter(([key]) => key.startsWith(prefix))
-    .map(([key, entry]) => [key.slice(prefix.length), entry] as const))
+  // 全程保留完整日志键（P2-8）：pendingWritesReconcile 按完整键+stepId 从共享日志精准删除，
+  // 若在这里就去掉命名空间前缀，full.delete(key) 不命中，已落地条目残留、下次启动重复应用旧回执。
+  const mine = new Map([...Object.entries(pendingWritesLoad())].filter(([key]) => key.startsWith(prefix)))
   if (!mine.size) return new Map()
   let landed: Map<string, unknown>
   let retained: Map<string, PendingLogEntry>
   try {
-    ({ landed, retained } = await pendingWritesReconcile(new Map(mine)))
+    ({ landed, retained } = await pendingWritesReconcile(mine))
   } catch {
     // 查询本身失败（网络没回来）：全部装回，本次会话继续按未确认处理
-    return new Map(mine)
+    return stripPrefix(mine, prefix)
   }
-  for (const [key, result] of landed) applyLanded(key, result)
-  return retained
+  for (const [key, result] of landed) applyLanded(key.slice(prefix.length), result)
+  // 只有返回领域运行态时才去前缀：unresolved 装回后由各领域 persist 重新带前缀写日志
+  return stripPrefix(retained, prefix)
+}
+
+function stripPrefix(map: Map<string, PendingLogEntry>, prefix: string): Map<string, PendingLogEntry> {
+  return new Map([...map].map(([key, entry]) => [key.slice(prefix.length), entry] as const))
 }
 
 /** 一次性动作（onceLogged 写入的日志项）的启动恢复：把本命名空间里已落地的项清出日志，返回清单（P1-3）。
