@@ -16,6 +16,8 @@ export interface Doc {
   name: string
   rev: number
   body: string
+  /** 最近一次从后端读到或保存成功的正文：离页「丢弃草稿」回退到这里 */
+  baseline?: string
   /** 本次会话里最后一次保存成功的时间 */
   savedAt?: number
   diaryDate?: string
@@ -49,9 +51,10 @@ export const CHAPTERS = reactive<Record<string, ChapterInfo>>({})
 
 export const keyOf = { draft: (id: string) => `d:${id}`, source: (id: string) => `s:${id}`, diary: (id: string) => `n:${id}`, empty: (sceneId: string) => `e:${sceneId}` }
 
-/** 本页新建的首稿保存后拿到 draftId，之后读到同一份稿件时要落回原来的 key */
+/** 本页新建的首稿/日记保存后拿到真实 ID，之后读到同一份内容时要落回原来的 key（编辑状态跟 key 走，不能换 key） */
 const ALIAS: Record<string, string> = {}
-export function aliasDraft(draftId: string, key: string) { ALIAS[draftId] = key }
+export function aliasDoc(id: string, key: string) { ALIAS[`${key.slice(0, 1)}:${id}`] = key }
+export function aliasDraft(draftId: string, key: string) { aliasDoc(draftId, key) }
 
 /**
  * 写入一份从后端读到的文稿。正在编辑或有未保存改动的文稿由 store 管，
@@ -59,28 +62,28 @@ export function aliasDraft(draftId: string, key: string) { ALIAS[draftId] = key 
  */
 function put(key: string, fresh: Omit<Doc, 'key'>, keepBody: (key: string) => boolean) {
   const cur = DOCS[key]
-  if (!cur) { DOCS[key] = { key, ...fresh }; return key }
+  if (!cur) { DOCS[key] = { key, ...fresh, baseline: fresh.body }; return key }
   const { body, rev, ...meta } = fresh
   Object.assign(cur, meta)
-  if (!keepBody(key)) Object.assign(cur, { body, rev })
+  if (!keepBody(key)) Object.assign(cur, { body, rev, baseline: body })
   return key
 }
 let keepLocal: (key: string) => boolean = () => false
 /** store 注册「哪些文稿有本地改动」，避免后台刷新覆盖作者正在写的内容 */
 export function protectLocal(fn: (key: string) => boolean) { keepLocal = fn }
-
 export function putDraft(d: Draft) {
-  return put(ALIAS[d.draftId] ?? keyOf.draft(d.draftId), { kind: 'cand', id: d.draftId, sceneId: d.sceneId, sceneRevision: d.sceneRevision, name: d.title, rev: d.revision, body: d.body, href: d.href }, keepLocal)
+  return put(ALIAS[`d:${d.draftId}`] ?? keyOf.draft(d.draftId), { kind: 'cand', id: d.draftId, sceneId: d.sceneId, sceneRevision: d.sceneRevision, name: d.title, rev: d.revision, body: d.body, href: d.href }, keepLocal)
 }
 export function putSource(s: Source) {
   return put(keyOf.source(s.sourceId), { kind: 'mat', id: s.sourceId, name: s.title, rev: s.revision, body: s.body, href: s.href }, keepLocal)
 }
 export function putDiary(n: Diary) {
-  return put(keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
+  return put(ALIAS[`n:${n.noteId}`] ?? keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
 }
 /** 读日记不覆盖「列表读到之后、本地刚保存到更高修订」的缓存（批量列表往返慢，常落后于刚完成的保存） */
 function putDiarySafe(n: Diary) {
-  const cur = DOCS[keyOf.diary(n.noteId)]
+  const curKey = ALIAS[`n:${n.noteId}`] ?? keyOf.diary(n.noteId)
+  const cur = DOCS[curKey]
   if (cur && cur.rev > n.revision) return cur.key
   return putDiary(n)
 }
@@ -110,8 +113,8 @@ export async function all<T>(operationId: string, input: object): Promise<T[]> {
   }
 }
 
-/** chapter.read 的幕列表也是分页的，按页读全 */
-async function readChapterAll(chapterId: string): Promise<Chapter> {
+/** chapter.read 的幕列表也是分页的，按页读全（chapter.arrange 是完整替换，绝不能把第一页当全量） */
+export async function readChapterAll(chapterId: string): Promise<Chapter> {
   let chapter: Chapter | undefined
   for (let offset = 0; ; offset += 50) {
     const page = await invoke<Chapter>('chapter.read', { chapterId, limit: 50, offset })
@@ -179,6 +182,30 @@ export async function loadChapter(chapterId: string, projectId: string, title: s
 
 export async function loadSceneDetail(sceneId: string, revision?: number) {
   return putScene(await invoke<Scene>('scene.read', revision ? { sceneId, revision } : { sceneId }))
+}
+
+export interface SceneSnapshot {
+  sceneId: string
+  title: string
+  revision: number
+  chapterId?: string
+  projectId?: string
+  adopted?: { draftId: string, revision: number }
+  detail?: Scene
+}
+
+/** 历史场景修订的不可变快照：不进共享 SCENES 对象，避免之后任何章节/场景读取用最新元数据覆盖历史采用记录 */
+export async function loadSceneAtRevision(sceneId: string, revision: number): Promise<SceneSnapshot> {
+  const s = await invoke<Scene>('scene.read', { sceneId, revision })
+  return {
+    sceneId: s.sceneId,
+    title: s.title,
+    revision: s.revision,
+    chapterId: s.placement?.chapterId,
+    projectId: s.placement?.projectId,
+    adopted: s.adopted ? { ...s.adopted } : undefined,
+    detail: s,
+  }
 }
 
 export interface RecentGroup { head: string, rows: string[] }
