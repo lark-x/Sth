@@ -78,6 +78,12 @@ export function putSource(s: Source) {
 export function putDiary(n: Diary) {
   return put(keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
 }
+/** 读日记不覆盖「列表读到之后、本地刚保存到更高修订」的缓存（批量列表往返慢，常落后于刚完成的保存） */
+function putDiarySafe(n: Diary) {
+  const cur = DOCS[keyOf.diary(n.noteId)]
+  if (cur && cur.rev > n.revision) return cur.key
+  return putDiary(n)
+}
 function putEmpty(sceneId: string) {
   const key = keyOf.empty(sceneId)
   DOCS[key] ??= { key, kind: 'empty', sceneId, name: '开始写第一稿', rev: 0, body: '' }
@@ -128,6 +134,7 @@ export async function loadSceneDrafts(sceneId: string) {
 
 /** 历史修订的快照 key：与活跃编辑对象分开，绝不复用同一份稿件的编辑 key */
 const snapshotKey = (draftId: string, revision: number) => `${keyOf.draft(draftId)}@${revision}`
+const diarySnapshotKey = (noteId: string, revision: number) => `${keyOf.diary(noteId)}@${revision}`
 
 /** 把某一份稿件按 revision 读成只读快照，放进独立的 id@revision 缓存。
  *  不写活跃编辑对象的 key、不过 ALIAS，所以不会污染作者正在写的最新稿；
@@ -137,6 +144,14 @@ export async function loadDraftAtRevision(draftId: string, revision: number) {
   const key = snapshotKey(draftId, revision)
   // 历史快照永远是只读副本：不存在「本地改动」，直接整份写入自己的 key
   DOCS[key] = { key, kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href }
+  return key
+}
+
+/** 日记的历史修订：同样放进独立的 id@revision 快照 key，只读，不进列表编辑位 */
+export async function loadDiaryAtRevision(noteId: string, revision: number) {
+  const note = await invoke<Diary>('diary.read', { noteId, revision })
+  const key = diarySnapshotKey(noteId, revision)
+  DOCS[key] = { key, kind: 'diary', id: note.noteId, name: note.title, rev: note.revision, body: note.body, diaryDate: note.diaryDate, href: note.href }
   return key
 }
 
@@ -191,7 +206,7 @@ export async function loadDiaries(): Promise<RecentGroup[]> {
   for (const n of items) {
     const [y, m] = n.diaryDate.split('-')
     const head = `${y} 年 ${Number(m)} 月`
-    groups.set(head, [...(groups.get(head) ?? []), putDiary(n)])
+    groups.set(head, [...(groups.get(head) ?? []), putDiarySafe(n)])
   }
   return [...groups].map(([head, rows]) => ({ head, rows }))
 }

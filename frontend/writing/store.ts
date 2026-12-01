@@ -2,10 +2,10 @@
 // 交互规则见 docs/FRONTEND_DESIGN_GUIDELINES.md「交互模型」。
 import { computed, reactive, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
-import type { Diary, Draft, Scene, Source } from '../api/types'
+import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesReconcile, pendingWritesSave, receipt } from '../api/invoke'
+import type { Chapter, Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
-import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadDraftAtRevision, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
+import { CHAPTERS, DOCS, SCENES, aliasDraft, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
 export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
@@ -18,6 +18,8 @@ export const S = reactive({
   lib: 'recent',
   row: null as string | null,
   multi: null as string | null,
+  /** 手机比稿显示哪一侧：0 = 当前稿，1 = 对照稿 */
+  compareSide: 0 as 0 | 1,
   panel: true,
   view: 'ov',
   focusMode: false,
@@ -164,9 +166,11 @@ async function send(key: string): Promise<boolean> {
     // 判断「保存后有没有新改动」只能和实际发出去的正文比
     const sent = (req.input as { body: string }).body
     unresolved.set(key, { operationId: req.operationId, stepId, input: JSON.stringify(req.input) })
+    pendingWritesSave(unresolved)
     const result = await invoke<Draft | Source | Diary>(req.operationId, req.input, { stepId, write: true })
     applySaved(key, result)
     unresolved.delete(key)
+    pendingWritesSave(unresolved)
     S.save[key] = undefined
     // 请求途中作者又改了，接着保存
     if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
@@ -292,6 +296,75 @@ export function createFirstDraft() {
   S.tick++
 }
 
+// ---- 创建入口 ----
+// 日记与「本章新一幕」都有创建闭环；作品/章节本身仍只有后端与委托任务能建，空态文案明示，不摆死按钮。
+let pendingCreate = false
+
+/** 空日记列表（以及日记页任何时刻）的「写今天的日记」：今天已有就打开那一篇，不重复建 */
+export async function createTodayDiary() {
+  if (pendingCreate) return
+  pendingCreate = true
+  try {
+    const date = new Date()
+    const diaryDate = `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`
+    await ensureLib('diary')
+    const existing = S.diaries.flatMap(g => g.rows).map(k => DOCS[k]!).find(d => d.diaryDate === diaryDate)
+    if (existing) { await openDoc(existing.key, S.tier === 'xs' ? 'editor' : 'list'); return }
+    const note = await invoke<Diary>('diary.create', { title: `${diaryDate} 日记`, body: ' ', diaryDate }, { stepId: newStep(), write: true })
+    const key = putDiary(note)
+    S.listState.diary = undefined
+    await ensureLib('diary')
+    await openDoc(key, 'editor')
+    pushPath(`/diaries/${encodeURIComponent(note.noteId)}`)
+    toast.success('今天的日记建好了')
+  } catch (error) {
+    toast.error('日记没有建成', { description: describe(error) })
+  } finally { pendingCreate = false }
+}
+
+/** 当前章末尾新建一幕：scene.create 后用 chapter.arrange 收编到本章末尾；arrange 409 时重读章修订重试一次，再失败保留为未收编场景 */
+export async function createSceneInChapter() {
+  const item = libItem(S.lib)
+  if (!item?.chapter || pendingCreate) return
+  pendingCreate = true
+  const { chapterId, projectId } = item.chapter
+  try {
+    const scene = await invoke<Scene>('scene.create', { title: '新的一幕' }, { stepId: newStep(), write: true })
+    putScene(scene, chapterId)
+    let chapter = await invoke<Chapter>('chapter.read', { chapterId, limit: 50, offset: 0 })
+    let sceneIds = chapter.scenes.map(s => s.sceneId)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await invoke<Chapter>('chapter.arrange', { chapterId, expectedRevision: chapter.revision, sceneIds: [...sceneIds, scene.sceneId] }, { stepId: newStep(), write: true })
+        break
+      } catch (error) {
+        if (attempt === 0 && error instanceof ApiError && error.kind === 'conflict') {
+          // 章节刚在别处排过序：以最新修订与场景顺序为准再试一次
+          chapter = await invoke<Chapter>('chapter.read', { chapterId, limit: 50, offset: 0 })
+          sceneIds = chapter.scenes.map(s => s.sceneId)
+          continue
+        }
+        toast.error('新一幕没有排进章节', { description: `${describe(error)}。它保留在未收编场景里，可在本稿面板再安排。` })
+        break
+      }
+    }
+    const ch = CHAPTERS[chapterId]
+    if (ch) ch.state = 'idle'
+    S.listState[S.lib] = undefined
+    await ensureLib(S.lib)
+    if (SCENES[scene.sceneId]) SCENES[scene.sceneId]!.chapterId = chapterId
+    const first = SCENES[scene.sceneId]?.rows[0]
+    if (first) {
+      S.row = first
+      S.focus = S.tier === 'xs' ? 'editor' : 'list'
+      pushPath(`/scenes/${encodeURIComponent(scene.sceneId)}`)
+      toast.success('新的一幕建好了', { description: '按 ↩ 直接落笔' })
+    }
+  } catch (error) {
+    toast.error('这一幕没有建成', { description: describe(error) })
+  } finally { pendingCreate = false }
+}
+
 // ---- 导航 ----
 function pushPath(path: string) {
   if (location.pathname !== path) {
@@ -328,9 +401,9 @@ export function pickRow(key: string, shift = false) {
   const cur = S.row ? DOCS[S.row] : undefined
   const d = DOCS[key]!
   navigate()
-  if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') S.multi = key
+  if (shift && cur && d.sceneId && d.sceneId === cur.sceneId && key !== S.row && d.kind === 'cand' && cur.kind === 'cand') { S.multi = key; S.compareSide = 0 }
   else { S.row = key; S.multi = null }
-  S.focus = S.tier === 'xs' && !S.multi ? 'editor' : 'list'
+  S.focus = S.tier === 'xs' ? 'editor' : 'list'
 }
 /** 打开一份文稿：列表跟着回到它所在的章节 */
 export async function openDoc(key: string, focus: Col = 'editor') {
@@ -347,6 +420,7 @@ export async function openDoc(key: string, focus: Col = 'editor') {
   }
   S.row = key
   S.multi = null
+  S.compareSide = 0
   S.focusMode = false
   S.focus = focus
 }
@@ -379,7 +453,9 @@ export function compareNext() {
   if (!S.row || !canCompare.value) return
   navigate()
   S.multi = cands(S.row).filter(c => c !== S.row)[0]!
-  S.focus = 'list'
+  S.compareSide = 0
+  // 手机比稿占正文区（列表不可见）；平板/桌面并排，焦点回列表方便换第二稿
+  S.focus = S.tier === 'xs' ? 'editor' : 'list'
 }
 
 // adoptTarget 控制对话框开合；adoptPending 记录要采用的稿件，不随对话框关闭被清空
@@ -467,6 +543,7 @@ export function stepList(dir: number, extend: boolean) {
     return
   }
   S.multi = null
+  S.compareSide = 0
   const k = Math.max(0, Math.min(rows.length - 1, rows.indexOf(S.row ?? '') + dir))
   S.row = rows[k]!
 }
@@ -477,7 +554,23 @@ export function stepView(dir: number) {
 export function exitCompare() {
   navigate()
   S.multi = null
-  S.focus = 'list'
+  S.compareSide = 0
+  // 手机比稿是从正文进来的，退出回正文；桌面比稿并排于列表，退出回列表选行
+  S.focus = S.tier === 'xs' ? 'editor' : 'list'
+}
+/** 比稿当前侧（手机单栏显示哪一份；桌面两份并排时仅作 ← → 换序的语义） */
+export function switchCompareSide() {
+  if (!S.multi) return
+  navigate()
+  if (S.compareSide === 0) {
+    // 手机：换到另一侧；桌面：维持「当前稿在左」，交换两份的角色
+    if (S.tier === 'xs') { S.compareSide = 1; return }
+    const cur = S.row!
+    S.row = S.multi
+    S.multi = cur
+    return
+  }
+  S.compareSide = 0
 }
 export function escape() {
   if (S.multi) { exitCompare(); return }
@@ -495,12 +588,16 @@ export async function applyPath(path: string) {
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
   if (head === 'characters' || head === 'sources') {
     S.lib = 'g-chars'
+    S.multi = null
+    S.compareSide = 0
     S.focus = 'editor'
     return
   }
   // 设置与连接页：正文区落点，手机也只显示这个 pane
   if (head === 'settings') {
     S.lib = 'settings'
+    S.multi = null
+    S.compareSide = 0
     S.focus = 'editor'
     return
   }
@@ -515,6 +612,8 @@ export async function applyPath(path: string) {
   if (['tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research', 'settings'].includes(head)) {
     const target = libForPath(pathname)
     if (typeof target === 'string') S.lib = target
+    S.multi = null
+    S.compareSide = 0
     S.focus = 'editor'
     return
   }
@@ -523,6 +622,42 @@ export async function applyPath(path: string) {
   const KNOWN = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
   if (head && !KNOWN.has(head) && !['characters', 'sources', 'settings', 'judgments', 'tasks', 'jobs', 'generations', 'generation-batches', 'templates', 'writing-requirements', 'generation-plans', 'events', 'narratives', 'branches', 'media', 'compositions', 'research'].includes(head)) {
     S.focus = 'editor'
+    return
+  }
+  // 精确链接恢复 revision：合法正整数才透传，非法值忽略（路由层已负责 404 提示）
+  const revisionRaw = params.get('revision')
+  const revisionNum = revisionRaw === null ? undefined : Number(revisionRaw)
+  const revision = revisionNum !== undefined && Number.isInteger(revisionNum) && revisionNum >= 1 ? revisionNum : undefined
+  // 新地址与新选中稿都不带上一页的第二候选：比稿状态按地址归一化，恢复点清晰
+  S.multi = null
+  S.compareSide = 0
+  // 日记深链接：/diaries/:id 按 noteId 精确打开，带 ?revision= 读成只读历史快照；/diaries 仍是列表
+  const diaryNoteId = head === 'diaries' ? pathname.split('/').filter(Boolean)[1] : undefined
+  if (head === 'diaries' && diaryNoteId) {
+    S.lib = 'diary'
+    try {
+      // 带 revision 时这一读拿的就是历史修订；先读最新（列表需要），再按需读历史快照
+      const latest = await invoke<Diary>('diary.read', { noteId: diaryNoteId })
+      if (superseded(mine)) return
+      const latestKey = putDiary(latest)
+      await ensureLib('diary')
+      if (superseded(mine)) return
+      if (revision !== undefined && revision !== latest.revision) {
+        // 要的是历史修订：放进独立快照 key，不占用列表里的编辑位
+        S.row = await loadDiaryAtRevision(diaryNoteId, revision)
+      } else {
+        S.row = latestKey
+      }
+      if (superseded(mine)) return
+      S.focus = 'editor'
+    } catch (error) {
+      if (superseded(mine)) return
+      toast.error('这篇日记打不开', { description: describe(error) })
+      navigate()
+      S.row = null
+      S.focus = 'list'
+      await selectAfterLoad('diary')
+    }
     return
   }
   if (typeof target === 'string') {
@@ -534,9 +669,6 @@ export async function applyPath(path: string) {
     return
   }
   // 精确链接恢复 revision：合法正整数才透传，非法值忽略（路由层已负责 404 提示）
-  const revisionRaw = params.get('revision')
-  const revisionNum = revisionRaw === null ? undefined : Number(revisionRaw)
-  const revision = revisionNum !== undefined && Number.isInteger(revisionNum) && revisionNum >= 1 ? revisionNum : undefined
   const readDraft = (draftId: string) => invoke<Draft>('draft.read', revision ? { draftId, revision } : { draftId })
   try {
     if ('draftId' in target) {
@@ -562,6 +694,7 @@ export async function applyPath(path: string) {
       S.focus = 'editor'
       return
     }
+    // 场景深链接：先读这一幕（可带 ?revision= 拿历史采用记录），再读候选稿；地址带的场景修订把采用稿钉在当时的修订快照上
     const scene = await loadSceneDetail(target.sceneId, revision)
     await loadSceneDrafts(target.sceneId)
     if (superseded(mine)) return
@@ -570,8 +703,15 @@ export async function applyPath(path: string) {
       await ensureLib(S.lib)
       if (superseded(mine)) return
     }
-    // 场景本身带 revision：优先采用稿在这一版的记录；没有就落第一行
-    S.row = scene.rows.find(k => DOCS[k]?.id === scene.adopted?.draftId) ?? scene.rows[0] ?? null
+    const adopted = scene.adopted
+    const pinnedKey = revision !== undefined && adopted
+      ? (adopted.revision === DOCS[keyOf.draft(adopted.draftId)]?.rev
+          ? keyOf.draft(adopted.draftId)
+          : await loadDraftAtRevision(adopted.draftId, adopted.revision))
+      : undefined
+    if (superseded(mine)) return
+    // 场景本身带 revision：落采用稿在那一版指向的稿件修订快照；不带 revision 落最新采用稿，都没有就第一行
+    S.row = pinnedKey ?? scene.rows.find(k => DOCS[k]?.id === adopted?.draftId) ?? scene.rows[0] ?? null
     S.focus = 'editor'
   } catch (error) {
     if (superseded(mine)) return
@@ -583,6 +723,15 @@ export async function applyPath(path: string) {
 }
 
 export async function start() {
+  // 启动先对账上次会话「结果未确认」的写请求：落地的补记回执（正文以下次列表读取为准），
+  // 没有落地的清出日志（同输入重发安全）。对账本身失败（网络没回来）保留日志，本次会话不再追问。
+  const pending = new Map(Object.entries(pendingWritesLoad()))
+  if (pending.size) {
+    try {
+      await pendingWritesReconcile(pending)
+      unresolved.clear()
+    } catch { /* 网络还没恢复：日志留到下次启动 */ }
+  }
   try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
   await applyPath(location.pathname + location.search)
   window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })

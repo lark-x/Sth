@@ -4,9 +4,13 @@ import { ArrowLeft, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
+import { libItem } from '../library/library'
 import { DOCS } from './docs'
 import { excerptOf } from './text'
-import { S, escape, isAdoptedDoc, listModel, pickRow, reloadLib, sceneOf } from './store'
+import { S, createSceneInChapter, createTodayDiary, escape, isAdoptedDoc, listModel, pickRow, reloadLib, sceneOf } from './store'
+
+const inChapter = () => !!libItem(S.lib)?.chapter
+const isDiaryList = () => S.lib === 'diary'
 
 /** 每行最多一个浅色标签 */
 function tag(key: string) {
@@ -28,6 +32,9 @@ watch(() => [S.row, S.multi, S.tick], async () => {
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
       <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
       <h2 class="truncate text-head font-bold">{{ listModel.title }}</h2>
+      <span class="flex-1" />
+      <Button v-if="isDiaryList() && listModel.groups.length" variant="ghost" size="icon-sm" aria-label="写今天的日记" class="flex-none text-ink-2" @click="createTodayDiary()"><Plus class="size-4" /></Button>
+      <Button v-else-if="inChapter() && listModel.groups.length" variant="ghost" size="icon-sm" aria-label="在这一章新建一幕" class="flex-none text-ink-2" @click="createSceneInChapter()"><Plus class="size-4" /></Button>
     </header>
     <ScrollArea class="min-h-0 flex-1">
       <div v-if="listModel.page" class="px-5 py-4 text-ui leading-7 text-ink-2">
@@ -38,7 +45,18 @@ watch(() => [S.row, S.multi, S.tick], async () => {
         <p>列表没有读出来。</p>
         <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="reloadLib()">重试</Button>
       </div>
-      <p v-else-if="!listModel.groups.length" class="px-5 py-4 text-ui text-ink-3">这里还没有内容。</p>
+      <div v-else-if="!listModel.groups.length" class="px-5 py-4 text-ui text-ink-3">
+        <template v-if="isDiaryList()">
+          <p>这里还没有内容。</p>
+          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" data-nav @click="createTodayDiary()">写今天的日记</Button>
+        </template>
+        <template v-else-if="inChapter()">
+          <p>这一章还没有场景。</p>
+          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" data-nav @click="createSceneInChapter()">在这一章新建一幕</Button>
+        </template>
+        <!-- 作品与章本身仍由后端/委托任务创建，「最近写过」空态只说明事实，不摆一个点不动的按钮 -->
+        <p v-else>这里还没有内容。写过日记、或作品有了章和场景之后，最近写过的会出现在这里。</p>
+      </div>
       <div v-else role="listbox" :aria-label="listModel.title" aria-multiselectable="true" class="pb-8">
         <div v-for="g in listModel.groups" :key="g.scene ?? g.head" role="group" :aria-label="g.head">
           <div class="px-5 pb-1 pt-5 text-cap font-semibold tracking-wide text-ink-3">{{ g.head }}</div>

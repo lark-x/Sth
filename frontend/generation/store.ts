@@ -21,13 +21,16 @@ export const GENERATION = reactive({
   detailState: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   detailError: '' as string,
   /** 编辑状态：dirty 有未保存改动；save 记录最近一次保存结果；conflict 保留 409 时读到的最新修订 */
-  dirty: {} as Record<string, boolean>,
-  save: {} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>,
-  conflict: {} as Record<string, { revision: number } | undefined>,
+  /** 编辑状态：dirty 有未保存改动；save 记录最近一次保存结果；conflict 保留 409 时读到的最新修订 */
+  dirty: reactive({} as Record<string, boolean>),
+  save: reactive({} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>),
+  conflict: reactive({} as Record<string, { revision: number } | undefined>),
   /** 各定义的服务端修订基线：保存成功只推进这里的修订号，不覆盖作者草稿 */
-  revisions: {} as Record<string, number>,
+  revisions: reactive({} as Record<string, number>),
   /** 草稿按定义 key 存这里，离开页面后再回来（含浏览器重开前的离页提示判断）不丢 */
-  drafts: {} as Record<string, Record<string, unknown>>,
+  drafts: reactive({} as Record<string, Record<string, unknown>>),
+  /** 各集合的键盘选中行：任务/生成记录用 href，三类定义用 '${kind}:${id}'，统一放在这里 */
+  selected: null as string | null,
 })
 
 let listSeq = 0
@@ -119,7 +122,12 @@ export async function loadGenerationDetail(kind: 'generation' | 'prompt' | 'resu
     } else if (kind === 'prompt') {
       fresh = await invoke<GenerationPrompt>('generations.prompt', { generationId: id })
     } else if (kind === 'result') {
-      fresh = await invoke<GenerationResult>('generations.result.get', { resultId: id })
+      // 结果地址 /generations/:id/result 的段是 generationId（与后端 result.href 一致）；
+      // 先读生成记录拿真实 resultId，再读结果，绝不能把 generationId 直接当 resultId 用
+      const generation = await invoke<GenerationDetail>('generations.get', { generationId: id })
+      const resultId = generation.result?.resultId
+      if (!resultId) throw new ApiError('missing', 404, 'generation_result_not_found', '这次生成还没有结果。')
+      fresh = await invoke<GenerationResult>('generations.result.get', { resultId })
     } else if (kind === 'template') {
       fresh = await invoke<TemplateDetail>('templates.get', { templateId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'requirement') {

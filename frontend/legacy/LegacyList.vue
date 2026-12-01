@@ -14,7 +14,17 @@ const navigate = inject<(path: string) => void>('navigate', (path: string) => { 
 const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
 
 const title = computed(() => props.kind === 'judgment' ? '判断' : props.kind === 'event' ? '事件' : props.kind === 'narrative' ? '讲述' : props.kind === 'branch' ? 'IF 分支' : props.kind === 'media' ? '媒体' : '构图')
-const list = computed(() => props.kind === 'judgment' ? LEGACY.judgments : props.kind === 'event' ? LEGACY.events : props.kind === 'narrative' ? LEGACY.narratives : props.kind === 'branch' ? LEGACY.branches : props.kind === 'media' ? LEGACY.media : LEGACY.compositions)
+const rawList = computed(() => props.kind === 'judgment' ? LEGACY.judgments : props.kind === 'event' ? LEGACY.events : props.kind === 'narrative' ? LEGACY.narratives : props.kind === 'branch' ? LEGACY.branches : props.kind === 'media' ? LEGACY.media : LEGACY.compositions)
+// q 从地址贯穿：服务端旧页面列表没有查询参数，这里按标题/名字前端过滤；地址是唯一来源
+const list = computed(() => {
+  const q = props.q?.trim().toLowerCase()
+  if (!q) return rawList.value
+  return rawList.value.filter(x => String((x as { title?: string, name?: string }).title ?? (x as { name?: string }).name ?? '').toLowerCase().includes(q))
+})
+const idOf = (item: unknown) => String((item as Record<string, unknown>)[`${props.kind}Id`] ?? '')
+const rowKey = (item: unknown) => `${props.kind}:${idOf(item)}`
+// 没有选中行时回第一行：与 data-current/roving tabindex 配套的键盘起点
+watch(list, value => { if (!value.some(x => rowKey(x) === LEGACY.selected)) LEGACY.selected = value[0] ? rowKey(value[0]) : null }, { immediate: true })
 const state = computed(() => props.kind === 'judgment' ? LEGACY.judgmentsState : props.kind === 'event' ? LEGACY.eventsState : props.kind === 'narrative' ? LEGACY.narrativesState : props.kind === 'branch' ? LEGACY.branchesState : props.kind === 'media' ? LEGACY.mediaState : LEGACY.compositionsState)
 const error = computed(() => props.kind === 'judgment' ? LEGACY.judgmentsError : props.kind === 'event' ? LEGACY.eventsError : props.kind === 'narrative' ? LEGACY.narrativesError : props.kind === 'branch' ? LEGACY.branchesError : props.kind === 'media' ? LEGACY.mediaError : LEGACY.compositionsError)
 
@@ -31,6 +41,7 @@ function href(id: string) {
   return `${base}/${encodeURIComponent(id)}`
 }
 function pick(id: string) {
+  LEGACY.selected = `${props.kind}:${id}`
   navigate(href(id))
 }
 function applySearch(e: Event) {
@@ -65,14 +76,18 @@ const missingScope = computed(() => (props.kind === 'narrative' && !props.sceneI
       <p v-else-if="missingScope" class="px-5 py-4 text-ui text-ink-3">
         {{ kind === 'narrative' ? '讲述按幕列出，这个地址没带幕（sceneId）。从某一幕的讲述入口进来才会看到。' : '构图按作品列出，这个地址没带作品（projectId）。从某一作品的构图入口进来才会看到。' }}
       </p>
-      <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">还没有{{ title }}。</p>
+      <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">{{ props.q ? `没有标题带「${props.q}」的${title}。` : `还没有${title}。` }}</p>
       <div v-else role="listbox" :aria-label="title" class="pb-8">
         <a
-          v-for="item in list" :key="(item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId"
-          :href="href((item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId)"
+          v-for="item in list" :key="idOf(item)"
+          :href="href(idOf(item))"
           role="option" data-nav
-          class="relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11"
-          @click.prevent="pick((item as any).judgmentId ?? (item as any).eventId ?? (item as any).narrativeId ?? (item as any).branchId ?? (item as any).mediaId ?? (item as any).compositionId)"
+          :aria-selected="LEGACY.selected === rowKey(item)"
+          :data-current="LEGACY.selected === rowKey(item)"
+          :tabindex="LEGACY.selected === rowKey(item) ? 0 : -1"
+          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
+            LEGACY.selected === rowKey(item) ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+          @click.prevent="pick(idOf(item))"
         >
           <h3 class="truncate text-row font-semibold">{{ (item as any).title ?? (item as any).name }}</h3>
           <p class="mt-0.5 text-excerpt text-ink-2">修订 {{ (item as any).revision ?? (item as any).selectionRevision }}</p>

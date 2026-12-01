@@ -25,6 +25,8 @@ export const LEGACY = reactive({
   detail: null as unknown | null,
   detailState: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   detailError: '' as string,
+  /** 旧页面列表的键盘选中行：'${kind}:${id}'，六类共存不冲突 */
+  selected: null as string | null,
 })
 
 let listSeq = 0

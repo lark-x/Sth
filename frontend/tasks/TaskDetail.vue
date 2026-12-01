@@ -3,7 +3,7 @@ import { computed, inject, onUnmounted, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { TASK_DETAIL, batchAction, jobAction, loadTaskDetail, researchArchive, researchArchived, researchRetry } from './store'
+import { TASK_DETAIL, batchAction, jobAction, loadTaskDetail, researchArchive, researchArchived, researchReadMore, researchRetry } from './store'
 import GenerationDetailEmbed from '../generation/GenerationDetailEmbed.vue'
 import type { TaskItem } from './types'
 import type { GenerationDetail } from '../generation/types'
@@ -194,7 +194,24 @@ function statusLabel(status: string) {
                   </div>
                   <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="archive(doc.docId)">{{ TASK_DETAIL.actionPending === 'archive' ? '归档中' : '归档到资料库' }}</Button>
                 </div>
-                <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ doc.body }}</p>
+                <!-- 正文分页：已读长度/总长度；有下一页时给出续读，失败保留已读部分并可重试 -->
+                <template v-if="TASK_DETAIL.researchPages[doc.docId]">
+                  <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ TASK_DETAIL.researchPages[doc.docId]!.body }}</p>
+                  <div class="mt-2 flex items-center justify-between gap-3">
+                    <span class="text-meta text-ink-3">已读 {{ TASK_DETAIL.researchPages[doc.docId]!.body.length }} / {{ TASK_DETAIL.researchPages[doc.docId]!.totalChars }} 字</span>
+                    <Button v-if="TASK_DETAIL.researchPages[doc.docId]!.nextOffset !== undefined" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" :disabled="TASK_DETAIL.researchPages[doc.docId]!.loading" @click="researchReadMore(doc)">
+                      {{ TASK_DETAIL.researchPages[doc.docId]!.loading ? '正在续读…' : TASK_DETAIL.researchPages[doc.docId]!.error ? '续读失败，重试' : '继续读下一页' }}
+                    </Button>
+                  </div>
+                  <p v-if="TASK_DETAIL.researchPages[doc.docId]!.error" role="alert" class="mt-1 text-meta text-brand">{{ TASK_DETAIL.researchPages[doc.docId]!.error }}</p>
+                </template>
+                <template v-else>
+                  <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ doc.body }}</p>
+                  <div v-if="doc.nextOffset !== undefined" class="mt-2 flex items-center justify-between gap-3">
+                    <span class="text-meta text-ink-3">已读 {{ doc.body.length }} / {{ doc.totalChars }} 字</span>
+                    <Button variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" @click="researchReadMore(doc)">继续读下一页</Button>
+                  </div>
+                </template>
               </section>
             </template>
           </div>

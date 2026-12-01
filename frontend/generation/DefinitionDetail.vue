@@ -130,6 +130,22 @@ function addField() {
   draft.fields.push({ key: '', label: '', type: 'text' })
   markDefinitionDirty(props.kind, key.value)
 }
+// templates.update 的字段按类型分支是 additionalProperties:false：text 只认 maxLength、integer 只认 minimum/maximum、boolean 不带参数。
+// 切换类型时按新分支重建字段，只保留共用元数据（key/label/description/required）与新类型允许的参数，旧参数不带过去（否则 400）。
+function fieldTypeChange(field: TemplateField, type: string) {
+  const shared = { key: field.key, label: field.label, ...(field.description ? { description: field.description } : {}), ...(field.required !== undefined ? { required: field.required } : {}) }
+  const prev = field as unknown as Record<string, unknown>
+  if (type === 'text') Object.assign(field, shared, { type: 'text', ...(typeof prev.maxLength === 'number' ? { maxLength: prev.maxLength } : {}) })
+  else if (type === 'integer') Object.assign(field, shared, { type: 'integer', ...(typeof prev.minimum === 'number' ? { minimum: prev.minimum } : {}), ...(typeof prev.maximum === 'number' ? { maximum: prev.maximum } : {}) })
+  else Object.assign(field, shared, { type: 'boolean' })
+  // 删掉旧分支残留的参数键（v-model 先把 type 改了，这里把不属于新类型的键清掉）
+  for (const k of Object.keys(field) as (keyof TemplateField)[]) {
+    if (!['key', 'label', 'description', 'required', 'type', 'maxLength', 'minimum', 'maximum'].includes(k as string)) delete (field as Record<string, unknown>)[k as string]
+  }
+  if (type !== 'text') delete (field as Record<string, unknown>).maxLength
+  if (type !== 'integer') { delete (field as Record<string, unknown>).minimum; delete (field as Record<string, unknown>).maximum }
+  markDefinitionDirty(props.kind, key.value)
+}
 function removeField(i: number) {
   draft.fields.splice(i, 1)
   markDefinitionDirty(props.kind, key.value)
@@ -247,7 +263,7 @@ async function takeTheirs() {
                   <div class="grid grid-cols-2 gap-2">
                     <Input v-model="field.key" placeholder="key" class="h-11 text-ui sm:h-9" @input="dirtyMark" />
                     <Input v-model="field.label" placeholder="标签" class="h-11 text-ui sm:h-9" @input="dirtyMark" />
-                    <select v-if="field.type !== 'sections'" v-model="field.type" class="h-11 rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="dirtyMark">
+                    <select v-if="field.type !== 'sections'" :value="field.type" class="h-11 rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="fieldTypeChange(field, ($event.target as HTMLSelectElement).value)">
                       <option v-for="[v, l] in FIELD_TYPES" :key="v" :value="v">{{ l }}</option>
                     </select>
                     <span v-else class="flex h-11 items-center px-3 text-ui text-ink-3 sm:h-9">字段组</span>

@@ -9,6 +9,6 @@ const detail = computed(() => props.kind && props.href ? { kind: props.kind, hre
 </script>
 
 <template>
-  <TaskList v-if="!detail" />
+  <TaskList v-if="!detail" :preset-kind="props.kind" />
   <TaskDetail v-else :kind="detail.kind" :href="detail.href" />
 </template>

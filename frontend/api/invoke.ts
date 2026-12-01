@@ -47,6 +47,46 @@ async function post<T>(path: 'invoke' | 'receipt', body: object, timeoutMs: numb
 
 export function newStep(): string { return crypto.randomUUID() }
 
+// ---- 结果未确认写请求的最小持久化日志（sessionStorage：只活到这次会话，重启浏览器不复活旧请求）----
+// 刷新/关页时内存里的 unresolved 会丢；这里只留「对账必须」的三元组，不存正文快照：
+// 正文的持久化在各领域自己的草稿机制（写作稿在内存 + beforeunload 拦截；领域页有 store 草稿）。
+export interface PendingLogEntry { operationId: string, stepId: string, input: string }
+const PENDING_KEY = 'sth.pendingWrites'
+
+export function pendingWritesLoad(): Record<string, PendingLogEntry> {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY)
+    if (!raw) return {}
+    const value = JSON.parse(raw) as unknown
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+    return value as Record<string, PendingLogEntry>
+  } catch { return {} }
+}
+
+/** 覆盖整份日志；空表时移除键，不把垃圾留到下次启动 */
+export function pendingWritesSave(map: ReadonlyMap<string, PendingLogEntry>) {
+  try {
+    if (!map.size) { sessionStorage.removeItem(PENDING_KEY); return }
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(Object.fromEntries(map)))
+  } catch { /* 隐私模式等写不进去时退化为纯内存行为，保存流程本身不受影响 */ }
+}
+
+/** 启动对账：落地 → landed；没有回执 → null（可安全重发）；查询本身失败 → 抛给调用方保留日志 */
+export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<Map<string, unknown>> {
+  const landed = new Map<string, unknown>()
+  for (const [key, p] of [...map]) {
+    const result = await receipt(p.operationId, p.stepId).catch((error: unknown) => {
+      // 只读请求失败（网络/5xx）不代表写没落地：保留记录，让调用方决定稍后重试
+      if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) throw error
+      return null
+    })
+    if (result !== null) landed.set(key, result)
+    map.delete(key)
+  }
+  pendingWritesSave(map)
+  return landed
+}
+
 /** 查某次写请求的结果。返回 null 表示后端没有这次请求的回执（请求没有落地） */
 export async function receipt<T>(operationId: string, stepId: string): Promise<T | null> {
   try {

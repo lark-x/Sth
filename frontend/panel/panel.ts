@@ -1,7 +1,7 @@
 // 本稿面板的数据：按当前稿读取依据、判断、角色、生成记录与提示词。只读，提交生成任务除外。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { UncertainError, describe, invoke, once } from '../api/invoke'
+import { ApiError, UncertainError, describe, invoke, once } from '../api/invoke'
 import type { PendingOp } from '../api/invoke'
 import type { Batch, Composition, GenerationSummary, Job, Judgment, JudgmentSummary, List, PlanSummary, Prompt } from '../api/types'
 import { SCENES } from '../writing/docs'
@@ -44,11 +44,11 @@ export function loadPrompt(generationId: string) {
   return load(P.prompt, generationId, () => invoke<Prompt>('generations.prompt', { generationId }))
 }
 
-export function loadCompositions(projectId: string, sceneId: string) {
+export function loadCompositions(projectId: string, sceneId: string, force = false) {
   return load(P.compositions, sceneId, async () => {
     const { items } = await invoke<List<{ compositionId: string }>>('composition.list', { projectId, sceneId, limit: 20 })
     return Promise.all(items.map(c => invoke<Composition>('composition.read', { compositionId: c.compositionId })))
-  })
+  }, force)
 }
 
 export function loadPlans() {
@@ -67,7 +67,9 @@ export async function selectComposition(sceneId: string, c: Composition, candida
     if (list) list.splice(list.findIndex(x => x.compositionId === c.compositionId), 1, next)
   } catch (error) {
     toast.error('没有选上', { description: describe(error) })
-    void loadCompositions(c.projectId, sceneId).then(() => {})
+    // 409（选择已被别处改过）必须强制重读：ready 缓存会短路，不 force 就一直拿旧 selectionRevision 再撞 409
+    const conflict = error instanceof ApiError && error.kind === 'conflict'
+    await loadCompositions(c.projectId, sceneId, conflict).then(() => {})
   }
 }
 

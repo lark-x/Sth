@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView } from './writing/store'
+import { S, applyPath, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
@@ -26,10 +26,14 @@ import { hasUnsaved as generationUnsaved } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
+import { TASKS } from './tasks/store'
 import GenerationPage from './generation/GenerationPage.vue'
 import DefinitionPage from './generation/DefinitionPage.vue'
+import { GENERATION } from './generation/store'
 import LegacyPage from './legacy/LegacyPage.vue'
+import { LEGACY } from './legacy/store'
 import type { SourceKind } from './sources/types'
+import { safeDecode } from './router'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 
@@ -70,7 +74,16 @@ function navigate(path: string) {
   })
 }
 // writing store 内部导航只通知地址变了，不重新 applyPath（store 已处理焦点与数据）
-function onInternalNavigate() { requestLeave(syncRoute) }
+function onInternalNavigate() {
+  requestLeave(() => {
+    syncRoute()
+    // 读写页内部的深链接（/drafts、/scenes、/diaries/:id）由 writing store 自己读数据，
+    // App 不重复 applyPath；其他地址（Esc 退出、领域页链接）仍由路由驱动。
+    const head = location.pathname.split('/').filter(Boolean)[0]
+    if (head && ['drafts', 'scenes', 'diaries'].includes(head)) return
+    void applyPath(location.pathname + location.search)
+  })
+}
 provide('navigate', navigate)
 
 /** 后端产出链接、但页面尚未重建的路径头：这里承接地址，等对应批次落地真实页面 */
@@ -79,12 +92,21 @@ const PENDING: Record<string, { lib: string, label: string }> = {}
 const route = computed(() => {
   const [pathname, search = ''] = routePath.value.split('?')
   const params = new URLSearchParams(search)
-  const segments = pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  const rawSegments = pathname.split('/').filter(Boolean)
+  const segments: string[] = []
+  // 严格校验：任何一段解码失败（如 /%）或段数超出已知形状，整个地址走受控 404，不抛异常、不兜底回首页
+  let invalid = rawSegments.length > 3
+  for (const raw of rawSegments) {
+    const decoded = safeDecode(raw)
+    if (decoded === undefined) invalid = true
+    else segments.push(decoded)
+  }
+  const notFound = { page: 'not-found' as const, path: pathname, id: undefined as string | undefined, revision: undefined as number | undefined, projectId: undefined as string | undefined, kind: undefined as SourceKind | undefined, q: undefined as string | undefined, invalid: true }
+  if (invalid) return notFound
   const head = segments[0] ?? ''
   const id = segments[1]
   const revisionRaw = params.get('revision')
   let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
-  let invalid = segments.length > 3
   if (revisionRaw !== null && revision === undefined) {
     revision = -1
     invalid = true
@@ -93,16 +115,17 @@ const route = computed(() => {
   const sceneId = params.get('sceneId') ?? undefined
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
-  const taskKind = kindRaw === 'media' || kindRaw === 'batch' || kindRaw === 'writing' || kindRaw === 'research' ? kindRaw : undefined
   const q = params.get('q') ?? undefined
   // characters/sources 的地址形状与非法 revision 都交给领域页处理，领域页显示领域 404 文案
   if (head === 'characters' && segments.length <= 3) return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (head === 'sources' && segments.length <= 3) return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (!invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'connections'))) return { page: 'settings' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   // 任务列表：/jobs 与 /tasks 同一页；详情地址是后端产出的任务 href（/jobs/:id、/generation-batches/:id、/generations/:id、/research/:id）
+  // 列表消费 ?kind= 筛选（任务类与资料类共用参数名，按页面各自取值）；详情页的 kind 由路径头决定，不看查询
   if (!invalid && (head === 'jobs' || head === 'tasks')) {
-    if (segments.length === 1) return { page: 'tasks' as const, path: pathname, kind: undefined as TaskItem['kind'] | undefined, href: undefined, revision, projectId, q, invalid }
-    if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: (taskKind ?? 'media') as TaskItem['kind'], href: pathname, revision, projectId, q, invalid }
+    const taskKind = kindRaw === 'media' || kindRaw === 'batch' || kindRaw === 'writing' || kindRaw === 'research' ? kindRaw as TaskItem['kind'] : undefined
+    if (segments.length === 1) return { page: 'tasks' as const, path: pathname, kind: taskKind, href: undefined, revision, projectId, q, invalid }
+    if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: 'media' as const, href: pathname, revision, projectId, q, invalid }
   }
   if (!invalid && head === 'generation-batches') {
     if (segments.length === 1) return { page: 'generation-batches' as const, path: pathname, revision, projectId, q, invalid }
@@ -113,7 +136,9 @@ const route = computed(() => {
     if (segments.length === 1) return { page: 'generations' as const, path: pathname, id: undefined, sub: 'detail' as const, resultId: undefined, revision, projectId, q, invalid }
     if (segments.length === 2) return { page: 'generations' as const, path: pathname, id, sub: 'detail' as const, resultId: undefined, revision, projectId, q, invalid }
     if (segments.length === 3 && sub === 'prompt') return { page: 'generations' as const, path: pathname, id, sub: 'prompt' as const, resultId: undefined, revision, projectId, q, invalid }
-    if (segments.length === 3 && sub === 'result') return { page: 'generations' as const, path: pathname, id: undefined, sub: 'result' as const, resultId: id, revision, projectId, q, invalid }
+    // 结果地址的段是 generationId（后端 result.href 就是 /generations/:generationId/result），不是 resultId；
+    // 真正的 resultId 由 generations.get 的 result.resultId 给出
+    if (segments.length === 3 && sub === 'result') return { page: 'generations' as const, path: pathname, id, sub: 'result' as const, resultId: undefined, revision, projectId, q, invalid }
   }
   if (!invalid && ['templates', 'writing-requirements', 'generation-plans'].includes(head) && segments.length <= 2) {
     const defKind = (head === 'templates' ? 'template' : head === 'writing-requirements' ? 'requirement' : 'plan') as 'template' | 'requirement' | 'plan'
@@ -128,46 +153,125 @@ const route = computed(() => {
     if (segments.length === 1) return { page: 'legacy' as const, path: pathname, legacyKind: 'research' as const, id: undefined, revision, projectId, q, invalid }
     if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: 'research' as const, href: pathname, revision, projectId, q, invalid }
   }
-  // 空路径与已有实现的读写页路径头落在读写页；其余一律走可恢复的 404，不再静默兜底回首页
+  // 读写页深链接：日记/章节/稿件/场景消费 id 与 revision（场景、章节的 ?revision= 也落在 S.revision）。
+  // 形状严格：只收 /head 与 /head/:id 两种；多余片段（如 /diaries/a/b）上面已按段数 404。
   const writingHead = !head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)
-  if (!invalid && (writingHead || head.length > 64)) return { page: 'writing' as const, path: pathname, id: undefined, revision: undefined, projectId: undefined, kind: undefined, q: undefined, invalid: false }
-  return { page: 'not-found' as const, path: pathname, id, revision, projectId, kind, q, invalid: true }
+  if (!invalid && writingHead && segments.length <= 2) {
+    return { page: 'writing' as const, path: pathname, id, revision, projectId: undefined, kind: undefined, q: undefined, invalid: false }
+  }
+  return notFound
 })
 
-// 角色与资料的集合在正文区，选中项属于各自领域 store，不复用读写页 DOCS 行状态。
-function domainIds() {
-  if (route.value.page === 'characters') return CHARACTERS.list.map(c => c.characterId)
-  if (route.value.page === 'sources') return SOURCES.list.map(s => s.sourceId)
-  return [] as string[]
+// 进入任何非读写页时逻辑焦点落在正文（领域列表在正文区，方向键/Enter 由 onDomainKey 接管）；
+// 返回读写页时回到列表。不能用 popstate 之外的方式再推导，直接看路由。
+watch(() => route.value.page, page => {
+  if (page !== 'writing' && S.focus !== 'editor') S.focus = 'editor'
+  if (page === 'writing' && !['lib', 'list', 'editor', 'panel'].includes(S.focus)) S.focus = 'list'
+}, { immediate: true })
+
+// 领域集合的选中项与行 id。每个领域一份小适配：行 id、选中读写、详情地址、集合地址都在路由表里显式给出，
+// 不由渲染组件类型反推业务 URL（/templates Esc 回 /templates，/media、/research 回各自集合，绝不拼 /definitions、/legacy）。
+interface DomainAdapter {
+  ids: () => string[]
+  selected: () => string | null
+  select: (id: string | null) => void
+  detailHref: (id: string) => string
+  collectionHref: () => string
+  isCollection: () => boolean
 }
-function domainSelected() {
-  return route.value.page === 'characters' ? CHARACTERS.selectedId : SOURCES.selectedId
+function legacyIds(): string[] {
+  const kind = route.value.page === 'legacy' ? route.value.legacyKind : undefined
+  const list = kind === 'judgment' ? LEGACY.judgments : kind === 'event' ? LEGACY.events : kind === 'narrative' ? LEGACY.narratives
+    : kind === 'branch' ? LEGACY.branches : kind === 'media' ? LEGACY.media : LEGACY.compositions
+  return list.map(x => String((x as unknown as Record<string, unknown>)[`${kind}Id`] ?? ''))
 }
+const DOMAIN: Record<string, DomainAdapter> = {
+  characters: {
+    ids: () => CHARACTERS.list.map(c => c.characterId),
+    selected: () => CHARACTERS.selectedId,
+    select: id => { CHARACTERS.selectedId = id },
+    detailHref: id => `/characters/${encodeURIComponent(id)}`,
+    collectionHref: () => '/characters',
+    isCollection: () => route.value.path === '/characters',
+  },
+  sources: {
+    ids: () => SOURCES.list.map(x => x.sourceId),
+    selected: () => SOURCES.selectedId,
+    select: id => { SOURCES.selectedId = id },
+    detailHref: id => {
+      const params = new URLSearchParams()
+      if (route.value.kind) params.set('kind', route.value.kind)
+      if (route.value.q) params.set('q', route.value.q)
+      if (route.value.projectId) params.set('projectId', route.value.projectId)
+      return `/sources/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`
+    },
+    collectionHref: () => {
+      const params = new URLSearchParams()
+      if (route.value.kind) params.set('kind', route.value.kind)
+      if (route.value.q) params.set('q', route.value.q)
+      if (route.value.projectId) params.set('projectId', route.value.projectId)
+      return `/sources${params.size ? `?${params}` : ''}`
+    },
+    isCollection: () => route.value.path === '/sources',
+  },
+  generations: {
+    ids: () => GENERATION.generations.map(x => x.href),
+    selected: () => GENERATION.selected,
+    select: href => { GENERATION.selected = href },
+    detailHref: href => href,
+    collectionHref: () => '/generations',
+    isCollection: () => route.value.path === '/generations',
+  },
+  tasks: {
+    ids: () => TASKS.items.map(x => x.href),
+    selected: () => TASKS.selectedHref,
+    select: href => { TASKS.selectedHref = href },
+    detailHref: href => href,
+    collectionHref: () => route.value.kind && route.value.kind !== 'research' ? `/jobs?kind=${route.value.kind}` : '/jobs',
+    isCollection: () => route.value.path === '/jobs',
+  },
+  definitions: {
+    ids: () => {
+      const kind = route.value.page === 'definitions' ? route.value.defKind : undefined
+      const list = kind === 'template' ? GENERATION.templates : kind === 'requirement' ? GENERATION.requirements : GENERATION.plans
+      return list.map(x => String((x as unknown as Record<string, unknown>)[`${kind}Id`] ?? ''))
+    },
+    selected: () => GENERATION.selected,
+    select: key => { GENERATION.selected = key },
+    detailHref: id => {
+      const base = route.value.page === 'definitions' && route.value.defKind === 'requirement' ? '/writing-requirements'
+        : route.value.page === 'definitions' && route.value.defKind === 'plan' ? '/generation-plans' : '/templates'
+      return `${base}/${encodeURIComponent(id)}`
+    },
+    collectionHref: () => route.value.page === 'definitions' && route.value.defKind === 'requirement' ? '/writing-requirements'
+      : route.value.page === 'definitions' && route.value.defKind === 'plan' ? '/generation-plans' : '/templates',
+    isCollection: () => route.value.page === 'definitions' && !route.value.id,
+  },
+  legacy: {
+    ids: legacyIds,
+    selected: () => LEGACY.selected,
+    select: key => { LEGACY.selected = key },
+    detailHref: id => {
+      const base = route.value.page === 'legacy' ? ({ judgment: '/judgments', event: '/events', narrative: '/narratives', branch: '/branches', media: '/media', composition: '/compositions', research: '/research' } as Record<string, string>)[route.value.legacyKind ?? ''] ?? '/judgments' : '/judgments'
+      return `${base}/${encodeURIComponent(id)}`
+    },
+    collectionHref: () => route.value.page === 'legacy' ? ({ judgment: '/judgments', event: '/events', narrative: '/narratives', branch: '/branches', media: '/media', composition: '/compositions', research: '/research' } as Record<string, string>)[route.value.legacyKind ?? ''] ?? '/judgments' : '/judgments',
+    isCollection: () => route.value.page === 'legacy' && !route.value.id,
+  },
+}
+const domain = computed<DomainAdapter | undefined>(() => DOMAIN[route.value.page as string])
+// 任务列表 store 的选中用 href（行 href 即详情地址）；生成定义与旧页面的选中用 `${kind}:${id}` 便于跨类型共存
+const domainKey = (id: string) => route.value.page === 'definitions' && route.value.defKind ? `${route.value.defKind}:${id}`
+  : route.value.page === 'legacy' ? `${route.value.legacyKind}:${id}` : id
+function domainIds() { return domain.value?.ids() ?? [] }
+function domainSelected() { return domain.value?.selected() ?? null }
 function selectDomain(id: string | null) {
-  if (route.value.page === 'characters') CHARACTERS.selectedId = id
-  else if (route.value.page === 'sources') SOURCES.selectedId = id
+  if (id === null) { domain.value?.select(null); return }
+  domain.value?.select(route.value.page === 'tasks' ? id : domainKey(id))
 }
-function domainCollectionHref() {
-  const page = route.value.page
-  const params = new URLSearchParams()
-  if (route.value.projectId) params.set('projectId', route.value.projectId)
-  if (route.value.page === 'sources') {
-    if (route.value.kind) params.set('kind', route.value.kind)
-    if (route.value.q) params.set('q', route.value.q)
-  }
-  return `/${page}${params.size ? `?${params}` : ''}`
-}
-function domainDetailHref(id: string) {
-  const page = route.value.page
-  const params = new URLSearchParams()
-  if (route.value.projectId) params.set('projectId', route.value.projectId)
-  if (route.value.page === 'sources') {
-    if (route.value.kind) params.set('kind', route.value.kind)
-    if (route.value.q) params.set('q', route.value.q)
-  }
-  return `/${page}/${id}${params.size ? `?${params}` : ''}`
-}
-function domainCollection() { return route.value.path === `/${route.value.page}` }
+function domainCollectionHref() { return domain.value?.collectionHref() ?? '/' }
+function domainDetailHref(id: string) { return domain.value?.detailHref(id) ?? '/' }
+function domainCollection() { return domain.value?.isCollection() ?? false }
 function stepDomain(dir: number) {
   const ids = domainIds()
   if (!ids.length) return
@@ -196,21 +300,15 @@ function onDomainKey(e: KeyboardEvent) {
   if (S.focus !== 'editor') return
   if (e.key === 'ArrowLeft') { S.focus = 'lib'; return }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    // 集合页用方向键移动选中项；详情/管理页用方向键滚动正文
-    if (route.value.page === 'characters' || route.value.page === 'sources') {
-      if (!domainCollection()) {
-        document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
-        return
-      }
-      stepDomain(e.key === 'ArrowDown' ? 1 : -1)
-      return
-    }
+    // 集合页用方向键移动选中项（roving tabindex 与 aria-selected 随行）；详情/管理页用方向键滚动正文
+    if (domain.value && domainCollection()) { stepDomain(e.key === 'ArrowDown' ? 1 : -1); return }
     document.querySelector('[data-col="editor"] [data-slot="scroll-area"]')?.scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120 })
     return
   }
   if (e.key === 'Enter') {
-    if (domainCollection() && (route.value.page === 'characters' || route.value.page === 'sources')) { openDomain(); return }
-    if (route.value.page === 'characters' || route.value.page === 'sources') escapeDomain()
+    if (domain.value && domainCollection()) { openDomain(); return }
+    // 详情页 Enter 回集合（角色/资料保持原语义：Esc 与 Enter 都返回）
+    if (domain.value) escapeDomain()
   }
 }
 
@@ -275,6 +373,8 @@ function onKey(e: KeyboardEvent) {
   if (route.value.page !== 'writing') return onDomainKey(e)
   if (S.multi && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return stepList(e.key === 'ArrowDown' ? 1 : -1, true)
   if (e.key === 'Escape') return escape()
+  // 比稿中 ←→ 在两侧之间切换（手机单栏：比稿占正文，左右换边；桌面并排：换当前侧），不再当作栏间移动
+  if (S.multi && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return switchCompareSide()
   if (e.key === 'ArrowLeft') return moveCol(-1)
   if (e.key === 'ArrowRight') return moveCol(1)
   const dir = e.key === 'ArrowDown' ? 1 : -1
@@ -350,7 +450,7 @@ function currentNav(fallback = false) {
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
-watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length], async () => {
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length, TASKS.selectedHref, TASKS.items.length, GENERATION.selected, LEGACY.selected], async () => {
   await nextTick()
   if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
@@ -430,7 +530,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
         <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" />
         <TaskPage v-else-if="route.page === 'tasks'" :path="route.path" :kind="route.kind" :href="route.href" />
-        <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" />
+        <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" :q="route.q" />
         <section v-else-if="route.page === 'generation-batches'" data-col="editor" class="flex h-full flex-col bg-paper">
           <header class="flex h-[52px] flex-none items-center gap-2 px-5">
             <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">生成批次</h1>
@@ -440,7 +540,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
           </div>
         </section>
         <DefinitionPage v-else-if="route.page === 'definitions'" :kind="route.defKind" :path="route.path" :id="route.id" :revision="route.revision" />
-        <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" :scene-id="route.sceneId" :project-id="route.projectId" />
+        <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" :scene-id="route.sceneId" :project-id="route.projectId" :q="route.q" />
         <section v-else-if="route.page === 'not-found'" data-col="editor" class="flex h-full flex-col bg-paper">
           <header class="flex h-[52px] flex-none items-center gap-2 px-5">
             <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">没有这个页面</h1>

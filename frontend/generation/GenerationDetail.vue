@@ -25,7 +25,7 @@ function promptHref() {
   return `${detailHref()}/prompt`
 }
 function resultHref() {
-  if (isResult.value && props.resultId) return `/generations/${encodeURIComponent(props.resultId)}/result`
+  // 后端 result.href 是 /generations/:generationId/result；resultId 只用于 generations.result.get 请求
   const result = (detail.value as GenerationDetail | null)?.result?.href
   return result ?? `${detailHref()}/result`
 }
@@ -33,9 +33,10 @@ function back() {
   navigate(collectionHref())
 }
 
-watch(() => [props.generationId, props.page, props.resultId], () => {
+watch(() => [props.generationId, props.page], () => {
   if (props.page === 'prompt') void loadGenerationDetail('prompt', props.generationId).catch(() => { /* 错误状态由模板展示 */ })
-  else if (props.page === 'result' && props.resultId) void loadGenerationDetail('result', props.resultId).catch(() => { /* 错误状态由模板展示 */ })
+  // 结果页的路径 id 是 generationId：store 内部先 generations.get 拿真实 resultId 再读结果
+  else if (props.page === 'result') void loadGenerationDetail('result', props.generationId).catch(() => { /* 错误状态由模板展示 */ })
   else void loadGenerationDetail('generation', props.generationId).catch(() => { /* 错误状态由模板展示 */ })
 }, { immediate: true })
 </script>
@@ -54,7 +55,7 @@ watch(() => [props.generationId, props.page, props.resultId], () => {
         <div v-else-if="state === 'error'" class="text-ui text-ink-2">
           <p>生成记录没有读出来。</p>
           <p class="mt-1 text-meta text-ink-3">{{ GENERATION.detailError }}</p>
-          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="props.page === 'prompt' ? loadGenerationDetail('prompt', props.generationId) : props.page === 'result' && props.resultId ? loadGenerationDetail('result', props.resultId) : loadGenerationDetail('generation', props.generationId)">重试</Button>
+          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="props.page === 'prompt' ? loadGenerationDetail('prompt', props.generationId) : props.page === 'result' ? loadGenerationDetail('result', props.generationId) : loadGenerationDetail('generation', props.generationId)">重试</Button>
         </div>
 
         <template v-else-if="detail">

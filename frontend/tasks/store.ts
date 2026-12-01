@@ -2,7 +2,7 @@
 import { reactive } from 'vue'
 import { UncertainError, describe, invoke, once } from '../api/invoke'
 import type { PendingOp } from '../api/invoke'
-import type { BatchDetail, ExternalDetail, JobDetail, ListResult, TaskItem } from './types'
+import type { BatchDetail, ExternalDetail, ExternalDocument, JobDetail, ListResult, TaskItem } from './types'
 
 export const TASKS = reactive({
   items: [] as TaskItem[],
@@ -11,7 +11,8 @@ export const TASKS = reactive({
   /** 服务端没有 kind 过滤；读全分页后在前端筛选，保留真实分页语义 */
   kind: undefined as TaskItem['kind'] | undefined,
   nextOffset: undefined as number | undefined,
-  selectedId: null as string | null,
+  /** 集合键盘选中行：href 即详情地址（任务 id 只有搭配 kind 才唯一，href 天然唯一） */
+  selectedHref: null as string | null,
 })
 
 let listSeq = 0
@@ -58,6 +59,8 @@ export const TASK_DETAIL = reactive({
   batch: null as BatchDetail | null,
   writing: null as unknown | null,
   research: null as ExternalDetail | null,
+  /** 研究正文分页：按文档续读拼接（external.get 的 docId+nextOffset）。key 是 docId。 */
+  researchPages: reactive({} as Record<string, { body: string, nextOffset?: number, totalChars: number, title: string, origin: string, loading: boolean, error?: string }>),
   /** 取消/重试/核对进行中，防止重复提交 */
   actionPending: '' as '' | 'cancel' | 'retry' | 'reconcile' | 'archive',
   actionError: '' as string,
@@ -72,6 +75,7 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
   TASK_DETAIL.batch = null
   TASK_DETAIL.writing = null
   TASK_DETAIL.research = null
+  for (const key of Object.keys(TASK_DETAIL.researchPages)) delete TASK_DETAIL.researchPages[key]
   try {
     const id = taskHrefToId(href)
     if (kind === 'media') {
@@ -152,6 +156,34 @@ export async function researchRetry(jobId: string) {
     TASK_DETAIL.research = await runAction<ExternalDetail>('external.retry', { jobId })
   } finally {
     TASK_DETAIL.actionPending = ''
+  }
+}
+
+/** 研究正文续读：同一文档按 nextOffset 一页页拼接，显示已读长度与总长度；失败可重试，不丢已读部分 */
+export async function researchReadMore(doc: ExternalDocument) {
+  const jobId = TASK_DETAIL.research?.jobId
+  if (!jobId) return
+  if (!TASK_DETAIL.researchPages[doc.docId]) {
+    TASK_DETAIL.researchPages[doc.docId] = {
+      body: doc.body, nextOffset: doc.nextOffset, totalChars: doc.totalChars, title: doc.title, origin: doc.origin, loading: false,
+    }
+  }
+  // 必须经 reactive 读回：reactive() 返回新代理，持有字面量/旧引用赋值不会触发界面更新
+  const page = TASK_DETAIL.researchPages[doc.docId]!
+  if (page.nextOffset === undefined || page.loading) return
+  page.loading = true
+  page.error = undefined
+  try {
+    const next = await invoke<ExternalDetail>('external.get', { jobId, docId: doc.docId, offset: page.nextOffset })
+    const chunk = next.result && 'documents' in next.result ? next.result.documents.find(d => d.docId === doc.docId) : undefined
+    if (!chunk) { page.nextOffset = undefined; return }
+    page.body += chunk.body
+    page.nextOffset = chunk.nextOffset
+    page.totalChars = chunk.totalChars
+  } catch (error) {
+    page.error = describe(error)
+  } finally {
+    page.loading = false
   }
 }
 

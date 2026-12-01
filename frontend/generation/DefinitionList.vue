@@ -13,6 +13,10 @@ const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'li
 
 const title = computed(() => props.kind === 'template' ? '内容模板' : props.kind === 'requirement' ? '写作要求' : '生成计划')
 const list = computed(() => props.kind === 'template' ? GENERATION.templates : props.kind === 'requirement' ? GENERATION.requirements : GENERATION.plans)
+const idOf = (item: unknown) => String((item as Record<string, unknown>)[`${props.kind}Id`] ?? '')
+const rowKey = (item: unknown) => `${props.kind}:${idOf(item)}`
+// 没有选中行时回第一行：与 data-current/roving tabindex 配套的键盘起点（不能引用下方才声明的 state）
+watch(list, value => { if (!value.some(x => rowKey(x) === GENERATION.selected)) GENERATION.selected = value[0] ? rowKey(value[0]) : null }, { immediate: true })
 const state = computed(() => props.kind === 'template' ? GENERATION.templatesState : props.kind === 'requirement' ? GENERATION.requirementsState : GENERATION.plansState)
 const error = computed(() => props.kind === 'template' ? GENERATION.templatesError : props.kind === 'requirement' ? GENERATION.requirementsError : GENERATION.plansError)
 
@@ -29,6 +33,7 @@ function createHref() {
   return props.kind === 'template' ? '/templates/new' : props.kind === 'requirement' ? '/writing-requirements/new' : '/generation-plans/new'
 }
 function pick(id: string) {
+  GENERATION.selected = `${props.kind}:${id}`
   navigate(href(id))
 }
 
@@ -56,11 +61,15 @@ watch(() => props.kind, () => { void load().catch(() => { /* 错误状态由模�
       <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">还没有{{ title }}。</p>
       <div v-else role="listbox" :aria-label="title" class="pb-8">
         <a
-          v-for="item in list" :key="props.kind === 'template' ? (item as any).templateId : props.kind === 'requirement' ? (item as any).requirementId : (item as any).planId"
-          :href="href(props.kind === 'template' ? (item as any).templateId : props.kind === 'requirement' ? (item as any).requirementId : (item as any).planId)"
+          v-for="item in list" :key="idOf(item)"
+          :href="href(idOf(item))"
           role="option" data-nav
-          class="relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11 hover:bg-sel-paper/60"
-          @click.prevent="pick(props.kind === 'template' ? (item as any).templateId : props.kind === 'requirement' ? (item as any).requirementId : (item as any).planId)"
+          :aria-selected="GENERATION.selected === rowKey(item)"
+          :data-current="GENERATION.selected === rowKey(item)"
+          :tabindex="GENERATION.selected === rowKey(item) ? 0 : -1"
+          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
+            GENERATION.selected === rowKey(item) ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+          @click.prevent="pick(idOf(item))"
         >
           <h3 class="truncate text-row font-semibold">{{ item.title }}</h3>
           <p class="mt-0.5 text-excerpt text-ink-2">修订 {{ item.revision }}</p>

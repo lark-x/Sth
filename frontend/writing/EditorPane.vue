@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { DOCS } from './docs'
 import { fromDom, lines, toHtml } from './text'
-import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, takeTheirs } from './store'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, switchCompareSide, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
 const paper = ref<HTMLElement | null>(null)
@@ -255,7 +255,13 @@ defineExpose({
   focusPaper: () => paper.value?.focus(),
 })
 
-const cmp = computed(() => S.multi && S.row ? [S.row, S.multi].map(key => ({ key, d: DOCS[key]! })) : null)
+const cmpAll = computed(() => S.multi && S.row ? [S.row, S.multi].map(key => ({ key, d: DOCS[key]! })) : null)
+// 手机单栏只显示当前侧（compareSide 决定显示当前稿还是对照稿）；平板/桌面并排两份
+const cmp = computed(() => {
+  const all = cmpAll.value
+  if (!all) return null
+  return S.tier === 'xs' ? [all[S.compareSide]!] : all
+})
 const adoptState = computed(() => !S.row ? '' : isAdopted(S.row) ? 'adopted' : canAdopt(S.row) ? 'can' : '')
 // 采用记录指向这份稿件的旧修订时，菜单写明是「采用当前修订」
 const adoptLabel = computed(() => S.row && isAdoptedDoc(S.row) ? `采用修订 ${doc.value?.rev}…` : '采用此稿…')
@@ -295,6 +301,9 @@ function onMenuClose(e: Event) {
       </Tooltip>
       <span class="flex-1" />
       <template v-if="cmp">
+        <Button v-if="S.tier === 'xs'" variant="ghost" size="sm" class="text-ink-2" aria-label="切换到另一份" @click="switchCompareSide()">
+          <Columns2 class="size-4" />{{ S.compareSide === 0 ? '看对照稿' : '看当前稿' }}<Kbd>← →</Kbd>
+        </Button>
         <Button variant="ghost" size="sm" class="text-ink-2" @click="exitCompare()">退出比稿<Kbd>Esc</Kbd></Button>
       </template>
       <template v-else-if="readable">
@@ -340,8 +349,9 @@ function onMenuClose(e: Event) {
     </div>
 
     <!-- 比稿 -->
-    <!-- 比稿：<64rem 候选占满正文区宽度，不设固定内边距；≥64rem 与列表并排时有 padding -->
-    <div v-if="cmp" class="grid min-h-0 flex-1 grid-cols-2 overflow-auto">
+    <!-- 比稿：<64rem 候选占满正文区宽度，不设固定内边距；≥64rem 与列表并排时有 padding。
+         手机单栏一次只显示一侧，工具栏给出左右换边；平板/桌面并排两份。 -->
+    <div v-if="cmp" class="grid min-h-0 flex-1 overflow-auto" :class="cmp.length === 2 ? 'grid-cols-2' : 'grid-cols-1'">
       <section
         v-for="{ key, d } in cmp" :key="key"
         class="cmp-sth overflow-hidden border-r pb-28 pt-10 last:border-0"

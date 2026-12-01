@@ -19,10 +19,15 @@ const filtersOpen = computed({
   set: open => { if (!open) setTaskKind(undefined) },
 })
 
-watch(state, value => {
-  if (value === 'ready' && !TASKS.items.some(x => `${x.kind}:${x.id}` === TASKS.selectedId)) {
-    const first = filteredTasks()[0]
-    TASKS.selectedId = first ? `${first.kind}:${first.id}` : null
+// 地址里的 ?kind= 是集合筛选的唯一来源：路由变化（含前进后退）直接驱动列表筛选
+watch(() => props.presetKind, kind => {
+  setTaskKind(kind)
+  void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
+}, { immediate: true })
+
+watch(list, value => {
+  if (state.value === 'ready' && !value.some(x => x.href === TASKS.selectedHref)) {
+    TASKS.selectedHref = value[0]?.href ?? null
   }
 }, { immediate: true })
 
@@ -30,20 +35,18 @@ function reload() {
   void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
 }
 function pick(item: TaskItem) {
-  TASKS.selectedId = `${item.kind}:${item.id}`
+  TASKS.selectedHref = item.href
   navigate(item.href)
 }
 function setKind(e: Event) {
   const value = (e.target as HTMLSelectElement).value
-  setTaskKind(value === '' ? undefined : value as TaskItem['kind'])
-  reload()
+  const params = new URLSearchParams()
+  if (value) params.set('kind', value)
+  navigate(`/jobs${params.size ? `?${params}` : ''}`)
 }
 function loadMore() {
   void loadTasks(false).catch(() => { /* 错误状态由模板展示 */ })
 }
-
-if (props.presetKind) setTaskKind(props.presetKind)
-void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
 </script>
 
 <template>
@@ -80,11 +83,11 @@ void loadTasks(true).catch(() => { /* 错误状态由模板展示 */ })
           v-for="task in list" :key="`${task.kind}:${task.id}`"
           :href="task.href"
           role="option" data-nav
-          :aria-selected="TASKS.selectedId === `${task.kind}:${task.id}`"
-          :data-current="TASKS.selectedId === `${task.kind}:${task.id}`"
-          :tabindex="TASKS.selectedId === `${task.kind}:${task.id}` ? 0 : -1"
+          :aria-selected="TASKS.selectedHref === task.href"
+          :data-current="TASKS.selectedHref === task.href"
+          :tabindex="TASKS.selectedHref === task.href ? 0 : -1"
           :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
-            TASKS.selectedId === `${task.kind}:${task.id}` ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+            TASKS.selectedHref === task.href ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
           @click.prevent="pick(task)"
         >
           <h3 class="truncate text-row font-semibold">{{ task.title }}</h3>

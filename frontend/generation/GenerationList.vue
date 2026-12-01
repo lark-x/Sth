@@ -14,12 +14,21 @@ const navigate = inject<(path: string) => void>('navigate', (path: string) => { 
 const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
 
 const state = computed(() => GENERATION.generationsState)
-const list = computed(() => GENERATION.generations)
+// q 从地址贯穿：服务端 generations.list 没有查询参数，这里做前端过滤；地址是唯一来源（直接 URL、前进后退都恢复）
+const list = computed(() => {
+  const q = props.q?.trim().toLowerCase()
+  if (!q) return GENERATION.generations
+  return GENERATION.generations.filter(x => x.title.toLowerCase().includes(q))
+})
 const filtersOpen = ref(false)
 
 void loadGenerations(true).catch(() => { /* 错误状态由模板展示 */ })
 
+// 没有选中行时回第一行：与 data-current/roving tabindex 配套的键盘起点
+watch(list, value => { if (!value.some(x => x.href === GENERATION.selected)) GENERATION.selected = value[0]?.href ?? null }, { immediate: true })
+
 function pick(item: GenerationListItem) {
+  GENERATION.selected = item.href
   navigate(item.href)
 }
 function applySearch(e: Event) {
@@ -58,13 +67,17 @@ function applySearch(e: Event) {
         <p class="mt-1 text-meta text-ink-3">{{ GENERATION.generationsError }}</p>
         <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="loadGenerations(true)">重试</Button>
       </div>
-      <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">还没有生成记录。</p>
+      <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">{{ props.q ? `没有标题带「${props.q}」的生成记录。` : '还没有生成记录。' }}</p>
       <div v-else role="listbox" aria-label="生成记录" class="pb-8">
         <a
           v-for="item in list" :key="item.generationId"
           :href="item.href"
           role="option" data-nav
-          class="relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11"
+          :aria-selected="GENERATION.selected === item.href"
+          :data-current="GENERATION.selected === item.href"
+          :tabindex="GENERATION.selected === item.href ? 0 : -1"
+          :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
+            GENERATION.selected === item.href ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
           @click.prevent="pick(item)"
         >
           <h3 class="truncate text-row font-semibold">{{ item.title }}</h3>
