@@ -415,7 +415,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
           </div>
         </section>
         <DefinitionPage v-else-if="route.page === 'definitions'" :kind="route.defKind" :path="route.path" :id="route.id" :revision="route.revision" />
-        <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" />
+        <LegacyPage v-else-if="route.page === 'legacy'" :kind="route.legacyKind" :id="route.id" :revision="route.revision" :scene-id="route.sceneId" :project-id="route.projectId" />
         <section v-else-if="route.page === 'not-found'" data-col="editor" class="flex h-full flex-col bg-paper">
           <header class="flex h-[52px] flex-none items-center gap-2 px-5">
             <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">没有这个页面</h1>

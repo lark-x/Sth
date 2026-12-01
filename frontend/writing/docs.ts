@@ -126,12 +126,17 @@ export async function loadSceneDrafts(sceneId: string) {
   SCENES[sceneId]!.rows = rows.length ? rows : [putEmpty(sceneId)]
 }
 
-/** 只把某一份稿件按 revision 读进缓存。它会被随后的 loadChapter/loadSceneDrafts 最新版覆盖，
- *  所以调用方要在覆盖之后把目标修订再读回来（applyPath 的顺序就是这样）。 */
+/** 历史修订的快照 key：与活跃编辑对象分开，绝不复用同一份稿件的编辑 key */
+const snapshotKey = (draftId: string, revision: number) => `${keyOf.draft(draftId)}@${revision}`
+
+/** 把某一份稿件按 revision 读成只读快照，放进独立的 id@revision 缓存。
+ *  不写活跃编辑对象的 key、不过 ALIAS，所以不会污染作者正在写的最新稿；
+ *  loadChapter/loadSceneDrafts 之后读它，也不会被最新版覆盖（key 不同）。 */
 export async function loadDraftAtRevision(draftId: string, revision: number) {
   const draft = await invoke<Draft>('draft.read', { draftId, revision })
-  const key = keyOf.draft(draftId)
-  put(ALIAS[draft.draftId] ?? key, { kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href }, () => false)
+  const key = snapshotKey(draftId, revision)
+  // 历史快照永远是只读副本：不存在「本地改动」，直接整份写入自己的 key
+  DOCS[key] = { key, kind: 'cand', id: draft.draftId, sceneId: draft.sceneId, sceneRevision: draft.sceneRevision, name: draft.title, rev: draft.revision, body: draft.body, href: draft.href }
   return key
 }
 

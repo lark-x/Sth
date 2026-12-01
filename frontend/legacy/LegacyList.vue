@@ -9,7 +9,7 @@ import { S } from '../writing/store'
 import { LEGACY, loadBranches, loadCompositions, loadEvents, loadJudgments, loadMedia, loadNarratives } from './store'
 import type { BranchSummary, CompositionSummary, EventSummary, JudgmentSummary, MediaSummary, NarrativeSummary } from './types'
 
-const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', q?: string }>()
+const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', q?: string, sceneId?: string, projectId?: string }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
 const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
 
@@ -21,10 +21,10 @@ const error = computed(() => props.kind === 'judgment' ? LEGACY.judgmentsError :
 function load() {
   if (props.kind === 'judgment') return loadJudgments(true)
   if (props.kind === 'event') return loadEvents(true)
-  if (props.kind === 'narrative') return loadNarratives(true)
+  if (props.kind === 'narrative') return loadNarratives(true, props.sceneId)
   if (props.kind === 'branch') return loadBranches(true)
   if (props.kind === 'media') return loadMedia(true)
-  return loadCompositions(true)
+  return loadCompositions(true, props.projectId)
 }
 function href(id: string) {
   const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
@@ -41,7 +41,10 @@ function applySearch(e: Event) {
   navigate(`${base}${params.size ? `?${params}` : ''}`)
 }
 
-watch(() => props.kind, () => { void load().catch(() => { /* 错误状态由模板展示 */ }) }, { immediate: true })
+watch(() => [props.kind, props.sceneId, props.projectId], () => { void load().catch(() => { /* 错误状态由模板展示 */ }) }, { immediate: true })
+
+// 讲述/构图依赖范围参数：缺参时不请求，明确提示而不是伪装无数据
+const missingScope = computed(() => (props.kind === 'narrative' && !props.sceneId) || (props.kind === 'composition' && !props.projectId))
 </script>
 
 <template>
@@ -59,6 +62,9 @@ watch(() => props.kind, () => { void load().catch(() => { /* 错误状态由模�
         <p class="mt-1 text-meta text-ink-3">{{ error }}</p>
         <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="load()">重试</Button>
       </div>
+      <p v-else-if="missingScope" class="px-5 py-4 text-ui text-ink-3">
+        {{ kind === 'narrative' ? '讲述按幕列出，这个地址没带幕（sceneId）。从某一幕的讲述入口进来才会看到。' : '构图按作品列出，这个地址没带作品（projectId）。从某一作品的构图入口进来才会看到。' }}
+      </p>
       <p v-else-if="!list.length" class="px-5 py-4 text-ui text-ink-3">还没有{{ title }}。</p>
       <div v-else role="listbox" :aria-label="title" class="pb-8">
         <a

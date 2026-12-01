@@ -316,8 +316,10 @@ export function pickLib(id: string, advance = true) {
   S.lib = id
   S.multi = null
   S.row = null
-  // 手机点击后进入列表；方向键只是移动资料库选择，仍留在资料库
-  S.focus = S.tier === 'xs' && advance ? 'list' : 'lib'
+  // 手机上「点进条目」要落到可见栏：读写页落在列表，领域页（角色/研究/任务/设置等）落在正文。
+  // 方向键（advance=false）只是移动资料库选择，仍留在资料库。
+  const domainPage = !!item.page || ['characters', 'sources', 'research', 'media', 'jobs', 'tasks', 'settings'].some(h => item.path.slice(1) === h || item.path.slice(1).startsWith(h + '/'))
+  S.focus = S.tier === 'xs' && advance ? (domainPage ? 'editor' : 'list') : 'lib'
   pushPath(item.path)
   void selectAfterLoad(id)
   S.row = firstReadable()
@@ -502,13 +504,11 @@ export async function applyPath(path: string) {
     S.focus = 'editor'
     return
   }
-  // 判断深链接（命令面板、外部 href 都走这里）：顶出本稿面板的判断视图并高亮
+  // 判断领域路由：集合与详情都是正文区页面，统一落 editor。
+  // 本稿面板里的判断高亮是另一个明确动作（命令面板 hotJudgment），不与领域路由混用。
   if (head === 'judgments') {
     S.lib = 'g-res'
-    // 面板视图目标与焦点都交给面板，让右栏可见
-    const judgmentId = pathname.split('/').filter(Boolean).map(decodeURIComponent)[1]
-    if (judgmentId) showJudgment(judgmentId)
-    else S.focus = 'editor'
+    S.focus = 'editor'
     return
   }
   // 阶段四领域页：集合与详情都在正文区，只同步资料库选中与焦点，不触碰读写页稿件状态
@@ -552,6 +552,8 @@ export async function applyPath(path: string) {
       }
       // 章节未收编的场景不会经 loadChapter，这里补一次场景稿件
       if (!scene.chapterId) await loadSceneDrafts(draft.sceneId)
+      // 过期检查放在历史读取之前：已经去了别处时，这次读取连缓存都不写
+      if (superseded(mine)) return
       const key = revision !== undefined
         ? await loadDraftAtRevision(target.draftId, revision)
         : SCENES[draft.sceneId]?.rows.find(k => DOCS[k]?.id === target.draftId) ?? putDraft(draft)
