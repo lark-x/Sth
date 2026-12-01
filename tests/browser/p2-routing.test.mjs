@@ -214,3 +214,37 @@ test('P2：手机比稿落正文、单栏换侧、退出恢复', async t => {
   const paneWidth = await page.evaluate(() => document.querySelector('[data-pane="editor"]')?.getBoundingClientRect().width ?? 0);
   assert.ok(paneWidth > 100, '退出比稿后正文 pane 仍然可见');
 });
+
+test('P2：非法编码地址不抛 URIError，落受控 404 且 pane 可见', async t => {
+  const origin = await startService(t);
+  await seedWriting(origin);
+  const browser = await launch(t);
+  const page = await open(t, browser, origin, '/%');
+  await page.waitForTimeout(300);
+  // 不白屏：仍有一个可见 pane，且编辑器 pane 可见（手机也落 editor）
+  const editorVisible = await page.evaluate(() => {
+    const el = document.querySelector('[data-pane="editor"]');
+    return !!el && el.getBoundingClientRect().width > 0;
+  });
+  assert.ok(editorVisible, '非法编码地址不得白屏，editor pane 应可见');
+});
+
+test('P2：legacy 判断列表搜索→详情→返回统一保留 q', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const invoke = f.invoke;
+  await invoke('judgment.create', { projectId: f.projectId, title: '雾港范围关键词', scope: '全书', statement: '用于 q 贯穿回归。' });
+  const browser = await launch(t);
+  const q = '雾港范围关键词';
+  const list = await open(t, browser, origin, `/judgments?q=${encodeURIComponent(q)}`);
+  await list.waitForSelector('[data-col="editor"] [role="option"]');
+  // 详情链接带 q
+  const href = await list.$eval('[data-col="editor"] [role="option"]', e => e.getAttribute('href'));
+  assert.ok(href.includes(`q=${encodeURIComponent(q)}`), `详情链接应带 q，实际：${href}`);
+  // 进入详情，点返回，集合地址仍带 q，列表仍是过滤后的可见集合
+  const detail = await open(t, browser, origin, href);
+  await detail.waitForSelector('[data-col="editor"]');
+  await detail.getByRole('button', { name: '返回列表' }).click();
+  await detail.waitForFunction(() => location.pathname === '/judgments', null, { timeout: 8_000 });
+  assert.ok(new URL(detail.url()).searchParams.get('q') === q, '返回后集合地址仍带 q');
+});

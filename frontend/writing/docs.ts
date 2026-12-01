@@ -126,6 +126,8 @@ export async function readChapterAll(chapterId: string): Promise<Chapter> {
 
 /** 读一幕的全部候选稿正文，刷新这一幕的行 */
 export async function loadSceneDrafts(sceneId: string) {
+  // 历史场景走 loadSceneAtRevision，不进共享 SCENES；这里先补一个最小占位，下面的行赋值才有对象可写
+  SCENES[sceneId] ??= { sceneId, title: '', revision: 0, rows: [] }
   const list = await all<DraftSummary>('draft.list', { sceneId })
   const drafts = await Promise.all(list.map(d => invoke<Draft>('draft.read', { draftId: d.draftId })))
   const keys = drafts.map(putDraft)
