@@ -11,5 +11,5 @@ const showDetail = computed(() => !!props.id && props.kind !== 'research')
 <template>
   <TaskList v-if="kind === 'research'" preset-kind="research" />
   <LegacyList v-else-if="!showDetail" :kind="kind" :scene-id="props.sceneId" :project-id="props.projectId" :q="props.q" />
-  <LegacyDetail v-else :kind="kind" :id="props.id!" :revision="props.revision" />
+  <LegacyDetail v-else :kind="kind" :id="props.id!" :revision="props.revision" :scene-id="props.sceneId" :project-id="props.projectId" :q="props.q" />
 </template>

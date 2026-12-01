@@ -12,21 +12,21 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, beginEdit, doAdopt, endEdit, escape, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
+import { S, applyPath, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
-import { CHARACTERS, hasUnsaved as charactersUnsaved } from './characters/store'
+import { CHARACTERS, discardAllDrafts as discardCharacterDrafts, hasUnsaved as charactersUnsaved } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
-import { SOURCES, hasUnsaved as sourcesUnsaved } from './sources/store'
-import { hasUnsaved as generationUnsaved } from './generation/store'
+import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved } from './sources/store'
+import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
-import { TASKS } from './tasks/store'
+import { TASKS, filteredTasks } from './tasks/store'
 import GenerationPage from './generation/GenerationPage.vue'
 import DefinitionPage from './generation/DefinitionPage.vue'
 import { GENERATION } from './generation/store'
@@ -41,7 +41,7 @@ const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 const routePath = ref(location.pathname + location.search)
 function syncRoute() { routePath.value = location.pathname + location.search }
 /** 有未保存输入（含保存结果未确认、正在保存）的任一领域，离开页面或换路由前都要给作者一个明示 */
-function anyUnsaved() { return charactersUnsaved() || sourcesUnsaved() || generationUnsaved() }
+function anyUnsaved() { return writingUnsaved() || charactersUnsaved() || sourcesUnsaved() || generationUnsaved() }
 function onBeforeUnload(e: BeforeUnloadEvent) {
   if (anyUnsaved()) e.preventDefault()
 }
@@ -53,9 +53,15 @@ function requestLeave(proceed: () => void) {
   leaveGuard.value = { proceed }
 }
 function confirmLeave() {
+  // 确认/取消唯一出口：确认时先按领域真正丢弃草稿与未保存状态，再执行导航（P2-3）
   const g = leaveGuard.value
   leaveGuard.value = null
-  g?.proceed()
+  if (!g) return
+  discardWritingDrafts()
+  discardCharacterDrafts()
+  discardSourceDrafts()
+  discardGenerationDrafts()
+  g.proceed()
 }
 function stayForEdit() {
   leaveGuard.value = null
@@ -149,9 +155,9 @@ const route = computed(() => {
     const legacyKind = (head === 'judgments' ? 'judgment' : head === 'events' ? 'event' : head === 'narratives' ? 'narrative' : head === 'branches' ? 'branch' : head === 'media' ? 'media' : 'composition') as 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition'
     return { page: 'legacy' as const, path: pathname, legacyKind, id, revision, projectId, sceneId, q, invalid }
   }
-  // 外部研究：/research 为列表承接，/research/:id 是该任务详情（external.get）
+  // 外部研究：列表与详情都走任务域（/research 渲染 TaskList preset-kind="research"）
   if (!invalid && head === 'research') {
-    if (segments.length === 1) return { page: 'legacy' as const, path: pathname, legacyKind: 'research' as const, id: undefined, revision, projectId, q, invalid }
+    if (segments.length === 1) return { page: 'tasks' as const, path: pathname, kind: 'research' as const, href: undefined, revision, projectId, q, invalid }
     if (segments.length === 2) return { page: 'tasks' as const, path: pathname, kind: 'research' as const, href: pathname, revision, projectId, q, invalid }
   }
   // 读写页深链接：日记/章节/稿件/场景消费 id 与 revision（场景、章节的 ?revision= 也落在 S.revision）。
@@ -180,11 +186,14 @@ interface DomainAdapter {
   collectionHref: () => string
   isCollection: () => boolean
 }
+/** 旧页面键盘行源与可见列表一致：q 过滤后的集合（P1-8）。research 的 /research 列表渲染 TaskList，走 tasks 适配。 */
 function legacyIds(): string[] {
   const kind = route.value.page === 'legacy' ? route.value.legacyKind : undefined
   const list = kind === 'judgment' ? LEGACY.judgments : kind === 'event' ? LEGACY.events : kind === 'narrative' ? LEGACY.narratives
     : kind === 'branch' ? LEGACY.branches : kind === 'media' ? LEGACY.media : LEGACY.compositions
-  return list.map(x => String((x as unknown as Record<string, unknown>)[`${kind}Id`] ?? ''))
+  const q = (route.value.q ?? '').trim().toLowerCase()
+  const visible = q ? list.filter(x => String((x as { title?: string, name?: string }).title ?? (x as { name?: string }).name ?? '').toLowerCase().includes(q)) : list
+  return visible.map(x => String((x as unknown as Record<string, unknown>)[`${kind}Id`] ?? ''))
 }
 const DOMAIN: Record<string, DomainAdapter> = {
   characters: {
@@ -224,14 +233,19 @@ const DOMAIN: Record<string, DomainAdapter> = {
     isCollection: () => route.value.path === '/generations',
   },
   tasks: {
-    ids: () => TASKS.items.map(x => x.href),
+    // 键盘行源与可见列表一致：filteredTasks（kind 筛选后的集合）。href 即详情地址，天然唯一。
+    ids: () => filteredTasks().map(x => x.href),
     selected: () => TASKS.selectedHref,
     select: href => { TASKS.selectedHref = href },
     detailHref: href => href,
-    collectionHref: () => route.value.kind && route.value.kind !== 'research' ? `/jobs?kind=${route.value.kind}` : '/jobs',
-    isCollection: () => route.value.path === '/jobs',
+    collectionHref: () => {
+      if (route.value.kind === 'research') return '/research'
+      return route.value.kind ? `/jobs?kind=${route.value.kind}` : '/jobs'
+    },
+    isCollection: () => route.value.path === '/jobs' || route.value.path === '/tasks' || route.value.path === '/research',
   },
   definitions: {
+    // 键盘行源与可见列表一致：DefinitionList 无前端过滤，直接取当前 defKind 集合
     ids: () => {
       const kind = route.value.page === 'definitions' ? route.value.defKind : undefined
       const list = kind === 'template' ? GENERATION.templates : kind === 'requirement' ? GENERATION.requirements : GENERATION.plans
@@ -610,7 +624,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
       </AlertDialogContent>
     </AlertDialog>
 
-    <AlertDialog :open="!!leaveGuard" @update:open="v => { if (!v) stayForEdit() }">
+    <AlertDialog :open="!!leaveGuard" @update:open="v => { if (!v && leaveGuard) stayForEdit() }">
       <AlertDialogContent class="gap-5 sm:max-w-[440px]">
         <AlertDialogHeader>
           <AlertDialogTitle class="text-base">有还没保存的改动</AlertDialogTitle>

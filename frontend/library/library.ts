@@ -68,9 +68,11 @@ export async function loadLibrary() {
   }
 }
 
-/** 地址 → 资料库条目。后端产出 href 的全部路径头都在这里；未重建的页面由 App.vue 的 pending 页承接地址 */
+/** 地址 → 资料库条目。后端产出 href 的全部路径头都在这里；未重建的页面由 App.vue 的 pending 页承接地址。
+ *  段解码失败不抛 URIError：该段按空串处理（head 可能为空 → recent；id 为空的链接不反查领域条目）。 */
 export function libForPath(path: string): string | { draftId: string } | { sceneId: string } {
-  const [head, id] = path.split('/').filter(Boolean).map(decodeURIComponent)
+  const segs = path.split('/').filter(Boolean).map(seg => { try { return decodeURIComponent(seg) } catch { return '' } })
+  const [head, id] = segs
   if (!head) return 'recent'
   if (head === 'diaries') return 'diary'
   if (head === 'chapters' && id) return chapterLib(id)

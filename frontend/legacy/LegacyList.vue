@@ -38,7 +38,16 @@ function load() {
 }
 function href(id: string) {
   const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
-  return `${base}/${encodeURIComponent(id)}`
+  const params = scopeParams()
+  return `${base}/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`
+}
+// 列表 → 详情 → 返回与搜索统一保留 scope（讲述的 sceneId、构图的 projectId）与搜索词 q
+function scopeParams() {
+  const params = new URLSearchParams()
+  if (props.sceneId) params.set('sceneId', props.sceneId)
+  if (props.projectId) params.set('projectId', props.projectId)
+  if (props.q) params.set('q', props.q)
+  return params
 }
 function pick(id: string) {
   LEGACY.selected = `${props.kind}:${id}`
@@ -46,8 +55,8 @@ function pick(id: string) {
 }
 function applySearch(e: Event) {
   const value = (e.target as HTMLInputElement).value
-  const params = new URLSearchParams()
-  if (value) params.set('q', value)
+  const params = scopeParams()
+  if (value) params.set('q', value); else params.delete('q')
   const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
   navigate(`${base}${params.size ? `?${params}` : ''}`)
 }

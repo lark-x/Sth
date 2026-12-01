@@ -6,7 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { LEGACY, loadLegacyDetail } from './store'
 import type { BranchDetail, CompositionDetail, EventDetail, JudgmentDetail, MediaDetail, NarrativeDetail } from './types'
 
-const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', id: string, revision?: number }>()
+const props = defineProps<{ kind: 'judgment' | 'event' | 'narrative' | 'branch' | 'media' | 'composition', id: string, revision?: number, sceneId?: string, projectId?: string, q?: string }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
 
 const historical = computed(() => props.revision !== undefined && props.kind !== 'media' && props.kind !== 'composition')
@@ -23,7 +23,13 @@ const title = computed(() => {
 })
 
 function collectionHref() {
-  return props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
+  const base = props.kind === 'judgment' ? '/judgments' : props.kind === 'event' ? '/events' : props.kind === 'narrative' ? '/narratives' : props.kind === 'branch' ? '/branches' : props.kind === 'media' ? '/media' : '/compositions'
+  // 返回列表时保留 scope（sceneId/projectId）与搜索词 q，回到同一份可见集合
+  const params = new URLSearchParams()
+  if (props.sceneId) params.set('sceneId', props.sceneId)
+  if (props.projectId) params.set('projectId', props.projectId)
+  if (props.q) params.set('q', props.q)
+  return `${base}${params.size ? `?${params}` : ''}`
 }
 function back() {
   navigate(collectionHref())
