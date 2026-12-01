@@ -388,6 +388,7 @@ export function pickLib(id: string, advance = true) {
   navigate()
   S.lib = id
   S.multi = null
+  S.compareSide = 0
   S.row = null
   // 手机上「点进条目」要落到可见栏：读写页落在列表，领域页（角色/研究/任务/设置等）落在正文。
   // 方向键（advance=false）只是移动资料库选择，仍留在资料库。

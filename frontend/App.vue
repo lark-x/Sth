@@ -77,10 +77,11 @@ function navigate(path: string) {
 function onInternalNavigate() {
   requestLeave(() => {
     syncRoute()
-    // 读写页内部的深链接（/drafts、/scenes、/diaries/:id）由 writing store 自己读数据，
-    // App 不重复 applyPath；其他地址（Esc 退出、领域页链接）仍由路由驱动。
+    // 读写页内部地址（/、/diaries、/chapters、/drafts、/scenes）由 writing store 自己读数据并定焦点，
+    // App 不重复 applyPath——applyPath 的列表落点会在同一个 tick 里盖掉方向键刚设好的资料库焦点。
+    // 其他地址（Esc 退出、领域页链接）仍由路由驱动。
     const head = location.pathname.split('/').filter(Boolean)[0]
-    if (head && ['drafts', 'scenes', 'diaries'].includes(head)) return
+    if (!head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)) return
     void applyPath(location.pathname + location.search)
   })
 }
@@ -373,8 +374,9 @@ function onKey(e: KeyboardEvent) {
   if (route.value.page !== 'writing') return onDomainKey(e)
   if (S.multi && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return stepList(e.key === 'ArrowDown' ? 1 : -1, true)
   if (e.key === 'Escape') return escape()
-  // 比稿中 ←→ 在两侧之间切换（手机单栏：比稿占正文，左右换边；桌面并排：换当前侧），不再当作栏间移动
-  if (S.multi && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return switchCompareSide()
+  // 比稿中焦点在正文时 ←→ 在两侧之间切换（手机单栏：比稿占正文，左右换边；桌面并排：换当前侧）。
+  // 焦点在列表/资料库时 ←→ 仍是栏间移动：列表里 ← 打开资料库（平板是侧边浮层），资料库里 → 回列表。
+  if (S.multi && S.focus === 'editor' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return switchCompareSide()
   if (e.key === 'ArrowLeft') return moveCol(-1)
   if (e.key === 'ArrowRight') return moveCol(1)
   const dir = e.key === 'ArrowDown' ? 1 : -1

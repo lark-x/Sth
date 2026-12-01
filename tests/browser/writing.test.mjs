@@ -402,7 +402,9 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
     await wait(300);
     await x.lib('最近写过').click();
     await wait(300);
-    for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowDown'); await wait(80); }
+    // 资料库顺序：最近写过 → 日记 → 雾港 → 渡口 → 回声(研究,外部链接) → ……
+    // 3 次 ↓ 落到「渡口」，既越过了 420px 窗口首屏需要跟随滚动，又不会踩进「回声」这类外链行的点击导航。
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); await wait(80); }
     await wait(400);
     const vis = await x.ev(() => {
       const el = document.querySelector('[data-col="lib"] [data-current="true"]');
@@ -410,6 +412,7 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
       const a = el.getBoundingClientRect(); const b = vp.getBoundingClientRect();
       return { label: el.textContent.trim(), inside: a.top >= b.top - 1 && a.bottom <= b.bottom + 1 };
     });
+    assert.equal(vis.label.replace(/\s+/g, ''), '渡口3幕', '键盘移动落在渡口');
     assert.ok(vis.inside, JSON.stringify(vis));
     assert.equal((await active()).col, 'lib');
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -428,9 +431,13 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
     await wait(300);
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
+    await wait(150);
+    assert.equal((await active()).col, 'lib', '← ← 后逻辑与实际焦点都在资料库');
     await page.keyboard.press('ArrowUp');
     await wait(200);
-    assert.equal((await active()).col, 'lib');
+    const cur = await x.ev(() => document.querySelector('[data-col="lib"] [data-current="true"]')?.textContent?.trim());
+    assert.equal((cur ?? '').replace(/\s+/g, ''), '雾港1幕', '↑ 选中了上一项');
+    assert.equal((await active()).col, 'lib', '↑ 焦点跟随选中项');
   });
 });
 
