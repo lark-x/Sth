@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { BookOpen, FileText, Lightbulb } from '@lucide/vue'
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -22,6 +22,7 @@ import CharacterPage from './characters/CharacterPage.vue'
 import { CHARACTERS, hasUnsaved as charactersUnsaved } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
 import { SOURCES, hasUnsaved as sourcesUnsaved } from './sources/store'
+import { hasUnsaved as generationUnsaved } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
@@ -35,17 +36,41 @@ const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 /** 完整地址（含查询）驱动正文区路由；popstate 与 pushState 都从这里进 */
 const routePath = ref(location.pathname + location.search)
 function syncRoute() { routePath.value = location.pathname + location.search }
+/** 有未保存输入（含保存结果未确认、正在保存）的任一领域，离开页面或换路由前都要给作者一个明示 */
+function anyUnsaved() { return charactersUnsaved() || sourcesUnsaved() || generationUnsaved() }
 function onBeforeUnload(e: BeforeUnloadEvent) {
-  if (charactersUnsaved() || sourcesUnsaved()) e.preventDefault()
+  if (anyUnsaved()) e.preventDefault()
 }
-function onPopState() { syncRoute(); void applyPath(location.pathname + location.search) }
+/** 应用内导航守卫：草稿存在 store 里，继续/返回都不丢；只有明确选「丢弃草稿」才清。
+   popstate 无法取消，先放行再补询问，选「继续编辑」时回到原地址。 */
+const leaveGuard = ref<{ proceed: () => void } | null>(null)
+function requestLeave(proceed: () => void) {
+  if (!anyUnsaved()) { proceed(); return }
+  leaveGuard.value = { proceed }
+}
+function confirmLeave() {
+  const g = leaveGuard.value
+  leaveGuard.value = null
+  g?.proceed()
+}
+function stayForEdit() {
+  leaveGuard.value = null
+  // popstate 已经把地址换走了：回到进来前的地址，组件草稿还在
+  if (routePath.value !== location.pathname + location.search) {
+    history.pushState(null, '', routePath.value)
+    void applyPath(location.pathname + location.search)
+  }
+}
+function onPopState() { requestLeave(() => { syncRoute(); void applyPath(location.pathname + location.search) }) }
 function navigate(path: string) {
-  history.pushState(null, '', path)
-  syncRoute()
-  void applyPath(location.pathname + location.search)
+  requestLeave(() => {
+    history.pushState(null, '', path)
+    syncRoute()
+    void applyPath(location.pathname + location.search)
+  })
 }
 // writing store 内部导航只通知地址变了，不重新 applyPath（store 已处理焦点与数据）
-function onInternalNavigate() { syncRoute() }
+function onInternalNavigate() { requestLeave(syncRoute) }
 provide('navigate', navigate)
 
 /** 后端产出链接、但页面尚未重建的路径头：这里承接地址，等对应批次落地真实页面 */
@@ -479,6 +504,19 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="S.adopting">取消</AlertDialogCancel>
           <Button data-adopt-ok class="bg-brand text-brand-foreground hover:bg-brand/90" :disabled="S.adopting" @click="doAdopt()">{{ S.adopting ? '正在采用' : '采用' }}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog :open="!!leaveGuard" @update:open="v => { if (!v) stayForEdit() }">
+      <AlertDialogContent class="gap-5 sm:max-w-[440px]">
+        <AlertDialogHeader>
+          <AlertDialogTitle class="text-base">有还没保存的改动</AlertDialogTitle>
+          <AlertDialogDescription class="text-meta leading-relaxed">继续编辑不会丢；丢弃后这次输入就没了。</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel @click="stayForEdit">继续编辑</AlertDialogCancel>
+          <AlertDialogAction class="bg-brand text-brand-foreground hover:bg-brand/90" @click="confirmLeave">丢弃草稿</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

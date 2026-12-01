@@ -23,7 +23,10 @@ export const SOURCES = reactive({
   backlinks: {} as Record<string, SourceBacklink[]>,
   impact: {} as Record<string, SourceImpact[]>,
   /** 列表摘要缓存：只对可见条目按需读取 body */
+  /** 列表摘要缓存：只对可见条目按需读取 body */
   excerpt: {} as Record<string, string>,
+  /** 草稿按资料 key 存这里：切换条目、离页后再回来（含 beforeunload 判断）都不丢 */
+  drafts: {} as Record<string, { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }>,
 })
 
 let listSeq = 0
@@ -157,7 +160,20 @@ export function beginEdit(sourceId: string | 'new') {
 export function cancelEdit(key?: string) {
   SOURCES.editing = null
   // 只有明确的取消动作才传 key：取消表示作者丢弃当前草稿；切换条目不传 key，不能静默清掉旧草稿的未保存保护
-  if (key) SOURCES.dirty[key] = false
+  if (key) discardDraft(key)
+}
+
+/** 草稿写 store：切换条目、换页、刷新前都还能找到 */
+export function saveDraft(key: string, draft: { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }) {
+  SOURCES.drafts[key] = draft
+}
+export function draftOf(key: string) {
+  return SOURCES.drafts[key]
+}
+/** 明确放弃草稿（取消、改用最新版本）：真实草稿与未保存标记一起清 */
+export function discardDraft(key: string) {
+  delete SOURCES.drafts[key]
+  SOURCES.dirty[key] = false
 }
 
 export function markDirty(key: string) {
@@ -201,6 +217,8 @@ export async function saveSource(
     void loadExcerpt(result.sourceId).catch(() => { /* 摘要重读失败不阻塞保存 */ })
     unresolved.delete(key)
     SOURCES.dirty[key] = false
+    // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
+    delete SOURCES.drafts[key]
     SOURCES.save[key] = undefined
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     SOURCES.editing = null
@@ -269,8 +287,10 @@ export function takeTheirs(sourceId: string) {
   if (cur) Object.assign(cur, { revision: c.revision, title: c.title, kind: c.kind, origin: c.origin, projectIds: c.projectIds })
   if (SOURCES.current?.sourceId === sourceId) Object.assign(SOURCES.current, { revision: c.revision, title: c.title, body: c.body, kind: c.kind, origin: c.origin, projectIds: c.projectIds })
   SOURCES.conflict[sourceId] = undefined
+  SOURCES.conflict[sourceId] = undefined
   SOURCES.save[sourceId] = undefined
-  SOURCES.dirty[sourceId] = false
+  // 明确改用最新版本：连真实草稿一起丢弃
+  discardDraft(sourceId)
 }
 
 export const KIND_LABEL: Record<SourceKind, string> = { setting: '设定', inspiration: '灵感', excerpt: '摘录' }

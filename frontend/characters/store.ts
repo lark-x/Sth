@@ -17,6 +17,8 @@ export const CHARACTERS = reactive({
   dirty: {} as Record<string, boolean>,
   save: {} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>,
   conflict: {} as Record<string, { revision: number, name: string, description?: string, persona?: string, entries: CharacterEntry[] } | undefined>,
+  /** 草稿按角色 key 存这里：切换条目、离页后再回来（含 beforeunload 判断）都不丢 */
+  drafts: {} as Record<string, { name: string, persona: string, entries: CharacterEntry[] }>,
 })
 
 let listSeq = 0
@@ -107,7 +109,20 @@ export function beginEdit(characterId: string | 'new') {
 export function cancelEdit(key?: string) {
   CHARACTERS.editing = null
   // 只有明确的取消动作才传 key：取消表示作者丢弃当前草稿；切换条目不传 key，不能静默清掉旧草稿的未保存保护
-  if (key) CHARACTERS.dirty[key] = false
+  if (key) discardDraft(key)
+}
+
+/** 草稿写 store：切换条目、换页、刷新前都还能找到 */
+export function saveDraft(key: string, draft: { name: string, persona: string, entries: CharacterEntry[] }) {
+  CHARACTERS.drafts[key] = draft
+}
+export function draftOf(key: string) {
+  return CHARACTERS.drafts[key]
+}
+/** 明确放弃草稿（取消、改用最新版本）：真实草稿与未保存标记一起清 */
+export function discardDraft(key: string) {
+  delete CHARACTERS.drafts[key]
+  CHARACTERS.dirty[key] = false
 }
 
 export function markDirty(key: string) {
@@ -153,6 +168,8 @@ export async function saveCharacter(
     applySaved(key, result)
     unresolved.delete(key)
     CHARACTERS.dirty[key] = false
+    // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
+    delete CHARACTERS.drafts[key]
     CHARACTERS.save[key] = undefined
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     CHARACTERS.editing = null
@@ -212,7 +229,6 @@ export function keepMine(characterId: string) {
   CHARACTERS.conflict[characterId] = undefined
   CHARACTERS.save[characterId] = undefined
 }
-
 export function takeTheirs(characterId: string) {
   const c = CHARACTERS.conflict[characterId]
   if (!c) return
@@ -221,7 +237,8 @@ export function takeTheirs(characterId: string) {
   if (CHARACTERS.current?.characterId === characterId) Object.assign(CHARACTERS.current, { revision: c.revision, name: c.name, description: c.description, persona: c.persona, entries: c.entries })
   CHARACTERS.conflict[characterId] = undefined
   CHARACTERS.save[characterId] = undefined
-  CHARACTERS.dirty[characterId] = false
+  // 明确改用最新版本：连真实草稿一起丢弃
+  discardDraft(characterId)
 }
 
 export function displayName(c: Character | null | undefined): string {

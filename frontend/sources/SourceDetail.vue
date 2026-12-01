@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LIBRARY } from '../library/library'
-import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, saveSource, takeTheirs } from './store'
+import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, saveDraft, saveSource, takeTheirs } from './store'
 import type { SourceKind } from './types'
 
 const props = defineProps<{ sourceId?: string, revision?: number, projectId?: string, kind?: SourceKind, q?: string, isNew?: boolean }>()
@@ -27,7 +27,19 @@ const draft = reactive({
   projectIds: [] as string[],
 })
 
+const draftKey = () => (isNew.value ? 'new' : props.sourceId ?? 'new')
+
 function resetDraft() {
+  // 之前离页/切换留下的草稿优先恢复：未保存的输入不能因为换页就丢
+  const stored = draftOf(draftKey())
+  if (stored) {
+    draft.kind = stored.kind
+    draft.title = stored.title
+    draft.body = stored.body
+    draft.origin = stored.origin
+    draft.projectIds = [...stored.projectIds]
+    return
+  }
   if (isNew.value) {
     draft.kind = 'setting'
     draft.title = ''
@@ -44,6 +56,13 @@ function resetDraft() {
   draft.origin = s.origin ?? ''
   draft.projectIds = [...s.projectIds]
 }
+
+/** 输入变化立即持久到 store 草稿；草稿与服务器一致（或无改动）时不留快照 */
+watch(draft, () => {
+  if (!editing.value) return
+  if (unchanged.value) { discardDraft(draftKey()); return }
+  saveDraft(draftKey(), { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
+}, { deep: true })
 
 watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([sourceId, revision]) => {
   if (isNew.value) {
@@ -111,7 +130,11 @@ async function save() {
     const result = await saveSource(key, input, isNew.value ? undefined : current.value?.revision)
     if (!result) return
     const newerDraft = !snapshotUnchanged()
-    if (isNew.value) navigate(`/sources/${result.sourceId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+    if (isNew.value) {
+      // 新建成功后组件换到 /sources/:id：先把未提交的新输入迁到新 key，再导航
+      if (newerDraft) saveDraft(result.sourceId, { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
+      navigate(`/sources/${result.sourceId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
+    }
     if (newerDraft) {
       // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
       beginEdit(result.sourceId)
