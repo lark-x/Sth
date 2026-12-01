@@ -267,8 +267,10 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
   const key = defKey(kind, 'new')
   GENERATION.dirty[key] = true
   GENERATION.save[key] = 'saving'
-  // revised 提到 try 外：catch 需要借它把已落地的真实 ID 抛给调用方（P1-9）
-  let revised = false
+  // 本次调用恢复出的真实 ID 只放局部变量：成功/失败分支都只用 landedId，
+  // 绝不从全局 revisions 反推（可能拿到同类型的另一条定义，把草稿迁过去，P1-1）
+  let landedId = ''
+  let landedRevision: number | undefined
   try {
     const createOp = defCreateOperation(kind)
     let operationId = createOp
@@ -285,10 +287,10 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
         advanceBaseline(kind, landed)
         unresolved.delete(key)
         persistUnresolvedKey(key)
-        const landedId = String((landed as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
+        landedId = String((landed as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
+        landedRevision = landed.revision
         operationId = defUpdateOperation(kind)
         reqInput = { [defIdField(kind)]: landedId, expectedRevision: landed.revision, ...input }
-        revised = true
       }
       // 没有回执（null）：创建没落地，可安全以当前输入重新创建
     }
@@ -300,15 +302,33 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
     advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
-    return { detail: result, revised }
+    return { detail: result, revised: !!landedId }
   } catch (error) {
+    // 一旦确认创建成功，创建身份就永久结束（P1-5）：无论后续修订是未确认还是确定失败，
+    // 真实 ID 都交给调用方迁移页面身份与草稿；在真实 ID 下继续修订、展示冲突或报错，绝不退回重新创建。
+    if (landedId) {
+      unresolved.delete(key)
+      persistUnresolvedKey(key)
+      GENERATION.save[key] = undefined
+      GENERATION.dirty[key] = false
+      const migrated: Record<string, unknown> = { landedId, revised: true, baseline: landedRevision }
+      if (error instanceof ApiError && error.kind === 'conflict') {
+        GENERATION.save[defKey(kind, landedId)] = 'conflict'
+        let latest = landedRevision ?? 0
+        try {
+          const detail = await invoke<DefDetail>(defGetOperation(kind), { [defIdField(kind)]: landedId })
+          latest = detail.revision
+        } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
+        GENERATION.conflict[defKey(kind, landedId)] = { revision: latest }
+      } else if (!(error instanceof ApiError && error.kind === 'network')) {
+        GENERATION.save[defKey(kind, landedId)] = 'error'
+      }
+      throw Object.assign(error as Error, migrated)
+    }
     if (error instanceof ApiError && error.kind === 'network') {
-      // 结果未确认：保留 unresolved（含「已创建、待修订」的修订 pending），下一次保存先查回执，绝不退回创建。
-      // 若回执核对已确认上一笔落地（advanceBaseline 已把真实修订写进 revisions），这次「修订未确认」的失败
-      // 不能留下创建身份——否则导航走后守卫读不到 draft，会误弹「丢弃草稿」（P1-9）。把真实 ID 借 result 抛给调用方迁移。
-      if (!revised) { GENERATION.save[key] = 'uncertain'; return null }
-      const known = Object.entries(GENERATION.revisions).find(([k]) => k.startsWith(`${kind}:`) && k !== `${kind}:new`)
-      throw Object.assign(error, known ? { landedId: known[0].slice(kind.length + 1), revised: true } : { revised: true })
+      // 结果未确认（还没确认创建成功）：保留创建 pending，下一次保存先查回执，绝不退回盲创建（P1-9）
+      GENERATION.save[key] = 'uncertain'
+      return null
     }
     unresolved.delete(key)
     persistUnresolvedKey(key)

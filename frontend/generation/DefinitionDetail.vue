@@ -11,6 +11,8 @@ import { GENERATION, createDefinition, definitionDraft, discardDefinitionDraft, 
 import type { PlanDetail, RequirementDetail, TemplateDetail, TemplateField } from './types'
 
 const props = defineProps<{ kind: 'template' | 'requirement' | 'plan', id?: string, revision?: number, isNew?: boolean }>()
+/** 新建身份迁移的明确出口：创建落地后由 App 绕过离页守卫同步 URL 与组件身份（P1-4），不伪装成 popstate */
+const emit = defineEmits<{ identify: [id: string] }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
 
 const isNew = computed(() => props.isNew === true)
@@ -219,12 +221,11 @@ function settleSavedDraft(sentKey: string, sentInput: Record<string, unknown>) {
   }
 }
 
-/** 新建身份迁移专用：绕过离页守卫直接换地址。
- *  迁移本身不制造 dirty——创建回执刚落地，守卫必定弹窗，选「丢弃」会把刚迁到新 ID 的输入删掉（P1-9）。
- *  普通路由前进（作者点链接/后退）仍走 navigate 的守卫；守卫看到的 dirty 只来自真实新输入。 */
-function navigateDirect(path: string) {
-  history.pushState(null, '', path)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+/** 新建身份迁移：不派发 popstate（身份替换不是普通离页，绝不能进守卫），由 App 绕过守卫同步地址与组件身份（P1-4） */
+function navigateDirect(path: string, id: string) {
+  emit('identify', id)
+  history.replaceState(null, '', path)
+  window.dispatchEvent(new CustomEvent('sth:navigate'))
 }
 
 async function save() {
@@ -253,18 +254,19 @@ async function save() {
         discardDefinitionDraft(kind, 'new')
       }
       // 身份迁移不走普通离页流程：守卫只该为真实新输入出现，而 dirty 在新 ID 名下，不能为 'new' 的 saving 弹窗
-      if (newId) navigateDirect(`${collectionHref()}/${encodeURIComponent(newId)}`)
+      if (newId) navigateDirect(`${collectionHref()}/${encodeURIComponent(newId)}`, newId)
       return
     } catch (error) {
-      // 创建的回执已落地、但随后「以真实 ID 修订」的响应丢了：创建身份必须立刻迁走，
-      // 否则作者看到的还是「新建」页，再点保存会走创建（P1-9）。
-      const landedId = (error as { landedId?: string }).landedId
+      // 创建的回执已落地、但随后「以真实 ID 修订」确定失败或未确认：创建身份必须立刻迁走（P1-5），
+      // 否则作者看到的还是「新建」页，再点保存会走创建。冲突/错误状态由 store 预置在新 ID 名下。
+      const landed = error as { landedId?: string, baseline?: number }
+      const landedId = landed.landedId
       if (landedId) {
         // 把还在表单的输入按新 ID 存成 dirty 草稿；守卫读它，不再读空的 'new' 草稿
         markDefinitionDirty(kind, landedId)
-        saveDefinitionDraft(kind, landedId, { values: draftValues(), baseline: GENERATION.revisions[`${kind}:${landedId}`] ?? 1 })
+        saveDefinitionDraft(kind, landedId, { values: draftValues(), baseline: GENERATION.revisions[`${kind}:${landedId}`] ?? landed.baseline ?? 1 })
         discardDefinitionDraft(kind, 'new')
-        navigateDirect(`${collectionHref()}/${encodeURIComponent(landedId)}`)
+        navigateDirect(`${collectionHref()}/${encodeURIComponent(landedId)}`, landedId)
         toast('保存结果未确认', { description: `已建好${KIND_LABEL[kind]}，请在新条目里继续编辑` })
       } else {
         toast.error('没有保存', { description: describe(error) })
