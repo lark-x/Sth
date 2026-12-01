@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, flushDirtyWrites, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
+import { S, applyPath, awaitInflight, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
@@ -53,13 +53,13 @@ function requestLeave(proceed: () => void) {
   leaveGuard.value = { proceed }
 }
 async function confirmLeave() {
-  // 确认/取消唯一出口。先 flush 写作域还在防抖窗口里的保存（P1-7）：
-  // 不 flush 就丢弃，确认后定时器照发，正在保存的请求会把刚「丢弃」的正文重新落库。
-  // flush 只管写作域；其他领域是手动保存，没有挂起的防抖提交。flush 失败不拦丢弃（作者已明确选择）。
+  // 确认/取消唯一出口。丢弃语义（P1-7）：先把写作域还在防抖窗口里的定时器取消（绝不主动发送未落盘输入），
+  // 再单独等已经在途的请求把已发送内容对账结清（回执/别名/pending 日志）；迟到 UI 回调由代次检查隔离。
+  // 对账只管写作域；其他领域是手动保存，没有挂起的防抖提交。对账失败不拦丢弃（作者已明确选择）。
   const g = leaveGuard.value
   leaveGuard.value = null
   if (!g) return
-  await flushDirtyWrites()
+  await awaitInflight()
   discardWritingDrafts()
   discardCharacterDrafts()
   discardSourceDrafts()

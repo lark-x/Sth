@@ -98,17 +98,32 @@ test('轮次五：takeTheirs 之后丢弃草稿回退到服务端版本（P1-8�
   // 改用最新版本：正文换成别处的版本，基线必须一起换（P1-8）
   await page.getByRole('button', { name: '改用最新版本' }).click();
   await page.waitForFunction(() => document.querySelector('.prose-sth p')?.textContent === '别处的新版本甲。');
-  // takeTheirs 之后再输入并触发防抖保存：若基线没随 takeTheirs 更新，draft.revise 会用旧 expectedRevision 撞 409。
-  // 等保存落地后断言：服务端正文与本地一致，且没有再次弹出冲突——基线确实跟着 takeTheirs 走了（P1-8 核心回归）。
+  // P1-7 丢弃语义：把下一次 draft.revise 卡在「已发出、未回包」的在途态（ deterministic，不靠防抖时序）。
+  // 确认丢弃 = 取消未发出的防抖任务 + 单独等在途请求对账，绝不主动发送还在防抖窗口里的输入。
+  let release;
+  const gate = new Promise(r => { release = r; });
+  await page.route('**/api/web/invoke', async route => {
+    const body = route.request().postDataJSON();
+    if (body?.operationId === 'draft.revise') { await gate; await route.continue(); return; }
+    await route.continue();
+  });
   await edit(page, '要丢弃的字');
-  await page.waitForFunction(() => !document.querySelector('[data-col="editor"] h1 [role="status"]'), null, { timeout: 8_000 });
+  // 等防抖(1100ms)把请求发出去并卡在 gate 上：此时服务端正文仍是「别处的新版本甲。」（请求未放行）
+  await page.waitForTimeout(1400);
+  // 导航触发守卫；确认丢弃会 awaitInflight() 等在途请求，在 release() 前先不 resolve
+  await ev(page, () => { history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await page.getByRole('button', { name: '丢弃草稿' }).waitFor({ timeout: 8000 });
+  const clicked = page.getByRole('button', { name: '丢弃草稿' }).click(); // awaitInflight 挂起，先不 await
+  await page.waitForTimeout(200);
+  release(); // 放行在途请求：已发送内容照常落库对账（receipt/别名/pending），迟到 UI 回调由代次检查隔离
+  await clicked;
+  await page.waitForTimeout(400);
   const after = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
-  assert.equal(after.body, '别处的新版本甲。要丢弃的字', 'takeTheirs 后基线必须更新，后续保存不得撞 409');
-  assert.equal(await page.getByRole('alert').count(), 0, 'takeTheirs 后再保存不得再次报冲突');
-  // 丢弃草稿按钮在此时不该出现（保存已完成，无未确认输入）
+  assert.equal(after.body, '别处的新版本甲。要丢弃的字', '丢弃不主动发送，但在途已发出的请求对账后照常落库（P1-7）');
+  // 丢弃后不再弹守卫、无未保存标记
   await ev(page, () => { history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.waitForTimeout(300);
-  assert.equal(await page.getByRole('button', { name: '丢弃草稿' }).count(), 0, '已保存完成不得再弹离页丢弃守卫');
+  assert.equal(await page.getByRole('button', { name: '丢弃草稿' }).count(), 0, '丢弃完成后不得再弹离页守卫');
 });
 test('轮次五：对照稿结果不明后重试不重复建批（P1-4）', async t => {
   const origin = await startService(t);

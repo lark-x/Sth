@@ -148,12 +148,23 @@ export async function commit(key: string | null | undefined): Promise<boolean> {
   const running = inflight.get(key)
   if (running) { await running; return S.dirty[key] ? commit(key) : !S.save[key] }
   if (!S.dirty[key] || S.save[key] === 'conflict') return !S.dirty[key]
-  const task = send(key)
+  // 代次快照随任务共享：在途期间被丢弃（代次推进）时，迟到回调只结束保存、照常把已发送内容对账，不再动任何 UI/选中/地址状态（P1-7）
+  const gen = docGeneration(key)
+  const task = send(key, gen)
   inflight.set(key, task)
   try { return await task } finally { inflight.delete(key) }
 }
 
-async function send(key: string): Promise<boolean> {
+/** 回执落地的结算：已发送的内容照常对账（缓存/别名/未确认日志），UI 状态只在代次还新鲜时才动（P1-7） */
+function settleLanded(key: string, landed: Draft | Source | Diary, live: () => boolean) {
+  applySaved(key, landed)
+  unresolved.delete(key)
+  persistPending(key)
+  if (live()) S.save[key] = undefined
+}
+
+async function send(key: string, gen: number): Promise<boolean> {
+  const live = () => isDocGeneration(key, gen)
   const d = DOCS[key]
   if (!d || isReadonly(key)) return true // 只读快照不进保存管线（P1-6）
   if (!d.body.trim()) {
@@ -171,12 +182,11 @@ async function send(key: string): Promise<boolean> {
     } else if (pending) {
       // 内容已经变了：先确认上一次有没有落地，落地了就以它的修订号为基础
       const landed = await receipt<Draft | Source | Diary>(pending.operationId, pending.stepId)
-      if (landed) applySaved(key, landed)
-      unresolved.delete(key)
-      persistPending(key)
+      if (landed) settleLanded(key, landed, live)
+      else { unresolved.delete(key); persistPending(key) }
       // 等回执期间作者可能又改了，按此刻的正文重新组请求
       req = request(key)
-      if (!DOCS[key]!.body.trim()) { S.save[key] = undefined; return false }
+      if (!DOCS[key]!.body.trim()) { if (live()) S.save[key] = undefined; return false }
     }
     // 判断「保存后有没有新改动」只能和实际发出去的正文比
     const sent = (req.input as { body: string }).body
@@ -184,10 +194,8 @@ async function send(key: string): Promise<boolean> {
     unresolved.set(key, { operationId: req.operationId, stepId, input: JSON.stringify(req.input) })
     persistPending(key)
     const result = await invoke<Draft | Source | Diary>(req.operationId, req.input, { stepId, write: true })
-    applySaved(key, result)
-    unresolved.delete(key)
-    persistPending(key)
-    S.save[key] = undefined
+    settleLanded(key, result, live)
+    if (!live()) return true // 在途期间已丢弃：对账照常做完（上面已做），UI 与地址一律不动（P1-7）
     // 请求途中作者又改了，接着保存
     if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
     S.dirty[key] = false
@@ -201,7 +209,7 @@ async function send(key: string): Promise<boolean> {
     S.tick++
     return true
   } catch (error) {
-    return onSaveError(key, error)
+    return onSaveError(key, gen, error)
   }
 }
 
@@ -234,7 +242,9 @@ function applySaved(key: string, result: Draft | Source | Diary) {
   d.savedAt = Date.now()
 }
 
-async function onSaveError(key: string, error: unknown): Promise<boolean> {
+async function onSaveError(key: string, gen: number, error: unknown): Promise<boolean> {
+  // 代次已推进（在途期间被丢弃）：已发送内容的对账由丢弃前的 awaitInflight 兜底，这里不动任何 UI（P1-7）
+  if (!isDocGeneration(key, gen)) return false
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     unresolved.delete(key)
     persistPending(key)
@@ -297,22 +307,19 @@ export function takeTheirs(key: string) {
 
 export const hasUnsaved = () => Object.values(S.dirty).some(Boolean) || inflight.size > 0
 
-/** 离页弹窗选「丢弃草稿」：清未保存标记、挂起的定时器与未确认写请求，并回退未落盘的正文（P2-3）。
+/** 离页弹窗选「丢弃草稿」：取消未发出的防抖任务（绝不主动发送）、清未保存标记与未确认写请求，并回退未落盘的正文（P2-3/P1-7）。
  *  本地正文是作者输入的唯一载体，不清正文等于没丢弃。409 冲突由编辑界面自己处理，不在这里动。
- *  P1-7：在途请求不能取消，改用代次标记隔离——discard 之后回执回来，
- *  发现 key 的代次已变就只落缓存、不再改选中/地址/编辑状态。 */
+ *  调用前由 App 先 awaitInflight() 让在途请求结清对账；代次推进让丢弃后回来的迟到回调只落对账、不再改选中/地址/编辑状态。 */
 const discardGen = new Map<string, number>()
 /** 这次回调启动时的代次还新鲜吗；不新鲜说明中途被丢弃/换稿 */
 export function isDocGeneration(key: string, gen: number) { return (discardGen.get(key) ?? 0) === gen }
 export function docGeneration(key: string) { return discardGen.get(key) ?? 0 }
 
-/** 离页守卫确认「丢弃草稿」前的最后一道闸：先把还没发出去的防抖保存 flush 出去（P1-7）。
- *  守卫弹窗期间防抖仍在计时：不在丢弃前 flush，确认后正在发送的请求会把「已丢弃」的正文重新落库，
- *  回执回来又把 dirty 清了——丢弃了个寂寞。flush 失败（网络断）照样继续丢弃：作者已明确选择，
- *  未确认的请求留在 pending 日志里照常对账，绝不拦在确认框前。 */
-export async function flushDirtyWrites(): Promise<void> {
-  const keys = Object.keys(S.dirty).filter(k => S.dirty[k])
-  for (const key of keys) await commit(key).catch(() => {})
+/** 丢弃草稿前的对账闸（P1-7）：只等已经在途的请求把已发送的内容结清（回执、别名、pending 日志），
+ *  绝不主动发送还在防抖窗口里的输入——未发出的内容随丢弃消失，已发出的请求落地后由代次检查隔离迟到 UI。
+ *  等待失败（网络断）照样继续丢弃：未确认的请求留在 pending 日志里照常对账，绝不拦在确认框前。 */
+export async function awaitInflight(): Promise<void> {
+  for (const p of [...inflight.values()]) await p.catch(() => {})
 }
 
 export function discardAllDrafts() {
