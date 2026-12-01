@@ -41,16 +41,20 @@ function resetDraft() {
   draft.entries = c.entries.map(e => ({ ...e, blocks: e.blocks.map(b => ({ ...b })) }))
 }
 
-watch(() => [props.characterId, props.revision, isNew.value], async () => {
+watch(() => [props.characterId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([characterId, revision]) => {
   if (isNew.value) {
     beginEdit('new')
     resetDraft()
     return
   }
-  if (!props.characterId) return
+  if (!characterId) return
   cancelEdit()
+  // 组件自己的失效检查：store 的序号只管「最后一次调用」，组件若在请求完成前已换到
+  // 另一个角色（但角色数变化触发的重渲染复用同一序号），迟到的结果不得重置草稿
+  const target = characterId
   try {
-    await loadCharacter(props.characterId, props.revision)
+    await loadCharacter(target, revision)
+    if (props.characterId !== target || props.revision !== revision || isNew.value) return
     resetDraft()
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })

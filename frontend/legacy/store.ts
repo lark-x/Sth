@@ -150,21 +150,24 @@ export async function loadLegacyDetail(kind: 'judgment' | 'event' | 'narrative' 
   LEGACY.detailState = 'loading'
   LEGACY.detailError = ''
   LEGACY.detail = null
+  // 结果先放局部变量，序号通过后才写当前详情：迟到的响应不能替换作者正在看的对象
   try {
+    let fresh: unknown
     if (kind === 'judgment') {
-      LEGACY.detail = await invoke<JudgmentDetail>('judgment.read', { judgmentId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<JudgmentDetail>('judgment.read', { judgmentId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'event') {
-      LEGACY.detail = await invoke<EventDetail>('event.read', { eventId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<EventDetail>('event.read', { eventId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'narrative') {
-      LEGACY.detail = await invoke<NarrativeDetail>('narrative.read', { narrativeId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<NarrativeDetail>('narrative.read', { narrativeId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'branch') {
-      LEGACY.detail = await invoke<BranchDetail>('branch.read', { branchId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<BranchDetail>('branch.read', { branchId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'media') {
-      LEGACY.detail = await invoke<MediaDetail>('media.read', { mediaId: id })
+      fresh = await invoke<MediaDetail>('media.read', { mediaId: id })
     } else {
-      LEGACY.detail = await invoke<CompositionDetail>('composition.read', { compositionId: id })
+      fresh = await invoke<CompositionDetail>('composition.read', { compositionId: id })
     }
     if (mine !== detailSeq) return
+    LEGACY.detail = fresh
     LEGACY.detailState = 'ready'
   } catch (error) {
     if (mine !== detailSeq) return

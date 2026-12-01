@@ -106,21 +106,24 @@ export async function loadGenerationDetail(kind: 'generation' | 'prompt' | 'resu
   GENERATION.detailState = 'loading'
   GENERATION.detailError = ''
   GENERATION.detail = null
+  // 结果先放局部变量，序号与目标核对通过后才写当前详情：迟到的响应不能替换作者正在看的对象
   try {
+    let fresh: unknown
     if (kind === 'generation') {
-      GENERATION.detail = await invoke<GenerationDetail>('generations.get', { generationId: id })
+      fresh = await invoke<GenerationDetail>('generations.get', { generationId: id })
     } else if (kind === 'prompt') {
-      GENERATION.detail = await invoke<GenerationPrompt>('generations.prompt', { generationId: id })
+      fresh = await invoke<GenerationPrompt>('generations.prompt', { generationId: id })
     } else if (kind === 'result') {
-      GENERATION.detail = await invoke<GenerationResult>('generations.result.get', { resultId: id })
+      fresh = await invoke<GenerationResult>('generations.result.get', { resultId: id })
     } else if (kind === 'template') {
-      GENERATION.detail = await invoke<TemplateDetail>('templates.get', { templateId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<TemplateDetail>('templates.get', { templateId: id, ...(revision !== undefined ? { revision } : {}) })
     } else if (kind === 'requirement') {
-      GENERATION.detail = await invoke<RequirementDetail>('writing.requirements.get', { requirementId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<RequirementDetail>('writing.requirements.get', { requirementId: id, ...(revision !== undefined ? { revision } : {}) })
     } else {
-      GENERATION.detail = await invoke<PlanDetail>('generation.plans.get', { planId: id, ...(revision !== undefined ? { revision } : {}) })
+      fresh = await invoke<PlanDetail>('generation.plans.get', { planId: id, ...(revision !== undefined ? { revision } : {}) })
     }
     if (mine !== detailSeq) return
+    GENERATION.detail = fresh
     GENERATION.detailState = 'ready'
   } catch (error) {
     if (mine !== detailSeq) return

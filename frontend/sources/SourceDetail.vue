@@ -45,20 +45,24 @@ function resetDraft() {
   draft.projectIds = [...s.projectIds]
 }
 
-watch(() => [props.sourceId, props.revision, isNew.value], async () => {
+watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([sourceId, revision]) => {
   if (isNew.value) {
     beginEdit('new')
     resetDraft()
     return
   }
-  if (!props.sourceId) return
+  if (!sourceId) return
   cancelEdit()
+  // 与 CharacterDetail 同理：失效后不得重置草稿，也不得为旧目标启动辅助加载
+  const target = sourceId
+  const live = () => props.sourceId === target && props.revision === revision && !isNew.value
   try {
-    await loadSource(props.sourceId, props.revision)
+    await loadSource(target, revision)
+    if (!live()) return
     resetDraft()
-    void loadHistory(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
-    void loadBacklinks(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
-    void loadImpact(props.sourceId).catch(() => { /* 辅助信息失败不阻塞正文 */ })
+    void loadHistory(target).catch(() => { /* 辅助信息失败不阻塞正文 */ })
+    void loadBacklinks(target).catch(() => { /* 辅助信息失败不阻塞正文 */ })
+    void loadImpact(target).catch(() => { /* 辅助信息失败不阻塞正文 */ })
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 

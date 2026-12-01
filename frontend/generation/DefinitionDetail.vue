@@ -85,11 +85,14 @@ function resetDraft() {
   }
 }
 
-watch(() => [props.kind, props.id, props.revision, isNew.value], async () => {
+watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision]) => {
   if (isNew.value) { resetDraft(); return }
-  if (!props.id) return
+  if (!id) return
+  // 失效检查：请求完成前已换到另一个定义时，迟到的结果不得重置当前草稿
+  const target = id
   try {
-    await loadGenerationDetail(props.kind, props.id, props.revision)
+    await loadGenerationDetail(kind, target, revision)
+    if (props.kind !== kind || props.id !== target || props.revision !== revision || isNew.value) return
     resetDraft()
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
