@@ -35,6 +35,11 @@ watch(() => [TASK_DETAIL.state, TASK_DETAIL.media, TASK_DETAIL.batch, TASK_DETAI
 onUnmounted(stopPoll)
 
 const taskId = computed(() => decodeURIComponent(props.href.split('/').filter(Boolean).pop() ?? ''))
+// 锁按目标持有（P2-9）：只有本任务自己的动作在途才禁用按钮/显示进行文案；
+// 另一个任务的动作在途不挡本页操作（store 侧按目标拦截真正的并发冲突）。
+const lockForSelf = computed(() => !!TASK_DETAIL.actionPending && TASK_DETAIL.actionPendingTarget === props.href)
+const pendingLabel = (action: string, doing: string, label: string) =>
+  lockForSelf.value && TASK_DETAIL.actionPending === action ? doing : label
 // 操作资格按 kind 与状态区分：media 有排队项才可取消、有失败才可重试、有结果不明才可核对；
 // batch 仅 queued/running 可取消，有 confirmed failed 才可重试；research 仅 retryable 失败可重试。
 const mediaCanCancel = computed(() => !!TASK_DETAIL.media && TASK_DETAIL.media.progress.queued > 0)
@@ -74,16 +79,16 @@ function statusLabel(status: string) {
       <span v-if="TASK_DETAIL.state === 'ready'" class="flex-none rounded-sm bg-chip px-2 py-1 text-meta text-ink-2">{{ props.kind === 'media' ? '媒体' : props.kind === 'batch' ? '批次' : props.kind === 'writing' ? '文字' : '研究' }}</span>
       <span v-if="TASK_DETAIL.state === 'ready'" class="flex flex-none gap-1">
         <template v-if="props.kind === 'media'">
-          <Button v-if="mediaCanReconcile" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('reconcile')">{{ TASK_DETAIL.actionPending === 'reconcile' ? '核对中' : '核对结果不明' }}</Button>
-          <Button v-if="mediaCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('retry')">{{ TASK_DETAIL.actionPending === 'retry' ? '重试中' : '重试失败项' }}</Button>
-          <Button v-if="mediaCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('cancel')">{{ TASK_DETAIL.actionPending === 'cancel' ? '取消中' : '取消排队项' }}</Button>
+          <Button v-if="mediaCanReconcile" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('reconcile')">{{ pendingLabel('reconcile', '核对中', '核对结果不明') }}</Button>
+          <Button v-if="mediaCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试失败项') }}</Button>
+          <Button v-if="mediaCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消排队项') }}</Button>
         </template>
         <template v-else-if="props.kind === 'batch'">
-          <Button v-if="batchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('retry')">{{ TASK_DETAIL.actionPending === 'retry' ? '重试中' : '重试已确认失败' }}</Button>
-          <Button v-if="batchCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('cancel')">{{ TASK_DETAIL.actionPending === 'cancel' ? '取消中' : '取消剩余' }}</Button>
+          <Button v-if="batchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试已确认失败') }}</Button>
+          <Button v-if="batchCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消剩余') }}</Button>
         </template>
         <template v-else-if="props.kind === 'research'">
-          <Button v-if="researchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="act('retry')">{{ TASK_DETAIL.actionPending === 'retry' ? '重试中' : '重试' }}</Button>
+          <Button v-if="researchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试') }}</Button>
         </template>
       </span>
     </header>
@@ -192,7 +197,7 @@ function statusLabel(status: string) {
                     <h4 class="text-ui font-semibold">{{ doc.title }}</h4>
                     <p class="mt-1 text-meta text-ink-3">{{ doc.origin }}</p>
                   </div>
-                  <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink sm:h-8" :disabled="!!TASK_DETAIL.actionPending" @click="archive(doc.docId)">{{ TASK_DETAIL.actionPending === 'archive' ? '归档中' : '归档到资料库' }}</Button>
+                  <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink sm:h-8" :disabled="lockForSelf" @click="archive(doc.docId)">{{ pendingLabel('archive', '归档中', '归档到资料库') }}</Button>
                 </div>
                 <!-- 正文分页：已读长度/总长度；有下一页时给出续读，失败保留已读部分并可重试 -->
                 <template v-if="TASK_DETAIL.researchPages[doc.docId]">

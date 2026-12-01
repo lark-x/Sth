@@ -61,8 +61,10 @@ export const TASK_DETAIL = reactive({
   research: null as ExternalDetail | null,
   /** 研究正文分页：按文档续读拼接（external.get 的 docId+nextOffset）。key 是 docId。 */
   researchPages: reactive({} as Record<string, { body: string, nextOffset?: number, totalChars: number, title: string, origin: string, loading: boolean, error?: string }>),
-  /** 取消/重试/核对进行中，防止重复提交 */
+  /** 取消/重试/核对进行中：哪个动作、针对哪个目标。锁按目标持有（P2-9），
+   *  切换任务不清锁；动作完成时只释放自己的锁，目标不符也不能把别人的锁留在原地 */
   actionPending: '' as '' | 'cancel' | 'retry' | 'reconcile' | 'archive',
+  actionPendingTarget: '' as string,
   actionError: '' as string,
 })
 
@@ -132,6 +134,21 @@ function currentTarget(): string {
 }
 const isCurrent = (target: string) => currentTarget() === target
 
+/** 动作锁按目标持有（P2-9）：同一目标同时只允许一个动作；
+ *  目标 A 的动作在途时切到 B，B 仍能操作；A 完成时释放自己的锁，不看当前页是谁。 */
+function acquireActionLock(action: 'cancel' | 'retry' | 'reconcile' | 'archive', target: string): boolean {
+  if (TASK_DETAIL.actionPending && TASK_DETAIL.actionPendingTarget === target) return false
+  TASK_DETAIL.actionPending = action
+  TASK_DETAIL.actionPendingTarget = target
+  TASK_DETAIL.actionError = ''
+  return true
+}
+function releaseActionLock(target: string) {
+  // 只释放自己的锁：锁属于别的目标（新动作已接力）时不动
+  if (TASK_DETAIL.actionPendingTarget !== target) return
+  TASK_DETAIL.actionPending = ''
+  TASK_DETAIL.actionPendingTarget = ''
+}
 async function runAction<T>(target: string, operationId: string, input: object): Promise<T> {
   const pending = actionOp && actionOp.target === target ? { operationId: actionOp.operationId, stepId: actionOp.stepId, input: actionOp.input } : undefined
   try {
@@ -154,44 +171,38 @@ async function runAction<T>(target: string, operationId: string, input: object):
 /** 媒体批任务操作：取消剩余排队项 / 重试已确认失败 / 只读核对结果不明项。响应是更新后的任务详情；
  *  目标核对通过才替换当前视图，迟到响应不能覆盖已经切到的另一个任务（P1-5）。 */
 export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId: string) {
-  if (TASK_DETAIL.actionPending) return
-  TASK_DETAIL.actionPending = action
-  TASK_DETAIL.actionError = ''
   const target = taskTarget('media', jobId)
+  if (!acquireActionLock(action, target)) return
   try {
     const result = await runAction<JobDetail>(target, action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile', { jobId })
     if (isCurrent(target)) TASK_DETAIL.media = result
   } finally {
-    // finally 也绑定目标：只有仍是当前目标才清 pending，避免覆盖已切换任务的进行态（P2-4）
-    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
+    // 完成回调释放自己的锁（P2-9）：目标已切走也要把锁清掉，不留永久禁用
+    releaseActionLock(target)
   }
 }
 
 /** 文本批次操作：取消剩余 / 重试已确认失败 */
 export async function batchAction(action: 'cancel' | 'retry', batchId: string) {
-  if (TASK_DETAIL.actionPending) return
-  TASK_DETAIL.actionPending = action
-  TASK_DETAIL.actionError = ''
   const target = taskTarget('batch', batchId)
+  if (!acquireActionLock(action, target)) return
   try {
     const result = await runAction<BatchDetail>(target, action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures', { batchId })
     if (isCurrent(target)) TASK_DETAIL.batch = result
   } finally {
-    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
+    releaseActionLock(target)
   }
 }
 
 /** 外部研究：失败且可重试时按原输入重排队 */
 export async function researchRetry(jobId: string) {
-  if (TASK_DETAIL.actionPending) return
-  TASK_DETAIL.actionPending = 'retry'
-  TASK_DETAIL.actionError = ''
   const target = taskTarget('research', jobId)
+  if (!acquireActionLock('retry', target)) return
   try {
     const result = await runAction<ExternalDetail>(target, 'external.retry', { jobId })
     if (isCurrent(target)) TASK_DETAIL.research = result
   } finally {
-    if (isCurrent(target)) TASK_DETAIL.actionPending = ''
+    releaseActionLock(target)
   }
 }
 
@@ -227,15 +238,13 @@ export async function researchReadMore(doc: ExternalDocument) {
 export interface ArchivedResult { title: string, href: string }
 export const researchArchived = reactive({ link: null as ArchivedResult | null })
 export async function researchArchive(jobId: string, docId: string) {
-  if (TASK_DETAIL.actionPending) return
-  TASK_DETAIL.actionPending = 'archive'
-  TASK_DETAIL.actionError = ''
-  researchArchived.link = null
   const target = taskTarget('research', jobId)
+  if (!acquireActionLock('archive', target)) return
+  researchArchived.link = null
   try {
     const result = await runAction<ArchivedResult>(target, 'external.archive', { jobId, docId })
     if (isCurrent(target)) researchArchived.link = { title: result.title, href: result.href }
   } finally {
-    TASK_DETAIL.actionPending = ''
+    releaseActionLock(target)
   }
 }
