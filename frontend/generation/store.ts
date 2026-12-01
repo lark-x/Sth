@@ -307,21 +307,31 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
     // 一旦确认创建成功，创建身份就永久结束（P1-5）：无论后续修订是未确认还是确定失败，
     // 真实 ID 都交给调用方迁移页面身份与草稿；在真实 ID 下继续修订、展示冲突或报错，绝不退回重新创建。
     if (landedId) {
+      // 身份迁移必须整体进行（P2-10）：unresolved、持久化日志键、save/dirty/draft 一起从 kind:new 迁到真实 ID，
+      // 不能只扔给调用方搬草稿——否则未确认修订留在旧键下（无人重发）且新条目连「结果未确认」状态都没有。
+      const newKey = defKey(kind, landedId)
+      const entry = unresolved.get(key)
       unresolved.delete(key)
       persistUnresolvedKey(key)
       GENERATION.save[key] = undefined
       GENERATION.dirty[key] = false
       const migrated: Record<string, unknown> = { landedId, revised: true, baseline: landedRevision }
       if (error instanceof ApiError && error.kind === 'conflict') {
-        GENERATION.save[defKey(kind, landedId)] = 'conflict'
+        // 确定被拒的修订不回发：真实 ID 槽置冲突态，unresolved 不迁
+        GENERATION.save[newKey] = 'conflict'
         let latest = landedRevision ?? 0
         try {
           const detail = await invoke<DefDetail>(defGetOperation(kind), { [defIdField(kind)]: landedId })
           latest = detail.revision
         } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
-        GENERATION.conflict[defKey(kind, landedId)] = { revision: latest }
-      } else if (!(error instanceof ApiError && error.kind === 'network')) {
-        GENERATION.save[defKey(kind, landedId)] = 'error'
+        GENERATION.conflict[newKey] = { revision: latest }
+      } else if (error instanceof ApiError && error.kind === 'network') {
+        // 修订结果未确认：unresolved 迁到真实 ID（下次在新条目保存沿用原 stepId 先核回执），
+        // 真实 ID 槽保留 uncertain——离页守卫据此拦截，新条目继续提示「结果未确认」
+        if (entry) { unresolved.set(newKey, entry); persistUnresolvedKey(newKey) }
+        GENERATION.save[newKey] = 'uncertain'
+      } else {
+        GENERATION.save[newKey] = 'error'
       }
       throw Object.assign(error as Error, migrated)
     }

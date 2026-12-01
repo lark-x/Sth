@@ -196,16 +196,18 @@ async function send(key: string, gen: number): Promise<boolean> {
     const result = await invoke<Draft | Source | Diary>(req.operationId, req.input, { stepId, write: true })
     settleLanded(key, result, live)
     if (!live()) return true // 在途期间已丢弃：对账照常做完（上面已做），UI 与地址一律不动（P1-7）
+    // 建出来了：选中保持原 key（编辑状态跟 key 走）。身份与深链接补写必须在正文差异判断之前（P2-12）：
+    // 若作者保存后继续输入，差异分支会提前返回、以后再保存 creating 已是 false，地址将永久停在新建态。
+    // 迟到的创建响应只认「当前选中仍是这条 key」才改地址，绝不能改写已经切走的其他页面地址。
+    if (creating && d.kind === 'diary' && DOCS[key]!.id) {
+      if (S.row === key) {
+        history.replaceState(null, '', `/diaries/${encodeURIComponent(DOCS[key]!.id!)}`)
+        window.dispatchEvent(new CustomEvent('sth:navigate'))
+      }
+    }
     // 请求途中作者又改了，接着保存
     if (DOCS[key]!.body !== sent) { schedule(key, 300); return false }
     S.dirty[key] = false
-    // 建出来了：选中保持原 key（编辑状态跟 key 走）。本地日记的地址还是 /diaries 新建态，
-    // 保存成功后必须补成真实深链接（P2-5）：直改地址只同步路由，不触发 applyPath 重载——
-    // 若走守卫导航，日记列表会把选中重置到首行，把作者从刚保存的日记上挪走。
-    if (creating && d.kind === 'diary' && DOCS[key]!.id) {
-      history.replaceState(null, '', `/diaries/${encodeURIComponent(DOCS[key]!.id!)}`)
-      window.dispatchEvent(new CustomEvent('sth:navigate'))
-    }
     S.tick++
     return true
   } catch (error) {
