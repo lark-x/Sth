@@ -290,14 +290,19 @@ function domainCollection() { return domain.value?.isCollection() ?? false }
 function stepDomain(dir: number) {
   const ids = domainIds()
   if (!ids.length) return
-  const current = ids.indexOf(domainSelected() ?? '')
+  // 选中值对 definitions/legacy 是 `${kind}:${id}` 行键；还原成裸 ID 再定位
+  const sel = domainSelected() ?? ''
+  const selId = sel.includes(':') && (route.value.page === 'definitions' || route.value.page === 'legacy') ? sel.slice(sel.indexOf(':') + 1) : sel
+  const current = ids.indexOf(selId)
   const next = current < 0 ? (dir > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, current + dir))
   selectDomain(ids[next]!)
 }
 function openDomain() {
-  const id = domainSelected() ?? domainIds()[0]
-  if (!id) return
-  selectDomain(id)
+  // 选中值对 definitions/legacy 是 `${kind}:${id}` 行键；detailHref 需要裸业务 ID
+  const sel = domainSelected() ?? domainIds()[0]
+  if (!sel) return
+  selectDomain(sel)
+  const id = sel.includes(':') && (route.value.page === 'definitions' || route.value.page === 'legacy') ? sel.slice(sel.indexOf(':') + 1) : sel
   navigate(domainDetailHref(id))
 }
 function escapeDomain() {

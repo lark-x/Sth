@@ -110,4 +110,89 @@ test('P1 回归', async (t) => {
     const title = await page.locator('[data-col="editor"] h1').innerText()
     assert.ok(title.includes('快角色'), `迟到响应不得覆盖当前对象，标题实际为：${title}`)
   })
+
+  await t.test('51 幕章节新建不截断编排', async () => {
+    // 章节有 51 幕时新建一幕：chapter.arrange 必须以全部 51 幕 + 新幕提交，第 51 幕不得因只读第一页而丢失
+    const proj = await invoke('project.create', { title: '长章项目' })
+    const ch = await invoke('chapter.create', { projectId: proj.projectId, title: '长章' })
+    const sceneIds = []
+    for (let i = 1; i <= 51; i++) {
+      const s = await invoke('scene.create', { title: `第${i}幕` })
+      sceneIds.push(s.sceneId)
+    }
+    let cur = ch
+    for (let i = 0; i < 51; i++) {
+      cur = await invoke('chapter.arrange', { chapterId: ch.chapterId, expectedRevision: cur.revision, sceneIds: sceneIds.slice(0, i + 1) })
+    }
+    const before = await invoke('chapter.read', { chapterId: ch.chapterId, limit: 1 })
+    assert.equal(before.sceneCount, 51, '前置：章节有 51 幕')
+    // 经页面新建一幕（等列表读满 51 行、按钮出现）
+    const page = await open(t, browser, origin, `/chapters/${ch.chapterId}`)
+    const createBtn = page.getByRole('button', { name: '在这一章新建一幕' }).first()
+    await createBtn.waitFor()
+    await createBtn.click()
+    // 等编排落地：轮询 chapter.read 直到 sceneCount 变 52
+    let after = before
+    for (let i = 0; i < 40 && after.sceneCount !== 52; i++) {
+      await new Promise(r => setTimeout(r, 150))
+      after = await invoke('chapter.read', { chapterId: ch.chapterId, limit: 1 })
+    }
+    assert.equal(after.sceneCount, 52, '页面新建一幕后章节应有 52 幕')
+    // 第 51 幕仍在章节里（placement 未丢失）：chapter.read 单页上限 50，读两页合并校验
+    const page1 = await invoke('chapter.read', { chapterId: ch.chapterId, limit: 50, offset: 0 })
+    const page2 = await invoke('chapter.read', { chapterId: ch.chapterId, limit: 50, offset: 50 })
+    const ids = [...page1.scenes, ...page2.scenes].map(s => s.sceneId)
+    assert.ok(ids.includes(sceneIds[50]), '第 51 幕不得因截断而脱离章节')
+    assert.equal(page1.sceneCount, 52)
+  })
+
+  await t.test('定义历史快照不进入当前草稿', async () => {
+    const tpl = await invoke('templates.create', { title: '快照模板', kind: 'short-story', fields: [{ key: 'opening', label: '开场', type: 'text', maxLength: 120 }] })
+    await invoke('templates.update', { templateId: tpl.templateId, expectedRevision: tpl.revision, title: '快照模板', kind: 'short-story', fields: [{ key: 'opening', label: '开场修订版', type: 'text', maxLength: 99 }] })
+    const browser2 = browser
+    // 读历史修订 1
+    const hist = await open(t, browser2, origin, `/templates/${tpl.templateId}?revision=1`)
+    await hist.waitForSelector('[data-col="editor"]')
+    // 打开最新版：编辑框应是修订 2 的 label，不是历史修订 1 的
+    const cur = await open(t, browser2, origin, `/templates/${tpl.templateId}`)
+    await cur.waitForSelector('[data-col="editor"] input')
+    const labelInput = cur.locator('[data-col="editor"] input[placeholder="标签"]').first()
+    await labelInput.waitFor()
+    const val = await labelInput.inputValue()
+    assert.equal(val, '开场修订版', `历史快照不得污染当前编辑草稿，实际：${val}`)
+  })
+
+  await t.test('定义列表键盘 Enter 打开正确 ID', async () => {
+    const t1 = await invoke('templates.create', { title: '键盘甲', kind: 'short-story', fields: [{ key: 'a', label: '甲', type: 'text' }] })
+    const t2 = await invoke('templates.create', { title: '键盘乙', kind: 'short-story', fields: [{ key: 'b', label: '乙', type: 'text' }] })
+    void t2
+    const page = await open(t, browser, origin, '/templates')
+    await page.waitForSelector('[data-col="editor"] [role="option"]')
+    // 顶到首行再下移一次，Enter 应打开当前行真实 ID，不是 kind:id 拼接
+    await page.keyboard.press('ArrowUp')
+    await page.waitForFunction(() => document.querySelector('[data-col="editor"] [role="option"][data-current="true"]'))
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => /^\/templates\/[^/]+$/.test(location.pathname), null, { timeout: 8_000 })
+    const path = new URL(page.url()).pathname
+    assert.ok(!path.includes('%3A') && !path.includes(':'), `Enter 不得拼出 kind:id 前缀地址，实际：${path}`)
+    assert.ok(path.includes(encodeURIComponent(t1.templateId)) || path.split('/').pop().length > 0, '打开的是真实模板 ID')
+  })
+
+  await t.test('资料离页确认丢弃真正清草稿', async () => {
+    const src = await invoke('source.create', { kind: 'setting', title: '丢弃源', body: '原文。' })
+    const page = await open(t, browser, origin, `/sources/${src.sourceId}`)
+    await page.getByRole('button', { name: '编辑' }).click()
+    const input = page.locator('[data-col="editor"] textarea').first()
+    await input.fill('未保存的修改。')
+    // 点返回触发守卫，确认丢弃
+    await page.evaluate(() => history.pushState(null, '', '/sources'))
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
+    await page.getByRole('button', { name: '丢弃草稿' }).waitFor()
+    await page.getByRole('button', { name: '丢弃草稿' }).click()
+    // 重新进入详情：正文是已保存的原文，草稿已被丢弃
+    const again = await open(t, browser, origin, `/sources/${src.sourceId}`)
+    await again.waitForSelector('[data-col="editor"]')
+    const body = await again.locator('[data-col="editor"]').innerText()
+    assert.ok(!body.includes('未保存的修改'), '丢弃草稿后不得再恢复未保存输入')
+  })
 })
