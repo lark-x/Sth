@@ -163,6 +163,25 @@ export class UncertainError extends Error {
   }
 }
 
+/** 带日志键的一次性动作：与 once 相同的回执语义，但每次 pending 变化都写进共享日志，
+ *  刷新/重开页面后能用 pendingWritesLoad/pendingWritesReconcile 找回这笔请求（P1-6）。 */
+export async function onceLogged<T>(logKey: string, pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
+  try {
+    const out = await once<T>(pending, operationId, input)
+    const log = new Map(Object.entries(pendingWritesLoad()))
+    log.delete(logKey)
+    pendingWritesSave(log)
+    return out
+  } catch (error) {
+    if (error instanceof UncertainError) {
+      const log = new Map(Object.entries(pendingWritesLoad()))
+      log.set(logKey, { operationId: error.pending.operationId, stepId: error.pending.stepId, input: JSON.stringify(error.pending.input) })
+      pendingWritesSave(log)
+    }
+    throw error
+  }
+}
+
 /** 面向作者的一句话错误说明 */
 export function describe(error: unknown): string {
   if (!(error instanceof ApiError)) return '出了点问题，请重试'

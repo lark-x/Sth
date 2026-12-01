@@ -1,7 +1,7 @@
 // 生成定义与生成链路状态。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesReconcile, pendingWritesSave, receipt } from '../api/invoke'
 import type { GenerationDetail, GenerationListItem, GenerationPrompt, GenerationResult, List, PlanDetail, PlanSummary, RequirementDetail, RequirementSummary, TemplateDetail, TemplateSummary } from './types'
 
 export const GENERATION = reactive({
@@ -158,6 +158,43 @@ function defCreateOperation(kind: DefKind) { return kind === 'template' ? 'templ
 /** 结果不明的写请求：同输入沿用 stepId；输入变化先查上一笔回执，落地就以真实结果推进基线，再提交当前草稿 */
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
 
+/** 每次 unresolved 变化都写共享日志：刷新后启动恢复才能找回这笔未确认写请求 */
+function persistUnresolved() {
+  const log = new Map(Object.entries(pendingWritesLoad()))
+  for (const key of [...log.keys()]) if (key.startsWith('generation:')) log.delete(key)
+  for (const [key, entry] of unresolved) log.set(`generation:${key}`, entry)
+  pendingWritesSave(log)
+}
+
+/** 启动恢复（P1-6）：上次会话没确认的定义写请求装回运行态；落地的推进基线，没落地的下次保存沿用原 stepId。 */
+export async function restorePendingWrites() {
+  const pending = new Map(Object.entries(pendingWritesLoad()))
+  const mine = [...pending].filter(([key]) => key.startsWith('generation:')).map(([key, entry]) => [key.slice('generation:'.length), entry] as const)
+  if (!mine.length) return
+  const restorable = new Map(mine)
+  let landedKeys: Set<string>
+  try {
+    const landed = await pendingWritesReconcile(restorable)
+    landedKeys = new Set(landed.keys())
+    for (const [key, result] of landed) {
+      const kind = key.split(':')[0] as DefKind
+      if (result && typeof result === 'object' && typeof (result as DefDetail).revision === 'number') advanceBaseline(kind, result as DefDetail)
+    }
+  } catch {
+    for (const [key, entry] of mine) unresolved.set(key, entry)
+    return
+  }
+  for (const [key, entry] of mine) if (!landedKeys.has(key)) unresolved.set(key, entry)
+}
+
+/** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
+export function discardAllDrafts() {
+  for (const key of Object.keys(GENERATION.drafts)) delete GENERATION.drafts[key]
+  for (const key of Object.keys(GENERATION.dirty)) GENERATION.dirty[key] = false
+  for (const key of Object.keys(GENERATION.save)) GENERATION.save[key] = undefined
+  for (const key of Object.keys(GENERATION.conflict)) GENERATION.conflict[key] = undefined
+}
+
 export const hasUnsaved = () => Object.values(GENERATION.dirty).some(Boolean)
   || Object.values(GENERATION.save).some(state => state === 'uncertain' || state === 'saving')
 
@@ -216,10 +253,11 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
       // 绝不能用旧回执宣布当前草稿已保存
       const landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
       unresolved.delete(key)
+      persistUnresolved()
       if (landed) {
         advanceBaseline(kind, landed)
         if (landed[defIdField(kind) as keyof DefDetail] !== undefined && String((landed as unknown as Record<string, unknown>)[defIdField(kind)]) !== id) {
-          // 上一笔是创建：当前定义已存在，改用修订操作
+          // 上一笔是创建：当前定义已存在，改用修订操作并保留当前输入
           operationId = defUpdateOperation(kind)
           reqInput = { [defIdField(kind)]: (landed as unknown as Record<string, unknown>)[defIdField(kind)], expectedRevision: landed.revision, ...input }
         } else {
@@ -228,8 +266,10 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
       }
     }
     unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    persistUnresolved()
     const result = await invoke<DefDetail>(operationId, reqInput, { stepId, write: true })
     unresolved.delete(key)
+    persistUnresolved()
     advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
@@ -241,35 +281,41 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
   }
 }
 
-export async function createDefinition(kind: DefKind, input: Record<string, unknown>): Promise<DefDetail | null> {
+export async function createDefinition(kind: DefKind, input: Record<string, unknown>): Promise<{ detail: DefDetail, revised: boolean } | null> {
   const key = defKey(kind, 'new')
   if (GENERATION.save[key] === 'saving') return null
   GENERATION.save[key] = 'saving'
   try {
-    const operationId = defCreateOperation(kind)
+    const createOp = defCreateOperation(kind)
+    let operationId = createOp
+    let reqInput: Record<string, unknown> = { ...input }
     let stepId = newStep()
+    // 旧创建回执只确认旧请求，不能直接当当前输入的创建结果（P1-3）：恢复真实 ID 后一律改用修订提交
+    let revised = false
     const pending = unresolved.get(key)
-    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(input)) {
+    if (pending && pending.operationId === createOp && pending.input === JSON.stringify(reqInput)) {
       stepId = pending.stepId
     } else if (pending) {
-      // 上一笔创建结果不明：回执存在说明已经建好，直接返回真实结果，不重复创建；
-      // 作者对当前草稿的后续修改由详情页的 dirty 流程继续修订
       const landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
       unresolved.delete(key)
+      persistUnresolved()
       if (landed) {
         advanceBaseline(kind, landed)
-        GENERATION.save[key] = undefined
-        GENERATION.dirty[key] = false
-        return landed
+        const landedId = String((landed as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
+        operationId = defUpdateOperation(kind)
+        reqInput = { [defIdField(kind)]: landedId, expectedRevision: landed.revision, ...input }
+        revised = true
       }
     }
-    unresolved.set(key, { operationId, stepId, input: JSON.stringify(input) })
-    const result = await invoke<DefDetail>(operationId, input, { stepId, write: true })
+    unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    persistUnresolved()
+    const result = await invoke<DefDetail>(operationId, reqInput, { stepId, write: true })
     unresolved.delete(key)
+    persistUnresolved()
     advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
-    return result
+    return { detail: result, revised }
   } catch (error) {
     if (error instanceof ApiError && error.kind === 'network') {
       // 结果未确认：保留 unresolved，下一次保存先查回执
@@ -277,6 +323,7 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
       return null
     }
     unresolved.delete(key)
+    persistUnresolved()
     GENERATION.save[key] = 'error'
     toast.error('没有保存', { description: describe(error) })
     return null
@@ -290,6 +337,7 @@ async function onDefSaveError(kind: DefKind, id: string, key: string, expectedRe
     return
   }
   unresolved.delete(key)
+  persistUnresolved()
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     GENERATION.save[key] = 'conflict'
     // 409 后用该类型的 get 读回真实最新修订号，不能拿被拒绝的 expectedRevision 当最新

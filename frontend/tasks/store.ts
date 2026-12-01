@@ -1,6 +1,6 @@
 // 任务列表与详情状态。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
-import { UncertainError, describe, invoke, once } from '../api/invoke'
+import { UncertainError, describe, invoke, onceLogged, pendingWritesLoad } from '../api/invoke'
 import type { PendingOp } from '../api/invoke'
 import type { BatchDetail, ExternalDetail, ExternalDocument, JobDetail, ListResult, TaskItem } from './types'
 
@@ -101,17 +101,40 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
   }
 }
 
-/** 任务操作结果未确认：记住 stepId，下次先核回执，不把未确认说成确定未提交 */
-let actionOp: PendingOp | undefined
+/** 任务操作结果未确认：记住目标与 stepId，下次先核回执，不把未确认说成确定未提交。
+ *  每次变化经 onceLogged 写共享日志（P1-6），启动时按目标找回。 */
+let actionOp: (PendingOp & { target: string }) | undefined
+// 启动恢复：上次会话未确认的任务动作装回运行态；目标身份从操作与输入推导，下次同一目标的动作先核回执
+function deriveTarget(operationId: string, input: object): string {
+  const id = (input as Record<string, unknown>).jobId ?? (input as Record<string, unknown>).batchId ?? ''
+  const kind = operationId.startsWith('jobs.') ? 'media' : operationId.startsWith('external.') ? 'research' : 'batch'
+  return `${kind}:${String(id)}`
+}
+{
+  const entry = pendingWritesLoad()['task:action']
+  if (entry) {
+    try {
+      const input = JSON.parse(entry.input) as object
+      actionOp = { operationId: entry.operationId, stepId: entry.stepId, input, target: deriveTarget(entry.operationId, input) }
+    } catch { /* 日志损坏按没有处理 */ }
+  }
+}
 
-async function runAction<T>(operationId: string, input: object): Promise<T> {
+/** 动作携带目标身份：迟到的响应只认「当前详情仍是同一个目标」才更新当前视图（P1-5） */
+function currentTarget(): string {
+  return TASK_DETAIL.href || `${TASK_DETAIL.media?.jobId ?? TASK_DETAIL.batch?.batchId ?? TASK_DETAIL.research?.jobId ?? ''}`
+}
+const isCurrent = (target: string) => currentTarget() === target
+
+async function runAction<T>(target: string, operationId: string, input: object): Promise<T> {
+  const pending = actionOp && actionOp.target === target ? { operationId: actionOp.operationId, stepId: actionOp.stepId, input: actionOp.input } : undefined
   try {
-    const { result } = await once<T>(actionOp, operationId, input)
+    const { result } = await onceLogged<T>('task:action', pending, operationId, input)
     actionOp = undefined
     return result
   } catch (error) {
     if (error instanceof UncertainError) {
-      actionOp = error.pending
+      actionOp = { ...error.pending, target }
       TASK_DETAIL.actionError = '结果未确认，再点一次会先查记录，不会重复操作'
     } else {
       actionOp = undefined
@@ -121,14 +144,16 @@ async function runAction<T>(operationId: string, input: object): Promise<T> {
   }
 }
 
-/** 媒体批任务操作：取消剩余排队项 / 重试已确认失败 / 只读核对结果不明项。响应是更新后的任务详情，直接替换。 */
+/** 媒体批任务操作：取消剩余排队项 / 重试已确认失败 / 只读核对结果不明项。响应是更新后的任务详情；
+ *  目标核对通过才替换当前视图，迟到响应不能覆盖已经切到的另一个任务（P1-5）。 */
 export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId: string) {
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = action
   TASK_DETAIL.actionError = ''
+  const target = `media:${jobId}`
   try {
-    const operationId = action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile'
-    TASK_DETAIL.media = await runAction<JobDetail>(operationId, { jobId })
+    const result = await runAction<JobDetail>(target, action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile', { jobId })
+    if (isCurrent(target)) TASK_DETAIL.media = result
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -139,9 +164,10 @@ export async function batchAction(action: 'cancel' | 'retry', batchId: string) {
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = action
   TASK_DETAIL.actionError = ''
+  const target = `batch:${batchId}`
   try {
-    const operationId = action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures'
-    TASK_DETAIL.batch = await runAction<BatchDetail>(operationId, { batchId })
+    const result = await runAction<BatchDetail>(target, action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures', { batchId })
+    if (isCurrent(target)) TASK_DETAIL.batch = result
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -152,8 +178,10 @@ export async function researchRetry(jobId: string) {
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = 'retry'
   TASK_DETAIL.actionError = ''
+  const target = `research:${jobId}`
   try {
-    TASK_DETAIL.research = await runAction<ExternalDetail>('external.retry', { jobId })
+    const result = await runAction<ExternalDetail>(target, 'external.retry', { jobId })
+    if (isCurrent(target)) TASK_DETAIL.research = result
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -187,7 +215,7 @@ export async function researchReadMore(doc: ExternalDocument) {
   }
 }
 
-/** 外部研究归档结果：成功记录归档来源链接，失败走 actionError */
+/** 外部研究归档结果：成功记录归档来源链接（目标核对通过才更新当前视图），失败走 actionError */
 export interface ArchivedResult { title: string, href: string }
 export const researchArchived = reactive({ link: null as ArchivedResult | null })
 export async function researchArchive(jobId: string, docId: string) {
@@ -195,9 +223,10 @@ export async function researchArchive(jobId: string, docId: string) {
   TASK_DETAIL.actionPending = 'archive'
   TASK_DETAIL.actionError = ''
   researchArchived.link = null
+  const target = `research:${jobId}`
   try {
-    const result = await runAction<ArchivedResult>('external.archive', { jobId, docId })
-    researchArchived.link = { title: result.title, href: result.href }
+    const result = await runAction<ArchivedResult>(target, 'external.archive', { jobId, docId })
+    if (isCurrent(target)) researchArchived.link = { title: result.title, href: result.href }
   } finally {
     TASK_DETAIL.actionPending = ''
   }

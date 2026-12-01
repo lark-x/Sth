@@ -1,7 +1,7 @@
 // 角色领域状态与动作。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
+import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesReconcile, pendingWritesSave, receipt } from '../api/invoke'
 import type { Character, CharacterEntry, List } from './types'
 
 export const CHARACTERS = reactive({
@@ -133,6 +133,47 @@ export function markDirty(key: string) {
 /** 结果不明的写请求：同输入沿用 stepId；输入变化先查回执，再基于真实结果提交。 */
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
 
+/** 启动恢复（P1-6）：上次会话没确认的写请求装回运行态；落地的补进列表，没落地的下次保存沿用原 stepId 安全重发。
+ *  对账本身失败（网络没回来）保留日志并全部装回，本次会话继续按未确认处理。 */
+export async function restorePendingWrites() {
+  const pending = new Map(Object.entries(pendingWritesLoad()))
+  const mine = [...pending].filter(([key]) => key.startsWith('character:')).map(([key, entry]) => [key.slice('character:'.length), entry] as const)
+  if (!mine.length) return
+  const restorable = new Map(mine)
+  let landedKeys: Set<string>
+  try {
+    const landed = await pendingWritesReconcile(restorable)
+    landedKeys = new Set(landed.keys())
+    for (const [key, result] of landed) {
+      if (result && typeof result === 'object' && typeof (result as Character).revision === 'number') {
+        applySaved(key, result as Character)
+        if (!CHARACTERS.current) CHARACTERS.current = result as Character
+      }
+    }
+  } catch {
+    for (const [key, entry] of mine) unresolved.set(key, entry)
+    return
+  }
+  for (const [key, entry] of mine) if (!landedKeys.has(key)) unresolved.set(key, entry)
+}
+
+/** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
+export function discardAllDrafts() {
+  for (const key of Object.keys(CHARACTERS.drafts)) delete CHARACTERS.drafts[key]
+  for (const key of Object.keys(CHARACTERS.dirty)) CHARACTERS.dirty[key] = false
+  for (const key of Object.keys(CHARACTERS.save)) CHARACTERS.save[key] = undefined
+  for (const key of Object.keys(CHARACTERS.conflict)) CHARACTERS.conflict[key] = undefined
+  CHARACTERS.editing = null
+}
+
+/** 每次 unresolved 变化都写共享日志：刷新后启动恢复才能找回这笔未确认写请求 */
+function persistUnresolved() {
+  const log = new Map(Object.entries(pendingWritesLoad()))
+  for (const key of [...log.keys()]) if (key.startsWith('character:')) log.delete(key)
+  for (const [key, entry] of unresolved) log.set(`character:${key}`, entry)
+  pendingWritesSave(log)
+}
+
 /** 保存创建或修订。无变化时不提交；409 保留草稿并读取最新版本。 */
 export async function saveCharacter(
   key: string,
@@ -151,6 +192,7 @@ export async function saveCharacter(
     } else if (pending) {
       const landed = await receipt<Character>(pending.operationId, pending.stepId)
       unresolved.delete(key)
+      persistUnresolved()
       if (landed) {
         applySaved(key, landed)
         if (key === 'new' || CHARACTERS.current?.characterId === landed.characterId) CHARACTERS.current = landed
@@ -164,9 +206,11 @@ export async function saveCharacter(
       }
     }
     unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
+    persistUnresolved()
     const result = await invoke<Character>(operationId, reqInput, { stepId, write: true })
     applySaved(key, result)
     unresolved.delete(key)
+    persistUnresolved()
     CHARACTERS.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete CHARACTERS.drafts[key]
@@ -194,6 +238,7 @@ function applySaved(key: string, result: Character) {
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     unresolved.delete(key)
+    persistUnresolved()
     CHARACTERS.save[key] = 'conflict'
     await loadConflict(key)
     return false
@@ -204,6 +249,7 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
     return false
   }
   unresolved.delete(key)
+  persistUnresolved()
   CHARACTERS.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
