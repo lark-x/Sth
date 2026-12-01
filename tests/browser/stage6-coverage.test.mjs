@@ -523,7 +523,7 @@ test('P0：讲述与分支真实列表、详情字段与返回链', async t => {
   const page = await open(t, browser, origin, `/narratives?sceneId=${encodeURIComponent(scene.sceneId)}`);
   await page.waitForSelector('[data-col="editor"] >> text=夜航讲法');
   await page.click('[data-col="editor"] >> text=夜航讲法');
-  await page.waitForURL(`**/narratives/${narrative.narrativeId}`);
+  await page.waitForURL(url => url.pathname === `/narratives/${narrative.narrativeId}`)
   await page.waitForSelector('[data-col="editor"] pre');
   const text = await page.locator('[data-col="editor"]').innerText();
   assert.ok(text.includes(`"${event.eventId}"`), '讲述详情应列出 eventId');
@@ -536,7 +536,7 @@ test('P0：讲述与分支真实列表、详情字段与返回链', async t => {
   const branches = await open(t, browser, origin, '/branches');
   await branches.waitForSelector('[data-col="editor"] >> text=离港 IF');
   await branches.click('[data-col="editor"] >> text=离港 IF');
-  await branches.waitForURL(`**/branches/${fork.branchId ?? fork.sceneId}`);
+  await branches.waitForURL(url => url.pathname === `/branches/${fork.branchId ?? fork.sceneId}`)
   await branches.waitForSelector('[data-col="editor"] pre');
   const branchText = await branches.locator('[data-col="editor"]').innerText();
   assert.ok(branchText.includes('她上了船。'), '分支详情应显示分歧');

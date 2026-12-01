@@ -104,11 +104,17 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
 /** 任务操作结果未确认：记住目标与 stepId，下次先核回执，不把未确认说成确定未提交。
  *  每次变化经 onceLogged 写共享日志（P1-6），启动时按目标找回。 */
 let actionOp: (PendingOp & { target: string }) | undefined
+/** 目标身份统一用详情地址 /jobs/:id、/generation-batches/:id、/generations/:id、/research/:id，
+ *  与 TASK_DETAIL.href 天然一致，动作回来后直接相等比较（currentTarget） */
+function taskTarget(kind: 'media' | 'batch' | 'writing' | 'research', id: string): string {
+  const base = kind === 'media' ? '/jobs' : kind === 'batch' ? '/generation-batches' : kind === 'writing' ? '/generations' : '/research'
+  return `${base}/${encodeURIComponent(id)}`
+}
 // 启动恢复：上次会话未确认的任务动作装回运行态；目标身份从操作与输入推导，下次同一目标的动作先核回执
 function deriveTarget(operationId: string, input: object): string {
-  const id = (input as Record<string, unknown>).jobId ?? (input as Record<string, unknown>).batchId ?? ''
+  const id = String((input as Record<string, unknown>).jobId ?? (input as Record<string, unknown>).batchId ?? '')
   const kind = operationId.startsWith('jobs.') ? 'media' : operationId.startsWith('external.') ? 'research' : 'batch'
-  return `${kind}:${String(id)}`
+  return taskTarget(kind, id)
 }
 {
   const entry = pendingWritesLoad()['task:action']
@@ -150,7 +156,7 @@ export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId:
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = action
   TASK_DETAIL.actionError = ''
-  const target = `media:${jobId}`
+  const target = taskTarget('media', jobId)
   try {
     const result = await runAction<JobDetail>(target, action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile', { jobId })
     if (isCurrent(target)) TASK_DETAIL.media = result
@@ -164,7 +170,7 @@ export async function batchAction(action: 'cancel' | 'retry', batchId: string) {
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = action
   TASK_DETAIL.actionError = ''
-  const target = `batch:${batchId}`
+  const target = taskTarget('batch', batchId)
   try {
     const result = await runAction<BatchDetail>(target, action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures', { batchId })
     if (isCurrent(target)) TASK_DETAIL.batch = result
@@ -178,7 +184,7 @@ export async function researchRetry(jobId: string) {
   if (TASK_DETAIL.actionPending) return
   TASK_DETAIL.actionPending = 'retry'
   TASK_DETAIL.actionError = ''
-  const target = `research:${jobId}`
+  const target = taskTarget('research', jobId)
   try {
     const result = await runAction<ExternalDetail>(target, 'external.retry', { jobId })
     if (isCurrent(target)) TASK_DETAIL.research = result
@@ -223,7 +229,7 @@ export async function researchArchive(jobId: string, docId: string) {
   TASK_DETAIL.actionPending = 'archive'
   TASK_DETAIL.actionError = ''
   researchArchived.link = null
-  const target = `research:${jobId}`
+  const target = taskTarget('research', jobId)
   try {
     const result = await runAction<ArchivedResult>(target, 'external.archive', { jobId, docId })
     if (isCurrent(target)) researchArchived.link = { title: result.title, href: result.href }
