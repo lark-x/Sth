@@ -93,6 +93,36 @@ async function recover<T>(payload: { operationId: string, stepId: string, input:
   }
 }
 
+/** 一次性外部动作（提交任务、批次、对任务的操作）：跨点击记住 stepId 与输入，
+   结果未确认后再次调用先核回执，落地就直接用真实结果，不再重发。 */
+export type PendingOp = { operationId: string, stepId: string, input: object }
+
+export async function once<T>(pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
+  const same = pending && pending.operationId === operationId && JSON.stringify(pending.input) === JSON.stringify(input)
+  if (same) {
+    const landed = await receipt<T>(pending.operationId, pending.stepId)
+    if (landed !== null) return { result: landed, pending: undefined }
+  }
+  const stepId = same ? pending.stepId : newStep()
+  const self: PendingOp = { operationId, stepId, input }
+  try {
+    const result = await invoke<T>(operationId, input, { stepId, write: true })
+    return { result, pending: undefined }
+  } catch (error) {
+    // 只有结果未确认（网络）才记住 pending；输入错误、冲突等是确定失败，直接抛出
+    if (error instanceof ApiError && error.kind === 'network') return Promise.reject(new UncertainError(self))
+    throw error
+  }
+}
+
+/** 结果未确认的一次性动作：携带已发出的 operationId/stepId/input，供下次先核回执 */
+export class UncertainError extends Error {
+  constructor(readonly pending: PendingOp) {
+    super('结果未确认')
+    this.name = 'UncertainError'
+  }
+}
+
 /** 面向作者的一句话错误说明 */
 export function describe(error: unknown): string {
   if (!(error instanceof ApiError)) return '出了点问题，请重试'

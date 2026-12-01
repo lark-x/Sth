@@ -1,7 +1,8 @@
 // 本稿面板的数据：按当前稿读取依据、判断、角色、生成记录与提示词。只读，提交生成任务除外。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { describe, invoke, newStep } from '../api/invoke'
+import { UncertainError, describe, invoke, once } from '../api/invoke'
+import type { PendingOp } from '../api/invoke'
 import type { Batch, Composition, GenerationSummary, Job, Judgment, JudgmentSummary, List, PlanSummary, Prompt } from '../api/types'
 import { SCENES } from '../writing/docs'
 
@@ -70,15 +71,26 @@ export async function selectComposition(sceneId: string, c: Composition, candida
   }
 }
 
+/** 结果未确认的外部动作：记住 operationId/stepId/input，下次先核回执再决定重发，避免重复执行 */
+let imagePending: PendingOp | undefined
+let draftPending: { prepare?: PendingOp, batch?: PendingOp, generationId?: string } | undefined
+
 export async function submitImage(sceneId: string, c: Composition) {
   if (!c.selectedCandidateId || P.busy) return
   P.busy = true
+  const input = { projectId: c.projectId, title: `${c.scene.title} · 插图`, items: [{ compositionId: c.compositionId, candidateId: c.selectedCandidateId }] }
   try {
-    const job = await invoke<Job>('jobs.create', { projectId: c.projectId, title: `${c.scene.title} · 插图`, items: [{ compositionId: c.compositionId, candidateId: c.selectedCandidateId }] }, { stepId: newStep(), write: true })
+    const { result: job, pending } = await once<Job>(imagePending, 'jobs.create', input)
+    imagePending = pending
     ;(P.submitted[sceneId] ??= []).push({ id: job.jobId, title: job.title, href: job.href, status: job.items[0]?.status ?? 'queued' })
     toast('已提交出图任务', { description: '进度可在任务里查看' })
   } catch (error) {
-    toast.error('出图任务没有提交', { description: describe(error) })
+    if (error instanceof UncertainError) {
+      imagePending = error.pending
+      toast('出图任务结果未确认', { description: '已发出的请求还在核对，再点一次会先查记录，不会重复提交' })
+    } else {
+      toast.error('出图任务没有提交', { description: describe(error) })
+    }
   } finally { P.busy = false }
 }
 
@@ -90,19 +102,36 @@ export async function submitDraft(sceneId: string, plan: PlanSummary) {
   const scene = SCENES[sceneId]
   if (!scene || P.busy) return
   P.busy = true
+  const prepareInput = {
+    title: `${scene.title} · 对照稿`, brief: `为场景「${scene.title}」写一份对照稿。`, templateId: 'short-story',
+    ...(scene.projectId ? { projectId: scene.projectId } : {}),
+    manuscript: { sceneId, sceneRevision: scene.revision },
+    references: [{ kind: 'scene', id: sceneId, revision: scene.revision }],
+  }
   try {
-    const prepared = await invoke<GenerationSummary>('generations.prepare', {
-      title: `${scene.title} · 对照稿`, brief: `为场景「${scene.title}」写一份对照稿。`, templateId: 'short-story',
-      ...(scene.projectId ? { projectId: scene.projectId } : {}),
-      manuscript: { sceneId, sceneRevision: scene.revision },
-      references: [{ kind: 'scene', id: sceneId, revision: scene.revision }],
-    }, { stepId: newStep(), write: true })
-    // 批次里的执行记录也指向这一幕，面板从 generations.evidence.list 读它的状态
-    await invoke<Batch>('generation.batches.create', { title: `${scene.title} · 对照稿`, planId: plan.planId, planRevision: plan.revision, generationIds: [prepared.generationId] }, { stepId: newStep(), write: true })
+    // 第一步准备：未确认后重进先核回执，已落地就直接用已准备的 generationId，不重复准备
+    const prepared = draftPending?.generationId
+      ? { generationId: draftPending.generationId } as GenerationSummary
+      : (await once<GenerationSummary>(draftPending?.prepare, 'generations.prepare', prepareInput)).result
+    draftPending = { ...draftPending, generationId: prepared.generationId, prepare: undefined }
+    // 第二步批次：只在没有批次 pending 时新建；批次未确认也按 stepId 核回执
+    const batchInput = { title: `${scene.title} · 对照稿`, planId: plan.planId, planRevision: plan.revision, generationIds: [prepared.generationId] }
+    const { pending } = await once<Batch>(draftPending.batch, 'generation.batches.create', batchInput)
+    draftPending = undefined
+    void pending
     void loadEvidence(sceneId, scene.revision, true)
     toast('已提交对照稿任务', { description: '完成后会出现在任务里，不会覆盖本稿' })
   } catch (error) {
-    toast.error('对照稿任务没有提交', { description: describe(error) })
+    if (error instanceof UncertainError) {
+      // 记录是哪一步未确认：准备记住 prepare，批次记住 batch，下一步据此继续
+      draftPending = draftPending?.generationId && !draftPending?.batch
+        ? { ...draftPending, batch: error.pending }
+        : { ...draftPending, prepare: error.pending }
+      toast('对照稿任务结果未确认', { description: '已发出的请求还在核对，再点一次会先查记录，不会重复提交' })
+    } else {
+      draftPending = undefined
+      toast.error('对照稿任务没有提交', { description: describe(error) })
+    }
   } finally { P.busy = false }
 }
 

@@ -1,6 +1,7 @@
 // 任务列表与详情状态。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
-import { describe, invoke } from '../api/invoke'
+import { UncertainError, describe, invoke, once } from '../api/invoke'
+import type { PendingOp } from '../api/invoke'
 import type { BatchDetail, ExternalDetail, JobDetail, ListResult, TaskItem } from './types'
 
 export const TASKS = reactive({
@@ -96,6 +97,26 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
   }
 }
 
+/** 任务操作结果未确认：记住 stepId，下次先核回执，不把未确认说成确定未提交 */
+let actionOp: PendingOp | undefined
+
+async function runAction<T>(operationId: string, input: object): Promise<T> {
+  try {
+    const { result } = await once<T>(actionOp, operationId, input)
+    actionOp = undefined
+    return result
+  } catch (error) {
+    if (error instanceof UncertainError) {
+      actionOp = error.pending
+      TASK_DETAIL.actionError = '结果未确认，再点一次会先查记录，不会重复操作'
+    } else {
+      actionOp = undefined
+      TASK_DETAIL.actionError = describe(error)
+    }
+    throw error
+  }
+}
+
 /** 媒体批任务操作：取消剩余排队项 / 重试已确认失败 / 只读核对结果不明项。响应是更新后的任务详情，直接替换。 */
 export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId: string) {
   if (TASK_DETAIL.actionPending) return
@@ -103,11 +124,7 @@ export async function jobAction(action: 'cancel' | 'retry' | 'reconcile', jobId:
   TASK_DETAIL.actionError = ''
   try {
     const operationId = action === 'cancel' ? 'jobs.cancel' : action === 'retry' ? 'jobs.retry' : 'jobs.reconcile'
-    const result = await invoke<JobDetail>(operationId, { jobId }, { write: true })
-    TASK_DETAIL.media = result
-  } catch (error) {
-    TASK_DETAIL.actionError = describe(error)
-    throw error
+    TASK_DETAIL.media = await runAction<JobDetail>(operationId, { jobId })
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -120,11 +137,7 @@ export async function batchAction(action: 'cancel' | 'retry', batchId: string) {
   TASK_DETAIL.actionError = ''
   try {
     const operationId = action === 'cancel' ? 'generation.batches.cancel' : 'generation.batches.retry-confirmed-failures'
-    const result = await invoke<BatchDetail>(operationId, { batchId }, { write: true })
-    TASK_DETAIL.batch = result
-  } catch (error) {
-    TASK_DETAIL.actionError = describe(error)
-    throw error
+    TASK_DETAIL.batch = await runAction<BatchDetail>(operationId, { batchId })
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -136,11 +149,7 @@ export async function researchRetry(jobId: string) {
   TASK_DETAIL.actionPending = 'retry'
   TASK_DETAIL.actionError = ''
   try {
-    const result = await invoke<ExternalDetail>('external.retry', { jobId }, { write: true })
-    TASK_DETAIL.research = result
-  } catch (error) {
-    TASK_DETAIL.actionError = describe(error)
-    throw error
+    TASK_DETAIL.research = await runAction<ExternalDetail>('external.retry', { jobId })
   } finally {
     TASK_DETAIL.actionPending = ''
   }
@@ -155,11 +164,8 @@ export async function researchArchive(jobId: string, docId: string) {
   TASK_DETAIL.actionError = ''
   researchArchived.link = null
   try {
-    const result = await invoke<ArchivedResult>('external.archive', { jobId, docId }, { write: true })
+    const result = await runAction<ArchivedResult>('external.archive', { jobId, docId })
     researchArchived.link = { title: result.title, href: result.href }
-  } catch (error) {
-    TASK_DETAIL.actionError = describe(error)
-    throw error
   } finally {
     TASK_DETAIL.actionPending = ''
   }
