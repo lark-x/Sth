@@ -50,7 +50,7 @@ export function newStep(): string { return crypto.randomUUID() }
 // ---- 结果未确认写请求的最小持久化日志（sessionStorage：只活到这次会话，重启浏览器不复活旧请求）----
 // 刷新/关页时内存里的 unresolved 会丢；这里只留「对账必须」的三元组，不存正文快照：
 // 正文的持久化在各领域自己的草稿机制（写作稿在内存 + beforeunload 拦截；领域页有 store 草稿）。
-export interface PendingLogEntry { operationId: string, stepId: string, input: string }
+export interface PendingLogEntry { operationId: string, stepId: string, input: string, /** 调用方附带的业务意图（JSON 字符串）：启动恢复时据此把已落地的动作补回运行态（P1-2） */ payload?: string }
 const PENDING_KEY = 'sth.pendingWrites'
 
 export function pendingWritesLoad(): Record<string, PendingLogEntry> {
@@ -73,23 +73,25 @@ export function pendingWritesSave(map: ReadonlyMap<string, PendingLogEntry>) {
 
 /** 启动对账：落地 → landed；没有回执 → 保留在日志里（可安全重发），但绝不能当成已完成交给调用方；
  *  查询本身失败 → 抛给调用方保留日志。返回 landed 与 retained（没回执、留在日志里的条目）。
- *  传入的 map 只是本领域的子集：落盘并回共享全量日志，只删自己落地的那几项，
- *  绝不用局部子集整表覆盖（否则一次写作保存就会清掉角色/定义/任务域的未确认请求）。 */
+ *  传入的 map 只是本领域的子集：落盘只按完整键+stepId 删除本次已落地的条目，
+ *  绝不用跨 await 持有的整表快照回写（await 期间别的领域新增的条目会被旧快照覆盖删掉，P1-3）。 */
 export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
   const landed = new Map<string, unknown>()
   const retained = new Map<string, PendingLogEntry>()
-  // 以共享全量日志为落盘基准；本次只 reconcile 传进来的子集，删也只删子集里已落地的键
-  const full = new Map(Object.entries(pendingWritesLoad()))
   for (const [key, p] of [...map]) {
     const result = await receipt(p.operationId, p.stepId).catch((error: unknown) => {
       // 只读请求失败（网络/5xx）不代表写没落地：保留记录，让调用方决定稍后重试
       if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) throw error
       return null
     })
-    if (result !== null) { landed.set(key, result); full.delete(key) }
+    if (result !== null) {
+      landed.set(key, result)
+      // 查询完成后重读最新共享日志再删：期间其他领域 pendingWritesSet 的新条目不能跟着丢
+      const log = new Map(Object.entries(pendingWritesLoad()))
+      if (log.get(key)?.stepId === p.stepId) { log.delete(key); pendingWritesSave(log) }
+    }
     else retained.set(key, p)
   }
-  pendingWritesSave(full)
   return { landed, retained }
 }
 

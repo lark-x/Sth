@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
 import { S, applyPath, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, flushDirtyWrites, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
-import { P } from './panel/panel'
+import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
 import ListPane from './writing/ListPane.vue'
@@ -434,6 +434,7 @@ onMounted(() => {
   void restoreCharacterWrites()
   void restoreSourceWrites()
   void restoreGenerationWrites()
+  void restorePanelWrites()
 })
 onUnmounted(() => {
   mq.xs?.removeEventListener('change', syncTier)
