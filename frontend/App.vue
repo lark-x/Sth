@@ -67,12 +67,18 @@ async function confirmLeave() {
   g.proceed()
 }
 function stayForEdit() {
-  leaveGuard.value = null
-  // popstate 已经把地址换走了：回到进来前的地址，组件草稿还在
-  if (routePath.value !== location.pathname + location.search) {
-    history.pushState(null, '', routePath.value)
-    void applyPath(location.pathname + location.search)
-  }
+  // reka AlertDialogAction 点击时 update:open(false) 先于 @click 触发（离页丢弃回归）：
+  // 推迟一拍，让「丢弃草稿」的 confirmLeave 先同步把 leaveGuard 置 null——届时这里看到守卫已清即不再推回地址。
+  // 「继续编辑」/Esc 关闭时守卫未被 confirmLeave 消费，一拍后仍在，正常推回原地址。
+  setTimeout(() => {
+    if (!leaveGuard.value) return
+    leaveGuard.value = null
+    // popstate 已经把地址换走了：回到进来前的地址，组件草稿还在
+    if (routePath.value !== location.pathname + location.search) {
+      history.pushState(null, '', routePath.value)
+      void applyPath(location.pathname + location.search)
+    }
+  }, 0)
 }
 function onPopState() { requestLeave(() => { syncRoute(); void applyPath(location.pathname + location.search) }) }
 function navigate(path: string) {
