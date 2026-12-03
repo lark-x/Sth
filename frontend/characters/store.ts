@@ -115,6 +115,7 @@ export function cancelEdit(key?: string) {
   if (key) {
     writes.discardDraft(key)
     CHARACTERS.save[key] = undefined
+    CHARACTERS.conflict[key] = undefined
     discardDraft(key)
   }
 }
@@ -146,13 +147,14 @@ const writes = editorWrites('character')
 let restoringWrites: Promise<void> | undefined
 
 export function restorePendingWrites() {
-  restoringWrites ??= writes.restore((key, entry, result) => {
+  restoringWrites ??= writes.restore((owner, entry, result) => {
+    const key = owner.key
     const saved = result as Character | undefined
     const input = JSON.parse(entry.input)
     const id = saved?.characterId ?? input.characterId ?? key
     if (saved) applySaved(key, saved)
-    if (!saved) writes.move(key, id)
-    if (!entry.discarded && (!saved || entry.edited)) {
+    if (!saved) writes.move(owner, id)
+    if (!saved || entry.edited) {
       const draft = entry.payload ? JSON.parse(entry.payload) : { name: input.name ?? '', persona: input.persona ?? '', entries: input.entries ?? [] }
       CHARACTERS.drafts[id] ??= CHARACTERS.drafts[key] ?? draft
       CHARACTERS.dirty[id] = true
@@ -160,6 +162,7 @@ export function restorePendingWrites() {
       if (!saved) CHARACTERS.save[id] = 'uncertain'
     }
     if (key === 'new' && id !== key) replaceCreatedRoute('characters', id)
+    return id
   })
   return restoringWrites
 }
@@ -194,32 +197,34 @@ export async function saveCharacter(
   input: { name?: string, description?: string, persona?: string, projectId?: string, entries?: CharacterEntry[] },
   expectedRevision?: number,
 ): Promise<Character | null> {
-  await restoringWrites
-  if (key === 'new' && location.pathname !== '/characters/new') return null
+  const onRoute = () => onEditableRoute('characters', key)
+  if (!onRoute()) return null
   if (CHARACTERS.save[key] === 'conflict' || CHARACTERS.save[key] === 'saving') return null
+  const owner = writes.ownerOf(key)
   CHARACTERS.save[key] = 'saving'
   try {
     const { projectId: _projectId, ...revisionInput } = input
-    const result = await writes.save<Character>(key, key, 'characterId', 'character.create', 'character.revise', input,
-      revisionInput, expectedRevision, () => CHARACTERS.drafts[key])
+    const result = await writes.save<Character>(owner, key, 'characterId', 'character.create', 'character.revise', input,
+      revisionInput, expectedRevision, () => CHARACTERS.drafts[key], onRoute)
+    if (!result || !writes.owns(owner)) return null
+    if (!onRoute()) { CHARACTERS.save[key] = 'uncertain'; return null }
     applySaved(key, result)
-    const discarded = writes.get(key)?.discarded
-    writes.clear(key)
+    writes.clear(owner)
     CHARACTERS.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete CHARACTERS.drafts[key]
     CHARACTERS.save[key] = undefined
-    if (discarded) return null
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
-    if (!onEditableRoute('characters', key)) return null
     CHARACTERS.editing = null
-    CHARACTERS.current = result
+    if (CHARACTERS.current?.characterId !== result.characterId || CHARACTERS.current.revision <= result.revision) CHARACTERS.current = result
     return result
   } catch (error) {
-    const pending = writes.get(key)
+    if (!writes.owns(owner)) return null
+    if (!onRoute()) { CHARACTERS.save[key] = 'uncertain'; return null }
+    const pending = owner.entry
     const recoveredId = key === 'new' && pending && JSON.parse(pending.input).characterId
     if (recoveredId) {
-      writes.move(key, recoveredId)
+      writes.move(owner, recoveredId)
       const handling = onSaveError(recoveredId, error)
       moveCreatedDraft(recoveredId)
       await handling
@@ -230,6 +235,7 @@ export async function saveCharacter(
 
 function applySaved(key: string, result: Character) {
   if (!result || typeof result.revision !== 'number') throw new ApiError('network', 0, 'truncated', '网络没有响应')
+  if (CHARACTERS.list.some(item => item.characterId === result.characterId && item.revision > result.revision)) return
   if (key === 'new') {
     CHARACTERS.list = dedupe([result, ...CHARACTERS.list])
   } else {
@@ -239,12 +245,9 @@ function applySaved(key: string, result: Character) {
 }
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
-  if (writes.get(key)?.discarded) {
-    if (!(error instanceof ApiError && error.kind === 'network')) writes.clear(key)
-    return false
-  }
+  const owner = writes.ownerOf(key)
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
-    writes.clear(key)
+    writes.clear(owner)
     CHARACTERS.save[key] = 'conflict'
     await loadConflict(key)
     return false
@@ -254,19 +257,23 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
     CHARACTERS.save[key] = 'uncertain'
     return false
   }
-  writes.clear(key)
+  writes.clear(owner)
   CHARACTERS.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
 }
 
 export async function loadConflict(characterId: string) {
+  const owner = writes.ownerOf(characterId)
+  const current = () => writes.owns(owner) && CHARACTERS.save[characterId] === 'conflict'
   try {
     const latest = await invoke<Character>('character.read', { characterId })
+    if (!current()) return
     CHARACTERS.conflict[characterId] = { revision: latest.revision, name: latest.name, description: latest.description, persona: latest.persona, entries: latest.entries }
   } catch {
+    if (!current()) return
     CHARACTERS.conflict[characterId] = undefined
-    setTimeout(() => { if (CHARACTERS.save[characterId] === 'conflict' && !CHARACTERS.conflict[characterId]) void loadConflict(characterId) }, 5000)
+    setTimeout(() => { if (current() && !CHARACTERS.conflict[characterId]) void loadConflict(characterId) }, 5000)
   }
 }
 

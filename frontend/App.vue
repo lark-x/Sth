@@ -59,11 +59,11 @@ async function confirmLeave() {
   const g = leaveGuard.value
   leaveGuard.value = null
   if (!g) return
-  await freezeAndAwaitInflight()
-  discardWritingDrafts()
   discardCharacterDrafts()
   discardSourceDrafts()
   discardGenerationDrafts()
+  await freezeAndAwaitInflight()
+  discardWritingDrafts()
   g.proceed()
 }
 function stayForEdit() {

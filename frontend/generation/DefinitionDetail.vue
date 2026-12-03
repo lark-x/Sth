@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, reactive, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +17,8 @@ const navigate = inject<(path: string) => void>('navigate', (path: string) => { 
 const isNew = computed(() => props.isNew === true)
 const historical = computed(() => props.revision !== undefined)
 const current = computed(() => isNew.value ? null : GENERATION.detail as TemplateDetail | RequirementDetail | PlanDetail | null)
-const state = computed(() => isNew.value ? 'ready' : GENERATION.detailState)
+const restored = ref(false)
+const state = computed(() => !restored.value ? 'loading' : isNew.value ? 'ready' : GENERATION.detailState)
 const editing = computed(() => !historical.value && (isNew.value || GENERATION.detailState === 'ready'))
 
 const key = computed(() => isNew.value ? 'new' : props.id!)
@@ -63,7 +64,7 @@ function draftValues() {
 }
 function persistDraftValues() {
   if (historical.value) return
-  const baseline = isNew.value ? 'new' as const : GENERATION.revisions[`${props.kind}:${props.id!}`] ?? (current.value as { revision?: number } | null)?.revision
+  const baseline = isNew.value ? 'new' : current.value?.revision
   if (baseline === undefined) return
   saveDefinitionDraft(props.kind, key.value, { values: draftValues(), baseline })
 }
@@ -104,14 +105,11 @@ function resetDraft() {
     draft.responseFormat = p.parameters.responseFormat ?? ''
   }
 }
-/** 恢复草稿只看「基线和当前服务端修订一致」的存稿：读历史修订时打开的是快照，绝不能凭存稿覆盖当前内容（P1-2） */
 function hydrateDraft() {
   const kept = readStored()
-  const baseline = isNew.value ? 'new' : GENERATION.revisions[`${props.kind}:${props.id!}`] ?? (current.value as { revision?: number } | null)?.revision
   const usable = kept !== undefined && dirty.value && !historical.value
-    && (kept.baseline === 'new' ? isNew.value : baseline !== undefined && kept.baseline === baseline)
+    && (kept.baseline === 'new' ? isNew.value : !isNew.value)
   if (!usable) {
-    // 存稿来自历史读取、服务端初始化或已落盘的旧基线：回收掉，按服务端版本重置
     if (kept && !dirty.value) discardDefinitionDraft(props.kind, key.value)
     resetDraft()
     return
@@ -122,9 +120,11 @@ function hydrateDraft() {
 
 watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision], _, onCleanup) => {
   let liveRoute = true
+  restored.value = false
   onCleanup(() => { liveRoute = false })
   await restorePendingWrites()
   if (!liveRoute) return
+  restored.value = true
   if (isNew.value) { hydrateDraft(); return }
   if (!id) return
   // 失效检查：请求完成前已换到另一个定义时，迟到的结果不得重置当前草稿
@@ -228,7 +228,7 @@ async function save() {
   const kind = props.kind
   const sentKey = key.value
   const sentInput = draftInput()
-  const result = await saveDefinition(kind, sentKey, sentInput, GENERATION.revisions[`${kind}:${sentKey}`] ?? current.value?.revision)
+  const result = await saveDefinition(kind, sentKey, sentInput, current.value?.revision)
   if (!result) return
   if (sentKey === 'new') {
     const id = 'templateId' in result ? result.templateId : 'planId' in result ? result.planId : result.requirementId

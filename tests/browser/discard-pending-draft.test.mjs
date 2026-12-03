@@ -8,7 +8,8 @@ test('cancel drops UI edits but retains the original write when reload finds no 
   const source = await webInvoke(origin)('source.create', { kind: 'setting', title: 'Source', body: 'Baseline' });
   const page = await openBrowser(t, origin, { width: 1440, height: 900 });
   const editor = page.locator('[data-col="editor"]');
-  const journal = () => page.evaluate(id => JSON.parse(sessionStorage.getItem('sth.pendingWrites') ?? '{}')[`source:${id}`], source.sourceId);
+  const journal = () => page.evaluate(id => Object.values(JSON.parse(sessionStorage.getItem('sth.pendingWrites') ?? '{}'))
+    .find(entry => JSON.parse(entry.input).sourceId === id), source.sourceId);
   const isRevision = request => request.postDataJSON()?.operationId === 'source.revise';
   const isReceipt = request => request.url().endsWith('/receipt') && isRevision(request);
   const release = Promise.withResolvers();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { replaceCreatedRoute } from '../router'
-import { computed, inject, reactive, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { ArrowLeft, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,7 +15,8 @@ const navigate = inject<(path: string) => void>('navigate', (path: string) => { 
 
 const isNew = computed(() => props.isNew === true)
 const current = computed(() => isNew.value ? null : SOURCES.current)
-const state = computed(() => isNew.value ? 'ready' : SOURCES.detailState)
+const restored = ref(false)
+const state = computed(() => !restored.value ? 'loading' : isNew.value ? 'ready' : SOURCES.detailState)
 // URL 带 revision 参数即视为历史快照，只读。不与 current.revision 比较：读历史修订后两者本就相等。
 const historical = computed(() => props.revision !== undefined)
 const editing = computed(() => !historical.value && (isNew.value || SOURCES.editing === props.sourceId))
@@ -67,9 +68,11 @@ watch(draft, () => {
 
 watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([sourceId, revision], _, onCleanup) => {
   let liveRoute = true
+  restored.value = false
   onCleanup(() => { liveRoute = false })
   await restorePendingWrites()
   if (!liveRoute) return
+  restored.value = true
   if (isNew.value) {
     beginEdit('new')
     resetDraft()
@@ -90,7 +93,7 @@ watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
 
-let savingSnapshot: string | null = null
+let savingSnapshot: symbol | null = null
 watch(() => current.value, () => { if (savingSnapshot === null && !editing.value) resetDraft() })
 
 const dirty = computed(() => SOURCES.dirty[props.sourceId ?? 'new'])
@@ -123,30 +126,23 @@ function draftInput(): { kind: SourceKind, title: string, body: string, origin?:
   }
   return input
 }
-function snapshotUnchanged() {
-  return JSON.stringify(draftInput()) === savingSnapshot
-}
 async function save() {
   const key = isNew.value ? 'new' : props.sourceId!
   const input = draftInput()
   const sent = JSON.stringify(input)
-  savingSnapshot = sent
+  const attempt = savingSnapshot = Symbol()
   try {
     const result = await saveSource(key, input, isNew.value ? undefined : current.value?.revision)
     if (!result) return
-    const newerDraft = !snapshotUnchanged()
-    if (isNew.value) {
-      // 新建成功后组件换到 /sources/:id：先把未提交的新输入迁到新 key，再导航
-      if (newerDraft) saveDraft(result.sourceId, { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
-    }
-    if (newerDraft) {
+    if (JSON.stringify(draftInput()) !== sent) {
+      saveDraft(result.sourceId, { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
       // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
       beginEdit(result.sourceId)
       markDirty(result.sourceId)
     }
     if (isNew.value) replaceCreatedRoute('sources', result.sourceId)
   } finally {
-    savingSnapshot = null
+    if (savingSnapshot === attempt) savingSnapshot = null
   }
 }
 
@@ -167,7 +163,7 @@ function backHref() {
         {{ isNew ? '新建资料' : current?.title }}
       </h1>
       <span v-if="historical" class="flex-none rounded-sm bg-chip px-2 py-1 text-meta text-ink-2">历史修订 {{ props.revision }} · 只读</span>
-      <Button v-else-if="!editing && current" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" @click="beginEdit(current.sourceId)"><Pencil class="size-4" />编辑</Button>
+      <Button v-else-if="!editing && current && state === 'ready'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" @click="beginEdit(current.sourceId)"><Pencil class="size-4" />编辑</Button>
     </header>
 
     <ScrollArea class="min-h-0 flex-1">

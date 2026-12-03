@@ -27,8 +27,6 @@ export const GENERATION = reactive({
   dirty: reactive({} as Record<string, boolean>),
   save: reactive({} as Record<string, 'saving' | 'conflict' | 'uncertain' | 'error' | undefined>),
   conflict: reactive({} as Record<string, { revision: number } | undefined>),
-  /** 各定义的服务端修订基线：保存成功只推进这里的修订号，不覆盖作者草稿 */
-  revisions: reactive({} as Record<string, number>),
   /** 草稿按定义 key 存这里，离开页面后再回来（含浏览器重开前的离页提示判断）不丢 */
   drafts: reactive({} as Record<string, Record<string, unknown>>),
   /** 各集合的键盘选中行：任务/生成记录用 href，三类定义用 '${kind}:${id}'，统一放在这里 */
@@ -165,24 +163,25 @@ const collections = { template: 'templates', requirement: 'writing-requirements'
 let restoringWrites: Promise<void> | undefined
 
 export function restorePendingWrites() {
-  restoringWrites ??= writes.restore((key, entry, result) => {
+  restoringWrites ??= writes.restore((owner, entry, result) => {
+    const key = owner.key
     const [kind, initialId] = key.split(':') as [DefKind, string]
     const input = JSON.parse(entry.input)
     const detail = result as DefDetail | undefined
     const id = (result as Record<string, string> | undefined)?.[defIdField(kind)] ?? input[defIdField(kind)] ?? initialId
     const target = defKey(kind, id)
     if (detail) advanceBaseline(kind, detail)
-    if (!detail) writes.move(key, target)
-    if (!entry.discarded && (!detail || entry.edited)) {
+    if (!detail) writes.move(owner, target)
+    if (!detail || entry.edited) {
       const baseline = detail?.revision ?? input.expectedRevision ?? 'new'
       const draft = entry.payload ? JSON.parse(entry.payload) : { values: { ...input, templateKind: input.kind,
         constraintsText: input.constraints?.join('\n') ?? '', ...input.parameters } }
       GENERATION.drafts[target] = { ...draft, baseline }
       GENERATION.dirty[target] = true
-      if (typeof baseline === 'number') GENERATION.revisions[target] = baseline
       if (!detail) GENERATION.save[target] = 'uncertain'
     }
     if (initialId === 'new' && id !== initialId) replaceCreatedRoute(collections[kind], id)
+    return target
   })
   return restoringWrites
 }
@@ -226,46 +225,50 @@ export function markDefinitionDirty(kind: DefKind, id: string) {
 function advanceBaseline(kind: DefKind, detail: DefDetail) {
   const id = String((detail as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
   if (!id || typeof detail.revision !== 'number') return
-  GENERATION.revisions[defKey(kind, id)] = detail.revision
   const list = kind === 'template' ? GENERATION.templates : kind === 'requirement' ? GENERATION.requirements : GENERATION.plans
   const i = list.findIndex(x => String((x as unknown as Record<string, unknown>)[defIdField(kind)]) === id)
-  if (i >= 0) Object.assign(list[i]!, { title: detail.title, revision: detail.revision })
+  if (i >= 0) {
+    if (list[i]!.revision <= detail.revision) Object.assign(list[i]!, { title: detail.title, revision: detail.revision })
+  }
   else list.unshift({ ...({ templateId: id, requirementId: id, planId: id } as object), title: detail.title, revision: detail.revision, href: (detail as { href?: string }).href ?? '' } as never)
   const cur = GENERATION.detail as Record<string, unknown> | null
-  if (cur && cur[defIdField(kind)] === id && onEditableRoute(collections[kind], id)) {
-    Object.assign(cur, { title: detail.title, revision: detail.revision })
+  if (cur && cur[defIdField(kind)] === id && Number(cur.revision) <= detail.revision && onEditableRoute(collections[kind], id)) {
+    GENERATION.detail = detail
   }
 }
 
 export async function saveDefinition(kind: DefKind, id: string, input: Record<string, unknown>, expectedRevision?: number): Promise<DefDetail | null> {
-  await restoringWrites
   const key = defKey(kind, id)
-  if (GENERATION.save[key] === 'saving' || !onEditableRoute(collections[kind], id)) return null
+  const onRoute = () => onEditableRoute(collections[kind], id)
+  if (GENERATION.save[key] === 'saving' || !onRoute()) return null
+  const owner = writes.ownerOf(key)
   GENERATION.save[key] = 'saving'
   // 回执核对、请求组装、发送都纳入同一个 try：任何失败路径都必须离开 saving
   try {
-    const result = await writes.save<DefDetail>(key, id, defIdField(kind), defCreateOperation(kind), defUpdateOperation(kind),
-      input, input, expectedRevision, () => GENERATION.drafts[key])
-    const discarded = writes.get(key)?.discarded
-    writes.clear(key)
+    const result = await writes.save<DefDetail>(owner, id, defIdField(kind), defCreateOperation(kind), defUpdateOperation(kind),
+      input, input, expectedRevision, () => GENERATION.drafts[key], onRoute)
+    if (!result || !writes.owns(owner)) return null
+    if (!onRoute()) { GENERATION.save[key] = 'uncertain'; return null }
+    writes.clear(owner)
     advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
     GENERATION.conflict[key] = undefined
-    return !discarded && onEditableRoute(collections[kind], id) ? result : null
+    return result
   } catch (error) {
-    const entry = writes.get(key)
+    if (!writes.owns(owner)) return null
+    if (!onRoute()) { GENERATION.save[key] = 'uncertain'; return null }
+    const entry = owner.entry
     const request = entry && JSON.parse(entry.input)
     const knownId = id === 'new' && request?.[defIdField(kind)]
     if (knownId) {
       const target = defKey(kind, knownId)
-      writes.move(key, target)
+      writes.move(owner, target)
       const draft = GENERATION.drafts[key]
       if (draft) {
         GENERATION.drafts[target] = { ...draft, baseline: request.expectedRevision }
         GENERATION.dirty[target] = true
       }
-      GENERATION.revisions[target] = request.expectedRevision
       GENERATION.save[key] = undefined
       discardDefinitionDraft(kind, id)
       replaceCreatedRoute(collections[kind], knownId)
@@ -276,25 +279,23 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
 }
 
 async function onDefSaveError(kind: DefKind, id: string, key: string, expectedRevision: number | undefined, error: unknown) {
-  if (writes.get(key)?.discarded) {
-    if (!(error instanceof ApiError && error.kind === 'network')) writes.clear(key)
-    return
-  }
+  const owner = writes.ownerOf(key)
   if (error instanceof ApiError && error.kind === 'network') {
     // 结果未确认：保留 unresolved，下一次保存先查回执
     GENERATION.save[key] = 'uncertain'
     return
   }
-  writes.clear(key)
+  writes.clear(owner)
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     GENERATION.save[key] = 'conflict'
+    const conflictOwner = writes.ownerOf(key)
     // 409 后用该类型的 get 读回真实最新修订号，不能拿被拒绝的 expectedRevision 当最新
     let latest = expectedRevision ?? 0
     try {
       const detail = await invoke<DefDetail>(defGetOperation(kind), { [defIdField(kind)]: id })
       latest = detail.revision
     } catch { /* 读不回时沿用旧值，保留我的改动仍会 409 并再提示 */ }
-    GENERATION.conflict[key] = { revision: latest }
+    if (writes.owns(conflictOwner) && GENERATION.save[key] === 'conflict') GENERATION.conflict[key] = { revision: latest }
     return
   }
   GENERATION.save[key] = 'error'

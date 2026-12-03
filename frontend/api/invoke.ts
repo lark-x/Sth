@@ -115,6 +115,7 @@ export interface InvokeOptions {
   /** 写操作传入：同一个动作的重试必须沿用同一个 stepId */
   stepId?: string
   write?: boolean
+  canReplay?: () => boolean
   timeoutMs?: number
 }
 
@@ -129,6 +130,7 @@ export async function invoke<T>(operationId: string, input: object, options: Inv
   }
   const landed = await receipt<T>(operationId, stepId, timeout)
   if (landed !== null) return landed
+  if (options.canReplay && !options.canReplay()) throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
   try { return await post<T>('invoke', payload, timeout) }
   catch (error) {
     if (!ambiguous(error)) throw error
@@ -148,8 +150,9 @@ export function pendingWritesSet(key: string, entry: PendingLogEntry) {
   log.set(key, entry)
   pendingWritesSave(log)
 }
-export function pendingWritesDelete(key: string) {
+export function pendingWritesDelete(key: string, stepId?: string) {
   const log = new Map(Object.entries(pendingWritesLoad()))
+  if (stepId !== undefined && log.get(key)?.stepId !== stepId) return
   if (!log.delete(key)) return
   pendingWritesSave(log)
 }

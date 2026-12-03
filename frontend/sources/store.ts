@@ -166,6 +166,7 @@ export function cancelEdit(key?: string) {
   if (key) {
     writes.discardDraft(key)
     SOURCES.save[key] = undefined
+    SOURCES.conflict[key] = undefined
     discardDraft(key)
   }
 }
@@ -196,13 +197,14 @@ const writes = editorWrites('source')
 let restoringWrites: Promise<void> | undefined
 
 export function restorePendingWrites() {
-  restoringWrites ??= writes.restore((key, entry, result) => {
+  restoringWrites ??= writes.restore((owner, entry, result) => {
+    const key = owner.key
     const saved = result as Source | undefined
     const input = JSON.parse(entry.input)
     const id = saved?.sourceId ?? input.sourceId ?? key
     if (saved) applySaved(key, saved)
-    if (!saved) writes.move(key, id)
-    if (!entry.discarded && (!saved || entry.edited)) {
+    if (!saved) writes.move(owner, id)
+    if (!saved || entry.edited) {
       const draft = entry.payload ? JSON.parse(entry.payload) : { ...input, origin: input.origin ?? '', projectIds: input.projectIds ?? [] }
       SOURCES.drafts[id] ??= SOURCES.drafts[key] ?? draft
       SOURCES.dirty[id] = true
@@ -210,6 +212,7 @@ export function restorePendingWrites() {
       if (!saved) SOURCES.save[id] = 'uncertain'
     }
     if (key === 'new' && id !== key) replaceCreatedRoute('sources', id)
+    return id
   })
   return restoringWrites
 }
@@ -243,33 +246,35 @@ export async function saveSource(
   input: { kind?: SourceKind, title?: string, body?: string, origin?: string | null, projectIds?: string[] },
   expectedRevision?: number,
 ): Promise<Source | null> {
-  await restoringWrites
-  if (key === 'new' && location.pathname !== '/sources/new') return null
+  const onRoute = () => onEditableRoute('sources', key)
+  if (!onRoute()) return null
   if (SOURCES.save[key] === 'conflict' || SOURCES.save[key] === 'saving') return null
+  const owner = writes.ownerOf(key)
   SOURCES.save[key] = 'saving'
   try {
-    const result = await writes.save<Source>(key, key, 'sourceId', 'source.create', 'source.revise', input,
-      { ...input, origin: input.origin || null }, expectedRevision, () => SOURCES.drafts[key])
+    const result = await writes.save<Source>(owner, key, 'sourceId', 'source.create', 'source.revise', input,
+      { ...input, origin: input.origin || null }, expectedRevision, () => SOURCES.drafts[key], onRoute)
+    if (!result || !writes.owns(owner)) return null
+    if (!onRoute()) { SOURCES.save[key] = 'uncertain'; return null }
     applySaved(key, result)
     delete SOURCES.excerpt[result.sourceId]
     void loadExcerpt(result.sourceId).catch(() => { /* 摘要重读失败不阻塞保存 */ })
-    const discarded = writes.get(key)?.discarded
-    writes.clear(key)
+    writes.clear(owner)
     SOURCES.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete SOURCES.drafts[key]
     SOURCES.save[key] = undefined
-    if (discarded) return null
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
-    if (!onEditableRoute('sources', key)) return null
     SOURCES.editing = null
-    SOURCES.current = result
+    if (SOURCES.current?.sourceId !== result.sourceId || SOURCES.current.revision <= result.revision) SOURCES.current = result
     return result
   } catch (error) {
-    const pending = writes.get(key)
+    if (!writes.owns(owner)) return null
+    if (!onRoute()) { SOURCES.save[key] = 'uncertain'; return null }
+    const pending = owner.entry
     const recoveredId = key === 'new' && pending && JSON.parse(pending.input).sourceId
     if (recoveredId) {
-      writes.move(key, recoveredId)
+      writes.move(owner, recoveredId)
       const handling = onSaveError(recoveredId, error)
       moveCreatedDraft(recoveredId)
       await handling
@@ -281,6 +286,7 @@ export async function saveSource(
 function applySaved(key: string, result: Source) {
   if (!result || typeof result.revision !== 'number') throw new ApiError('network', 0, 'truncated', '网络没有响应')
   const summary: SourceSummary = { sourceId: result.sourceId, revision: result.revision, kind: result.kind, title: result.title, href: result.href, projectIds: result.projectIds, origin: result.origin }
+  if (SOURCES.list.some(item => item.sourceId === result.sourceId && item.revision > result.revision)) return
   if (key === 'new') {
     SOURCES.list = [summary, ...SOURCES.list.filter(s => s.sourceId !== result.sourceId)]
   } else {
@@ -290,12 +296,9 @@ function applySaved(key: string, result: Source) {
 }
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
-  if (writes.get(key)?.discarded) {
-    if (!(error instanceof ApiError && error.kind === 'network')) writes.clear(key)
-    return false
-  }
+  const owner = writes.ownerOf(key)
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
-    writes.clear(key)
+    writes.clear(owner)
     SOURCES.save[key] = 'conflict'
     await loadConflict(key)
     return false
@@ -305,19 +308,23 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
     SOURCES.save[key] = 'uncertain'
     return false
   }
-  writes.clear(key)
+  writes.clear(owner)
   SOURCES.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false
 }
 
 export async function loadConflict(sourceId: string) {
+  const owner = writes.ownerOf(sourceId)
+  const current = () => writes.owns(owner) && SOURCES.save[sourceId] === 'conflict'
   try {
     const latest = await invoke<Source>('source.read', { sourceId })
+    if (!current()) return
     SOURCES.conflict[sourceId] = { revision: latest.revision, title: latest.title, body: latest.body, kind: latest.kind, origin: latest.origin, projectIds: latest.projectIds }
   } catch {
+    if (!current()) return
     SOURCES.conflict[sourceId] = undefined
-    setTimeout(() => { if (SOURCES.save[sourceId] === 'conflict' && !SOURCES.conflict[sourceId]) void loadConflict(sourceId) }, 5000)
+    setTimeout(() => { if (current() && !SOURCES.conflict[sourceId]) void loadConflict(sourceId) }, 5000)
   }
 }
 
