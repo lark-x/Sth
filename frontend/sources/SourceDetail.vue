@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LIBRARY } from '../library/library'
-import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, saveDraft, saveSource, takeTheirs } from './store'
+import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, restorePendingWrites, saveDraft, saveSource, takeTheirs } from './store'
 import type { SourceKind } from './types'
 
 const props = defineProps<{ sourceId?: string, revision?: number, projectId?: string, kind?: SourceKind, q?: string, isNew?: boolean }>()
@@ -65,7 +65,11 @@ watch(draft, () => {
   saveDraft(draftKey(), { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
 }, { deep: true })
 
-watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([sourceId, revision]) => {
+watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([sourceId, revision], _, onCleanup) => {
+  let liveRoute = true
+  onCleanup(() => { liveRoute = false })
+  await restorePendingWrites()
+  if (!liveRoute) return
   if (isNew.value) {
     beginEdit('new')
     resetDraft()
@@ -75,7 +79,7 @@ watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined
   if (SOURCES.editing !== sourceId || revision !== undefined) cancelEdit()
   // 与 CharacterDetail 同理：失效后不得重置草稿，也不得为旧目标启动辅助加载
   const target = sourceId
-  const live = () => props.sourceId === target && props.revision === revision && !isNew.value
+  const live = () => liveRoute && props.sourceId === target && props.revision === revision && !isNew.value
   try {
     await loadSource(target, revision)
     if (!live()) return

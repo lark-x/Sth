@@ -566,3 +566,176 @@ test('批次已入库但响应挂起时刷新，只恢复原批次', async t => 
     assert.equal(steps.length, 1);
   } finally { release(); }
 });
+
+const badGateway = { status: 502, contentType: 'text/plain', body: 'Bad Gateway' };
+const logEntry = (page, key) => page.evaluate(key => JSON.parse(sessionStorage.getItem('sth.pendingWrites') ?? '{}')[key], key);
+
+for (const target of ['source', 'batch']) {
+  test(`masked 502 recovers one committed ${target} with its original step`, async t => {
+    const origin = await startService(t);
+    const invoke = webInvoke(origin);
+    const browser = await launch(t);
+    const operationId = target === 'source' ? 'source.create' : 'generation.batches.create';
+    let page, submit;
+    if (target === 'source') {
+      page = await open(t, browser, origin, '/sources/new');
+      const editor = page.locator('[data-col="editor"]');
+      await editor.locator('input').first().fill('网关回归');
+      await editor.locator('textarea').first().fill('已提交的正文');
+      submit = editor.getByRole('button', { name: '保存' });
+    } else {
+      const fixture = await seedWriting(origin);
+      await invoke('generation.plans.create', { title: '网关回归', executor: 'openai-compatible', provider: 'none', model: 'synthetic-only', parameters: {} });
+      page = await open(t, browser, origin, '/chapters/' + fixture.chapters.ferry);
+      await row(page, '阿舟站在栈桥边').click();
+      const panel = page.locator('[data-col="panel"]');
+      await panel.getByRole('tab', { name: '对照稿' }).click();
+      submit = panel.getByRole('button', { name: '生成' });
+    }
+    const steps = [], receipts = [];
+    let id;
+    await page.route('**/api/web/invoke', async route => {
+      const request = route.request().postDataJSON();
+      if (request.operationId !== operationId) return route.continue();
+      steps.push(request.stepId);
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      id = (await response.json()).result[target + 'Id'];
+      return route.fulfill(badGateway);
+    });
+    await page.route('**/api/web/receipt', route => {
+      const request = route.request().postDataJSON();
+      if (request.operationId === operationId) {
+        receipts.push(request.stepId);
+        if (target === 'batch' && receipts.length === 1) return route.fulfill(badGateway);
+      }
+      return route.continue();
+    });
+    await submit.press('Enter');
+    if (target === 'source') {
+      await page.waitForURL(url => url.pathname === '/sources/' + id);
+    } else {
+      await page.getByText('对照稿任务结果未确认', { exact: true }).waitFor();
+      await submit.click();
+      await page.getByText('已提交对照稿任务', { exact: true }).waitFor();
+    }
+    assert.equal(steps.length, 1);
+    assert.deepEqual(receipts, target === 'source' ? steps : [steps[0], steps[0]]);
+    const { items } = await invoke(target === 'source' ? 'source.list' : 'generation.batches.list', { limit: 10 });
+    assert.deepEqual(items.map(item => item[target + 'Id']), [id]);
+  });
+}
+
+test('refresh a known source on /new before its revision lands', { timeout: 30_000 }, async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const page = await open(t, await launch(t), origin, '/sources/new');
+  page.on('dialog', dialog => dialog.accept());
+  const editor = page.locator('[data-col="editor"]');
+  const body = editor.locator('textarea').first();
+  const save = editor.getByRole('button', { name: '保存', exact: true });
+  const creates = [], revisions = [], receipts = [];
+  const held = Promise.withResolvers(), sent = Promise.withResolvers();
+  let sourceId;
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request.operationId === 'source.create') {
+      creates.push(request.stepId);
+      const response = await route.fetch();
+      sourceId = (await response.json()).result.sourceId;
+      return route.fulfill(badGateway);
+    }
+    if (request.operationId === 'source.revise') {
+      revisions.push(request);
+      if (revisions.length === 1) {
+        sent.resolve();
+        await held.promise;
+        return route.abort().catch(() => {});
+      }
+    }
+    return route.continue();
+  });
+  await page.route('**/api/web/receipt', route => {
+    const request = route.request().postDataJSON();
+    receipts.push(request);
+    return receipts.length === 1 ? route.fulfill(badGateway) : route.continue();
+  });
+  try {
+    await editor.locator('input').first().fill('刷新回归');
+    await body.fill('原文');
+    await save.click();
+    await editor.getByText(/保存结果未确认/).waitFor();
+    await body.fill('待送达的修订');
+    await save.click();
+    await sent.promise;
+    assert.equal(new URL(page.url()).pathname, '/sources/new');
+    const entry = await logEntry(page, 'source:new');
+    assert.equal(entry.stepId, revisions[0].stepId);
+    assert.deepEqual(JSON.parse(entry.input), revisions[0].input);
+    await body.fill('请求发出后又改的正文');
+    const missing = page.waitForResponse(r => r.url().endsWith('/api/web/receipt') && r.request().postDataJSON().stepId === entry.stepId);
+    const navigated = page.waitForEvent('framenavigated');
+    const reload = page.reload();
+    await navigated;
+    held.resolve();
+    await reload;
+    assert.equal((await missing).status(), 404);
+    await page.waitForURL(url => url.pathname === '/sources/' + sourceId);
+    await body.waitFor();
+    assert.equal(await body.inputValue(), '请求发出后又改的正文');
+    assert.equal((await logEntry(page, 'source:' + sourceId)).stepId, entry.stepId);
+    await save.click();
+    await editor.getByText('请求发出后又改的正文', { exact: true }).waitFor();
+    assert.equal(creates.length, 1);
+    assert.deepEqual(receipts.slice(0, 2).map(r => r.stepId), [creates[0], creates[0]]);
+    assert.equal(revisions.length, 3);
+    assert.deepEqual(revisions[1], revisions[0]);
+    assert.notEqual(revisions[2].stepId, entry.stepId);
+    assert.equal(revisions[2].input.expectedRevision, 2);
+    const { items } = await invoke('source.list', { limit: 10 });
+    assert.deepEqual(items.map(item => item.sourceId), [sourceId]);
+    const saved = await invoke('source.read', { sourceId });
+    assert.equal(saved.revision, 3);
+    assert.equal(saved.body, '请求发出后又改的正文');
+  } finally { held.resolve(); }
+});
+
+test('late source create settles without replacing the pinned source after Back', { timeout: 30_000 }, async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const pinned = await invoke('source.create', { title: '资料 B', kind: 'setting', body: '资料 B 的原文' });
+  const page = await open(t, await launch(t), origin, pinned.href);
+  const editor = page.locator('[data-col="editor"]');
+  await page.evaluate(() => {
+    history.pushState(null, '', '/sources/new');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const committed = Promise.withResolvers(), held = Promise.withResolvers();
+  let stepId;
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request.operationId !== 'source.create') return route.continue();
+    stepId = request.stepId;
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    committed.resolve((await response.json()).result);
+    await held.promise;
+    return route.fulfill({ response });
+  });
+  try {
+    await editor.locator('input').first().fill('资料 A');
+    await editor.locator('textarea').first().fill('资料 A 的原文');
+    await editor.getByRole('button', { name: '保存', exact: true }).click();
+    const created = await committed.promise;
+    assert.equal((await logEntry(page, 'source:new')).stepId, stepId);
+    await page.goBack();
+    await page.getByRole('button', { name: '丢弃草稿', exact: true }).click();
+    await editor.getByRole('heading', { name: pinned.title }).waitFor();
+    held.resolve();
+    await page.waitForFunction(() => !JSON.parse(sessionStorage.getItem('sth.pendingWrites') ?? '{}')['source:new']);
+    assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, pinned.href);
+    assert.equal(await editor.getByRole('heading').first().innerText(), pinned.title);
+    await editor.getByText(pinned.body, { exact: true }).waitFor();
+    assert.deepEqual((await invoke('source.list', { limit: 10 })).items.map(item => item.sourceId).sort(), [pinned.sourceId, created.sourceId].sort());
+  } finally { held.resolve(); }
+});

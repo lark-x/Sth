@@ -15,6 +15,11 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
 /** 读写页地址头（含空路径头「最近写过」首页） */
 export const WRITING_HEADS = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
 
+export function onEditableRoute(collection: string, id: string) {
+  const route = parsePath(location.pathname + location.search)
+  return !route.invalid && route.segments.length === 2 && route.head === collection && route.id === id && route.revision === undefined
+}
+
 export function replaceCreatedRoute(collection: string, id: string) {
   const current = parsePath(location.pathname + location.search)
   if (current.invalid || current.head !== collection || current.id !== 'new' || current.segments.length !== 2) return

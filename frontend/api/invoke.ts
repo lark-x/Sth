@@ -18,13 +18,13 @@ const KIND: Record<number, ErrorKind> = { 400: 'input', 401: 'auth', 403: 'forbi
 /** 写操作单次请求的超时。读操作用同一值；超时后读操作由调用方换新 stepId 重试。 */
 export const REQUEST_TIMEOUT_MS = 10_000
 
-async function post<T>(path: 'invoke' | 'receipt', body: object, timeoutMs: number): Promise<T> {
+async function post<T>(path: 'invoke' | 'receipt', body: string, timeoutMs: number): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/web/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body,
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (error) {
@@ -102,12 +102,12 @@ export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>, 
 }
 
 /** 查某次写请求的结果。返回 null 表示后端没有这次请求的回执（请求没有落地） */
-export async function receipt<T>(operationId: string, stepId: string): Promise<T | null> {
+export async function receipt<T>(operationId: string, stepId: string, timeout = REQUEST_TIMEOUT_MS): Promise<T | null> {
   try {
-    return await post<T>('receipt', { operationId, stepId }, REQUEST_TIMEOUT_MS)
+    return await post<T>('receipt', JSON.stringify({ operationId, stepId }), timeout)
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'operation_receipt_not_found') return null
-    throw error
+    if (error instanceof ApiError && error.status === 404 && error.code === 'operation_receipt_not_found') return null
+    throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
   }
 }
 
@@ -121,30 +121,23 @@ export interface InvokeOptions {
 export async function invoke<T>(operationId: string, input: object, options: InvokeOptions = {}): Promise<T> {
   const stepId = options.stepId ?? newStep()
   const timeout = options.timeoutMs ?? REQUEST_TIMEOUT_MS
-  const payload = options.write ? { operationId, stepId, input } : { operationId, stepId, input, transient: true as const }
+  const payload = JSON.stringify({ operationId, stepId, input, transient: options.write ? undefined : true })
   try {
     return await post<T>('invoke', payload, timeout)
   } catch (error) {
-    if (!options.write || !(error instanceof ApiError) || error.kind !== 'network') throw error
-    return recover<T>(payload, timeout)
+    if (!options.write || !ambiguous(error)) throw error
+  }
+  const landed = await receipt<T>(operationId, stepId, timeout)
+  if (landed !== null) return landed
+  try { return await post<T>('invoke', payload, timeout) }
+  catch (error) {
+    if (!ambiguous(error)) throw error
+    throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
   }
 }
 
-/** 写请求结果不明：先查回执，没有回执再原样重发一次。两步都失败就把「结果不明」交给调用方。 */
-async function recover<T>(payload: { operationId: string, stepId: string, input: object }, timeout: number): Promise<T> {
-  try {
-    return await post<T>('receipt', { operationId: payload.operationId, stepId: payload.stepId }, timeout)
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.code !== 'operation_receipt_not_found') {
-      throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
-    }
-  }
-  try {
-    return await post<T>('invoke', payload, timeout)
-  } catch (error) {
-    if (error instanceof ApiError && error.kind !== 'network') throw error
-    throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
-  }
+function ambiguous(error: unknown) {
+  return error instanceof ApiError && (error.kind === 'network' || error.status === 408 || error.status >= 500)
 }
 
 export type PendingOp = { operationId: string, stepId: string, input: object }
@@ -164,7 +157,7 @@ export function pendingWritesDelete(key: string) {
  *  返回的 unresolved 装回运行态（retained + 查询失败的全部），调用方据此继续安全重发。 */
 export async function reconcileDomain(
   ns: string,
-  applyLanded: (key: string, result: unknown) => void,
+  applyLanded: (key: string, result: unknown, entry: PendingLogEntry) => void,
 ): Promise<Map<string, PendingLogEntry>> {
   const prefix = `${ns}:`
   // 全程保留完整日志键（P2-8）：pendingWritesReconcile 按完整键+stepId 从共享日志精准删除，
@@ -179,7 +172,7 @@ export async function reconcileDomain(
     // 查询本身失败（网络没回来）：全部装回，本次会话继续按未确认处理
     return stripPrefix(mine, prefix)
   }
-  for (const [key, result] of landed) applyLanded(key.slice(prefix.length), result)
+  for (const [key, result] of landed) applyLanded(key.slice(prefix.length), result, mine.get(key)!)
   // 只有返回领域运行态时才去前缀：unresolved 装回后由各领域 persist 重新带前缀写日志
   return stripPrefix(retained, prefix)
 }

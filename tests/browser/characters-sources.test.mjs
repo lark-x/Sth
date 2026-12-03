@@ -418,7 +418,7 @@ test('阶段三：角色与资料', async t => {
     const sourceCancelClear = await cancelPage.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
     assert.equal(sourceCancelClear, false)
 
-    // 首次创建已落地、响应与回执都丢失：同输入的下一次保存沿用 stepId，不得重复创建
+    // 首次创建已落地，响应与首次回执查询均失败；再次保存查到原回执后不重发。
     const retry = await open(t, browser, origin, '/sources/new')
     const createSteps = []
     let dropCreate = true
@@ -435,10 +435,10 @@ test('阶段三：角色与资料', async t => {
       }
       await route.continue()
     })
-    let dropReceipt = true
+    const receiptRequests = []
     await retry.route('**/api/web/receipt', async route => {
-      if (dropReceipt) {
-        dropReceipt = false
+      receiptRequests.push(route.request().postDataJSON())
+      if (receiptRequests.length === 1) {
         await route.abort('connectionreset')
         return
       }
@@ -449,10 +449,13 @@ test('阶段三：角色与资料', async t => {
     await retry.getByRole('button', { name: '保存' }).click()
     await retry.locator('[data-col="editor"] [role="status"]', { hasText: '保存结果未确认' }).waitFor()
     assert.equal(createSteps.length, 1)
+    assert.ok(createSteps[0])
+    const originalReceipt = { operationId: 'source.create', stepId: createSteps[0] }
+    assert.deepEqual(receiptRequests, [originalReceipt])
     await retry.getByRole('button', { name: '保存' }).click()
     await retry.waitForFunction(() => location.pathname.startsWith('/sources/') && !location.pathname.endsWith('/new'))
-    assert.equal(createSteps.length, 2)
-    assert.equal(createSteps[0], createSteps[1], '同输入重试必须沿用 stepId')
+    assert.deepEqual(receiptRequests, [originalReceipt, originalReceipt])
+    assert.equal(createSteps.length, 1, '查到原回执后不得重发创建请求')
     const afterRetry = await f.invoke('source.list', {})
     assert.equal(afterRetry.items.filter(s => s.title === '回执恢复资料').length, 1, '网络结果不明后重试不重复创建')
 

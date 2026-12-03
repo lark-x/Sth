@@ -1,8 +1,9 @@
 // 资料领域状态与动作。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesSave, receipt, reconcileDomain } from '../api/invoke'
-import { replaceCreatedRoute } from '../router'
+import { ApiError, describe, invoke } from '../api/invoke'
+import { editorWrites } from '../api/editor-writes'
+import { onEditableRoute, replaceCreatedRoute } from '../router'
 import type { ImpactList, List, Source, SourceBacklink, SourceHistoryItem, SourceImpact, SourceKind, SourceSearchItem, SourceSummary } from './types'
 
 export const SOURCES = reactive({
@@ -168,6 +169,7 @@ export function cancelEdit(key?: string) {
 /** 草稿写 store：切换条目、换页、刷新前都还能找到 */
 export function saveDraft(key: string, draft: { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }) {
   SOURCES.drafts[key] = draft
+  writes.edit(key, draft)
 }
 export function draftOf(key: string) {
   return SOURCES.drafts[key]
@@ -184,21 +186,26 @@ export function markDirty(key: string) {
 }
 
 /** 结果不明的写请求：同输入沿用 stepId；输入变化先查回执，再基于真实结果提交。 */
-const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
+const writes = editorWrites('source')
 
 /** 启动恢复（P1-6）：上次会话没确认的写请求装回运行态；落地的补进列表，没落地的下次保存沿用原 stepId 安全重发。 */
 let restoringWrites: Promise<void> | undefined
 
 export function restorePendingWrites() {
-  restoringWrites = (async () => {
-    const retained = await reconcileDomain('source', (key, result) => {
-      if (!result || typeof result !== 'object' || typeof (result as Source).revision !== 'number') return
-      const saved = result as Source
-      applySaved(key, saved)
-      if (key === 'new') moveCreatedDraft(saved.sourceId)
-    })
-    for (const [key, entry] of retained) unresolved.set(key, entry)
-  })()
+  restoringWrites ??= writes.restore((key, entry, result) => {
+    const saved = result as Source | undefined
+    const input = JSON.parse(entry.input)
+    const id = saved?.sourceId ?? input.sourceId ?? key
+    if (saved) applySaved(key, saved)
+    if (!saved || entry.edited) {
+      const draft = entry.payload ? JSON.parse(entry.payload) : { ...input, origin: input.origin ?? '', projectIds: input.projectIds ?? [] }
+      SOURCES.drafts[id] ??= SOURCES.drafts[key] ?? draft
+      SOURCES.dirty[id] = true
+      if (onEditableRoute('sources', key) || onEditableRoute('sources', id)) SOURCES.editing = id
+      if (!saved) { writes.move(key, id); SOURCES.save[id] = 'uncertain' }
+    }
+    if (key === 'new' && id !== key) replaceCreatedRoute('sources', id)
+  })
   return restoringWrites
 }
 
@@ -207,7 +214,7 @@ function moveCreatedDraft(id: string) {
   if (draft) {
     SOURCES.drafts[id] = draft
     SOURCES.dirty[id] = SOURCES.dirty.new ?? false
-    if (SOURCES.editing === 'new' || SOURCES.dirty[id]) SOURCES.editing = id
+    if (onEditableRoute('sources', 'new')) SOURCES.editing = id
   }
   delete SOURCES.drafts.new
   delete SOURCES.dirty.new
@@ -225,14 +232,6 @@ export function discardAllDrafts() {
   SOURCES.editing = null
 }
 
-/** 每次 unresolved 变化都写共享日志：刷新后启动恢复才能找回这笔未确认写请求 */
-function persistUnresolved() {
-  const log = new Map(Object.entries(pendingWritesLoad()))
-  for (const key of [...log.keys()]) if (key.startsWith('source:')) log.delete(key)
-  for (const [key, entry] of unresolved) log.set(`source:${key}`, entry)
-  pendingWritesSave(log)
-}
-
 export async function saveSource(
   key: string,
   input: { kind?: SourceKind, title?: string, body?: string, origin?: string | null, projectIds?: string[] },
@@ -242,53 +241,27 @@ export async function saveSource(
   if (key === 'new' && location.pathname !== '/sources/new') return null
   if (SOURCES.save[key] === 'conflict' || SOURCES.save[key] === 'saving') return null
   SOURCES.save[key] = 'saving'
-  let recoveredId: string | undefined
   try {
-    let operationId = key === 'new' ? 'source.create' : 'source.revise'
-    let reqInput: Record<string, unknown> = key === 'new' ? { ...input } : { sourceId: key, expectedRevision, ...input }
-    let stepId = newStep()
-    const pending = unresolved.get(key)
-    if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
-      stepId = pending.stepId
-    } else if (pending) {
-      let landed = await receipt<Source>(pending.operationId, pending.stepId)
-      if (!landed && key === 'new' && pending.operationId === 'source.create') {
-        landed = await invoke<Source>(pending.operationId, JSON.parse(pending.input), { stepId: pending.stepId, write: true })
-      }
-      unresolved.delete(key)
-      persistUnresolved()
-      if (landed) {
-        if (key === 'new') recoveredId = landed.sourceId
-        applySaved(key, landed)
-        if (key === 'new' || SOURCES.current?.sourceId === landed.sourceId) SOURCES.current = landed
-        reqInput = key === 'new'
-          ? { sourceId: landed.sourceId, expectedRevision: landed.revision, ...input }
-          : { ...reqInput, expectedRevision: landed.revision }
-        if (key === 'new') operationId = 'source.revise'
-      }
-    }
-    unresolved.set(key, { operationId, stepId, input: JSON.stringify(reqInput) })
-    persistUnresolved()
-    const result = await invoke<Source>(operationId, reqInput, { stepId, write: true })
+    const result = await writes.save<Source>(key, key, 'sourceId', 'source.create', 'source.revise', input,
+      { ...input, origin: input.origin || null }, expectedRevision, () => SOURCES.drafts[key])
     applySaved(key, result)
     delete SOURCES.excerpt[result.sourceId]
     void loadExcerpt(result.sourceId).catch(() => { /* 摘要重读失败不阻塞保存 */ })
-    unresolved.delete(key)
-    persistUnresolved()
+    writes.clear(key)
     SOURCES.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete SOURCES.drafts[key]
     SOURCES.save[key] = undefined
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
+    if (!onEditableRoute('sources', key)) return null
     SOURCES.editing = null
-    if (key === 'new' || SOURCES.current?.sourceId === result.sourceId) SOURCES.current = result
+    SOURCES.current = result
     return result
   } catch (error) {
+    const pending = writes.get(key)
+    const recoveredId = key === 'new' && pending && JSON.parse(pending.input).sourceId
     if (recoveredId) {
-      const pending = unresolved.get(key)
-      unresolved.delete(key)
-      if (pending) unresolved.set(recoveredId, pending)
-      persistUnresolved()
+      writes.move(key, recoveredId)
       const handling = onSaveError(recoveredId, error)
       moveCreatedDraft(recoveredId)
       await handling
@@ -310,8 +283,7 @@ function applySaved(key: string, result: Source) {
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
-    unresolved.delete(key)
-    persistUnresolved()
+    writes.clear(key)
     SOURCES.save[key] = 'conflict'
     await loadConflict(key)
     return false
@@ -321,8 +293,7 @@ async function onSaveError(key: string, error: unknown): Promise<boolean> {
     SOURCES.save[key] = 'uncertain'
     return false
   }
-  unresolved.delete(key)
-  persistUnresolved()
+  writes.clear(key)
   SOURCES.save[key] = 'error'
   toast.error('没有保存', { description: describe(error) })
   return false

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { escape } from '../writing/store'
-import { CHARACTERS, beginEdit, cancelEdit, discardDraft, displayName, draftOf, keepMine, loadCharacter, markDirty, saveCharacter, saveDraft, takeTheirs } from './store'
+import { CHARACTERS, beginEdit, cancelEdit, discardDraft, displayName, draftOf, keepMine, loadCharacter, markDirty, restorePendingWrites, saveCharacter, saveDraft, takeTheirs } from './store'
 import type { Character, CharacterBlock, CharacterEntry } from './types'
 
 const props = defineProps<{ characterId?: string, revision?: number, projectId?: string, isNew?: boolean }>()
@@ -63,7 +63,11 @@ watch(draft, () => {
   })
 }, { deep: true })
 
-watch(() => [props.characterId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([characterId, revision]) => {
+watch(() => [props.characterId, props.revision, isNew.value] as [string | undefined, number | undefined, boolean], async ([characterId, revision], _, onCleanup) => {
+  let liveRoute = true
+  onCleanup(() => { liveRoute = false })
+  await restorePendingWrites()
+  if (!liveRoute) return
   if (isNew.value) {
     beginEdit('new')
     resetDraft()
@@ -76,7 +80,7 @@ watch(() => [props.characterId, props.revision, isNew.value] as [string | undefi
   const target = characterId
   try {
     await loadCharacter(target, revision)
-    if (props.characterId !== target || props.revision !== revision || isNew.value) return
+    if (!liveRoute) return
     resetDraft()
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })

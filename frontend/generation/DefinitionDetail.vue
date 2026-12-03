@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, reactive, watch } from 'vue'
-import { toast } from 'vue-sonner'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { describe } from '../api/invoke'
-import { GENERATION, createDefinition, definitionDraft, discardDefinitionDraft, loadGenerationDetail, markDefinitionDirty, saveDefinition, saveDefinitionDraft } from './store'
+import { replaceCreatedRoute } from '../router'
+import { GENERATION, definitionDraft, discardDefinitionDraft, loadGenerationDetail, markDefinitionDirty, restorePendingWrites, saveDefinition, saveDefinitionDraft } from './store'
 import type { PlanDetail, RequirementDetail, TemplateDetail, TemplateField } from './types'
 
 const props = defineProps<{ kind: 'template' | 'requirement' | 'plan', id?: string, revision?: number, isNew?: boolean }>()
@@ -121,14 +120,18 @@ function hydrateDraft() {
   Object.assign(draft, values, { fields: (values.fields ?? []).map(f => ({ ...f })) })
 }
 
-watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision]) => {
+watch(() => [props.kind, props.id, props.revision, isNew.value] as ['template' | 'requirement' | 'plan', string | undefined, number | undefined, boolean], async ([kind, id, revision], _, onCleanup) => {
+  let liveRoute = true
+  onCleanup(() => { liveRoute = false })
+  await restorePendingWrites()
+  if (!liveRoute) return
   if (isNew.value) { hydrateDraft(); return }
   if (!id) return
   // 失效检查：请求完成前已换到另一个定义时，迟到的结果不得重置当前草稿
   const target = id
   try {
     await loadGenerationDetail(kind, target, revision)
-    if (props.kind !== kind || props.id !== target || props.revision !== revision || isNew.value) return
+    if (!liveRoute) return
     hydrateDraft()
   } catch { /* 错误状态由模板展示 */ }
 }, { immediate: true })
@@ -221,62 +224,24 @@ function settleSavedDraft(sentKey: string, sentInput: Record<string, unknown>) {
   }
 }
 
-/** 新建身份迁移：不派发 popstate（身份替换不是普通离页，绝不能进守卫），由 App 绕过守卫同步地址与组件身份（P1-4） */
-function navigateDirect(path: string, id: string) {
-  emit('identify', id)
-  history.replaceState(null, '', path)
-  window.dispatchEvent(new CustomEvent('sth:navigate', { detail: { identified: true } }))
-}
-
 async function save() {
   const kind = props.kind
-  const id = isNew.value ? undefined : props.id
   const sentKey = key.value
   const sentInput = draftInput()
-  if (isNew.value) {
-    try {
-      const created = await createDefinition(kind, sentInput)
-      if (!created) return
-      const newId = ((created.detail as unknown as Record<string, unknown>).templateId
-        ?? (created.detail as unknown as Record<string, unknown>).requirementId
-        ?? (created.detail as unknown as Record<string, unknown>).planId) as string | undefined
-      // dirty 只由「真正未提交的新输入」决定（P1-9）：revised=true 只说明这次落地走的是修订，
-      // 当前输入已经写进服务端，不能据此强制 dirty 制造多余的离页拦截。
-      const hasNewInput = JSON.stringify(draftInput()) !== JSON.stringify(sentInput)
-      if (hasNewInput && newId) {
-        // 发送期间的继续输入：迁移为新 ID 下的明确 dirty 草稿（基线是刚落地的修订）
-        markDefinitionDirty(kind, newId)
-        const baseline = typeof (created.detail as { revision?: number }).revision === 'number' ? (created.detail as { revision: number }).revision : 'new'
-        saveDefinitionDraft(kind, newId, { values: draftValues(), baseline })
-        discardDefinitionDraft(kind, 'new')
-      } else {
-        // 没有新输入：'new' 草稿已被这次创建消费，彻底回收（discardDefinitionDraft 会把 new 槽的 saving 也清掉）
-        discardDefinitionDraft(kind, 'new')
-      }
-      // 身份迁移不走普通离页流程：守卫只该为真实新输入出现，而 dirty 在新 ID 名下，不能为 'new' 的 saving 弹窗
-      if (newId) navigateDirect(`${collectionHref()}/${encodeURIComponent(newId)}`, newId)
-      return
-    } catch (error) {
-      // 创建的回执已落地、但随后「以真实 ID 修订」确定失败或未确认：创建身份必须立刻迁走（P1-5），
-      // 否则作者看到的还是「新建」页，再点保存会走创建。冲突/错误状态由 store 预置在新 ID 名下。
-      const landed = error as { landedId?: string, baseline?: number }
-      const landedId = landed.landedId
-      if (landedId) {
-        // 把还在表单的输入按新 ID 存成 dirty 草稿；守卫读它，不再读空的 'new' 草稿
-        markDefinitionDirty(kind, landedId)
-        saveDefinitionDraft(kind, landedId, { values: draftValues(), baseline: GENERATION.revisions[`${kind}:${landedId}`] ?? landed.baseline ?? 1 })
-        discardDefinitionDraft(kind, 'new')
-        navigateDirect(`${collectionHref()}/${encodeURIComponent(landedId)}`, landedId)
-        toast('保存结果未确认', { description: `已建好${KIND_LABEL[kind]}，请在新条目里继续编辑` })
-      } else {
-        toast.error('没有保存', { description: describe(error) })
-      }
-      return
-    }
-  }
-  const result = await saveDefinition(kind, id!, sentInput, GENERATION.revisions[`${kind}:${id!}`] ?? current.value?.revision)
+  const result = await saveDefinition(kind, sentKey, sentInput, GENERATION.revisions[`${kind}:${sentKey}`] ?? current.value?.revision)
   if (!result) return
-  settleSavedDraft(sentKey, sentInput)
+  if (sentKey === 'new') {
+    const id = 'templateId' in result ? result.templateId : 'planId' in result ? result.planId : result.requirementId
+    if (JSON.stringify(draftInput()) !== JSON.stringify(sentInput)) {
+      markDefinitionDirty(kind, id)
+      saveDefinitionDraft(kind, id, { values: draftValues(), baseline: result.revision })
+    }
+    discardDefinitionDraft(kind, sentKey)
+    emit('identify', id)
+    replaceCreatedRoute(collectionHref().slice(1), id)
+  } else {
+    settleSavedDraft(sentKey, sentInput)
+  }
 }
 
 async function keepMine() {
