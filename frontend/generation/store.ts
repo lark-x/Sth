@@ -172,14 +172,15 @@ export function restorePendingWrites() {
     const id = (result as Record<string, string> | undefined)?.[defIdField(kind)] ?? input[defIdField(kind)] ?? initialId
     const target = defKey(kind, id)
     if (detail) advanceBaseline(kind, detail)
-    if (!detail || entry.edited) {
+    if (!detail) writes.move(key, target)
+    if (!entry.discarded && (!detail || entry.edited)) {
       const baseline = detail?.revision ?? input.expectedRevision ?? 'new'
       const draft = entry.payload ? JSON.parse(entry.payload) : { values: { ...input, templateKind: input.kind,
         constraintsText: input.constraints?.join('\n') ?? '', ...input.parameters } }
       GENERATION.drafts[target] = { ...draft, baseline }
       GENERATION.dirty[target] = true
       if (typeof baseline === 'number') GENERATION.revisions[target] = baseline
-      if (!detail) { writes.move(key, target); GENERATION.save[target] = 'uncertain' }
+      if (!detail) GENERATION.save[target] = 'uncertain'
     }
     if (initialId === 'new' && id !== initialId) replaceCreatedRoute(collections[kind], id)
   })
@@ -188,6 +189,7 @@ export function restorePendingWrites() {
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
 export function discardAllDrafts() {
+  writes.discardAllDrafts()
   for (const key of Object.keys(GENERATION.drafts)) delete GENERATION.drafts[key]
   for (const key of Object.keys(GENERATION.dirty)) GENERATION.dirty[key] = false
   for (const key of Object.keys(GENERATION.save)) GENERATION.save[key] = undefined
@@ -244,12 +246,13 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
   try {
     const result = await writes.save<DefDetail>(key, id, defIdField(kind), defCreateOperation(kind), defUpdateOperation(kind),
       input, input, expectedRevision, () => GENERATION.drafts[key])
+    const discarded = writes.get(key)?.discarded
     writes.clear(key)
     advanceBaseline(kind, result)
     GENERATION.save[key] = undefined
     GENERATION.dirty[key] = false
     GENERATION.conflict[key] = undefined
-    return onEditableRoute(collections[kind], id) ? result : null
+    return !discarded && onEditableRoute(collections[kind], id) ? result : null
   } catch (error) {
     const entry = writes.get(key)
     const request = entry && JSON.parse(entry.input)
@@ -273,6 +276,10 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
 }
 
 async function onDefSaveError(kind: DefKind, id: string, key: string, expectedRevision: number | undefined, error: unknown) {
+  if (writes.get(key)?.discarded) {
+    if (!(error instanceof ApiError && error.kind === 'network')) writes.clear(key)
+    return
+  }
   if (error instanceof ApiError && error.kind === 'network') {
     // 结果未确认：保留 unresolved，下一次保存先查回执
     GENERATION.save[key] = 'uncertain'

@@ -163,7 +163,11 @@ export function beginEdit(sourceId: string | 'new') {
 export function cancelEdit(key?: string) {
   SOURCES.editing = null
   // 只有明确的取消动作才传 key：取消表示作者丢弃当前草稿；切换条目不传 key，不能静默清掉旧草稿的未保存保护
-  if (key) discardDraft(key)
+  if (key) {
+    writes.discardDraft(key)
+    SOURCES.save[key] = undefined
+    discardDraft(key)
+  }
 }
 
 /** 草稿写 store：切换条目、换页、刷新前都还能找到 */
@@ -197,12 +201,13 @@ export function restorePendingWrites() {
     const input = JSON.parse(entry.input)
     const id = saved?.sourceId ?? input.sourceId ?? key
     if (saved) applySaved(key, saved)
-    if (!saved || entry.edited) {
+    if (!saved) writes.move(key, id)
+    if (!entry.discarded && (!saved || entry.edited)) {
       const draft = entry.payload ? JSON.parse(entry.payload) : { ...input, origin: input.origin ?? '', projectIds: input.projectIds ?? [] }
       SOURCES.drafts[id] ??= SOURCES.drafts[key] ?? draft
       SOURCES.dirty[id] = true
       if (onEditableRoute('sources', key) || onEditableRoute('sources', id)) SOURCES.editing = id
-      if (!saved) { writes.move(key, id); SOURCES.save[id] = 'uncertain' }
+      if (!saved) SOURCES.save[id] = 'uncertain'
     }
     if (key === 'new' && id !== key) replaceCreatedRoute('sources', id)
   })
@@ -225,6 +230,7 @@ function moveCreatedDraft(id: string) {
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
 export function discardAllDrafts() {
+  writes.discardAllDrafts()
   for (const key of Object.keys(SOURCES.drafts)) delete SOURCES.drafts[key]
   for (const key of Object.keys(SOURCES.dirty)) SOURCES.dirty[key] = false
   for (const key of Object.keys(SOURCES.save)) SOURCES.save[key] = undefined
@@ -247,11 +253,13 @@ export async function saveSource(
     applySaved(key, result)
     delete SOURCES.excerpt[result.sourceId]
     void loadExcerpt(result.sourceId).catch(() => { /* 摘要重读失败不阻塞保存 */ })
+    const discarded = writes.get(key)?.discarded
     writes.clear(key)
     SOURCES.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete SOURCES.drafts[key]
     SOURCES.save[key] = undefined
+    if (discarded) return null
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     if (!onEditableRoute('sources', key)) return null
     SOURCES.editing = null
@@ -282,6 +290,10 @@ function applySaved(key: string, result: Source) {
 }
 
 async function onSaveError(key: string, error: unknown): Promise<boolean> {
+  if (writes.get(key)?.discarded) {
+    if (!(error instanceof ApiError && error.kind === 'network')) writes.clear(key)
+    return false
+  }
   if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'operation_step_conflict') {
     writes.clear(key)
     SOURCES.save[key] = 'conflict'

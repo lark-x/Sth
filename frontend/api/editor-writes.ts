@@ -1,7 +1,7 @@
 import { invoke, newStep, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain, type PendingLogEntry } from './invoke'
 
 type Input = Record<string, unknown>
-export type EditorEntry = PendingLogEntry & { edited?: boolean }
+export type EditorEntry = PendingLogEntry & { edited?: boolean, discarded?: boolean }
 
 export function editorWrites(namespace: string) {
   const entries = new Map<string, EditorEntry>()
@@ -20,7 +20,14 @@ export function editorWrites(namespace: string) {
   function edit(key: string, draft: object) {
     const entry = entries.get(key)
     const payload = JSON.stringify(draft)
-    if (entry && entry.payload !== payload) set(key, { ...entry, payload, edited: true })
+    if (entry && entry.payload !== payload) set(key, { ...entry, payload, edited: true, discarded: undefined })
+  }
+  function discardDraft(key: string) {
+    const entry = entries.get(key)
+    if (entry) set(key, { operationId: entry.operationId, stepId: entry.stepId, input: entry.input, discarded: true })
+  }
+  function discardAllDrafts() {
+    for (const key of entries.keys()) discardDraft(key)
   }
   async function restore(apply: (key: string, entry: EditorEntry, landed?: unknown) => void) {
     const retained = await reconcileDomain(namespace, (key, result, entry) => apply(key, entry, result))
@@ -48,8 +55,9 @@ export function editorWrites(namespace: string) {
     }
     const stepId = newStep()
     const payload = JSON.stringify(draft())
-    set(key, { operationId, stepId, input: JSON.stringify(request), payload, edited: submitted !== payload })
+    const write = { operationId, stepId, input: JSON.stringify(request) }
+    set(key, entries.get(key)?.discarded ? { ...write, discarded: true } : { ...write, payload, edited: submitted !== payload })
     return invoke<T>(operationId, request, { stepId, write: true })
   }
-  return { get: (key: string) => entries.get(key), edit, clear, move, restore, save }
+  return { get: (key: string) => entries.get(key), edit, discardDraft, discardAllDrafts, clear, move, restore, save }
 }
