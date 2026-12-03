@@ -984,3 +984,79 @@ test('读写页：空场景打开对照稿能列出方案', async t => {
   await panel.getByText(plan.title).waitFor();
   assert.ok(await panel.getByRole('button', { name: '生成' }).isVisible());
 });
+
+test('读写页：丢弃时冻结后续保存，只核对已经发出的版本', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const h = await open(t, browser, origin, '/chapters/' + f.chapters.ferry);
+  const { page } = h;
+  await h.row('十点。船没来').click();
+  const draftId = f.drafts.d3.draftId;
+  let unblock;
+  const held = new Promise(resolve => { unblock = resolve; });
+  const sent = page.waitForRequest(request => request.postDataJSON()?.operationId === 'draft.revise');
+  const writes = [];
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request?.operationId !== 'draft.revise') return route.continue();
+    writes.push(request.input.body);
+    const response = await route.fetch();
+    if (writes.length === 1) await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await h.edit('已发送的正文');
+    await sent;
+    await page.keyboard.type('应该丢弃的输入');
+    await page.waitForFunction(() => document.querySelector('.prose-sth')?.textContent.includes('应该丢弃的输入'));
+    await h.ev(() => {
+      history.pushState(null, '', '/characters');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await page.getByRole('button', { name: '丢弃草稿' }).click();
+    await page.waitForTimeout(1300);
+    unblock();
+    await page.locator('[data-col="editor"]').getByRole('heading', { name: '角色', exact: true }).waitFor();
+    const saved = await f.invoke('draft.read', { draftId });
+    assert.equal(writes.length, 1);
+    assert.equal(saved.revision, 2);
+    assert.match(saved.body, /已发送的正文/);
+    assert.doesNotMatch(saved.body, /应该丢弃的输入/);
+  } finally { unblock(); }
+});
+
+test('读写页：章内新幕后刷新，回执定位到已归章的同一幕', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const chapterId = f.chapters.ferry;
+  const browser = await launch(t);
+  const { page } = await open(t, browser, origin, '/chapters/' + chapterId);
+  const before = await f.invoke('chapter.read', { chapterId });
+  let dropping = true;
+  const created = [];
+  await page.route('**/api/web/invoke', async route => {
+    if (route.request().postDataJSON()?.operationId !== 'chapter.scene.create') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    created.push((await response.json()).result);
+    if (dropping) return route.abort('connectionreset');
+    return route.fulfill({ response });
+  });
+  await page.route('**/api/web/receipt', route =>
+    dropping && route.request().postDataJSON()?.operationId === 'chapter.scene.create'
+      ? route.abort('connectionreset') : route.continue());
+  await page.getByRole('button', { name: '在这一章新建一幕' }).click();
+  await page.getByText('新建结果未确认', { exact: true }).waitFor();
+  assert.equal(created.length, 1);
+  const [scene] = created;
+  dropping = false;
+  await page.reload();
+  await page.waitForURL(url => url.pathname === scene.href);
+  await page.getByRole('group', { name: '新的一幕' }).getByRole('option', { name: '开始写第一稿', selected: true }).waitFor();
+  const after = await f.invoke('chapter.read', { chapterId });
+  assert.equal(after.revision, before.revision + 1);
+  assert.equal(after.sceneCount, before.sceneCount + 1);
+  assert.equal(after.scenes.at(-1).sceneId, scene.sceneId);
+  assert.equal(created.length, 1);
+});

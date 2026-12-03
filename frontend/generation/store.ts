@@ -2,6 +2,7 @@
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain } from '../api/invoke'
+import { parsePath, replaceCreatedRoute } from '../router'
 import type { GenerationDetail, GenerationListItem, GenerationPrompt, GenerationResult, List, PlanDetail, PlanSummary, RequirementDetail, RequirementSummary, TemplateDetail, TemplateSummary } from './types'
 
 export const GENERATION = reactive({
@@ -166,13 +167,30 @@ function persistUnresolvedKey(key: string) {
 }
 
 /** 启动恢复（P1-2）：上次会话没确认的定义写请求装回运行态；落地的推进基线，没落地的下次保存沿用原 stepId。 */
-export async function restorePendingWrites() {
-  const retained = await reconcileDomain('generation', (key, result) => {
-    const kind = key.split(':')[0] as DefKind
-    if (result && typeof result === 'object' && typeof (result as DefDetail).revision === 'number') advanceBaseline(kind, result as DefDetail)
-  })
-  unresolved.clear()
-  for (const [key, entry] of retained) unresolved.set(key, entry)
+const collections = { template: 'templates', requirement: 'writing-requirements', plan: 'generation-plans' }
+let restoringWrites: Promise<void> | undefined
+
+export function restorePendingWrites() {
+  restoringWrites = (async () => {
+    const retained = await reconcileDomain('generation', (key, result) => {
+      const kind = key.split(':')[0] as DefKind
+      if (!result || typeof result !== 'object' || typeof (result as DefDetail).revision !== 'number') return
+      const detail = result as DefDetail
+      advanceBaseline(kind, detail)
+      if (key !== defKey(kind, 'new')) return
+      const id = String((detail as unknown as Record<string, unknown>)[defIdField(kind)] ?? '')
+      if (!id) return
+      const draft = definitionDraft(kind, 'new')
+      if (draft) {
+        saveDefinitionDraft(kind, id, { ...draft, baseline: detail.revision })
+        markDefinitionDirty(kind, id)
+      }
+      discardDefinitionDraft(kind, 'new')
+      replaceCreatedRoute(collections[kind], id)
+    })
+    for (const [key, entry] of retained) unresolved.set(key, entry)
+  })()
+  return restoringWrites
 }
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
@@ -224,6 +242,7 @@ function advanceBaseline(kind: DefKind, detail: DefDetail) {
 }
 
 export async function saveDefinition(kind: DefKind, id: string, input: Record<string, unknown>, expectedRevision?: number): Promise<DefDetail | null> {
+  await restoringWrites
   const key = defKey(kind, id)
   if (GENERATION.save[key] === 'saving') return null
   GENERATION.save[key] = 'saving'
@@ -264,7 +283,11 @@ export async function saveDefinition(kind: DefKind, id: string, input: Record<st
   }
 }
 export async function createDefinition(kind: DefKind, input: Record<string, unknown>): Promise<{ detail: DefDetail, revised: boolean } | null> {
+  await restoringWrites
+  const route = parsePath(location.pathname)
+  if (route.head !== collections[kind] || route.id !== 'new') return null
   const key = defKey(kind, 'new')
+  if (GENERATION.save[key] === 'saving') return null
   GENERATION.dirty[key] = true
   GENERATION.save[key] = 'saving'
   // 本次调用恢复出的真实 ID 只放局部变量：成功/失败分支都只用 landedId，
@@ -282,7 +305,11 @@ export async function createDefinition(kind: DefKind, input: Record<string, unkn
     } else if (pending) {
       // 上一笔是创建：旧回执只确认旧请求，不能直接当当前输入的创建结果（P1-3）；
       // 恢复真实 ID 后一律改用修订提交。查询本身失败（网络/5xx）抛出去按「结果未确认」处理，绝不能退回盲创建（P1-9）。
-      const landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
+      let landed = await receipt<DefDetail>(pending.operationId, pending.stepId)
+      const pendingInput = JSON.parse(pending.input) as Record<string, unknown>
+      if (!landed && pending.operationId === createOp && !pendingInput[defIdField(kind)]) {
+        landed = await invoke<DefDetail>(pending.operationId, pendingInput, { stepId: pending.stepId, write: true })
+      }
       if (landed) {
         advanceBaseline(kind, landed)
         unresolved.delete(key)

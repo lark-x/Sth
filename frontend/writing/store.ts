@@ -2,11 +2,11 @@
 // 交互规则见 docs/FRONTEND_DESIGN_GUIDELINES.md「交互模型」。
 import { computed, reactive, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError, describe, invoke, newStep, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain } from '../api/invoke'
-import type { Chapter, Diary, Draft, Scene, Source } from '../api/types'
+import { ApiError, UncertainError, describe, invoke, loggedPending, newStep, onceLogged, pendingWritesDelete, pendingWritesSet, receipt, reconcileDomain } from '../api/invoke'
+import type { Diary, Draft, Scene, Source } from '../api/types'
 import { LIBRARY, chapterLib, libForPath, libIds, libItem, loadLibrary } from '../library/library'
 import { WRITING_HEADS, parsePath } from '../router'
-import { CHAPTERS, DOCS, SCENES, aliasDoc, aliasDraft, isReadonly, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneAtRevision, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, readChapterAll, type RecentGroup } from './docs'
+import { CHAPTERS, DOCS, SCENES, aliasDoc, aliasDraft, isReadonly, keyOf, loadChapter, loadDiaries, loadDiaryAtRevision, loadDraftAtRevision, loadRecent, loadSceneAtRevision, loadSceneDetail, loadSceneDrafts, protectLocal, putDiary, putDraft, putScene, putSource, type RecentGroup } from './docs'
 
 export type Col = 'lib' | 'list' | 'editor' | 'panel'
 export type SaveState = 'saving' | 'conflict' | 'uncertain' | 'error'
@@ -117,6 +117,7 @@ export function canAdopt(key?: string | null) {
 // ---- 保存：每份稿件各自一个定时器，换稿或结束编辑时立即提交 ----
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const inflight = new Map<string, Promise<boolean>>()
+let discarding = false
 /** 结果不明的写请求：下次提交时，输入没变就沿用 stepId 重发；输入变了先查它的回执。
  *  持久化日志以 `writing:<key>` 为命名空间，写作域只增删自己的条目，绝不整表覆盖其他领域（P1-1）。 */
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
@@ -135,6 +136,7 @@ export function markDirty(key: string) {
   schedule(key, 1100)
 }
 function schedule(key: string, ms: number) {
+  if (discarding) return
   clearTimeout(timers.get(key))
   timers.set(key, setTimeout(() => { void commit(key) }, ms))
 }
@@ -142,6 +144,7 @@ function schedule(key: string, ms: number) {
 /** 提交这份文稿的未保存改动。返回是否已与后端一致 */
 export async function commit(key: string | null | undefined): Promise<boolean> {
   if (!key) return true
+  if (discarding) return false
   if (isReadonly(key)) return true // 只读快照没有可提交的改动（P1-6）
   clearTimeout(timers.get(key))
   timers.delete(key)
@@ -164,7 +167,7 @@ function settleLanded(key: string, landed: Draft | Source | Diary, live: () => b
 }
 
 async function send(key: string, gen: number): Promise<boolean> {
-  const live = () => isDocGeneration(key, gen)
+  const live = () => !discarding && isDocGeneration(key, gen)
   const d = DOCS[key]
   if (!d || isReadonly(key)) return true // 只读快照不进保存管线（P1-6）
   if (!d.body.trim()) {
@@ -184,6 +187,7 @@ async function send(key: string, gen: number): Promise<boolean> {
       const landed = await receipt<Draft | Source | Diary>(pending.operationId, pending.stepId)
       if (landed) settleLanded(key, landed, live)
       else { unresolved.delete(key); persistPending(key) }
+      if (!live()) return false
       // 等回执期间作者可能又改了，按此刻的正文重新组请求
       req = request(key)
       if (!DOCS[key]!.body.trim()) { if (live()) S.save[key] = undefined; return false }
@@ -320,8 +324,12 @@ export function docGeneration(key: string) { return discardGen.get(key) ?? 0 }
 /** 丢弃草稿前的对账闸（P1-7）：只等已经在途的请求把已发送的内容结清（回执、别名、pending 日志），
  *  绝不主动发送还在防抖窗口里的输入——未发出的内容随丢弃消失，已发出的请求落地后由代次检查隔离迟到 UI。
  *  等待失败（网络断）照样继续丢弃：未确认的请求留在 pending 日志里照常对账，绝不拦在确认框前。 */
-export async function awaitInflight(): Promise<void> {
-  for (const p of [...inflight.values()]) await p.catch(() => {})
+export async function freezeAndAwaitInflight(): Promise<void> {
+  discarding = true
+  for (const timer of timers.values()) clearTimeout(timer)
+  timers.clear()
+  S.editing = false
+  await Promise.allSettled(inflight.values())
 }
 
 export function discardAllDrafts() {
@@ -342,13 +350,11 @@ export function discardAllDrafts() {
       d.body = d.baseline ?? d.body
     }
     if (S.save[key] !== 'conflict') S.save[key] = undefined
-    // 写作域自己的 pending 日志项精准删除，不动其他领域（P1-1）
-    unresolved.delete(key)
-    persistPending(key)
   }
   // 丢弃后必须让依赖 S.tick 的列表与正文重算、并退出编辑态：否则列表行仍显示被丢弃的正文，
   // 编辑中的 shown 也不会用回退后的基线重渲染（P1-8）
   S.editing = false
+  discarding = false
   S.tick++
 }
 export function endEdit() {
@@ -411,56 +417,58 @@ export async function createTodayDiary() {
   } finally { pendingCreate = false }
 }
 
-/** chapter.read 单页上限 50：分页读全场景清单，chapter.arrange 是完整替换，绝不能把第一页当全量 */
-async function readChapterFull(chapterId: string): Promise<{ revision: number; sceneIds: string[] }> {
-  const chapter = await readChapterAll(chapterId)
-  return { revision: chapter.revision, sceneIds: chapter.scenes.map(s => s.sceneId) }
-}
+const chapterCreateKey = (chapterId: string) => 'chapter-create:' + chapterId
 
-/** 当前章末尾新建一幕：scene.create 后用 chapter.arrange 收编到本章末尾；arrange 409 时重读章修订重试一次，再失败保留为未收编场景 */
 export async function createSceneInChapter() {
   const item = libItem(S.lib)
   if (!item?.chapter || pendingCreate) return
   pendingCreate = true
-  const { chapterId, projectId } = item.chapter
+  const { chapterId } = item.chapter
+  const originLib = item.id
+  const mine = navSeq
+  const key = chapterCreateKey(chapterId)
   try {
-    const scene = await invoke<Scene>('scene.create', { title: '新的一幕' }, { stepId: newStep(), write: true })
-    putScene(scene, chapterId)
-    let chapter = await readChapterFull(chapterId)
-    let sceneIds = chapter.sceneIds
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await invoke<Chapter>('chapter.arrange', { chapterId, expectedRevision: chapter.revision, sceneIds: [...sceneIds, scene.sceneId] }, { stepId: newStep(), write: true })
-        break
-      } catch (error) {
-        if (attempt === 0 && error instanceof ApiError && error.kind === 'conflict') {
-          // 章节刚在别处排过序：以最新修订与场景顺序为准再试一次
-          chapter = await readChapterFull(chapterId)
-          sceneIds = chapter.sceneIds
-          continue
-        }
-        toast.error('新一幕没有排进章节', { description: `${describe(error)}。它保留在未收编场景里，可在本稿面板再安排。` })
-        break
-      }
-    }
-    const ch = CHAPTERS[chapterId]
-    if (ch) ch.state = 'idle'
-    S.listState[S.lib] = undefined
-    await ensureLib(S.lib)
-    if (SCENES[scene.sceneId]) SCENES[scene.sceneId]!.chapterId = chapterId
-    const first = SCENES[scene.sceneId]?.rows[0]
+    const { result } = await onceLogged<Scene>(key, loggedPending(key), 'chapter.scene.create', { chapterId, title: '新的一幕' })
+    const chapter = CHAPTERS[chapterId]
+    if (chapter) chapter.state = 'idle'
+    S.listState[originLib] = undefined
+    if (superseded(mine) || S.lib !== originLib) return
+    await ensureLib(originLib)
+    if (superseded(mine) || S.lib !== originLib) return
+    const first = SCENES[result.sceneId]?.rows[0]
     if (first) {
       S.row = first
       S.focus = S.tier === 'xs' ? 'editor' : 'list'
-      pushPath(`/scenes/${encodeURIComponent(scene.sceneId)}`)
+      pushPath('/scenes/' + encodeURIComponent(result.sceneId))
       toast.success('新的一幕建好了', { description: '按 ↩ 直接落笔' })
     }
   } catch (error) {
-    toast.error('这一幕没有建成', { description: describe(error) })
+    if (error instanceof UncertainError) {
+      toast('新建结果未确认', { description: '再点一次会先核对这次新建' })
+    } else {
+      toast.error('没有建好新的一幕', { description: describe(error) })
+    }
   } finally { pendingCreate = false }
 }
 
-// ---- 导航 ----
+async function recoverChapterCreation() {
+  const path = location.pathname
+  const route = parsePath(path)
+  if (route.invalid || route.head !== 'chapters' || !route.id) return
+  const key = chapterCreateKey(route.id)
+  const pending = loggedPending(key)
+  if (!pending) return
+  const mine = navSeq
+  try {
+    const scene = await receipt<Scene>(pending.operationId, pending.stepId)
+    if (!scene || location.pathname !== path || superseded(mine) || hasUnsaved()) return
+    history.replaceState(history.state, '', scene.href)
+    window.dispatchEvent(new CustomEvent('sth:navigate', { detail: { identified: true } }))
+    await applyPath(location.pathname + location.search)
+    if (location.pathname === scene.href) pendingWritesDelete(key)
+  } catch { /* Keep the original step available for an explicit retry. */ }
+}
+
 function pushPath(path: string) {
   if (location.pathname !== path) {
     history.pushState(null, '', path)
@@ -846,6 +854,6 @@ export async function start() {
   for (const [key, entry] of retained) unresolved.set(key, entry)
   try { await loadLibrary() } catch (error) { toast.error('资料库没有读出来', { description: describe(error) }) }
   await applyPath(location.pathname + location.search)
-  window.addEventListener('beforeunload', e => { if (hasUnsaved()) e.preventDefault() })
+  void recoverChapterCreation()
 }
 export { LIBRARY, putDiary }

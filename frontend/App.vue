@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, awaitInflight, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
+import { S, applyPath, freezeAndAwaitInflight, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
@@ -59,7 +59,7 @@ async function confirmLeave() {
   const g = leaveGuard.value
   leaveGuard.value = null
   if (!g) return
-  await awaitInflight()
+  await freezeAndAwaitInflight()
   discardWritingDrafts()
   discardCharacterDrafts()
   discardSourceDrafts()
@@ -89,8 +89,8 @@ function navigate(path: string) {
   })
 }
 // writing store 内部导航只通知地址变了，不重新 applyPath（store 已处理焦点与数据）
-function onInternalNavigate() {
-  requestLeave(() => {
+function onInternalNavigate(event: Event) {
+  const sync = () => {
     syncRoute()
     // 读写页内部地址（/、/diaries、/chapters、/drafts、/scenes）由 writing store 自己读数据并定焦点，
     // App 不重复 applyPath——applyPath 的列表落点会在同一个 tick 里盖掉方向键刚设好的资料库焦点。
@@ -98,7 +98,9 @@ function onInternalNavigate() {
     const head = location.pathname.split('/').filter(Boolean)[0]
     if (!head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)) return
     void applyPath(location.pathname + location.search)
-  })
+  }
+  if ((event as CustomEvent<{ identified?: boolean }>).detail?.identified) sync()
+  else requestLeave(sync)
 }
 provide('navigate', navigate)
 

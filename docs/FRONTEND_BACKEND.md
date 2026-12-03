@@ -21,7 +21,7 @@ node scripts/contract.ts --full
 | 用途 | 网页接口 | 规则 |
 | --- | --- | --- |
 | 健康与数据库版本 | `GET /api/health` | 返回 `name`、`status`、`schemaVersion`。 |
-| 执行业务 | `POST /api/web/invoke` | JSON 对象 `{operationId, stepId, input}`；成功为 `{operationId, stepId, replayed, result}`。业务形状在 `result` 中。 |
+| 执行业务 | `POST /api/web/invoke` | JSON 对象 `{operationId, stepId, input}`；成功为 `{operationId, stepId, replayed, result}`。页面读取和轮询可附上 `transient: true`，读取新快照并省去新回执。写操作仍在同一事务保存数据和回执。 |
 | 查某次结果 | `POST /api/web/receipt` | `{operationId, stepId}`；成功返回原始结果和 `replayed: true`。查询的用户入口必须与原请求一致。 |
 | 个人连接 | `GET /api/web/connections`、`POST /api/web/connections/code`、`POST /api/web/connections/{connectionId}/revoke` | 生成和撤销使用 JSON 对象 `{}`。一次性码供私聊或 MCP 领取；已领取的连接持续到撤销。 |
 | 媒体供应商状态 | `GET /api/web/providers/media` | `unconfigured`、`invalid_config`、`unreachable`、`ready`。这是当前连通性；单个任务的状态从 `jobs.read` 读取。 |
@@ -31,6 +31,8 @@ node scripts/contract.ts --full
 网页使用同源请求，JSON 写入须带 `Content-Type: application/json`。独立前端开发服务器可代理 `/api` 到本机后端，并让代理把 Host 与 Origin 对齐到后端使用的地址。正式部署可把新网页和 `/api` 放在同一反向代理域名。配置 `STH_PUBLIC_ORIGIN` 后网页使用 Basic Auth，用户名是 `sth`。个人助手的 Bearer 凭据属于 Hermes/MCP；前端通过 `/api/web` 即可完成日常操作。[HTTP 入口](../src/server.ts) · [连接与助手传输协议](../adapters/README.md)
 
 ## 一次保存与一次网络重试
+
+章内新建场景使用 `chapter.scene.create`，以一次写操作创建场景、追加到章末并保存回执。独立场景仍可用 `scene.create` 创建。
 
 ```js
 // 在用户按下保存时创建一次，保留到本次提交有确定结果。

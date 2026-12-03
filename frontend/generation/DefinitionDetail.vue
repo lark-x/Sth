@@ -225,7 +225,7 @@ function settleSavedDraft(sentKey: string, sentInput: Record<string, unknown>) {
 function navigateDirect(path: string, id: string) {
   emit('identify', id)
   history.replaceState(null, '', path)
-  window.dispatchEvent(new CustomEvent('sth:navigate'))
+  window.dispatchEvent(new CustomEvent('sth:navigate', { detail: { identified: true } }))
 }
 
 async function save() {

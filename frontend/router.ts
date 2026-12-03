@@ -15,6 +15,13 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
 /** 读写页地址头（含空路径头「最近写过」首页） */
 export const WRITING_HEADS = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
 
+export function replaceCreatedRoute(collection: string, id: string) {
+  const current = parsePath(location.pathname + location.search)
+  if (current.invalid || current.head !== collection || current.id !== 'new' || current.segments.length !== 2) return
+  history.replaceState(history.state, '', `/${collection}/${encodeURIComponent(id)}${location.search}${location.hash}`)
+  window.dispatchEvent(new CustomEvent('sth:navigate', { detail: { identified: true } }))
+}
+
 /** 解析结果：path 原样保留；head/id 来自解码后的段；revision 非法时给 -1 并置 invalid。 */
 export interface ParsedPath {
   pathname: string

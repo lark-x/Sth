@@ -46,11 +46,35 @@ function problem(statusCode: number, code: string) {
 const ref = ({ draftId, revision }: Draft): DraftRef => ({ draftId, revision });
 const pinned = ({ href, revision, ...record }: Draft): Draft => ({ ...record, revision, href: `${href}?revision=${revision}` });
 
+test('chapter scene creation rolls back both records and reuses its receipt on retry', t => {
+  const { db, core, invoke, run } = setup(t);
+  const { projectId } = run<Project>('project.create', { title: '北港' });
+  const chapter = run<Chapter>('chapter.create', { projectId, title: '第一章' });
+  const input = { chapterId: chapter.chapterId, title: '靠岸' };
+  const call = { operationId: 'chapter.scene.create', stepId: 'new-scene' };
+  db.exec(`CREATE TRIGGER reject_placement BEFORE INSERT ON story_chapter_scenes
+    BEGIN SELECT RAISE(ABORT, 'placement unavailable'); END`);
+  assert.throws(() => invoke(call.operationId, input, call.stepId), /placement unavailable/);
+  assert.deepEqual(run('scene.list', {}), { items: [] });
+  assert.equal(run<ChapterWithScenes>('chapter.read', { chapterId: chapter.chapterId }).revision, chapter.revision);
+  assert.throws(() => core.receipt('story-test', call), problem(404, 'operation_receipt_not_found'));
+
+  db.exec('DROP TRIGGER reject_placement');
+  const created = run<Scene>(call.operationId, input, call.stepId);
+  assert.deepEqual(created.placement, { chapterId: chapter.chapterId, projectId, position: 1 });
+  const replay = invoke(call.operationId, input, call.stepId);
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(replay.result, created);
+  const current = run<ChapterWithScenes>('chapter.read', { chapterId: chapter.chapterId });
+  assert.equal(current.revision, chapter.revision + 1);
+  assert.deepEqual(current.scenes.map(scene => scene.sceneId), [created.sceneId]);
+});
+
 test('compare, explicitly adopt and revise candidates, then continue an IF independently', t => {
   const { core, run, invoke } = setup(t);
   assert.deepEqual(core.catalog().operations.filter(operation => /^(chapter|draft|scene)\./.test(operation.id))
     .map(({ id }) => id), [
-    'chapter.create', 'chapter.list', 'chapter.read', 'chapter.revise', 'chapter.arrange',
+    'chapter.create', 'chapter.list', 'chapter.read', 'chapter.revise', 'chapter.arrange', 'chapter.scene.create',
     'scene.create', 'scene.list', 'scene.read', 'scene.revise', 'scene.revisions', 'scene.adopt', 'scene.branch',
     'draft.create', 'draft.list', 'draft.read', 'draft.revise', 'draft.revisions', 'draft.compare',
   ]);

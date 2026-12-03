@@ -2,6 +2,7 @@
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesSave, receipt, reconcileDomain } from '../api/invoke'
+import { replaceCreatedRoute } from '../router'
 import type { ImpactList, List, Source, SourceBacklink, SourceHistoryItem, SourceImpact, SourceKind, SourceSearchItem, SourceSummary } from './types'
 
 export const SOURCES = reactive({
@@ -94,12 +95,13 @@ export async function loadSource(sourceId: string, revision?: number) {
     const fresh = await invoke<Source>('source.read', input)
     if (mine !== detailSeq) return SOURCES.current
     // 旧读取不得覆盖作者正在编辑的当前版本；只更新列表元数据
-    if (SOURCES.editing !== null && SOURCES.editing !== 'new' && revision === undefined) {
+    if (SOURCES.editing === sourceId && SOURCES.current?.sourceId === sourceId && revision === undefined) {
       const i = SOURCES.list.findIndex(s => s.sourceId === sourceId)
       if (i >= 0) {
         const { sourceId: id, revision: rev, kind, title, href, projectIds, origin } = fresh
         Object.assign(SOURCES.list[i]!, { sourceId: id, revision: rev, kind, title, href, projectIds, origin })
       }
+      SOURCES.detailState = 'ready'
       return SOURCES.current
     }
     SOURCES.current = fresh
@@ -185,15 +187,33 @@ export function markDirty(key: string) {
 const unresolved = new Map<string, { operationId: string, stepId: string, input: string }>()
 
 /** 启动恢复（P1-6）：上次会话没确认的写请求装回运行态；落地的补进列表，没落地的下次保存沿用原 stepId 安全重发。 */
-export async function restorePendingWrites() {
-  const retained = await reconcileDomain('source', (key, result) => {
-    if (result && typeof result === 'object' && typeof (result as Source).revision === 'number') {
-      applySaved(key, result as Source)
-      if (!SOURCES.current) SOURCES.current = result as Source
-    }
-  })
-  unresolved.clear()
-  for (const [key, entry] of retained) unresolved.set(key, entry)
+let restoringWrites: Promise<void> | undefined
+
+export function restorePendingWrites() {
+  restoringWrites = (async () => {
+    const retained = await reconcileDomain('source', (key, result) => {
+      if (!result || typeof result !== 'object' || typeof (result as Source).revision !== 'number') return
+      const saved = result as Source
+      applySaved(key, saved)
+      if (key === 'new') moveCreatedDraft(saved.sourceId)
+    })
+    for (const [key, entry] of retained) unresolved.set(key, entry)
+  })()
+  return restoringWrites
+}
+
+function moveCreatedDraft(id: string) {
+  const draft = SOURCES.drafts.new
+  if (draft) {
+    SOURCES.drafts[id] = draft
+    SOURCES.dirty[id] = SOURCES.dirty.new ?? false
+    if (SOURCES.editing === 'new' || SOURCES.dirty[id]) SOURCES.editing = id
+  }
+  delete SOURCES.drafts.new
+  delete SOURCES.dirty.new
+  delete SOURCES.save.new
+  delete SOURCES.conflict.new
+  replaceCreatedRoute('sources', id)
 }
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
@@ -218,8 +238,11 @@ export async function saveSource(
   input: { kind?: SourceKind, title?: string, body?: string, origin?: string | null, projectIds?: string[] },
   expectedRevision?: number,
 ): Promise<Source | null> {
-  if (SOURCES.save[key] === 'conflict') return null
+  await restoringWrites
+  if (key === 'new' && location.pathname !== '/sources/new') return null
+  if (SOURCES.save[key] === 'conflict' || SOURCES.save[key] === 'saving') return null
   SOURCES.save[key] = 'saving'
+  let recoveredId: string | undefined
   try {
     let operationId = key === 'new' ? 'source.create' : 'source.revise'
     let reqInput: Record<string, unknown> = key === 'new' ? { ...input } : { sourceId: key, expectedRevision, ...input }
@@ -228,10 +251,14 @@ export async function saveSource(
     if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
       stepId = pending.stepId
     } else if (pending) {
-      const landed = await receipt<Source>(pending.operationId, pending.stepId)
+      let landed = await receipt<Source>(pending.operationId, pending.stepId)
+      if (!landed && key === 'new' && pending.operationId === 'source.create') {
+        landed = await invoke<Source>(pending.operationId, JSON.parse(pending.input), { stepId: pending.stepId, write: true })
+      }
       unresolved.delete(key)
       persistUnresolved()
       if (landed) {
+        if (key === 'new') recoveredId = landed.sourceId
         applySaved(key, landed)
         if (key === 'new' || SOURCES.current?.sourceId === landed.sourceId) SOURCES.current = landed
         reqInput = key === 'new'
@@ -257,7 +284,15 @@ export async function saveSource(
     if (key === 'new' || SOURCES.current?.sourceId === result.sourceId) SOURCES.current = result
     return result
   } catch (error) {
-    await onSaveError(key, error)
+    if (recoveredId) {
+      const pending = unresolved.get(key)
+      unresolved.delete(key)
+      if (pending) unresolved.set(recoveredId, pending)
+      persistUnresolved()
+      const handling = onSaveError(recoveredId, error)
+      moveCreatedDraft(recoveredId)
+      await handling
+    } else await onSaveError(key, error)
     return null
   }
 }

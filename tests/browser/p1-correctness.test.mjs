@@ -79,6 +79,7 @@ test('P1 回归', async (t) => {
     await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
     await page.getByRole('button', { name: '继续编辑' }).waitFor()
     await page.getByRole('button', { name: '继续编辑' }).click()
+    await page.waitForURL(`**/characters/${zhou.characterId}`)
     assert.ok(page.url().includes(`/characters/${zhou.characterId}`), '继续编辑应回到原角色地址')
     const still = await page.locator('[data-col="editor"] input').first().inputValue()
     assert.equal(still, '改过名字的角色', '继续编辑后草稿保留')
@@ -87,6 +88,7 @@ test('P1 回归', async (t) => {
     await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
     await page.getByRole('button', { name: '继续编辑' }).waitFor()
     await page.getByRole('button', { name: '继续编辑' }).click()
+    await page.waitForURL(`**/characters/${zhou.characterId}`)
     assert.ok(page.url().includes(`/characters/${zhou.characterId}`), '第二次继续编辑也应留在原角色地址')
     const restored = await page.locator('[data-col="editor"] input').first().inputValue()
     assert.equal(restored, '改过名字的角色', '两次取消离页后草稿都不得丢')
@@ -158,7 +160,7 @@ test('P1 回归', async (t) => {
   })
 
   await t.test('51 幕章节新建不截断编排', async () => {
-    // 章节有 51 幕时新建一幕：chapter.arrange 必须以全部 51 幕 + 新幕提交，第 51 幕不得因只读第一页而丢失
+    // 从有 51 幕的章节继续新建时，第 51 幕仍应保留，新幕排在末尾。
     const proj = await invoke('project.create', { title: '长章项目' })
     const ch = await invoke('chapter.create', { projectId: proj.projectId, title: '长章' })
     const sceneIds = []
@@ -258,7 +260,7 @@ test('P1 回归', async (t) => {
     // 同一 SPA 内回到列表再重新进入详情：store 残留草稿在这里必然现形（原用例全新上下文看不到）。
     await page.waitForSelector('[data-col="editor"] [role="option"]', { timeout: 8_000 })
     await page.locator('[data-col="editor"] [role="option"]', { hasText: '丢弃源' }).first().click()
-    await page.waitForSelector('[data-col="editor"] p', { timeout: 8_000 })
+    await page.locator('[data-col="editor"]').getByText('原文。', { exact: true }).waitFor({ timeout: 8_000 })
     const view = await page.locator('[data-col="editor"]').innerText()
     assert.ok(view.includes('原文。'), '丢弃后重新进入必须先读到原文')
     assert.ok(!view.includes('未保存的修改'), '丢弃草稿后不得再恢复未保存输入')

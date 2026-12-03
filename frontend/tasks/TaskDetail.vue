@@ -37,9 +37,9 @@ onUnmounted(stopPoll)
 const taskId = computed(() => decodeURIComponent(props.href.split('/').filter(Boolean).pop() ?? ''))
 // 锁按目标持有（P2-9）：只有本任务自己的动作在途才禁用按钮/显示进行文案；
 // 另一个任务的动作在途不挡本页操作（store 侧按目标拦截真正的并发冲突）。
-const lockForSelf = computed(() => !!TASK_DETAIL.actionPending && TASK_DETAIL.actionPendingTarget === props.href)
+const lockForSelf = computed(() => !!TASK_DETAIL.actionPending[props.href])
 const pendingLabel = (action: string, doing: string, label: string) =>
-  lockForSelf.value && TASK_DETAIL.actionPending === action ? doing : label
+  TASK_DETAIL.actionPending[props.href] === action ? doing : label
 // 操作资格按 kind 与状态区分：media 有排队项才可取消、有失败才可重试、有结果不明才可核对；
 // batch 仅 queued/running 可取消，有 confirmed failed 才可重试；research 仅 retryable 失败可重试。
 const mediaCanCancel = computed(() => !!TASK_DETAIL.media && TASK_DETAIL.media.progress.queued > 0)

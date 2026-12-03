@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { replaceCreatedRoute } from '../router'
 import { computed, inject, reactive, watch } from 'vue'
 import { ArrowLeft, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -71,7 +72,7 @@ watch(() => [props.sourceId, props.revision, isNew.value] as [string | undefined
     return
   }
   if (!sourceId) return
-  cancelEdit()
+  if (SOURCES.editing !== sourceId || revision !== undefined) cancelEdit()
   // 与 CharacterDetail 同理：失效后不得重置草稿，也不得为旧目标启动辅助加载
   const target = sourceId
   const live = () => props.sourceId === target && props.revision === revision && !isNew.value
@@ -133,13 +134,13 @@ async function save() {
     if (isNew.value) {
       // 新建成功后组件换到 /sources/:id：先把未提交的新输入迁到新 key，再导航
       if (newerDraft) saveDraft(result.sourceId, { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
-      navigate(`/sources/${result.sourceId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
     }
     if (newerDraft) {
       // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
       beginEdit(result.sourceId)
       markDirty(result.sourceId)
     }
+    if (isNew.value) replaceCreatedRoute('sources', result.sourceId)
   } finally {
     savingSnapshot = null
   }

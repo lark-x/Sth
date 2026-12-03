@@ -645,3 +645,44 @@ test('P0：生成记录详情→提示词→结果→返回、直接 URL 与错�
   await unknown.waitForSelector('[data-col="editor"] >> text=生成记录没有读出来。', { timeout: 10_000 });
   await unknown.waitForSelector('[data-col="editor"] >> text=重试');
 });
+
+test('P0：任务 A 与 B 并行时，返回 A 仍持有原锁与回执记录', async t => {
+  const origin = await startService(t);
+  const invoke = web(origin);
+  const { job: a } = await makeMediaJob(invoke, '并行任务甲');
+  const { job: b } = await makeMediaJob(invoke, '并行任务乙');
+  const browser = await launch(t);
+  const page = await open(t, browser, origin, a.href);
+  const requests = [];
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request?.operationId !== 'jobs.cancel') return route.continue();
+    requests.push(request);
+    await held;
+    return route.continue();
+  });
+  const go = href => page.evaluate(path => {
+    history.pushState(null, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, href);
+  const cancel = page.getByRole('button', { name: '取消排队项' });
+  try {
+    await cancel.click();
+    await go(b.href);
+    await page.locator('[data-col="editor"]').getByText('并行任务乙', { exact: true }).first().waitFor();
+    await cancel.click();
+    await go(a.href);
+    await page.locator('[data-col="editor"]').getByText('并行任务甲', { exact: true }).first().waitFor();
+    const locked = page.getByRole('button', { name: '取消中' });
+    await locked.waitFor();
+    assert.equal(await locked.isDisabled(), true);
+    assert.deepEqual(requests.map(request => request.input.jobId), [a.jobId, b.jobId]);
+    const logged = await page.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem('sth.pendingWrites')))
+      .filter(entry => entry.operationId === 'jobs.cancel').map(entry => entry.stepId).sort());
+    assert.deepEqual(logged, requests.map(request => request.stepId).sort());
+  } finally { release(); }
+  assert.equal((await settleJob(invoke, a.jobId)).progress.canceled, 1);
+  assert.equal((await settleJob(invoke, b.jobId)).progress.canceled, 1);
+});

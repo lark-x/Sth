@@ -1,7 +1,6 @@
 // 任务列表与详情状态。不放进 writing/docs 的 DOCS，避免污染稿件保存与采用。
 import { reactive } from 'vue'
-import { UncertainError, describe, invoke, onceLogged, pendingWritesLoad } from '../api/invoke'
-import type { PendingOp } from '../api/invoke'
+import { UncertainError, describe, invoke, loggedPending, onceLogged, pendingWritesDelete, pendingWritesLoad, pendingWritesSet } from '../api/invoke'
 import type { BatchDetail, ExternalDetail, ExternalDocument, JobDetail, ListResult, TaskItem } from './types'
 
 export const TASKS = reactive({
@@ -63,8 +62,7 @@ export const TASK_DETAIL = reactive({
   researchPages: reactive({} as Record<string, { body: string, nextOffset?: number, totalChars: number, title: string, origin: string, loading: boolean, error?: string }>),
   /** 取消/重试/核对进行中：哪个动作、针对哪个目标。锁按目标持有（P2-9），
    *  切换任务不清锁；动作完成时只释放自己的锁，目标不符也不能把别人的锁留在原地 */
-  actionPending: '' as '' | 'cancel' | 'retry' | 'reconcile' | 'archive',
-  actionPendingTarget: '' as string,
+  actionPending: {} as Record<string, 'cancel' | 'retry' | 'reconcile' | 'archive'>,
   actionError: '' as string,
 })
 
@@ -105,7 +103,6 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
 
 /** 任务操作结果未确认：记住目标与 stepId，下次先核回执，不把未确认说成确定未提交。
  *  每次变化经 onceLogged 写共享日志（P1-6），启动时按目标找回。 */
-let actionOp: (PendingOp & { target: string }) | undefined
 /** 目标身份统一用详情地址 /jobs/:id、/generation-batches/:id、/generations/:id、/research/:id，
  *  与 TASK_DETAIL.href 天然一致，动作回来后直接相等比较（currentTarget） */
 function taskTarget(kind: 'media' | 'batch' | 'writing' | 'research', id: string): string {
@@ -118,12 +115,19 @@ function deriveTarget(operationId: string, input: object): string {
   const kind = operationId.startsWith('jobs.') ? 'media' : operationId.startsWith('external.') ? 'research' : 'batch'
   return taskTarget(kind, id)
 }
+
+function actionKey(target: string, operationId: string, input: object) {
+  return `task:action:${target}:${operationId}:${JSON.stringify(input)}`
+}
+
 {
   const entry = pendingWritesLoad()['task:action']
   if (entry) {
     try {
       const input = JSON.parse(entry.input) as object
-      actionOp = { operationId: entry.operationId, stepId: entry.stepId, input, target: deriveTarget(entry.operationId, input) }
+      const key = actionKey(deriveTarget(entry.operationId, input), entry.operationId, input)
+      if (!pendingWritesLoad()[key]) pendingWritesSet(key, entry)
+      pendingWritesDelete('task:action')
     } catch { /* 日志损坏按没有处理 */ }
   }
 }
@@ -137,31 +141,24 @@ const isCurrent = (target: string) => currentTarget() === target
 /** 动作锁按目标持有（P2-9）：同一目标同时只允许一个动作；
  *  目标 A 的动作在途时切到 B，B 仍能操作；A 完成时释放自己的锁，不看当前页是谁。 */
 function acquireActionLock(action: 'cancel' | 'retry' | 'reconcile' | 'archive', target: string): boolean {
-  if (TASK_DETAIL.actionPending && TASK_DETAIL.actionPendingTarget === target) return false
-  TASK_DETAIL.actionPending = action
-  TASK_DETAIL.actionPendingTarget = target
+  if (TASK_DETAIL.actionPending[target]) return false
+  TASK_DETAIL.actionPending[target] = action
   TASK_DETAIL.actionError = ''
   return true
 }
 function releaseActionLock(target: string) {
-  // 只释放自己的锁：锁属于别的目标（新动作已接力）时不动
-  if (TASK_DETAIL.actionPendingTarget !== target) return
-  TASK_DETAIL.actionPending = ''
-  TASK_DETAIL.actionPendingTarget = ''
+  delete TASK_DETAIL.actionPending[target]
 }
 async function runAction<T>(target: string, operationId: string, input: object): Promise<T> {
-  const pending = actionOp && actionOp.target === target ? { operationId: actionOp.operationId, stepId: actionOp.stepId, input: actionOp.input } : undefined
+  const key = actionKey(target, operationId, input)
   try {
-    const { result } = await onceLogged<T>('task:action', pending, operationId, input)
-    actionOp = undefined
+    const { result } = await onceLogged<T>(key, loggedPending(key), operationId, input)
     return result
   } catch (error) {
     // 迟到错误与成功载荷一样绑定目标：只有详情仍停留在这个目标时才写全局错误（P2-4）
     if (error instanceof UncertainError) {
-      actionOp = { ...error.pending, target }
       if (isCurrent(target)) TASK_DETAIL.actionError = '结果未确认，再点一次会先查记录，不会重复操作'
     } else {
-      actionOp = undefined
       if (isCurrent(target)) TASK_DETAIL.actionError = describe(error)
     }
     throw error

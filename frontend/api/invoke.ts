@@ -72,23 +72,29 @@ export function pendingWritesSave(map: ReadonlyMap<string, PendingLogEntry>) {
 }
 
 /** 启动对账：落地 → landed；没有回执 → 保留在日志里（可安全重发），但绝不能当成已完成交给调用方；
- *  查询本身失败 → 抛给调用方保留日志。返回 landed 与 retained（没回执、留在日志里的条目）。
+ *  查询本身失败 → 保留该条日志，继续处理其他请求。
  *  传入的 map 只是本领域的子集：落盘只按完整键+stepId 删除本次已落地的条目，
  *  绝不用跨 await 持有的整表快照回写（await 期间别的领域新增的条目会被旧快照覆盖删掉，P1-3）。 */
-export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
+export async function pendingWritesReconcile(map: Map<string, PendingLogEntry>, keepLanded = false): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
   const landed = new Map<string, unknown>()
   const retained = new Map<string, PendingLogEntry>()
   for (const [key, p] of [...map]) {
-    const result = await receipt(p.operationId, p.stepId).catch((error: unknown) => {
-      // 只读请求失败（网络/5xx）不代表写没落地：保留记录，让调用方决定稍后重试
-      if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) throw error
-      return null
-    })
+    let result: unknown
+    try { result = await receipt(p.operationId, p.stepId) }
+    catch {
+      retained.set(key, p)
+      continue
+    }
     if (result !== null) {
-      landed.set(key, result)
       // 查询完成后重读最新共享日志再删：期间其他领域 pendingWritesSet 的新条目不能跟着丢
       const log = new Map(Object.entries(pendingWritesLoad()))
-      if (log.get(key)?.stepId === p.stepId) { log.delete(key); pendingWritesSave(log) }
+      if (log.get(key)?.stepId === p.stepId) {
+        landed.set(key, result)
+        if (!keepLanded) {
+          log.delete(key)
+          pendingWritesSave(log)
+        }
+      }
     }
     else retained.set(key, p)
   }
@@ -115,7 +121,7 @@ export interface InvokeOptions {
 export async function invoke<T>(operationId: string, input: object, options: InvokeOptions = {}): Promise<T> {
   const stepId = options.stepId ?? newStep()
   const timeout = options.timeoutMs ?? REQUEST_TIMEOUT_MS
-  const payload = { operationId, stepId, input }
+  const payload = options.write ? { operationId, stepId, input } : { operationId, stepId, input, transient: true as const }
   try {
     return await post<T>('invoke', payload, timeout)
   } catch (error) {
@@ -185,12 +191,12 @@ function stripPrefix(map: Map<string, PendingLogEntry>, prefix: string): Map<str
 /** 一次性动作（onceLogged 写入的日志项）的启动恢复：把本命名空间里已落地的项清出日志，返回清单（P1-3）。
  *  一次性动作的语义是「请求已发出、不能盲重发」：恢复时只核回执，由调用方决定如何补记已落地的结果；
  *  没回执的项留在日志里，绝不删除——下次同一目标的动作仍会先核回执。 */
-export async function reconcileLogged(ns: string): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
+export async function reconcileLogged(ns: string, keepLanded = false): Promise<{ landed: Map<string, unknown>, retained: Map<string, PendingLogEntry> }> {
   const prefix = `${ns}:`
   const mine = new Map([...Object.entries(pendingWritesLoad())].filter(([key]) => key.startsWith(prefix)))
   if (!mine.size) return { landed: new Map(), retained: new Map() }
   try {
-    return await pendingWritesReconcile(mine)
+    return await pendingWritesReconcile(mine, keepLanded)
   } catch {
     // 查询本身失败（网络没回来）：全部保留在日志，本次会话继续按未确认处理
     return { landed: new Map(), retained: new Map(mine) }
@@ -238,9 +244,15 @@ export class UncertainError extends Error {
 
 /** 带日志键的一次性动作：与 once 相同的回执语义，但发送前写进共享日志，
  *  刷新/重开页面后能用 pendingWritesLoad/pendingWritesReconcile 找回这笔请求（P1-6）。 */
-export function onceLogged<T>(logKey: string, pending: PendingOp | undefined, operationId: string, input: object): Promise<{ result: T, pending: PendingOp | undefined }> {
+export function loggedPending(logKey: string): PendingOp | undefined {
+  const entry = pendingWritesLoad()[logKey]
+  if (!entry) return
+  try { return { operationId: entry.operationId, stepId: entry.stepId, input: JSON.parse(entry.input) } } catch { return }
+}
+
+export function onceLogged<T>(logKey: string, pending: PendingOp | undefined, operationId: string, input: object, payload?: string): Promise<{ result: T, pending: PendingOp | undefined }> {
   return once<T>(pending, operationId, input, {
-    set: entry => pendingWritesSet(logKey, entry),
+    set: entry => pendingWritesSet(logKey, { ...entry, payload }),
     // 只有当前日志项还是这笔请求自己时才删：后续动作可能已经把日志项换成了新的 stepId
     clear: self => { if (pendingWritesLoad()[logKey]?.stepId === self.stepId) pendingWritesDelete(logKey) },
   })

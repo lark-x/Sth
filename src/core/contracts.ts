@@ -23,6 +23,7 @@ export type OperationReceiptQuery = Static<typeof OperationReceiptQuerySchema>;
 export const OperationInvokeSchema = Type.Object({
   ...operationFields,
   input: Type.Unknown(),
+  transient: Type.Optional(Type.Literal(true)),
 }, strict);
 export type OperationInvoke = Static<typeof OperationInvokeSchema>;
 

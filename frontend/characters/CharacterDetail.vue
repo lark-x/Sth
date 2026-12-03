@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { replaceCreatedRoute } from '../router'
 import { computed, inject, reactive, watch } from 'vue'
 import { ArrowLeft, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -69,7 +70,7 @@ watch(() => [props.characterId, props.revision, isNew.value] as [string | undefi
     return
   }
   if (!characterId) return
-  cancelEdit()
+  if (CHARACTERS.editing !== characterId || revision !== undefined) cancelEdit()
   // 组件自己的失效检查：store 的序号只管「最后一次调用」，组件若在请求完成前已换到
   // 另一个角色（但角色数变化触发的重渲染复用同一序号），迟到的结果不得重置草稿
   const target = characterId
@@ -140,13 +141,13 @@ async function save() {
     if (isNew.value) {
       // 新建成功后组件换到 /characters/:id：先把未提交的新输入迁到新 key，再导航
       if (newerDraft) saveDraft(result.characterId, { name: draft.name, persona: draft.persona, entries: draft.entries.map(e => ({ ...e, blocks: e.blocks.map(b => ({ ...b })) })) })
-      navigate(`/characters/${result.characterId}${props.projectId ? `?projectId=${encodeURIComponent(props.projectId)}` : ''}`)
     }
     if (newerDraft) {
       // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
       beginEdit(result.characterId)
       markDirty(result.characterId)
     }
+    if (isNew.value) replaceCreatedRoute('characters', result.characterId)
   } finally {
     savingSnapshot = null
   }

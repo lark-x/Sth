@@ -423,3 +423,146 @@ test('轮次五：非法地址在数据加载前 404，手机档焦点落正文�
   await page.waitForTimeout(400);
   assert.equal(requests.filter(b => b.includes('diary.read')).length, 0, '非法形状不得发出 diary.read');
 });
+
+for (const entry of [
+  { collection: 'characters', create: 'character.create', list: 'character.list', id: 'characterId' },
+  { collection: 'sources', create: 'source.create', list: 'source.list', id: 'sourceId' },
+  { collection: 'templates', create: 'templates.create', list: 'templates.list', id: 'templateId' },
+]) {
+  test('刷新后用创建回执打开真实条目 ' + entry.collection, async t => {
+    const origin = await startService(t);
+    const invoke = webInvoke(origin);
+    const { projectId } = await invoke('project.create', { title: '待恢复的作品' });
+    const browser = await launch(t);
+    const page = await open(t, browser, origin, '/' + entry.collection + '/new?projectId=' + projectId);
+    page.on('dialog', dialog => dialog.accept());
+    const title = '待恢复的条目';
+    const editor = page.locator('[data-col="editor"]');
+    if (entry.collection === 'templates') {
+      await page.fill('input[placeholder="未命名"]', title);
+      await page.fill('input[placeholder="key"]', 'audit');
+      await page.fill('input[placeholder="标签"]', '核对');
+    } else {
+      await editor.locator('input').first().fill(title);
+      await editor.locator('textarea').first().fill('确认创建的原文');
+    }
+    let dropping = true;
+    const steps = [];
+    await page.route('**/api/web/invoke', async route => {
+      const request = route.request().postDataJSON();
+      if (request?.operationId !== entry.create) return route.continue();
+      steps.push(request.stepId);
+      if (!dropping) return route.continue();
+      const result = await route.fetch();
+      assert.equal(result.status(), 200);
+      return route.abort('connectionreset');
+    });
+    await page.route('**/api/web/receipt', route =>
+      dropping && route.request().postDataJSON()?.operationId === entry.create
+        ? route.abort('connectionreset') : route.continue());
+    await editor.getByRole('button', { name: /^(创建|保存|创建角色|创建资料)$/ }).click();
+    await page.getByText(/结果未确认/).first().waitFor();
+    const matching = async () => (await invoke(entry.list, { limit: 50 })).items.filter(row =>
+      row.title === title || row.name === title || row.authorName === title);
+    const original = (await matching())[0];
+    assert.ok(original);
+    dropping = false;
+    await page.reload();
+    await page.waitForURL(url => url.pathname === '/' + entry.collection + '/' + original[entry.id]);
+    assert.equal(new URL(page.url()).searchParams.get('projectId'), projectId);
+    await editor.getByText(title, { exact: true }).first().waitFor();
+    assert.equal((await matching()).length, 1);
+    assert.equal(steps.length, 1);
+  });
+}
+
+test('恢复新建资料后遇到版本冲突，保留内容并可继续保存', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const browser = await launch(t);
+  const page = await open(t, browser, origin, '/sources/new');
+  const editor = page.locator('[data-col="editor"]');
+  const body = editor.locator('textarea').first();
+  const create = editor.getByRole('button', { name: '保存', exact: true });
+  let dropping = true;
+  const reads = [];
+  await page.route('**/api/web/invoke', async route => {
+    const { operationId, input } = route.request().postDataJSON();
+    if (operationId === 'source.read') reads.push(input.sourceId);
+    if (operationId !== 'source.create' || !dropping) return route.continue();
+    assert.equal((await route.fetch()).status(), 200);
+    return route.abort('connectionreset');
+  });
+  await page.route('**/api/web/receipt', route =>
+    dropping && route.request().postDataJSON()?.operationId === 'source.create'
+      ? route.abort('connectionreset') : route.continue());
+  await editor.locator('input').first().fill('资料冲突回归');
+  await body.fill('创建时的正文');
+  await create.click();
+  await page.getByText(/结果未确认/).first().waitFor();
+  const { items: [original] } = await invoke('source.list', { limit: 10 });
+  await invoke('source.revise', { sourceId: original.sourceId, expectedRevision: 1, body: '其他客户端已修改' });
+  dropping = false;
+  await body.fill('只有浏览器里的正文');
+  await create.click();
+  await page.waitForURL(url => url.pathname === '/sources/' + original.sourceId);
+  const keepMine = editor.getByRole('button', { name: '保留我的改动' });
+  await keepMine.click();
+  assert.equal(await body.inputValue(), '只有浏览器里的正文');
+  const revised = page.waitForResponse(response => response.ok() && response.url().endsWith('/api/web/invoke')
+    && response.request().postDataJSON()?.operationId === 'source.revise');
+  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await revised;
+  const saved = await invoke('source.read', { sourceId: original.sourceId });
+  assert.equal(saved.revision, 3);
+  assert.equal(saved.body, '只有浏览器里的正文');
+  assert.ok(reads.includes(original.sourceId));
+  assert.ok(!reads.includes('new'));
+  assert.equal((await invoke('source.list', { limit: 10 })).items.length, 1);
+});
+
+test('批次已入库但响应挂起时刷新，只恢复原批次', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  await f.invoke('generation.plans.create', { title: '刷新验收', executor: 'openai-compatible', provider: 'none', model: 'test-model', parameters: {} });
+  const browser = await launch(t);
+  const page = await open(t, browser, origin, '/chapters/' + f.chapters.ferry);
+  const choose = async () => {
+    await row(page, '阿舟站在栈桥边').click();
+    const panel = page.locator('[data-col="panel"]');
+    await panel.getByRole('tab', { name: '对照稿' }).click();
+    return panel.getByRole('button', { name: '生成' });
+  };
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  let signalLanded;
+  const landed = new Promise(resolve => { signalLanded = resolve; });
+  const steps = [];
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request?.operationId !== 'generation.batches.create') return route.continue();
+    steps.push(request.stepId);
+    if (steps.length > 1) return route.continue();
+    const result = await route.fetch();
+    signalLanded((await result.json()).result.batchId);
+    await held;
+    await route.abort('connectionreset').catch(() => {});
+  });
+  try {
+    await (await choose()).click();
+    const originalId = await landed;
+    const receipt = page.waitForResponse(response => response.url().endsWith('/api/web/receipt')
+      && response.request().postDataJSON()?.operationId === 'generation.batches.create');
+    const refreshed = page.waitForEvent('framenavigated');
+    const reload = page.reload();
+    await refreshed;
+    release();
+    await reload;
+    assert.equal((await receipt).status(), 200);
+    await (await choose()).click();
+    await page.getByText('已提交对照稿任务').waitFor();
+    const { items } = await f.invoke('generation.batches.list', { limit: 10 });
+    assert.deepEqual(items.map(item => item.batchId), [originalId]);
+    assert.equal(steps.length, 1);
+  } finally { release(); }
+});

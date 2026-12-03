@@ -167,12 +167,14 @@ export class Operations {
       throw new OperationError(400, 'operation_invalid_invocation', 'Provide an operation ID, step ID and input.');
     }
 
-    const { operationId, stepId, input } = payload;
+    const { operationId, stepId, input, transient } = payload;
+    const operation = this.operations.get(operationId);
+    const transientRead = transient === true && operation?.effect === 'read';
     const inputJson = payloadJson(input, 'input', operationId);
     const hash = createHash('sha256').update(operationId).update('\0').update(inputJson).digest('hex');
 
-    // Acquire the write reservation before checking receipts, including for read operations.
-    this.db.exec('BEGIN IMMEDIATE');
+    // A transient read still uses a consistent snapshot. Only durable calls reserve the writer.
+    this.db.exec(transientRead ? 'BEGIN' : 'BEGIN IMMEDIATE');
     try {
       const receipt = this.findReceipt.get(namespace, stepId);
       if (receipt) {
@@ -184,7 +186,6 @@ export class Operations {
         return { operationId, stepId, replayed: true, result };
       }
 
-      const operation = this.operations.get(operationId);
       if (!operation) {
         throw new OperationError(404, 'operation_not_found', `Operation ${operationId} is not registered.`);
       }
@@ -206,9 +207,11 @@ export class Operations {
         throw new OperationError(500, 'operation_invalid_result', `Result does not match the schema for ${operationId}.`);
       }
 
-      const inserted = this.insertReceipt.run(namespace, stepId, operationId, hash, resultJson);
-      if (inserted.changes !== 1) {
-        throw new OperationError(500, 'operation_receipt_not_saved', `Could not save the receipt for ${operationId}.`);
+      if (!transientRead) {
+        const inserted = this.insertReceipt.run(namespace, stepId, operationId, hash, resultJson);
+        if (inserted.changes !== 1) {
+          throw new OperationError(500, 'operation_receipt_not_saved', `Could not save the receipt for ${operationId}.`);
+        }
       }
       this.db.exec('COMMIT');
       return { operationId, stepId, replayed: false, result };

@@ -61,12 +61,14 @@ Hermes 和 MCP 各自的安装、隔离配置与验证方式见 [适配器说明
 
 ## 开发与验收
 
+隔离环境、数据流专项、手工演练和发布验收见 [Sth 测试攻略](docs/TESTING_GUIDE.md)。
+测试基础、分阶段练习、AI 应用测试和模型质量评测见 [Sth 测试学习与实战手册](docs/TESTING_WORKBOOK.md)。
+
 ```sh
 npm run typecheck
 npm test
 npx playwright install chromium webkit
 npm run test:browser
-npm run test:manuscript
 npm ci --prefix adapters
 npm test --prefix adapters
 ```

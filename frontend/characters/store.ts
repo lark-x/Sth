@@ -2,6 +2,7 @@
 import { reactive } from 'vue'
 import { toast } from 'vue-sonner'
 import { ApiError, describe, invoke, newStep, pendingWritesLoad, pendingWritesSave, receipt, reconcileDomain } from '../api/invoke'
+import { replaceCreatedRoute } from '../router'
 import type { Character, CharacterEntry, List } from './types'
 
 export const CHARACTERS = reactive({
@@ -83,12 +84,13 @@ export async function loadCharacter(characterId: string, revision?: number) {
     const fresh = await invoke<Character>('character.read', input)
     if (mine !== detailSeq) return CHARACTERS.current
     // 旧读取不得覆盖作者正在编辑的当前版本；只更新列表元数据
-    if (CHARACTERS.editing !== null && CHARACTERS.editing !== 'new' && revision === undefined) {
+    if (CHARACTERS.editing === characterId && CHARACTERS.current?.characterId === characterId && revision === undefined) {
       const i = CHARACTERS.list.findIndex(c => c.characterId === characterId)
       if (i >= 0) {
         const { characterId: id, name, href, projectId } = fresh
         Object.assign(CHARACTERS.list[i]!, { characterId: id, name, href, projectId })
       }
+      CHARACTERS.detailState = 'ready'
       return CHARACTERS.current
     }
     CHARACTERS.current = fresh
@@ -135,15 +137,33 @@ const unresolved = new Map<string, { operationId: string, stepId: string, input:
 
 /** 启动恢复（P1-6）：上次会话没确认的写请求装回运行态；落地的补进列表，没落地的下次保存沿用原 stepId 安全重发。
  *  对账本身失败（网络没回来）保留日志并全部装回，本次会话继续按未确认处理。 */
-export async function restorePendingWrites() {
-  const retained = await reconcileDomain('character', (key, result) => {
-    if (result && typeof result === 'object' && typeof (result as Character).revision === 'number') {
-      applySaved(key, result as Character)
-      if (!CHARACTERS.current) CHARACTERS.current = result as Character
-    }
-  })
-  unresolved.clear()
-  for (const [key, entry] of retained) unresolved.set(key, entry)
+let restoringWrites: Promise<void> | undefined
+
+export function restorePendingWrites() {
+  restoringWrites = (async () => {
+    const retained = await reconcileDomain('character', (key, result) => {
+      if (!result || typeof result !== 'object' || typeof (result as Character).revision !== 'number') return
+      const saved = result as Character
+      applySaved(key, saved)
+      if (key === 'new') moveCreatedDraft(saved.characterId)
+    })
+    for (const [key, entry] of retained) unresolved.set(key, entry)
+  })()
+  return restoringWrites
+}
+
+function moveCreatedDraft(id: string) {
+  const draft = CHARACTERS.drafts.new
+  if (draft) {
+    CHARACTERS.drafts[id] = draft
+    CHARACTERS.dirty[id] = CHARACTERS.dirty.new ?? false
+    if (CHARACTERS.editing === 'new' || CHARACTERS.dirty[id]) CHARACTERS.editing = id
+  }
+  delete CHARACTERS.drafts.new
+  delete CHARACTERS.dirty.new
+  delete CHARACTERS.save.new
+  delete CHARACTERS.conflict.new
+  replaceCreatedRoute('characters', id)
 }
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
@@ -169,8 +189,11 @@ export async function saveCharacter(
   input: { name?: string, description?: string, persona?: string, projectId?: string, entries?: CharacterEntry[] },
   expectedRevision?: number,
 ): Promise<Character | null> {
-  if (CHARACTERS.save[key] === 'conflict') return null
+  await restoringWrites
+  if (key === 'new' && location.pathname !== '/characters/new') return null
+  if (CHARACTERS.save[key] === 'conflict' || CHARACTERS.save[key] === 'saving') return null
   CHARACTERS.save[key] = 'saving'
+  let recoveredId: string | undefined
   try {
     let operationId = key === 'new' ? 'character.create' : 'character.revise'
     let reqInput: Record<string, unknown> = key === 'new' ? { ...input } : { characterId: key, expectedRevision, ...input }
@@ -179,10 +202,14 @@ export async function saveCharacter(
     if (pending && pending.operationId === operationId && pending.input === JSON.stringify(reqInput)) {
       stepId = pending.stepId
     } else if (pending) {
-      const landed = await receipt<Character>(pending.operationId, pending.stepId)
+      let landed = await receipt<Character>(pending.operationId, pending.stepId)
+      if (!landed && key === 'new' && pending.operationId === 'character.create') {
+        landed = await invoke<Character>(pending.operationId, JSON.parse(pending.input), { stepId: pending.stepId, write: true })
+      }
       unresolved.delete(key)
       persistUnresolved()
       if (landed) {
+        if (key === 'new') recoveredId = landed.characterId
         applySaved(key, landed)
         if (key === 'new' || CHARACTERS.current?.characterId === landed.characterId) CHARACTERS.current = landed
         if (key === 'new') {
@@ -209,7 +236,15 @@ export async function saveCharacter(
     if (key === 'new' || CHARACTERS.current?.characterId === result.characterId) CHARACTERS.current = result
     return result
   } catch (error) {
-    await onSaveError(key, error)
+    if (recoveredId) {
+      const pending = unresolved.get(key)
+      unresolved.delete(key)
+      if (pending) unresolved.set(recoveredId, pending)
+      persistUnresolved()
+      const handling = onSaveError(recoveredId, error)
+      moveCreatedDraft(recoveredId)
+      await handling
+    } else await onSaveError(key, error)
     return null
   }
 }

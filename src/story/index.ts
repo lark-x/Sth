@@ -135,6 +135,24 @@ export const storyOperations = [
     },
   }),
   defineOperation({
+    id: 'chapter.scene.create', effect: 'write',
+    description: 'Create a mainline scene at the end of an existing chapter in one operation.',
+    interaction: linkInteraction,
+    inputSchema: Type.Object({ ...chapterIdentity, title }, strict), outputSchema: scene,
+    run({ chapterId, title }, { db }) {
+      assertText(title);
+      readChapter(db, chapterId);
+      const sceneId = randomUUID();
+      insertScene(db, sceneId);
+      writeSceneRevision(db, sceneId, 1, { title: title.trim(), characters: [], sources: [] });
+      db.prepare(`INSERT INTO story_chapter_scenes (scene_id, chapter_id, position)
+        SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM story_chapter_scenes WHERE chapter_id = ?`)
+        .run(sceneId, chapterId, chapterId);
+      db.prepare('UPDATE story_chapters SET revision = revision + 1 WHERE chapter_id = ?').run(chapterId);
+      return readScene(db, sceneId);
+    },
+  }),
+  defineOperation({
     id: 'scene.create', effect: 'write',
     description: 'Create an independent scene. Pin exact character revisions and source excerpts. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.',
     interaction: linkInteraction,

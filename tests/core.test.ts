@@ -217,6 +217,18 @@ test('reads replay their original result and a fresh step reads current state', 
   assert.deepEqual(core.invoke(web, { ...call, stepId: 'read-2' }).result, { count: 2 });
 });
 
+test('transient reads return fresh results without storing a receipt, while writes remain durable', t => {
+  const db = openMemory(t);
+  const core = new Operations(db, [read, add]);
+  const call = { operationId: read.id, stepId: 'poll-1', input: null, transient: true };
+  assert.deepEqual(core.invoke(web, call).result, { count: 0 });
+  const write = core.invoke(web, { ...addCall, transient: true });
+  assert.deepEqual(core.invoke(web, call), { operationId: read.id, stepId: 'poll-1', replayed: false, result: { count: 2 } });
+  assert.throws(() => core.receipt(web, { operationId: read.id, stepId: call.stepId }), operationError(404, 'operation_receipt_not_found'));
+  assert.deepEqual(core.receipt(web, addQuery), { ...write, replayed: true });
+  assert.equal(db.prepare('SELECT count(*) AS total FROM operation_receipts').get()?.total, 1);
+});
+
 test('canonical JSON ignores nested object key order, preserves array order, and rejects non-JSON data', t => {
   const core = new Operations(openMemory(t), [echo]);
   const call = { operationId: echo.id, stepId: 'echo-1', input: { z: [1, 2], a: { b: false, a: null } } };
