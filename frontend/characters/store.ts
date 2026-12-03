@@ -153,13 +153,12 @@ export function restorePendingWrites() {
     const input = JSON.parse(entry.input)
     const id = saved?.characterId ?? input.characterId ?? key
     if (saved) applySaved(key, saved)
-    if (!saved) writes.move(owner, id)
     if (!saved || entry.edited) {
       const draft = entry.payload ? JSON.parse(entry.payload) : { name: input.name ?? '', persona: input.persona ?? '', entries: input.entries ?? [] }
       CHARACTERS.drafts[id] ??= CHARACTERS.drafts[key] ?? draft
       CHARACTERS.dirty[id] = true
       if (onEditableRoute('characters', key) || onEditableRoute('characters', id)) CHARACTERS.editing = id
-      if (!saved) CHARACTERS.save[id] = 'uncertain'
+      if (!saved && entry.confirmedRevision === undefined) CHARACTERS.save[id] = 'uncertain'
     }
     if (key === 'new' && id !== key) replaceCreatedRoute('characters', id)
     return id

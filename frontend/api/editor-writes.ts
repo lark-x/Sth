@@ -1,8 +1,8 @@
 import { ApiError, invoke, newStep, pendingWritesDelete, pendingWritesLoad, pendingWritesSet, receipt, type PendingLogEntry } from './invoke'
 
 type Input = Record<string, unknown>
-type EditorEntry = PendingLogEntry & { edited?: boolean, discarded?: boolean }
-type Owner = { key: string, entry?: EditorEntry, baseRevision?: number }
+type EditorEntry = PendingLogEntry & { edited?: boolean, discarded?: boolean, confirmedRevision?: number }
+type Owner = { key: string, entry?: EditorEntry }
 
 export function editorWrites(namespace: string) {
   const owners = new Map<string, Owner>()
@@ -43,7 +43,7 @@ export function editorWrites(namespace: string) {
   function discardDraft(key: string) {
     const owner = owners.get(key)
     if (!owner) return
-    if (owner.entry) detach(owner.entry)
+    if (owner.entry && owner.entry.confirmedRevision === undefined) detach(owner.entry)
     clear(owner)
   }
   function discardAllDrafts() {
@@ -66,15 +66,20 @@ export function editorWrites(namespace: string) {
       }
       const owner = ownerOf(key.slice(namespace.length + 1))
       owner.entry = entry
+      if (entry.confirmedRevision !== undefined) {
+        apply(owner, entry)
+        continue
+      }
       attached.push(receipt<{ revision: number }>(entry.operationId, entry.stepId).catch(() => null).then(result => {
         if (!owns(owner)) {
           if (result !== null) pendingWritesDelete(detachedKey(entry.stepId), entry.stepId)
           return
         }
-        if (result !== null) clear(owner)
         const target = apply(owner, entry, result ?? undefined)
-        if (result === null || entry.edited) {
-          ownerOf(target).baseRevision = result?.revision ?? JSON.parse(entry.input).expectedRevision
+        if (result !== null && !entry.edited) clear(owner)
+        else {
+          move(owner, target)
+          if (result !== null) set(owner, { ...entry, confirmedRevision: result.revision })
         }
       }))
     }
@@ -85,12 +90,12 @@ export function editorWrites(namespace: string) {
     draft: () => object | undefined, onRoute: () => boolean): Promise<T | null> {
     const canReplay = () => owns(owner) && onRoute()
     let operationId = id === 'new' ? create : revise
-    let request = id === 'new' ? input : { [idField]: id, expectedRevision: owner.baseRevision ?? expectedRevision, ...revisionInput }
+    let request = id === 'new' ? input : { [idField]: id, expectedRevision: owner.entry?.confirmedRevision ?? expectedRevision, ...revisionInput }
     const submitted = JSON.stringify(draft())
     const dispatch = (entry: PendingLogEntry) => invoke<T>(entry.operationId, JSON.parse(entry.input), { stepId: entry.stepId, write: true, canReplay })
     try {
       const pending = owner.entry
-      if (pending) {
+      if (pending && pending.confirmedRevision === undefined) {
         const original = JSON.parse(pending.input) as Input
         let landed = await receipt<T>(pending.operationId, pending.stepId)
         if (landed === null) {

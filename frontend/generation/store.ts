@@ -171,14 +171,13 @@ export function restorePendingWrites() {
     const id = (result as Record<string, string> | undefined)?.[defIdField(kind)] ?? input[defIdField(kind)] ?? initialId
     const target = defKey(kind, id)
     if (detail) advanceBaseline(kind, detail)
-    if (!detail) writes.move(owner, target)
     if (!detail || entry.edited) {
-      const baseline = detail?.revision ?? input.expectedRevision ?? 'new'
+      const baseline = detail?.revision ?? entry.confirmedRevision ?? input.expectedRevision ?? 'new'
       const draft = entry.payload ? JSON.parse(entry.payload) : { values: { ...input, templateKind: input.kind,
         constraintsText: input.constraints?.join('\n') ?? '', ...input.parameters } }
       GENERATION.drafts[target] = { ...draft, baseline }
       GENERATION.dirty[target] = true
-      if (!detail) GENERATION.save[target] = 'uncertain'
+      if (!detail && entry.confirmedRevision === undefined) GENERATION.save[target] = 'uncertain'
     }
     if (initialId === 'new' && id !== initialId) replaceCreatedRoute(collections[kind], id)
     return target
