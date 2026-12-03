@@ -189,7 +189,7 @@ node scripts/architecture-baseline.mjs --check --skip-build
 
 | 什么时候额外跑 | 命令与证据 |
 | --- | --- |
-| 改了共享操作、依赖或数据库结构 | 先用 `--check --skip-build` 看静态差异。需要连构建一起比较时，用同一 worktree 生成的参考文件运行 `node scripts/architecture-baseline.mjs --check <参考文件>`。确认预期变动后，在准备保存基线的隔离 checkout 用 `--write`。参考文件记录生成它的绝对路径。 |
+| 改了共享操作、依赖或数据库结构 | 先用 `--check --skip-build` 看静态差异。完整检查用 `node scripts/architecture-baseline.mjs --check <参考文件>`，要求同版格式且含构建记录，工作树路径可以不同。确认预期变动后用 `--write` 更新参考。旧格式与换行规则见[基线复现与更新](ARCHITECTURE.md#复现与更新)。 |
 | 改了 Hermes、MCP 或配对 | 在同一候选上 `npm ci --prefix adapters`、`npm test --prefix adapters`。如要声明真实 QQ、微信或 MCP 宿主通过，再用专用配置从实际入口操作并回网页读回。 [适配器验收](../adapters/README.md) |
 | 改了窄屏交互或视觉 | 跑视口套件，检查目标页面与填入真实样式数据后的截图，必要时补实际手机。支持截图的用例可设 `$env:STH_BROWSER_ARTIFACTS='1'`，产物在 `tests/browser/.artifacts`。运行后在该终端移除这个环境变量。 |
 | 改了真实 ComfyUI | 用测试配置提供 `STH_COMFY_URL`、`STH_COMFY_WORKFLOW`、`STH_COMFY_PROMPT_NODE`、`STH_COMFY_OUTPUT_NODE`。显式设 `$env:STH_TEST_COMFY='1'` 后运行 `node --test tests/jobs-live.test.ts`，检查实际媒体及备份中的字节。 [真实用例](../tests/jobs-live.test.ts) |

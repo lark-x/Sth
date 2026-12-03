@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { withRegistry } from './workspace-store.mjs';
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const worktree = root.split(sep).join('/');
 const savedPath = join(root, 'docs/architecture-baseline.json');
+const snapshotVersion = 2;
 const roots = ['src', 'frontend', 'web', 'adapters', 'scripts', 'tests'];
 const rootInputs = ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts'];
 const scripts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts'];
@@ -26,6 +28,12 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
 const digest = value => hash(JSON.stringify(stable(value)));
+
+function sourceText(file) {
+  const bytes = readFileSync(join(root, file));
+  if (!isUtf8(bytes) || bytes.includes(0)) throw new Error(`Expected UTF-8 source text: ${file}`);
+  return bytes.toString('utf8').replaceAll('\r\n', '\n');
+}
 
 function run(command, args, { input, optional = false, shell = false } = {}) {
   const result = spawnSync(command, args, { cwd: root, input, shell, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
@@ -49,9 +57,9 @@ function sources() {
       if (stat) excluded[reason] = (excluded[reason] ?? 0) + 1;
       continue;
     }
-    const bytes = readFileSync(join(root, file));
+    const text = sourceText(file);
     const kind = parts.includes('tests') || /(?:^|\.)test\.[^.]+$/.test(parts.at(-1)) ? 'test' : 'source';
-    files.push({ file, extension, kind, bytes: bytes.length, sha256: hash(bytes), text: bytes.toString('utf8') });
+    files.push({ file, extension, kind, bytes: Buffer.byteLength(text), sha256: hash(text), text });
   }
   return { files, excluded };
 }
@@ -160,7 +168,7 @@ function pythonRegions(files) {
   const input = JSON.stringify(Object.fromEntries(files.map(({ file, text }) => [file, text])));
   const args = ['-X', 'utf8', '-c', pythonCollector];
   const options = { input, optional: true };
-  const output = process.platform === 'win32'
+  const output = process.env.PYTHON ? run(process.env.PYTHON, args, { input }) : process.platform === 'win32'
     ? run('py', ['-3', ...args], options) ?? run('python', args, options)
     : run('python3', args, options);
   if (output === undefined) throw new Error('Python 3 is required to analyze the Python sources.');
@@ -361,7 +369,7 @@ async function persistence() {
       return {
         ...sqliteSchema(db), registry: withRegistry(directory, sqliteSchema),
         migrationSources: ['src/database.ts', 'src/story/decision-schema.ts', 'scripts/workspace-store.mjs']
-          .map(file => ({ file, sha256: hash(readFileSync(join(root, file))) })),
+          .map(file => ({ file, sha256: hash(sourceText(file)) })),
       };
     } finally {
       db.close();
@@ -405,7 +413,7 @@ function buildSizes() {
 async function snapshot(includeBuild) {
   const { files, excluded } = sources();
   const { inventory, edges, unresolved, tokenStreams } = analyze(files);
-  const inputs = rootInputs.map(file => ({ file, sha256: hash(readFileSync(join(root, file))) }));
+  const inputs = rootInputs.map(file => ({ file, sha256: hash(sourceText(file)) }));
   const coverage = {};
   const dependencyGroups = {};
   const group = file => file.startsWith('src/') && file.split('/').length > 2 ? file.split('/').slice(0, 2).join('/') : file.split('/')[0];
@@ -421,7 +429,7 @@ async function snapshot(includeBuild) {
     dependencyGroups[key] = (dependencyGroups[key] ?? 0) + 1;
   }
   return {
-    version: 1, inputSha256: digest([...inventory.map(({ file, sha256 }) => ({ file, sha256 })), ...inputs]), inputs,
+    version: snapshotVersion, inputSha256: digest([...inventory.map(({ file, sha256 }) => ({ file, sha256 })), ...inputs]), inputs,
     method: { roots, cloneTokens, cloneLines, hotspotScore }, coverage: { groups: stable(coverage), excluded: stable(excluded) },
     inventory, dependencies: { edges, unresolved, groups: stable(dependencyGroups),
       runtimeCycles: cycles(edges.filter(edge => edge.type !== 'type')), allCycles: cycles(edges) },
@@ -441,10 +449,15 @@ function diffRows(before, after, key) {
   };
 }
 
+function comparableBuild({ source: { worktree, ...source }, ...build }) {
+  return { ...build, source };
+}
+
 function compare(before, after) {
-  if (before.version !== after.version) throw new Error('Baseline format differs. Regenerate the reference with the same analyzer version.');
-  const { build: beforeBuild, ...beforeStatic } = before;
-  const { build: afterBuild, ...afterStatic } = after;
+  const { build: referenceBuild, ...beforeStatic } = before;
+  const { build: currentBuild, ...afterStatic } = after;
+  const beforeBuild = currentBuild && comparableBuild(referenceBuild);
+  const afterBuild = currentBuild && comparableBuild(currentBuild);
   const change = (left, right) => digest(left) === digest(right) ? null : { before: left, after: right };
   const schemaDiff = (previous, current) => ({
     ...diffRows(previous?.objects ?? [], current.objects, item => `${item.type}:${item.name}`),
@@ -486,8 +499,11 @@ try {
   if (mode === '--help') console.log('Print or --write the current snapshot. Use --compare/--check against an optional reference JSON and --skip-build for a static-only comparison.');
   else {
     const before = comparing ? JSON.parse(readFileSync(reference ? resolve(reference) : savedPath, 'utf8')) : undefined;
-    if (before && !skipFlags && before.build?.source?.worktree !== worktree) {
-      throw new Error('Build comparison requires a reference produced by npm run build in this worktree. Use --skip-build for a static-only comparison.');
+    if (comparing && before?.version !== snapshotVersion) {
+      throw new Error(`Unsupported baseline version ${before?.version ?? '(missing)'}; expected ${snapshotVersion}. Regenerate the reference with --write using this analyzer.`);
+    }
+    if (comparing && !skipFlags && (!before.build?.source || !Array.isArray(before.build.files))) {
+      throw new Error('Full comparison requires a reference build snapshot. Use --write to generate one or --skip-build for static comparison only.');
     }
     const after = await snapshot(!skipFlags);
     const result = before ? compare(before, after) : after;
