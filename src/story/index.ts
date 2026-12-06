@@ -11,6 +11,8 @@ import {
 import { branchScope, eventRefs, narrativeRef } from './narrative-contracts.ts';
 import { narrativeOperations } from './narrative-operations.ts';
 import { decisionOperations } from './decision-operations.ts';
+import { entityPins } from './entity-pin-contracts.ts';
+import { prepareEntityPins } from './entity-pins.ts';
 import { readNarrative, sharedEventsAtFork } from './narrative-storage.ts';
 import {
   assertText, chapterRows, currentDraft, currentScene, insertScene, readChapter, readDraft, readScene,
@@ -31,7 +33,7 @@ const draftIdentity = { draftId: id };
 const expectedRevision = { expectedRevision: revision };
 const linkInteraction = { resultLink };
 const draftInteraction = { resultLink: { ...resultLink, revisionField: 'revision' } };
-const contextPins = { characters: Type.Optional(characterPins), sources: Type.Optional(sourcePins) };
+const contextPins = { characters: Type.Optional(characterPins), sources: Type.Optional(sourcePins), entities: Type.Optional(entityPins) };
 const clearableDetail = Type.Optional(Type.Union([sceneDetail, Type.Null()]));
 
 export const storyOperations = [
@@ -138,13 +140,13 @@ export const storyOperations = [
     id: 'chapter.scene.create', effect: 'write',
     description: 'Create a mainline scene at the end of an existing chapter in one operation.',
     interaction: linkInteraction,
-    inputSchema: Type.Object({ ...chapterIdentity, title }, strict), outputSchema: scene,
-    run({ chapterId, title }, { db }) {
+    inputSchema: Type.Object({ ...chapterIdentity, title, entities: Type.Optional(entityPins) }, strict), outputSchema: scene,
+    run({ chapterId, title, entities = [] }, { db }) {
       assertText(title);
       readChapter(db, chapterId);
       const sceneId = randomUUID();
       insertScene(db, sceneId);
-      writeSceneRevision(db, sceneId, 1, { title: title.trim(), characters: [], sources: [] });
+      writeSceneRevision(db, sceneId, 1, { title: title.trim(), characters: [], sources: [], entities });
       db.prepare(`INSERT INTO story_chapter_scenes (scene_id, chapter_id, position)
         SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM story_chapter_scenes WHERE chapter_id = ?`)
         .run(sceneId, chapterId, chapterId);
@@ -158,13 +160,13 @@ export const storyOperations = [
     interaction: linkInteraction,
     inputSchema: Type.Object({ title, time: Type.Optional(sceneDetail), place: Type.Optional(sceneDetail), branchId: Type.Optional(id), ...contextPins }, strict),
     outputSchema: scene,
-    run({ title, time, place, branchId, characters = [], sources = [] }, { db }) {
+    run({ title, time, place, branchId, characters = [], sources = [], entities = [] }, { db }) {
       assertText(title, time, place);
       if (branchId !== undefined) readBranch(db, branchId);
       const sceneId = randomUUID();
       insertScene(db, sceneId);
       if (branchId !== undefined) attachBranchScene(db, branchId, sceneId);
-      writeSceneRevision(db, sceneId, 1, { title: title.trim(), time, place, characters, sources });
+      writeSceneRevision(db, sceneId, 1, { title: title.trim(), time, place, characters, sources, entities });
       return readScene(db, sceneId);
     },
   }),
@@ -214,12 +216,12 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'scene.revise', effect: 'write',
-    description: 'Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. A supplied characters or sources array replaces the previous pins. The adopted draft stays at its selected version.',
+    description: 'Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.',
     interaction: linkInteraction,
     inputSchema: Type.Object({
       ...sceneIdentity, ...expectedRevision, title: Type.Optional(title), time: clearableDetail, place: clearableDetail, ...contextPins,
     }, strict), outputSchema: scene,
-    run({ sceneId, expectedRevision, title, time, place, characters, sources }, { db }) {
+    run({ sceneId, expectedRevision, title, time, place, characters, sources, entities }, { db }) {
       assertText(title, time, place);
       const current = readScene(db, sceneId);
       requireRevision('scene', current.revision, expectedRevision);
@@ -230,6 +232,7 @@ export const storyOperations = [
         place: place === undefined ? previous.place : place ?? undefined,
         characters: characters ?? previous.characters,
         sources: sources ?? previous.sources,
+        entities: entities === undefined ? previous.entities : prepareEntityPins(db, entities),
       };
       if (isDeepStrictEqual(context, previous)) return current;
       writeSceneRevision(db, sceneId, current.revision + 1, context, current.adopted, current.placement?.projectId);

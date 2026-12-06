@@ -6,6 +6,9 @@ import { operationsDDL } from './core/index.ts';
 import { workspaceDDL, workspaceSchemaVersion } from './workspace.ts';
 import { connectionsDDL } from './connections.ts';
 import { migrateDecisions } from './story/decision-schema.ts';
+import { migrateProjectProfiles } from './library/project-profile.ts';
+import { migrateEntities } from './entities/schema.ts';
+import { migrateSceneEntityPins } from './story/entity-pins.ts';
 import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
 import { manuscriptDDL } from './manuscripts.ts';
 
@@ -34,6 +37,9 @@ export function openDatabase(directory = dataDir()) {
     migrateDecisions(db);
     db.exec(manuscriptEvidenceDDL);
     db.exec(manuscriptDDL);
+    migrateProjectProfiles(db);
+    migrateEntities(db);
+    migrateSceneEntityPins(db);
     db.exec('COMMIT; PRAGMA journal_mode=WAL');
     return db;
   } catch (error) {

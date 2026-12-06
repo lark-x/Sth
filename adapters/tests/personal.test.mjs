@@ -19,6 +19,7 @@ const receipt = 'sth_personal_receipt';
 const python = process.env.STH_TEST_HERMES_PYTHON;
 const workspaceOperations = [
   ['source', 'sources', 'source.create', 'source.read'],
+  ['entity', 'entities', 'entity.create', 'entity.read'],
   ['scene', 'scenes', 'scene.create', 'scene.read'],
   ['templates', 'templates', 'templates.create', 'templates.get'],
   ['jobs', 'jobs', 'jobs.create', 'jobs.read'],
@@ -142,6 +143,44 @@ test('SDK stdio pairs independently and round-trips real Sth writes, replay, rec
   toolError(await restarted(discover), 'connection_unauthorized');
   assert.equal(f.diaryCount(), 1);
   assert.ok(f.calls.every(call => call.method === 'POST' && call.bearer === (call.action !== 'claim')));
+});
+
+test('M1 profiles, entity history and scene pins share web and MCP discovery, links and receipts', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm1'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const file = JSON.parse(paired.stdout).file;
+  const call = await mcp(t, file);
+  const profiles = (await call(discover, { prefix: 'project.profile' })).structuredContent;
+  assert.deepEqual(profiles.operations.map(op => op.id), ['project.profile.read', 'project.profile.revise']);
+  const entities = (await call(discover, { prefix: 'entity' })).structuredContent;
+  assert.equal(entities.operations.length, 8);
+  assert(entities.resourcePaths.includes('entities'));
+  const project = await f.invoke('project.create', 'm1-project', { title: 'Canon' });
+  const initial = await mcpOperation(call, 'project.profile.read', 'm1-profile-read', { projectId: project.projectId });
+  assert.equal(initial.revision, 0);
+  const profile = await mcpOperation(call, 'project.profile.revise', 'm1-profile-save', {
+    projectId: project.projectId, expectedRevision: 0, kind: 'world', slug: 'world', styleBible: { aesthetic: 'Watercolor' },
+  });
+  assert.deepEqual(await f.invoke('project.profile.read', 'm1-profile-web', { projectId: project.projectId }), profile);
+  const lookup = { operationId: 'entity.create', stepId: 'm1-create' };
+  const input = { projectId: project.projectId, kind: 'location', name: 'Harbor', slug: 'harbor' };
+  const created = (await call(invoke, { ...lookup, input })).structuredContent;
+  assert.equal(created.replayed, false);
+  const { portalUrl, ...entity } = created.result;
+  assert.equal(portalUrl, `${f.origin}/entities/${entity.entityId}?revision=1`);
+  assert.deepEqual(await f.invoke('entity.read', 'm1-entity-web', { entityId: entity.entityId }), entity);
+  await f.invoke('entity.revise', 'm1-entity-revise', { entityId: entity.entityId, expectedRevision: 1, name: 'New Harbor' });
+  toolError(await call(invoke, { operationId: 'entity.revise', stepId: 'm1-stale', input: { entityId: entity.entityId, expectedRevision: 1, name: 'Stale' } }), 'entity_revision_conflict');
+  assert.deepEqual(await mcpOperation(call, 'entity.read', 'm1-old', { entityId: entity.entityId, revision: 1 }),
+    { ...entity, href: `${entity.href}?revision=1` });
+  const scene = await mcpOperation(call, 'scene.create', 'm1-scene', { title: 'Pinned', entities: [{ entityId: entity.entityId, revision: 1, role: 'location' }] });
+  assert.equal(scene.entities[0].name, 'Harbor');
+  assert.equal(scene.entities[0].href, `${entity.href}?revision=1`);
+  assert.deepEqual(await f.invoke('scene.read', 'm1-scene-web', { sceneId: scene.sceneId }), scene);
+  assert.deepEqual((await call(invoke, { ...lookup, input })).structuredContent, { ...created, replayed: true });
+  const restarted = await mcp(t, file);
+  assert.deepEqual((await restarted(receipt, lookup)).structuredContent, { ...created, replayed: true });
 });
 
 test('installed Hermes QQ and WeChat continue one source with the web and MCP stdio', {

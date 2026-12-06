@@ -1,4 +1,5 @@
 import { decisionsDDL } from './decision-schema.ts';
+import { sceneEntityPinsDDL } from './entity-pins.ts';
 
 export const sceneDDL = `
 CREATE TABLE IF NOT EXISTS story_chapters (
@@ -169,4 +170,4 @@ CREATE TABLE IF NOT EXISTS story_branch_checkpoints (
 ) STRICT, WITHOUT ROWID;
 `;
 
-export const storyDDL = sceneDDL + narrativeDDL + decisionsDDL;
+export const storyDDL = sceneDDL + narrativeDDL + decisionsDDL + sceneEntityPinsDDL;

@@ -13,7 +13,7 @@ import { assertStorableText, readCharacter, readCharacterRow, readDiary, toChara
 
 type Resource = Pick<CharacterReference, 'kind' | 'id'> & { revision?: number };
 
-function referenceText(db: DatabaseSync, { kind, id, revision }: Resource, quote: boolean): (string | undefined)[] {
+export function referenceText(db: DatabaseSync, { kind, id, revision }: Resource, quote: boolean): (string | undefined)[] {
   switch (kind) {
     case 'source': return [readSource(db, id, revision).body];
     case 'draft': return [readDraft(db, id, revision).body];
@@ -33,7 +33,7 @@ function referenceText(db: DatabaseSync, { kind, id, revision }: Resource, quote
   }
 }
 
-function normalizeReference(db: DatabaseSync, block: CharacterReference, adoption: boolean): CharacterReference {
+export function normalizeReference(db: DatabaseSync, block: CharacterReference, adoption: boolean): CharacterReference {
   const { kind, id, revision, excerpt, range } = block;
   assertStorableText(id, excerpt);
   const mismatch = kind === 'source' ? 'source_excerpt_mismatch' : 'character_reference_excerpt_mismatch';

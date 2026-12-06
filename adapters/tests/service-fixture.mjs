@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { openDatabase } from '../../src/database.ts';
 import { createApp } from '../../src/server.ts';
 
-const tests = fileURLToPath(new URL('./', import.meta.url));
-
 async function scratch() {
-  const parent = await realpath(tests);
-  const directory = await mkdtemp(join(parent, '.scratch-'));
+  const parent = await realpath(tmpdir());
+  const directory = await mkdtemp(join(parent, 'sth-adapters-'));
   async function close() {
     assert.equal(await realpath(directory), directory);
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });

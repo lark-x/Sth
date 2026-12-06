@@ -1,5 +1,6 @@
 import type { Operation } from './core/index.ts';
 import { libraryDDL, libraryOperations } from './library/index.ts';
+import { entitiesDDL, entityOperations } from './entities/index.ts';
 import { sourcesDDL, sourceOperations } from './sources/index.ts';
 import { externalDDL, externalOperations } from './sources/external.ts';
 import { storyDDL, storyOperations } from './story/index.ts';
@@ -20,6 +21,7 @@ const modules: WorkspaceModule[] = [
   { ddl: assetsDDL, operations: assetOperations, resourcePaths: [] },
   { ddl: libraryDDL, operations: libraryOperations, resourcePaths: ['diaries', 'characters'] },
   { ddl: sourcesDDL + externalDDL, operations: [...sourceOperations, ...externalOperations], resourcePaths: ['sources', 'judgments', 'research'] },
+  { ddl: entitiesDDL, operations: entityOperations, resourcePaths: ['entities'] },
   { ddl: storyDDL, operations: storyOperations, resourcePaths: ['scenes', 'drafts', 'chapters', 'events', 'narratives', 'branches'] },
   { ddl: generationDDL, operations: generationOperations, resourcePaths: ['templates', 'writing-requirements', 'generation-plans', 'generation-batches', 'generations'] },
   { ddl: jobsDDL, operations: [...jobsOperations, taskActivity], resourcePaths: ['jobs', 'media', 'compositions'] },

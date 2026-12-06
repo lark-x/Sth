@@ -4,6 +4,8 @@ import { displayCharacterName, nameKey } from '../library/storage.ts';
 import type { SourcePin } from '../sources/contracts.ts';
 import { readSourcePins, writeSourcePins } from '../sources/pins.ts';
 import type { BranchOrigin, CharacterPin, DraftRef, Scene, SceneSummary } from './contracts.ts';
+import type { EntityPin } from './entity-pin-contracts.ts';
+import { readEntityPins, writeEntityPins } from './entity-pins.ts';
 
 export function assertText(...values: (string | null | undefined)[]) {
   if (values.some(value => value != null && /[\0\p{Surrogate}]/u.test(value))) {
@@ -121,6 +123,7 @@ export function readSceneSummary(db: DatabaseSync, sceneId: string, revision?: n
 
 export function readScene(db: DatabaseSync, sceneId: string, revision?: number): Scene {
   const { adopted, ...summary } = readSceneSummary(db, sceneId, revision);
+  const entities = readEntityPins(db, sceneId, summary.revision);
   const rows = db.prepare(`SELECT r.character_id, r.revision, r.name, r.persona
     FROM story_scene_characters p JOIN library_character_revisions r
       ON r.character_id = p.character_id AND r.revision = p.character_revision
@@ -132,6 +135,7 @@ export function readScene(db: DatabaseSync, sceneId: string, revision?: number):
       characterId: character_id, revision, name: displayCharacterName(name), persona,
     })),
     sources: readSourcePins(db, { kind: 'scene', id: sceneId, revision: summary.revision }),
+    ...(entities.length === 0 ? {} : { entities }),
     ...(adopted === undefined ? {} : { adopted: readDraft(db, adopted.draftId, adopted.revision) }),
   };
 }
@@ -142,6 +146,7 @@ export type SceneContext = {
   place?: string;
   characters: CharacterPin[];
   sources: SourcePin[];
+  entities?: EntityPin[];
 };
 
 export function sceneContext(scene: Scene): SceneContext {
@@ -149,6 +154,7 @@ export function sceneContext(scene: Scene): SceneContext {
     title: scene.title, time: scene.time, place: scene.place,
     characters: scene.characters.map(({ characterId, revision }) => ({ characterId, revision })),
     sources: scene.sources.map(({ href, ...pin }) => pin),
+    entities: (scene.entities ?? []).map(({ entityId, revision, role }) => ({ entityId, revision, ...(role === undefined ? {} : { role }) })),
   };
 }
 
@@ -167,6 +173,7 @@ export function writeSceneRevision(
     adopted_draft_id, adopted_draft_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(sceneId, revision, title, nameKey(title), time ?? null, place ?? null,
       adopted?.draftId ?? null, adopted?.revision ?? null);
+  writeEntityPins(db, sceneId, revision, context.entities ?? []);
 
   const seen = new Set<string>();
   const characterVersion = db.prepare('SELECT 1 FROM library_character_revisions WHERE character_id = ? AND revision = ?');
