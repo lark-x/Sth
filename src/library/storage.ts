@@ -3,6 +3,7 @@ import { OperationError } from '../core/index.ts';
 import type { SourcePin } from '../sources/contracts.ts';
 import { readSourcePins, writeSourcePins } from '../sources/pins.ts';
 import type { CharacterBlock, CharacterEntry } from './character-contracts.ts';
+import { characterEntryMetaDDL } from './character-entry-meta.ts';
 
 export const libraryDDL = `
 CREATE TABLE IF NOT EXISTS library_projects (
@@ -76,7 +77,7 @@ CREATE INDEX IF NOT EXISTS library_characters_by_project ON library_characters(p
 CREATE INDEX IF NOT EXISTS library_character_revisions_by_name ON library_character_revisions(name_key, character_id);
 CREATE INDEX IF NOT EXISTS library_diary_revisions_by_date ON library_diary_revisions(diary_date DESC, note_id);
 CREATE INDEX IF NOT EXISTS library_diaries_by_project ON library_diaries(project_id, note_id);
-`;
+` + characterEntryMetaDDL;
 
 const characterRevisions = `
   SELECT c.character_id, c.project_id, r.name, r.name_key, r.persona, r.revision
@@ -146,16 +147,20 @@ export function toCharacterLink(row: Omit<CharacterRow, 'persona'>, historical =
 }
 
 export function toCharacter(db: DatabaseSync, row: CharacterRow, historical = false) {
-  const rows = db.prepare(`SELECT e.entry_id, e.label, b.block_json FROM library_character_entries e
+  const rows = db.prepare(`SELECT e.entry_id, e.label, b.block_json, m.role, m.export_policy FROM library_character_entries e
+    LEFT JOIN library_character_entry_meta m ON m.character_id = e.character_id
+      AND m.character_revision = e.character_revision AND m.entry_id = e.entry_id
     LEFT JOIN library_character_entry_blocks b ON b.character_id = e.character_id
       AND b.character_revision = e.character_revision AND b.entry_position = e.position
     WHERE e.character_id = ? AND e.character_revision = ? ORDER BY e.position, b.position`)
-    .all(row.character_id, row.revision) as { entry_id: string; label: string; block_json: string | null }[];
+    .all(row.character_id, row.revision) as { entry_id: string; label: string; block_json: string | null;
+      role: CharacterEntry['role'] | null; export_policy: CharacterEntry['exportPolicy'] | null }[];
   const entries = new Map<string, CharacterEntry>();
-  for (const { entry_id, label, block_json } of rows) {
+  for (const { entry_id, label, block_json, role, export_policy } of rows) {
     let entry = entries.get(entry_id);
     if (!entry) {
-      entry = { entryId: entry_id, label, blocks: [] };
+      entry = { entryId: entry_id, label, blocks: [],
+        ...(role == null ? {} : { role }), ...(export_policy == null ? {} : { exportPolicy: export_policy }) };
       entries.set(entry_id, entry);
     }
     if (block_json !== null) entry.blocks.push(JSON.parse(block_json) as CharacterBlock);
@@ -227,8 +232,11 @@ export function writeCharacterRevision(
     (character_id, character_revision, position, entry_id, label) VALUES (?, ?, ?, ?, ?)`);
   const insertBlock = db.prepare(`INSERT INTO library_character_entry_blocks
     (character_id, character_revision, entry_position, position, block_json) VALUES (?, ?, ?, ?, ?)`);
-  entries.forEach(({ entryId, label, blocks }, position) => {
+  const insertMeta = db.prepare(`INSERT INTO library_character_entry_meta
+    (character_id, character_revision, entry_id, role, export_policy) VALUES (?, ?, ?, ?, ?)`);
+  entries.forEach(({ entryId, label, blocks, role, exportPolicy }, position) => {
     insertEntry.run(characterId, revision, position, entryId, label);
+    if (role !== undefined || exportPolicy !== undefined) insertMeta.run(characterId, revision, entryId, role ?? null, exportPolicy ?? null);
     blocks.forEach((block, blockIndex) => insertBlock.run(characterId, revision, position, blockIndex, JSON.stringify(block)));
   });
 }

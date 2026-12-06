@@ -183,6 +183,44 @@ test('M1 profiles, entity history and scene pins share web and MCP discovery, li
   assert.deepEqual((await restarted(receipt, lookup)).structuredContent, { ...created, replayed: true });
 });
 
+test('M2 semantic entries and fact history share web and MCP discovery, optimistic writes and replay across sessions', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm2'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const file = JSON.parse(paired.stdout).file;
+  const call = await mcp(t, file);
+  const facts = (await call(discover, { prefix: 'story.fact' })).structuredContent;
+  assert.deepEqual(facts.operations.map(op => op.id), ['story.fact.set', 'story.fact.read', 'story.fact.list', 'story.fact.delete']);
+  const { projectId } = await f.invoke('project.create', 'm2-project', { title: 'M2' });
+  const entry = { entryId: 'coat', label: 'Coat', blocks: [{ type: 'text', text: 'Blue coat' }], role: 'appearance_spec', exportPolicy: 'include' };
+  const character = await mcpOperation(call, 'character.create', 'm2-character', { projectId, entries: [entry] });
+  assert.deepEqual(character.entries, [entry]);
+  assert.deepEqual(await f.invoke('character.read', 'm2-character-web', { characterId: character.characterId }), character);
+  const { role, exportPolicy, ...plain } = entry;
+  const cleared = await f.invoke('character.revise', 'm2-character-clear', {
+    characterId: character.characterId, expectedRevision: 1, entries: [plain],
+  });
+  assert.deepEqual((await mcpOperation(call, 'character.read', 'm2-character-old', { characterId: character.characterId, revision: 1 })).entries, [entry]);
+  assert.deepEqual((await mcpOperation(call, 'character.list', 'm2-character-list', { projectId })).items, [cleared]);
+  const lookup = { operationId: 'story.fact.set', stepId: 'm2-fact' };
+  const input = { projectId, key: 'lin.knows_secret', expectedRevision: 0, scope: 'character', characterId: character.characterId,
+    valueType: 'boolean', value: false };
+  const created = (await call(invoke, { ...lookup, input })).structuredContent;
+  assert.equal(created.replayed, false);
+  const first = created.result;
+  assert.deepEqual(await f.invoke('story.fact.read', 'm2-fact-web', { factId: first.factId }), first);
+  const second = await f.invoke('story.fact.set', 'm2-fact-edit', { ...input, expectedRevision: 1, value: true });
+  toolError(await call(invoke, { operationId: 'story.fact.set', stepId: 'm2-stale', input: { ...input, expectedRevision: 1 } }), 'story_fact_revision_conflict');
+  assert.deepEqual(await mcpOperation(call, 'story.fact.read', 'm2-fact-old', { factId: first.factId, revision: 1 }), first);
+  const deleted = await mcpOperation(call, 'story.fact.delete', 'm2-fact-delete', { factId: first.factId, expectedRevision: second.revision });
+  assert.equal(deleted.status, 'deleted');
+  assert.deepEqual(await f.invoke('story.fact.list', 'm2-fact-list', { projectId }), { items: [] });
+  const restarted = await mcp(t, file);
+  assert.deepEqual((await restarted(receipt, lookup)).structuredContent, { ...created, replayed: true });
+  assert.deepEqual((await restarted(invoke, { ...lookup, input })).structuredContent, { ...created, replayed: true });
+  assert.deepEqual(await mcpOperation(restarted, 'story.fact.list', 'm2-tombstones', { projectId, includeDeleted: true }), { items: [deleted] });
+});
+
 test('installed Hermes QQ and WeChat continue one source with the web and MCP stdio', {
   skip: !python && 'Set STH_TEST_HERMES_PYTHON to the installed Hermes interpreter', timeout: 90_000,
 }, async t => {

@@ -3,6 +3,13 @@ import { id, revision, SourceRangeSchema, strict, title } from '../sources/contr
 
 export const characterName = title;
 export const characterDescription = Type.String({ maxLength: 100_000 });
+// Entities depend on library contracts; keep the shared enums on this side of that boundary.
+export const entryRole = Type.Union([
+  Type.Literal('note'), Type.Literal('appearance_spec'), Type.Literal('visual_ref'), Type.Literal('voice_ref'),
+  Type.Literal('dialogue_hook'), Type.Literal('behavior_routine'), Type.Literal('canon_rule'), Type.Literal('wip'),
+]);
+export const exportPolicy = Type.Union([Type.Literal('include'), Type.Literal('exclude')]);
+const entryMetadata = { role: Type.Optional(entryRole), exportPolicy: Type.Optional(exportPolicy) };
 export const authorFields = {
   name: Type.Optional(Type.String({ maxLength: 300 })),
   description: Type.Optional(characterDescription),
@@ -23,12 +30,13 @@ const block = Type.Union([
 ]);
 const label = Type.String({ maxLength: 300 });
 const entryId = Type.String({ maxLength: 128, pattern: '\\S' });
-const entryFields = { label, blocks: Type.Array(block) };
+const entryFields = { label, blocks: Type.Array(block), ...entryMetadata };
 const entry = Type.Object({ entryId, ...entryFields }, strict);
 const authorEntry = Type.Object({ ...entryFields, entryId: Type.Optional(entryId) }, strict);
 export const authorEntries = Type.Optional(Type.Array(authorEntry));
 export const adoptionEntries = Type.Array(Type.Object({
   label: title,
+  ...entryMetadata,
   text: Type.Optional(Type.String({ maxLength: 100_000, pattern: '\\S' })),
   references: Type.Array(Type.Object({
     ...referenceFields, location: range,

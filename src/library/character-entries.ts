@@ -62,7 +62,7 @@ export function normalizeReference(db: DatabaseSync, block: CharacterReference, 
 
 export function prepareCharacterEntries(db: DatabaseSync, input: readonly AuthorEntry[]): CharacterEntry[] {
   const seen = new Set<string>();
-  return input.map(({ entryId = randomUUID(), label, blocks }) => {
+  return input.map(({ entryId = randomUUID(), label, blocks, role, exportPolicy }) => {
     assertStorableText(entryId, label);
     if (seen.has(entryId)) {
       throw new OperationError(400, 'character_duplicate_entry_id', `Entry ID ${entryId} is already in this character revision.`);
@@ -85,7 +85,8 @@ export function prepareCharacterEntries(db: DatabaseSync, input: readonly Author
         case 'reference': return normalizeReference(db, block, false);
       }
     });
-    return { entryId, label, blocks: prepared };
+    return { entryId, label, blocks: prepared,
+      ...(role === undefined ? {} : { role }), ...(exportPolicy === undefined ? {} : { exportPolicy }) };
   });
 }
 
@@ -95,7 +96,7 @@ export function adoptCharacterEntries(db: DatabaseSync, input: {
   const { characterId, expectedRevision, entries } = input;
   const current = readCharacter(db, characterId);
   const next = [...current.entries];
-  for (const { label, text, references } of entries) {
+  for (const { label, text, references, role, exportPolicy } of entries) {
     assertStorableText(label, text);
     const blocks: CharacterEntry['blocks'] = text === undefined ? [] : [{ type: 'text', text }];
     for (const { location, range, ...reference } of references) {
@@ -106,8 +107,10 @@ export function adoptCharacterEntries(db: DatabaseSync, input: {
       if (!blocks.some(existing => isDeepStrictEqual(existing, block))) blocks.push(block);
     }
     const name = label.trim();
-    if (!next.some(entry => entry.label === name && isDeepStrictEqual(entry.blocks, blocks))) {
-      next.push({ entryId: randomUUID(), label: name, blocks });
+    if (!next.some(entry => entry.label === name && entry.role === role && entry.exportPolicy === exportPolicy
+      && isDeepStrictEqual(entry.blocks, blocks))) {
+      next.push({ entryId: randomUUID(), label: name, blocks,
+        ...(role === undefined ? {} : { role }), ...(exportPolicy === undefined ? {} : { exportPolicy }) });
     }
   }
   if (next.length === current.entries.length) return current;

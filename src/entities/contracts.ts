@@ -1,5 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { resourceKind as characterResourceKind } from '../library/character-contracts.ts';
+import { entryRole, exportPolicy, resourceKind as characterResourceKind } from '../library/character-contracts.ts';
 import { id, revision, SourceRangeSchema, strict, title } from '../sources/contracts.ts';
 
 export const entityKind = Type.Union([
@@ -20,14 +20,10 @@ const block = Type.Union([
   Type.Object({ type: Type.Literal('text'), text: summary }, strict),
   Type.Object({ type: Type.Union([Type.Literal('image'), Type.Literal('audio')]), assetId: id }, strict), referenceBlock,
 ]);
-const role = Type.Union([
-  Type.Literal('note'), Type.Literal('appearance_spec'), Type.Literal('visual_ref'), Type.Literal('voice_ref'),
-  Type.Literal('dialogue_hook'), Type.Literal('behavior_routine'), Type.Literal('canon_rule'), Type.Literal('wip'),
-]);
 const entryId = Type.String({ maxLength: 128, pattern: '\\S' });
 const entryFields = {
-  label: Type.String({ maxLength: 300 }), role: Type.Optional(role),
-  exportPolicy: Type.Optional(Type.Union([Type.Literal('include'), Type.Literal('exclude')])),
+  label: Type.String({ maxLength: 300 }), role: Type.Optional(entryRole),
+  exportPolicy: Type.Optional(exportPolicy),
   blocks: Type.Array(block),
 };
 const entry = Type.Object({ entryId, ...entryFields }, strict);

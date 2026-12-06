@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "7e4dde601eff16406e1655271a67a124eb0caf7e52fce9dbcd21fbd8e19fdc4c",
+  "inputSha256": "de52d6780460e6c31796136c6b4315259057330b1e5a01d50f91d43eb2238986",
   "inputs": [
     {
       "file": "package.json",
@@ -70,7 +70,7 @@
         "files": 1
       },
       "adapters/test/mjs": {
-        "bytes": 69328,
+        "bytes": 75580,
         "complexity": 6,
         "dependencies": 6,
         "duplicates": 6,
@@ -147,11 +147,11 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 469560,
-        "complexity": 61,
-        "dependencies": 61,
-        "duplicates": 61,
-        "files": 61
+        "bytes": 544077,
+        "complexity": 74,
+        "dependencies": 74,
+        "duplicates": 74,
+        "files": 74
       },
       "tests/test/mjs": {
         "bytes": 330192,
@@ -161,11 +161,11 @@
         "files": 19
       },
       "tests/test/ts": {
-        "bytes": 360412,
-        "complexity": 24,
-        "dependencies": 24,
-        "duplicates": 24,
-        "files": 24
+        "bytes": 452501,
+        "complexity": 29,
+        "dependencies": 29,
+        "duplicates": 29,
+        "files": 29
       },
       "web/source/html": {
         "bytes": 441,
@@ -854,15 +854,15 @@
       "file": "adapters/tests/personal.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 22749,
-      "sha256": "3e9045bdd9467a95b3b335b2b64ed600588e0a1bf8cbd68d392fca1cd98bc38d",
+      "bytes": 29064,
+      "sha256": "fda43f10216dadebc17489c8bc9500d069b79d2ef51c6832e0df9e5b444855f7",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 44,
+        "functions": 48,
         "total": 24,
         "max": 5,
         "hotspots": []
@@ -890,8 +890,8 @@
       "file": "adapters/tests/service-fixture.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 2420,
-      "sha256": "a20d4bd59d886a5aba2c9a8998e22444e465ae9f351bc21160af7a18bf949018",
+      "bytes": 2357,
+      "sha256": "7ac493ce2cfa8e0af98a78b971b1f50db04917326dc6b33f6d6597d30f03e95c",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4315,8 +4315,8 @@
       "file": "src/database.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 2153,
-      "sha256": "d7e7e8d54a4eff31a95f71a9bccea696dbaa178fcb2048a2f83f21dcc6393148",
+      "bytes": 2635,
+      "sha256": "45714635e869ce70977a4edf3ceaaa84d9a3b657a64543e20e21bc6d48a6acf0",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4329,8 +4329,128 @@
         "hotspots": [
           {
             "name": "openDatabase",
-            "line": 15,
+            "line": 20,
             "score": 14
+          }
+        ]
+      }
+    },
+    {
+      "file": "src/entities/contracts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 3205,
+      "sha256": "106f162aacce21515bb1aac72ad79bbfa525f0722f8fef73ea6c31ed2bcd51e1",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 0,
+        "total": 0,
+        "max": 0,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/entities/entries.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 4257,
+      "sha256": "206cfdd166d93a46934fd59e2cc0ca0dad5d12dca7065fe79f846563c3156301",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 10,
+        "total": 17,
+        "max": 4,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/entities/index.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 7006,
+      "sha256": "07a2fd4485e92bd9c7dc6e4b9b4f8467b28b14fdd85010b6033a1e08a5befdc0",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 6,
+        "total": 28,
+        "max": 14,
+        "hotspots": [
+          {
+            "name": "run",
+            "line": 71,
+            "score": 14
+          }
+        ]
+      }
+    },
+    {
+      "file": "src/entities/relations.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 4969,
+      "sha256": "fca51b5220a1061fd1cab5d7084ad33a19006e9b1a249534d9cb4c9419c87199",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 3,
+        "total": 15,
+        "max": 7,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/entities/schema.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 4746,
+      "sha256": "5b889c3c5b69fde696c43b0874bef77de1528d0d68c9164554b22e8c5ac27c6b",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 1,
+        "total": 6,
+        "max": 6,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/entities/storage.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 7246,
+      "sha256": "8e581a6858d18f7822a04345cd8884d04421919fccd3854771cd5bdee3d6e458",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 12,
+        "total": 48,
+        "max": 12,
+        "hotspots": [
+          {
+            "name": "toEntity",
+            "line": 41,
+            "score": 12
           }
         ]
       }
@@ -4823,8 +4943,8 @@
       "file": "src/library/character-contracts.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 2863,
-      "sha256": "e7b5c4420dd0fb381e14003573b6335594d52ce5e2c43b18c2011ffb43c8269b",
+      "bytes": 3458,
+      "sha256": "d00cc3d818dcaac685f919fcf89256d99ead8d3e873de437a112cec5ca2903d1",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4841,8 +4961,8 @@
       "file": "src/library/character-entries.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 7871,
-      "sha256": "7049d74792d7b6a7f964046213ab048d4d53e1a842fbe72caa0e4314f98006a4",
+      "bytes": 8203,
+      "sha256": "e6ec6c20a8ec750b3fe719c76706cb64db86363ad1934ae4484b56e6de1b9547",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4850,8 +4970,8 @@
       ],
       "complexity": {
         "functions": 13,
-        "total": 52,
-        "max": 20,
+        "total": 62,
+        "max": 26,
         "hotspots": [
           {
             "name": "normalizeReference",
@@ -4860,18 +4980,36 @@
           },
           {
             "name": "adoptCharacterEntries",
-            "line": 92,
-            "score": 20
+            "line": 93,
+            "score": 26
           }
         ]
+      }
+    },
+    {
+      "file": "src/library/character-entry-meta.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 1854,
+      "sha256": "6da96e4af356bfdad7a6d6b51fe0eebabf8fbd3b6ee36b7dfd2d9dcbcd70e1fc",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 1,
+        "total": 6,
+        "max": 6,
+        "hotspots": []
       }
     },
     {
       "file": "src/library/index.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 14868,
-      "sha256": "7f399beec2b720943a7d6418951bc494700f74bf1cbc2d6a50e118c3e6493e33",
+      "bytes": 15092,
+      "sha256": "5ff0371a6b235d87849fd9571f62aba9ef50c432ddef4be227c0defc1c2f10b8",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4884,8 +5022,32 @@
         "hotspots": [
           {
             "name": "run",
-            "line": 180,
+            "line": 182,
             "score": 16
+          }
+        ]
+      }
+    },
+    {
+      "file": "src/library/project-profile.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 13184,
+      "sha256": "174345b13561b1ba2cf5ca7a5c095c112d7ce87ee53bd1188a712e6e464518b3",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 9,
+        "total": 61,
+        "max": 19,
+        "hotspots": [
+          {
+            "name": "run",
+            "line": 181,
+            "score": 19
           }
         ]
       }
@@ -4912,8 +5074,8 @@
       "file": "src/library/storage.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 11829,
-      "sha256": "676e59477b7d22e9c6984b8f645ebb15f0f13caa6d098405fb15f8c4828ad843",
+      "bytes": 12667,
+      "sha256": "27314f20d6c80a025a2ccffbee0048fcf3bd92ebff937a3c1fbb9fda1b00a5e7",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4921,9 +5083,15 @@
       ],
       "complexity": {
         "functions": 17,
-        "total": 30,
-        "max": 7,
-        "hotspots": []
+        "total": 40,
+        "max": 13,
+        "hotspots": [
+          {
+            "name": "toCharacter",
+            "line": 149,
+            "score": 13
+          }
+        ]
       }
     },
     {
@@ -5273,8 +5441,8 @@
       "file": "src/story/contracts.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 3339,
-      "sha256": "0cf412072959eae45bf9115f03d7b71623837889bc5955204b53bf5b4ee90e23",
+      "bytes": 3442,
+      "sha256": "9ad7915b5a32931eafe7092351547c7434a37d6534e70b48e2293aed0ab33800",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5366,11 +5534,107 @@
       }
     },
     {
+      "file": "src/story/entity-pin-contracts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 737,
+      "sha256": "40640937f57e6b5215dcfbaa27647dc30a68aa5f25974b57418651747b387ff2",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 0,
+        "total": 0,
+        "max": 0,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/story/entity-pins.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 4162,
+      "sha256": "e36fcec278092f337b919041d06be066d6b8b31e47dac7042e563ada1703b0dc",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 6,
+        "total": 16,
+        "max": 6,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/story/fact-contracts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 2302,
+      "sha256": "06d6d42d370039ccc8ff35c00ec3662a17d2572405576d8a4be590592e5e28cf",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 0,
+        "total": 0,
+        "max": 0,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/story/fact-schema.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 4790,
+      "sha256": "6b4766746c7ef655b402cfad70364841d86fbb02788f059a83d694c159133703",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 3,
+        "total": 6,
+        "max": 6,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/story/facts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 12274,
+      "sha256": "76d994dbc747e9f4cd705153a3b15a149049f44a58e21054c2af9f434b60856f",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 13,
+        "total": 71,
+        "max": 26,
+        "hotspots": [
+          {
+            "name": "prepareContent",
+            "line": 63,
+            "score": 26
+          }
+        ]
+      }
+    },
+    {
       "file": "src/story/index.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 22905,
-      "sha256": "1f66d956ba4d282a80d4913029e4138478ef7d3615aa619302c616806eef2bbd",
+      "bytes": 23341,
+      "sha256": "5c78c492a435bba24699b97b68d63a30d0860a54c53e45d0ec7561a4495ad78e",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5378,12 +5642,12 @@
       ],
       "complexity": {
         "functions": 21,
-        "total": 59,
+        "total": 60,
         "max": 15,
         "hotspots": [
           {
             "name": "run",
-            "line": 272,
+            "line": 276,
             "score": 15
           }
         ]
@@ -5463,8 +5727,8 @@
       "file": "src/story/schema.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 7006,
-      "sha256": "2df97aa650c14536687ec02f5760868aa2a9841b57cd9187676f50fbe586eedc",
+      "bytes": 7148,
+      "sha256": "6cd3e59f354cb4155274fef8dcdc2193a371161e1c536fc74c17cab2b76a4cf8",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5481,16 +5745,16 @@
       "file": "src/story/storage.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 10961,
-      "sha256": "933fdacabad42737f22d5829178d54f31db6020d858ef02c2d8319cd7a1ec612",
+      "bytes": 11442,
+      "sha256": "0a0c2c0495f49601aa3319fde1ac8d2b1b103dd3527d2d07ea6a138114d776c5",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 21,
-        "total": 38,
+        "functions": 22,
+        "total": 42,
         "max": 8,
         "hotspots": []
       }
@@ -5499,8 +5763,8 @@
       "file": "src/workspace.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 1991,
-      "sha256": "61422400c9ac6fb11a910e87439551c71f93d9e2c5402a8ba1c571f18730265a",
+      "bytes": 2143,
+      "sha256": "ecdc01c0e8bfbd19f6e0dfa2ebdcad45e3cda9a85d64165dbb1733daf5d1d8e1",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5868,6 +6132,24 @@
       }
     },
     {
+      "file": "tests/character-entry-meta.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 10766,
+      "sha256": "8cfce8537de82677ba9cd0d6229c484b7874e60fe39b295288233d306511bf21",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 15,
+        "total": 8,
+        "max": 3,
+        "hotspots": []
+      }
+    },
+    {
       "file": "tests/character.test.ts",
       "kind": "test",
       "format": "ts",
@@ -5900,6 +6182,24 @@
         "functions": 64,
         "total": 12,
         "max": 4,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/entities.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 30295,
+      "sha256": "8901562f247483d6c89aa7a0291b7966227d220c780eb5a1828f52d4f673ee79",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 84,
+        "total": 8,
+        "max": 2,
         "hotspots": []
       }
     },
@@ -6021,8 +6321,8 @@
       "file": "tests/library.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 12184,
-      "sha256": "494616b59ebf8fc96ab536a146dbed83a785fcdffe9f32b2fec84ce93aef7751",
+      "bytes": 12259,
+      "sha256": "5e0825aaac65b2a62044ac5e176b2e2d8586b7416e73dc250e8d39794e5b94c7",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6031,6 +6331,24 @@
       "complexity": {
         "functions": 32,
         "total": 4,
+        "max": 2,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/m2-fixture.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 4579,
+      "sha256": "9dda7288ba5e268c18f5e2a16c6911b4fa6da1ad0215366da77df6fdd5752164",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 16,
+        "total": 5,
         "max": 2,
         "hotspots": []
       }
@@ -6146,6 +6464,24 @@
         "functions": 47,
         "total": 30,
         "max": 8,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/project-profile.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 17548,
+      "sha256": "aa614ba429b200b87666648639d6c1b8c6bd1cece1be42e68b7f0e9cc559a13c",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 52,
+        "total": 15,
+        "max": 5,
         "hotspots": []
       }
     },
@@ -6267,8 +6603,8 @@
       "file": "tests/story-decisions.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 32757,
-      "sha256": "da9b6fda5b7062282f917fe4bef5f2a91fad53f05e449d5a074c686532ca2c28",
+      "bytes": 32838,
+      "sha256": "0d8c0049a2611c364e8df776f9a9396e960d4a7382ce37f05f18233be434ca99",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6281,8 +6617,32 @@
         "hotspots": [
           {
             "name": "<anonymous>",
-            "line": 413,
+            "line": 414,
             "score": 13
+          }
+        ]
+      }
+    },
+    {
+      "file": "tests/story-facts.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 28745,
+      "sha256": "512050e6e7954345c8f5a00c1f48bd65c9cc44779d483e5558d6a91b050d3bb5",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 93,
+        "total": 35,
+        "max": 14,
+        "hotspots": [
+          {
+            "name": "<anonymous>",
+            "line": 398,
+            "score": 14
           }
         ]
       }
@@ -8425,7 +8785,28 @@
       },
       {
         "from": "src/database.ts",
+        "to": "src/entities/schema.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
         "to": "src/generation/evidence-contracts.ts",
+        "type": "static",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
+        "to": "src/library/character-entry-meta.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
+        "to": "src/library/project-profile.ts",
         "type": "static",
         "line": 9,
         "column": 1
@@ -8434,7 +8815,7 @@
         "from": "src/database.ts",
         "to": "src/manuscripts.ts",
         "type": "static",
-        "line": 10,
+        "line": 15,
         "column": 1
       },
       {
@@ -8446,9 +8827,191 @@
       },
       {
         "from": "src/database.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
+        "to": "src/story/fact-schema.ts",
+        "type": "static",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
         "to": "src/workspace.ts",
         "type": "static",
         "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/entities/contracts.ts",
+        "to": "src/library/character-contracts.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/entities/contracts.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/assets/index.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "type",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/entities/storage.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/library/character-entries.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/entities/entries.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/entities/entries.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/entities/relations.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/entities/schema.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/entities/storage.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/entities/index.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/entities/relations.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/entities/relations.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/entities/relations.ts",
+        "to": "src/entities/storage.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/entities/relations.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/entities/relations.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/entities/storage.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/entities/storage.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "type",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/entities/storage.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 3,
         "column": 1
       },
       {
@@ -9239,7 +9802,7 @@
         "from": "src/library/index.ts",
         "to": "src/library/character-entries.ts",
         "type": "static",
-        "line": 16,
+        "line": 17,
         "column": 1
       },
       {
@@ -9251,7 +9814,7 @@
       },
       {
         "from": "src/library/index.ts",
-        "to": "src/library/storage.ts",
+        "to": "src/library/project-profile.ts",
         "type": "static",
         "line": 10,
         "column": 1
@@ -9260,7 +9823,14 @@
         "from": "src/library/index.ts",
         "to": "src/library/storage.ts",
         "type": "static",
-        "line": 17,
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "src/library/index.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 18,
         "column": 1
       },
       {
@@ -9268,6 +9838,34 @@
         "to": "src/sources/contracts.ts",
         "type": "static",
         "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/library/project-profile.ts",
+        "to": "src/assets/index.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/library/project-profile.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/library/project-profile.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/library/project-profile.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 6,
         "column": 1
       },
       {
@@ -9303,6 +9901,13 @@
         "to": "src/library/character-contracts.ts",
         "type": "type",
         "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/library/storage.ts",
+        "to": "src/library/character-entry-meta.ts",
+        "type": "static",
+        "line": 6,
         "column": 1
       },
       {
@@ -9810,6 +10415,13 @@
         "column": 1
       },
       {
+        "from": "src/story/contracts.ts",
+        "to": "src/story/entity-pin-contracts.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
         "from": "src/story/decision-contracts.ts",
         "to": "src/sources/contracts.ts",
         "type": "static",
@@ -9915,6 +10527,118 @@
         "column": 1
       },
       {
+        "from": "src/story/entity-pin-contracts.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/story/entity-pin-contracts.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/story/entity-pins.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/story/entity-pins.ts",
+        "to": "src/entities/storage.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/story/entity-pins.ts",
+        "to": "src/story/entity-pin-contracts.ts",
+        "type": "type",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/story/fact-contracts.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/story/fact-contracts.ts",
+        "to": "src/story/contracts.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/story/fact-contracts.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/sources/pins.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/branches.ts",
+        "type": "static",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/contracts.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/decision-contracts.ts",
+        "type": "type",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/decision-storage.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/fact-contracts.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "src/story/facts.ts",
+        "to": "src/story/storage.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
         "from": "src/story/index.ts",
         "to": "src/core/index.ts",
         "type": "static",
@@ -9932,7 +10656,7 @@
         "from": "src/story/index.ts",
         "to": "src/story/branches.ts",
         "type": "static",
-        "line": 22,
+        "line": 25,
         "column": 1
       },
       {
@@ -9953,7 +10677,7 @@
         "from": "src/story/index.ts",
         "to": "src/story/decision-contracts.ts",
         "type": "type",
-        "line": 25,
+        "line": 28,
         "column": 1
       },
       {
@@ -9961,6 +10685,27 @@
         "to": "src/story/decision-operations.ts",
         "type": "static",
         "line": 13,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/entity-pin-contracts.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/facts.ts",
+        "type": "static",
+        "line": 14,
         "column": 1
       },
       {
@@ -9974,7 +10719,7 @@
         "from": "src/story/index.ts",
         "to": "src/story/narrative-contracts.ts",
         "type": "type",
-        "line": 24,
+        "line": 27,
         "column": 1
       },
       {
@@ -9988,28 +10733,28 @@
         "from": "src/story/index.ts",
         "to": "src/story/narrative-storage.ts",
         "type": "static",
-        "line": 14,
+        "line": 17,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
         "to": "src/story/narrative-storage.ts",
         "type": "static",
-        "line": 23,
+        "line": 26,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
         "to": "src/story/schema.ts",
         "type": "static",
-        "line": 21,
+        "line": 24,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
         "to": "src/story/storage.ts",
         "type": "static",
-        "line": 15,
+        "line": 18,
         "column": 1
       },
       {
@@ -10132,6 +10877,20 @@
         "column": 1
       },
       {
+        "from": "src/story/schema.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/story/schema.ts",
+        "to": "src/story/fact-schema.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
         "from": "src/story/storage.ts",
         "to": "src/core/index.ts",
         "type": "static",
@@ -10167,10 +10926,24 @@
         "column": 1
       },
       {
+        "from": "src/story/storage.ts",
+        "to": "src/story/entity-pin-contracts.ts",
+        "type": "type",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/story/storage.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
         "from": "src/workspace.ts",
         "to": "src/assets/index.ts",
         "type": "static",
-        "line": 8,
+        "line": 9,
         "column": 1
       },
       {
@@ -10182,23 +10955,30 @@
       },
       {
         "from": "src/workspace.ts",
+        "to": "src/entities/index.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/workspace.ts",
         "to": "src/generation/index.ts",
         "type": "static",
-        "line": 6,
+        "line": 7,
         "column": 1
       },
       {
         "from": "src/workspace.ts",
         "to": "src/jobs/activity.ts",
         "type": "static",
-        "line": 9,
+        "line": 10,
         "column": 1
       },
       {
         "from": "src/workspace.ts",
         "to": "src/jobs/index.ts",
         "type": "static",
-        "line": 7,
+        "line": 8,
         "column": 1
       },
       {
@@ -10212,28 +10992,28 @@
         "from": "src/workspace.ts",
         "to": "src/manuscripts.ts",
         "type": "static",
-        "line": 10,
+        "line": 11,
         "column": 1
       },
       {
         "from": "src/workspace.ts",
         "to": "src/sources/external.ts",
         "type": "static",
-        "line": 4,
+        "line": 5,
         "column": 1
       },
       {
         "from": "src/workspace.ts",
         "to": "src/sources/index.ts",
         "type": "static",
-        "line": 3,
+        "line": 4,
         "column": 1
       },
       {
         "from": "src/workspace.ts",
         "to": "src/story/index.ts",
         "type": "static",
-        "line": 5,
+        "line": 6,
         "column": 1
       },
       {
@@ -10461,6 +11241,34 @@
         "column": 1
       },
       {
+        "from": "tests/character-entry-meta.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "tests/character-entry-meta.test.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "tests/character-entry-meta.test.ts",
+        "to": "src/library/character-contracts.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "tests/character-entry-meta.test.ts",
+        "to": "tests/m2-fixture.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
         "from": "tests/character.test.ts",
         "to": "src/assets/index.ts",
         "type": "static",
@@ -10514,6 +11322,48 @@
         "to": "src/core/index.ts",
         "type": "static",
         "line": 9,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "type",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/library/project-profile.ts",
+        "type": "type",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/story/contracts.ts",
+        "type": "type",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "tests/entities.test.ts",
+        "to": "src/workspace.ts",
+        "type": "static",
+        "line": 16,
         "column": 1
       },
       {
@@ -10692,6 +11542,76 @@
         "column": 1
       },
       {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/connections.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/entities/schema.ts",
+        "type": "static",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/library/character-entry-meta.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/library/project-profile.ts",
+        "type": "static",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/story/decision-schema.ts",
+        "type": "static",
+        "line": 17,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 18,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/story/fact-schema.ts",
+        "type": "static",
+        "line": 19,
+        "column": 1
+      },
+      {
+        "from": "tests/m2-fixture.ts",
+        "to": "src/workspace.ts",
+        "type": "static",
+        "line": 20,
+        "column": 1
+      },
+      {
         "from": "tests/manuscripts.test.ts",
         "to": "src/core/index.ts",
         "type": "static",
@@ -10834,6 +11754,62 @@
       {
         "from": "tests/narrative.test.ts",
         "to": "src/story/storage.ts",
+        "type": "static",
+        "line": 18,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/connections.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/entities/schema.ts",
+        "type": "static",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/library/project-profile.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/story/decision-schema.ts",
+        "type": "static",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 17,
+        "column": 1
+      },
+      {
+        "from": "tests/project-profile.test.ts",
+        "to": "src/workspace.ts",
         "type": "static",
         "line": 18,
         "column": 1
@@ -11147,6 +12123,55 @@
         "column": 1
       },
       {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/library/character-entry-meta.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/story/contracts.ts",
+        "type": "type",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/story/decision-contracts.ts",
+        "type": "type",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/story/fact-contracts.ts",
+        "type": "type",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "src/story/fact-schema.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "tests/story-facts.test.ts",
+        "to": "tests/m2-fixture.ts",
+        "type": "static",
+        "line": 13,
+        "column": 1
+      },
+      {
         "from": "tests/story-generation-context.test.ts",
         "to": "src/connections.ts",
         "type": "static",
@@ -11279,13 +12304,20 @@
       "src -> src/assets (static)": 2,
       "src -> src/core (static)": 5,
       "src -> src/core (type)": 1,
+      "src -> src/entities (static)": 2,
       "src -> src/generation (static)": 3,
       "src -> src/jobs (static)": 4,
-      "src -> src/library (static)": 1,
+      "src -> src/library (static)": 3,
       "src -> src/sources (static)": 3,
-      "src -> src/story (static)": 3,
+      "src -> src/story (static)": 5,
       "src/assets -> src/core (static)": 1,
       "src/core -> src/core (static)": 6,
+      "src/entities -> src/assets (static)": 1,
+      "src/entities -> src/core (static)": 4,
+      "src/entities -> src/entities (static)": 8,
+      "src/entities -> src/entities (type)": 2,
+      "src/entities -> src/library (static)": 6,
+      "src/entities -> src/sources (static)": 3,
       "src/generation -> src/assets (static)": 2,
       "src/generation -> src/core (static)": 11,
       "src/generation -> src/generation (static)": 34,
@@ -11302,11 +12334,11 @@
       "src/jobs -> src/jobs (type)": 1,
       "src/jobs -> src/library (static)": 1,
       "src/jobs -> src/story (static)": 1,
-      "src/library -> src/assets (static)": 1,
-      "src/library -> src/core (static)": 4,
-      "src/library -> src/library (static)": 7,
+      "src/library -> src/assets (static)": 2,
+      "src/library -> src/core (static)": 5,
+      "src/library -> src/library (static)": 10,
       "src/library -> src/library (type)": 2,
-      "src/library -> src/sources (static)": 6,
+      "src/library -> src/sources (static)": 7,
       "src/library -> src/sources (type)": 2,
       "src/library -> src/story (static)": 1,
       "src/sources -> src/core (static)": 8,
@@ -11315,26 +12347,29 @@
       "src/sources -> src/sources (static)": 34,
       "src/sources -> src/sources (type)": 4,
       "src/sources -> src/story (static)": 1,
-      "src/story -> src/core (static)": 7,
+      "src/story -> src/core (static)": 9,
+      "src/story -> src/entities (static)": 2,
       "src/story -> src/library (static)": 6,
-      "src/story -> src/sources (static)": 7,
+      "src/story -> src/sources (static)": 10,
       "src/story -> src/sources (type)": 1,
-      "src/story -> src/story (static)": 30,
-      "src/story -> src/story (type)": 6,
+      "src/story -> src/story (static)": 44,
+      "src/story -> src/story (type)": 9,
       "tests -> adapters (static)": 1,
-      "tests -> src (static)": 25,
+      "tests -> src (static)": 35,
       "tests -> src/assets (static)": 3,
-      "tests -> src/core (static)": 18,
+      "tests -> src/core (static)": 21,
+      "tests -> src/entities (static)": 3,
+      "tests -> src/entities (type)": 1,
       "tests -> src/generation (static)": 6,
       "tests -> src/generation (type)": 5,
       "tests -> src/jobs (static)": 3,
-      "tests -> src/library (static)": 12,
-      "tests -> src/library (type)": 4,
+      "tests -> src/library (static)": 17,
+      "tests -> src/library (type)": 5,
       "tests -> src/sources (static)": 12,
       "tests -> src/sources (type)": 3,
-      "tests -> src/story (static)": 13,
-      "tests -> src/story (type)": 10,
-      "tests -> tests (static)": 29,
+      "tests -> src/story (static)": 19,
+      "tests -> src/story (type)": 14,
+      "tests -> tests (static)": 31,
       "web -> frontend (html)": 1,
       "web -> web (html)": 1
     },
@@ -11787,6 +12822,24 @@
     {
       "kind": "test",
       "family": "javascript",
+      "tokens": 135,
+      "sha256": "2b77cff3b3b112aa3744824f50c077dabe0748a2b614fcff4dc53f952cd9b761",
+      "spans": [
+        [
+          "tests/story-decisions.test.ts",
+          283,
+          293
+        ],
+        [
+          "tests/story-facts.test.ts",
+          305,
+          315
+        ]
+      ]
+    },
+    {
+      "kind": "test",
+      "family": "javascript",
       "tokens": 127,
       "sha256": "fbb38cbdbe9fd1737b4f8e04eabc599b992a7e23445ebe4c5dafdcbab6c70bb1",
       "spans": [
@@ -12001,6 +13054,24 @@
       ]
     },
     {
+      "kind": "test",
+      "family": "javascript",
+      "tokens": 84,
+      "sha256": "b5b13b0527d4954d885b25789a267447c1b9f8a04f3b2247444e18986d748878",
+      "spans": [
+        [
+          "tests/entities.test.ts",
+          23,
+          27
+        ],
+        [
+          "tests/m2-fixture.ts",
+          36,
+          40
+        ]
+      ]
+    },
+    {
       "kind": "source",
       "family": "javascript",
       "tokens": 83,
@@ -12027,6 +13098,7 @@
       "sources",
       "judgments",
       "research",
+      "entities",
       "scenes",
       "drafts",
       "chapters",
@@ -12042,7 +13114,7 @@
       "media",
       "compositions"
     ],
-    "sha256": "6cae64265501703f2dd04617262f227aa42e2f15312e91b615781df5505640e8",
+    "sha256": "508e907f0cbb1414eab8dfda01e523d8a110881332d385cbe234ab6e7badc249",
     "operations": [
       {
         "id": "asset.import",
@@ -12102,12 +13174,12 @@
       {
         "id": "chapter.scene.create",
         "effect": "write",
-        "sha256": "ca3900ac052d0ada109b4e97169c9bb6a1efb237ad5cb9a812f97160ede6c632"
+        "sha256": "5b9c64cef331d48fa12914433b1cbc150b0abbf79abb19bdfa9c54189612f0ae"
       },
       {
         "id": "character.adopt-entries",
         "effect": "write",
-        "sha256": "15056573c2c42423e12c8e3c22a49e8e83e84b66a3724598e0c9275c6f7724e1"
+        "sha256": "85815d0336f4d5e19d5e911bf386b6c894cdf8cbb84be0ccc11a8fe00805aa54"
       },
       {
         "id": "character.backlinks",
@@ -12117,22 +13189,22 @@
       {
         "id": "character.create",
         "effect": "write",
-        "sha256": "04c2136b809dc4a8696977fe1f7e77ab7e59df11c0ccd6704db56b1ef36ce57d"
+        "sha256": "3d8bc829289ab50e79c47275921fc57e84f74e5817c9b6db27fb55ae6deed49f"
       },
       {
         "id": "character.list",
         "effect": "read",
-        "sha256": "667c6a669a384456ea7fac5d1597ac06fd50f05c4586a37e14f19c3efffd2ad0"
+        "sha256": "1edefe73e6a8dfeda414e4121d4791928967f7e534da7ce7248bdcc9962834c0"
       },
       {
         "id": "character.read",
         "effect": "read",
-        "sha256": "b5922023d936e15aca9f980990d16334b5d01e52cf953b3e82f373eee7957656"
+        "sha256": "7f13bdd2456f887d6a0e977d195fd128dd3cf18278b21b900d622eccf8f53f45"
       },
       {
         "id": "character.revise",
         "effect": "write",
-        "sha256": "3dfcfa0dc6de73093ecc553dd01c9a60185ed7569351fe254945e65300ffcfd5"
+        "sha256": "1263a0e17d1ae1cfb9f900a32668f76133b28b79400045c75f714e4eaf1c31bb"
       },
       {
         "id": "composition.create",
@@ -12157,7 +13229,7 @@
       {
         "id": "decision.confirm",
         "effect": "write",
-        "sha256": "62563b00e0aefa6192bec473f37fd47b86cd159b9a42eea0010c669a9f0a0092"
+        "sha256": "3b4e054379b31d1c75367c2ad2bae00be2861c09338b1e7af65d099729200d1e"
       },
       {
         "id": "decision.list",
@@ -12167,12 +13239,12 @@
       {
         "id": "decision.propose",
         "effect": "write",
-        "sha256": "fce6db144cbde4b5953d5b90c23dcf90308065526edf1240fbd1aa297b63bce9"
+        "sha256": "8c78ccbc2b1916d1d1577215cd9b635bf5c1a591974c05bffdb6de1183dd6d8f"
       },
       {
         "id": "decision.read",
         "effect": "read",
-        "sha256": "06d090bf2f76971956f84a3af68f32c8c9b973210dd1126109886e2281634204"
+        "sha256": "74c47ccb4b1af0f506b18f4bc22826e47d8a0e86ad24f20a6675c5b353cdf5e1"
       },
       {
         "id": "decision.revisions",
@@ -12228,6 +13300,46 @@
         "id": "draft.revisions",
         "effect": "read",
         "sha256": "35cf935a8050b464384f3f188ceb41fcb0c40802361a12af22c4259b90de5caf"
+      },
+      {
+        "id": "entity.backlinks",
+        "effect": "read",
+        "sha256": "ef804f7e1ac0a5af1db2b66569b8f96adb7fcb7894a1cafd02bf18da2626f561"
+      },
+      {
+        "id": "entity.create",
+        "effect": "write",
+        "sha256": "8db76d4433ac330c55803e29def5903d7b7281ef6a99239badce03d399af5147"
+      },
+      {
+        "id": "entity.list",
+        "effect": "read",
+        "sha256": "a7f2a52196f6d5a1fe7b9a7fab7f3417deb8f48a83c7d892a29c7b3baa96a199"
+      },
+      {
+        "id": "entity.read",
+        "effect": "read",
+        "sha256": "f57b6b93554cf05f9280bb90da7be8d4811481cd250d2ba3e67731e745bac952"
+      },
+      {
+        "id": "entity.relation.add",
+        "effect": "write",
+        "sha256": "297b34db1fc444e0381fec219f1fb5ccfd1ea637abb166d23a9b6bf82ac5073e"
+      },
+      {
+        "id": "entity.relation.list",
+        "effect": "read",
+        "sha256": "3b740c40f80c91670e1e5923f8aa847ca897ad967508a2ac4ff4716759e56ba6"
+      },
+      {
+        "id": "entity.relation.remove",
+        "effect": "write",
+        "sha256": "8ce5aca034b7fe74f5820795f7cdddb778e81cdd5f98a13d26cd7d14b9401cdc"
+      },
+      {
+        "id": "entity.revise",
+        "effect": "write",
+        "sha256": "fca535efca512b346dcfa3c759bb0918f7a90fecb330f2a0c9480947bd8992e2"
       },
       {
         "id": "event.list",
@@ -12480,6 +13592,16 @@
         "sha256": "ae49f04bd4b7a10106353bea0c09d97444a4c9601a0107f0392e4b9f1c2f0817"
       },
       {
+        "id": "project.profile.read",
+        "effect": "read",
+        "sha256": "8b66f40c752c1164ca3352478328af24171ba1988c031488ce4bce3866204e18"
+      },
+      {
+        "id": "project.profile.revise",
+        "effect": "write",
+        "sha256": "4459bcc1831f76a6be4879c56e3f0f0b9965168c0fcb17834e7ba9ef58a84aa2"
+      },
+      {
         "id": "question.list",
         "effect": "read",
         "sha256": "e2beb2d30a32f82ec5712eefb65d87ea02018fa5ce33acb85ccf95114ab02164"
@@ -12487,17 +13609,17 @@
       {
         "id": "question.read",
         "effect": "read",
-        "sha256": "b50fd81b7df39f9898e517fefab7358e89c91d78efc1a552a380cbaffb628486"
+        "sha256": "b8583e473614a2280bf948badfc38f1e3fd24d9a376a5226dcdfe86e91ced3ad"
       },
       {
         "id": "question.reopen",
         "effect": "write",
-        "sha256": "db55fd7afc4a0892f071de0d6691e69a7803038cd0288da520cfdc3b9063d60f"
+        "sha256": "7c5bd4bb0520c338777d1e314cac7ce54d3d467777ca7f01bee4486e3362bf6b"
       },
       {
         "id": "question.resolve",
         "effect": "write",
-        "sha256": "2b9daccada8a1663979e0b268ceaad4ed243b7ca1ae751f92997e07323392610"
+        "sha256": "a604f07d55283623d0dcbc30c930877c64330fcfd0663adca722f052d995d0ae"
       },
       {
         "id": "question.revisions",
@@ -12507,22 +13629,22 @@
       {
         "id": "question.save",
         "effect": "write",
-        "sha256": "108b96cfcb13eccb0e9b5086c4941f773318ade9e81cfa6e6c4ffbb19a62d70d"
+        "sha256": "962d15d425d2c799773f821dca1cbbdc07448c16f0c63db69524c1e551f075a6"
       },
       {
         "id": "scene.adopt",
         "effect": "write",
-        "sha256": "48bc61f8712cf587b10d747ac76212597f2485bf2daef175b3cfec55ccea3c06"
+        "sha256": "3870978f612f6640c589fe739fdeff92a6882f787861e68cb3753b2859b632e7"
       },
       {
         "id": "scene.branch",
         "effect": "write",
-        "sha256": "ecaac884f6137b8bcb9b09865f1292fa5e2a0c99c7f39c4e627dd3c6110677c0"
+        "sha256": "eae10f09c2236e1554c1d5fb93ca5078118e7442607adffafef1a886e1dfa465"
       },
       {
         "id": "scene.create",
         "effect": "write",
-        "sha256": "8217af802b5a59514f5f1c5e539033a434f03a3e95bc03006e6c4916a8bd2937"
+        "sha256": "72951e43190fdf57ba1fc08a2fb1d208d4051fc939a9a2cf9d8c8bf44204e4a9"
       },
       {
         "id": "scene.list",
@@ -12532,12 +13654,12 @@
       {
         "id": "scene.read",
         "effect": "read",
-        "sha256": "8899171a0283963eb4a54949e4c33d68c1616720d806e16a4d22b167cf9d56be"
+        "sha256": "743efa2a0c236d2f4470a86e1e018a078999b1f37a957114b71a952d2b26abf9"
       },
       {
         "id": "scene.revise",
         "effect": "write",
-        "sha256": "ed37ba40836b46bc83e7fb58f86203c0ae5746a12d2e8b248e74afd34d466472"
+        "sha256": "a5f868ed5216c58aac9ec00e72385f2e933e3b554aa7348594ae178283ee7ae5"
       },
       {
         "id": "scene.revisions",
@@ -12590,6 +13712,26 @@
         "sha256": "0844738f75506bd15b5ed7376164150cac251ce4a9fca7130518916a5b9b88b4"
       },
       {
+        "id": "story.fact.delete",
+        "effect": "write",
+        "sha256": "d82ee297d639b0219c42c7bc714817379633c5209af09fcc7b296e76a7cbac20"
+      },
+      {
+        "id": "story.fact.list",
+        "effect": "read",
+        "sha256": "3acca2aa2e332fb043e0df8e8e2f0872d5cd0972ad3f8734378eabed58a914e3"
+      },
+      {
+        "id": "story.fact.read",
+        "effect": "read",
+        "sha256": "d7c99c617b9debf8ae19d5300d252925816a603509925592cc10a3b25949b95b"
+      },
+      {
+        "id": "story.fact.set",
+        "effect": "write",
+        "sha256": "380a554697a07c0010755315f525a8ab3c1d9459142922ee854af5014861a2c2"
+      },
+      {
         "id": "tasks.list",
         "effect": "read",
         "sha256": "333c5a28181a3575e0d8ae9f437c106e0ebc47e73e99e6d1262b07f47acf64a3"
@@ -12634,8 +13776,44 @@
   "persistence": {
     "applicationId": 1400137777,
     "userVersion": 4,
-    "sha256": "7d153885a392dc7e6f83162c9457ecd508c1b99868f89d2021fe6fe6b3d550b8",
+    "sha256": "fa81e565330c4d3bd1bf6b568ee3d350e30c00831a6baf38eebee3cb97a50fc9",
     "objects": [
+      {
+        "type": "index",
+        "name": "entities_by_parent",
+        "table": "entities",
+        "sha256": "1cc0d1162e578555ccb8f548940414523531a0133fefea9a0d45f52b848cdbf3"
+      },
+      {
+        "type": "index",
+        "name": "entities_personal_slug",
+        "table": "entities",
+        "sha256": "15e9ef561d15c9d3197eab188e36220077004ea6f73a01aff62ab029d7bd8a15"
+      },
+      {
+        "type": "index",
+        "name": "entities_project_slug",
+        "table": "entities",
+        "sha256": "278cded4736a6104358476a18b7113a100277b5b7e697b28472fa0ea8bade6eb"
+      },
+      {
+        "type": "index",
+        "name": "entity_blocks_by_resource",
+        "table": "entity_entry_blocks",
+        "sha256": "2bcf3a0165bbe28b1e896ceba1c235475cbfb1d986b6fb7c0eb7543d5edc6569"
+      },
+      {
+        "type": "index",
+        "name": "entity_relations_by_target",
+        "table": "entity_relations",
+        "sha256": "a878928daada281b79127962522d9f14b3bc9b1deac81c089f428f767e09a680"
+      },
+      {
+        "type": "index",
+        "name": "entity_revisions_by_name",
+        "table": "entity_revisions",
+        "sha256": "03941ff0b2e2570f9f69d3ff8280a8cabad7d647ba574864f2ad2af6c9a3a6c4"
+      },
       {
         "type": "index",
         "name": "external_research_history",
@@ -12710,6 +13888,12 @@
       },
       {
         "type": "index",
+        "name": "library_project_profiles_by_parent",
+        "table": "library_project_profiles",
+        "sha256": "20ea8597a4205d4c34c10346709750dfa1c7054ea031d03d147e89f4a897c57f"
+      },
+      {
+        "type": "index",
         "name": "manuscript_activity_by_updated",
         "table": "manuscript_activity",
         "sha256": "25e5b3586fb521bfe65611bea73d74cf11c0b81155a18dc616ab244332bdaa3f"
@@ -12760,6 +13944,30 @@
         "type": "index",
         "name": "sqlite_autoindex_connections_2",
         "table": "connections",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_entities_1",
+        "table": "entities",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_entity_entries_2",
+        "table": "entity_entries",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_entity_relations_1",
+        "table": "entity_relations",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_entity_relations_2",
+        "table": "entity_relations",
         "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
       },
       {
@@ -12820,6 +14028,18 @@
         "type": "index",
         "name": "sqlite_autoindex_library_diaries_1",
         "table": "library_diaries",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_library_project_profiles_1",
+        "table": "library_project_profiles",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_library_project_profiles_2",
+        "table": "library_project_profiles",
         "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
       },
       {
@@ -12992,6 +14212,18 @@
       },
       {
         "type": "index",
+        "name": "sqlite_autoindex_story_facts_1",
+        "table": "story_facts",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_story_facts_2",
+        "table": "story_facts",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
         "name": "sqlite_autoindex_story_narratives_1",
         "table": "story_narratives",
         "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
@@ -13006,6 +14238,12 @@
         "type": "index",
         "name": "sqlite_autoindex_story_scene_characters_2",
         "table": "story_scene_characters",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_story_scene_entity_pins_2",
+        "table": "story_scene_entity_pins",
         "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
       },
       {
@@ -13058,6 +14296,18 @@
       },
       {
         "type": "index",
+        "name": "story_facts_by_branch",
+        "table": "story_facts",
+        "sha256": "21c40fb726495da5dbb69f211dc1869a762dad839251a22137d95e36338afb32"
+      },
+      {
+        "type": "index",
+        "name": "story_facts_by_scene",
+        "table": "story_fact_revisions",
+        "sha256": "95e87f3db404a9f532a273f5784317bd510cac40900234abbc36b123937e911d"
+      },
+      {
+        "type": "index",
         "name": "story_narratives_by_scene",
         "table": "story_narratives",
         "sha256": "4560f4aa03d8f212a5999f3828a9929c3c04410af3a4ba0ad649013d9818786c"
@@ -13067,6 +14317,12 @@
         "name": "story_questions_by_scope",
         "table": "story_questions",
         "sha256": "cfd90b2185d7d863aa060457a2d991da40f872098a3fbcbc073b2fa2974a14c8"
+      },
+      {
+        "type": "index",
+        "name": "story_scene_entity_pins_by_entity",
+        "table": "story_scene_entity_pins",
+        "sha256": "2461ba8c24c20eb0bb79c3216bdee1dcddc6deb6dfaaf50d9f6d61be494c1be6"
       },
       {
         "type": "index",
@@ -13091,6 +14347,42 @@
         "name": "connections",
         "table": "connections",
         "sha256": "866be667c7730e0b5ae8495c2eb59e83163e3ba570f3ee333e3a504d98b91587"
+      },
+      {
+        "type": "table",
+        "name": "entities",
+        "table": "entities",
+        "sha256": "3647e68a3bec58d4b792628d268dd695e59b98729829cfd3747e3bb7e1f99782"
+      },
+      {
+        "type": "table",
+        "name": "entities_schema",
+        "table": "entities_schema",
+        "sha256": "6bab0d228178b3dedf26fdfeeb4e96ec37113edf2175e13976d9dea12d04052e"
+      },
+      {
+        "type": "table",
+        "name": "entity_entries",
+        "table": "entity_entries",
+        "sha256": "85eb46ce8556b3aad0eb2a9748dfb1c2b5d6c609149b15966af74b7b26ee4838"
+      },
+      {
+        "type": "table",
+        "name": "entity_entry_blocks",
+        "table": "entity_entry_blocks",
+        "sha256": "366ce85f318b69f61b3dcd41546307af9e2622da882063d081d7e58579848bd8"
+      },
+      {
+        "type": "table",
+        "name": "entity_relations",
+        "table": "entity_relations",
+        "sha256": "e2e82f7c37a3fd32409e5831fca6e53a57184777c470562cb0f5fe191792df8e"
+      },
+      {
+        "type": "table",
+        "name": "entity_revisions",
+        "table": "entity_revisions",
+        "sha256": "f0c11b76ea0ca0942b9b0dd156206518b65000d83b6d0ce01bbd31dda7358eba"
       },
       {
         "type": "table",
@@ -13166,6 +14458,18 @@
       },
       {
         "type": "table",
+        "name": "library_character_entry_meta",
+        "table": "library_character_entry_meta",
+        "sha256": "84dd9edec76d345437a8cd0570c637a6fa0911f3512ea5b90d56cd754f462bfd"
+      },
+      {
+        "type": "table",
+        "name": "library_character_entry_meta_schema",
+        "table": "library_character_entry_meta_schema",
+        "sha256": "eb84291ee1cfb79006460811a635d046df5915ac411d91414152bdb56c6f6e8b"
+      },
+      {
+        "type": "table",
         "name": "library_character_revisions",
         "table": "library_character_revisions",
         "sha256": "1ef49cbdfd1064e1416b930d87ed85214c1c489ab89aedfc17236d6501975301"
@@ -13187,6 +14491,24 @@
         "name": "library_diary_revisions",
         "table": "library_diary_revisions",
         "sha256": "ba316cf88217fce5a8eae1f3b10b5536cffff8d0e2f393a655a0699d6e10a02d"
+      },
+      {
+        "type": "table",
+        "name": "library_project_profile_revisions",
+        "table": "library_project_profile_revisions",
+        "sha256": "255ca25389cea2b7b2b10300738502a6d05a1855097f9350ef7c04440e2e85c0"
+      },
+      {
+        "type": "table",
+        "name": "library_project_profile_schema",
+        "table": "library_project_profile_schema",
+        "sha256": "dc7eecb14865de1911c2ec56d8f8ed2210fc6f3b835a4232a41d2904e84b7b35"
+      },
+      {
+        "type": "table",
+        "name": "library_project_profiles",
+        "table": "library_project_profiles",
+        "sha256": "0910d8358c755ac5252cdb1bc633f9ed7b44f6c0ee1bf4b42b5868fff6e5bb25"
       },
       {
         "type": "table",
@@ -13394,6 +14716,24 @@
       },
       {
         "type": "table",
+        "name": "story_fact_revisions",
+        "table": "story_fact_revisions",
+        "sha256": "d3b116f5bbca92c2612e775c3c1a761b778d91dce59f918d251809b6a14fbd2f"
+      },
+      {
+        "type": "table",
+        "name": "story_facts",
+        "table": "story_facts",
+        "sha256": "e09e2c1f646521dfe98443d07ea6916b68bb93fafc8967aa5e56c9ff39e96162"
+      },
+      {
+        "type": "table",
+        "name": "story_facts_schema",
+        "table": "story_facts_schema",
+        "sha256": "c77cda5b478de1793c075be4d8019a60f8058f209a1b4d8cc5062d95b3773cf7"
+      },
+      {
+        "type": "table",
         "name": "story_narrative_revisions",
         "table": "story_narrative_revisions",
         "sha256": "3844d8dff26151ef9fc1bae92ba0fa5329ae9ab6e1fd5f1e58192eb85d5b22a9"
@@ -13421,6 +14761,18 @@
         "name": "story_scene_characters",
         "table": "story_scene_characters",
         "sha256": "0c2e1d3ca6c67f515d5426077f6a4d23eb1fd5ef248ad952728f5cda50bee969"
+      },
+      {
+        "type": "table",
+        "name": "story_scene_entity_pins",
+        "table": "story_scene_entity_pins",
+        "sha256": "158fe79844ba212c1a07d6433953a588528b3f23eb6f4d675d6489ff58722135"
+      },
+      {
+        "type": "table",
+        "name": "story_scene_entity_pins_schema",
+        "table": "story_scene_entity_pins_schema",
+        "sha256": "0efa01f2152bbb87a98d11f902d0a264f2aa94e42af35e01dc5653353c9e9a0d"
       },
       {
         "type": "table",
@@ -13487,6 +14839,48 @@
         "name": "story_decisions_no_update",
         "table": "story_decisions",
         "sha256": "2dd389983fc280fd27488896b8abfaffd5a9ed9c0b21fdcfc19d3a86161b2d29"
+      },
+      {
+        "type": "trigger",
+        "name": "story_fact_basis_requires_confirmation",
+        "table": "story_fact_revisions",
+        "sha256": "52884b054d1e9fe317309675c0ce9e5f0429e2444569c7525a9c2aaf19221fa2"
+      },
+      {
+        "type": "trigger",
+        "name": "story_fact_branch_required",
+        "table": "story_fact_revisions",
+        "sha256": "a4dd9ab595fc1d60bb0fd0b3b765e71cea6744ea9a9e46b9e94afc6ed7072bb0"
+      },
+      {
+        "type": "trigger",
+        "name": "story_fact_revision_sequence",
+        "table": "story_fact_revisions",
+        "sha256": "54ef6050e035acb897d7ee14e054687fbbedc642f90873d768fa67d1b5530c71"
+      },
+      {
+        "type": "trigger",
+        "name": "story_fact_revisions_no_delete",
+        "table": "story_fact_revisions",
+        "sha256": "61c5050d048f9ba2576cb299bed77db7067c68400ff828d8a1537c90173e64a6"
+      },
+      {
+        "type": "trigger",
+        "name": "story_fact_revisions_no_update",
+        "table": "story_fact_revisions",
+        "sha256": "cb9ec9f8d602e97e3dbad80c9654b153135893ffe428b0410c034506a57ccc40"
+      },
+      {
+        "type": "trigger",
+        "name": "story_facts_no_delete",
+        "table": "story_facts",
+        "sha256": "de538b712dd6918edac033a5716d98d007b0ba7813c6455688c1853a8bc58d31"
+      },
+      {
+        "type": "trigger",
+        "name": "story_facts_no_update",
+        "table": "story_facts",
+        "sha256": "43b9177583671d1ac414fe39980b0aa4a56f0560f5130357a42df467f3ca7656"
       },
       {
         "type": "trigger",
@@ -13571,7 +14965,7 @@
     "migrationSources": [
       {
         "file": "src/database.ts",
-        "sha256": "d7e7e8d54a4eff31a95f71a9bccea696dbaa178fcb2048a2f83f21dcc6393148"
+        "sha256": "45714635e869ce70977a4edf3ceaaa84d9a3b657a64543e20e21bc6d48a6acf0"
       },
       {
         "file": "src/story/decision-schema.ts",
@@ -13585,7 +14979,7 @@
   },
   "build": {
     "source": {
-      "worktree": "C:/Users/12938/AppData/Local/Temp/sth-editor-68e1d35a9b/verify",
+      "worktree": "F:/Project/Sth",
       "command": "npm run build",
       "extraArgs": [],
       "npmScript": "vue-tsc --noEmit -p frontend/tsconfig.json && vite build",

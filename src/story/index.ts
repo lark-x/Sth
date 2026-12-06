@@ -11,6 +11,7 @@ import {
 import { branchScope, eventRefs, narrativeRef } from './narrative-contracts.ts';
 import { narrativeOperations } from './narrative-operations.ts';
 import { decisionOperations } from './decision-operations.ts';
+import { storyFactOperations } from './facts.ts';
 import { entityPins } from './entity-pin-contracts.ts';
 import { prepareEntityPins } from './entity-pins.ts';
 import { readNarrative, sharedEventsAtFork } from './narrative-storage.ts';
@@ -378,4 +379,5 @@ export const storyOperations = [
   }),
   ...narrativeOperations,
   ...decisionOperations,
+  ...storyFactOperations,
 ];

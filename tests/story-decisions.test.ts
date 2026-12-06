@@ -60,6 +60,7 @@ test('proposals cannot promote themselves and author confirmations pin exact pro
   assert.deepEqual(core.catalog().operations.filter(({ id }) => /^(decision|question|story)\./.test(id)).map(({ id }) => id), [
     'decision.propose', 'decision.confirm', 'decision.read', 'decision.list', 'decision.revisions',
     'question.save', 'question.resolve', 'question.reopen', 'question.read', 'question.list', 'question.revisions', 'story.context',
+    'story.fact.set', 'story.fact.read', 'story.fact.list', 'story.fact.delete',
   ]);
   for (const field of [{ status: 'confirmed' }, { confirmedBy: 'AI' }, { authorConfirmed: true }, { revision: 2 }]) {
     assert.throws(() => run('decision.propose', { projectId, ...content, ...field }), problem(400, 'operation_invalid_input'));
