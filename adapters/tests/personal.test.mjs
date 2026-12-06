@@ -221,6 +221,31 @@ test('M2 semantic entries and fact history share web and MCP discovery, optimist
   assert.deepEqual(await mcpOperation(restarted, 'story.fact.list', 'm2-tombstones', { projectId, includeDeleted: true }), { items: [deleted] });
 });
 
+test('M3 export snapshot is discoverable and identical through web and personal MCP without filesystem input', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm3'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const call = await mcp(t, JSON.parse(paired.stdout).file);
+  const discovery = (await call(discover, { prefix: 'export.pack' })).structuredContent;
+  assert.deepEqual(discovery.operations.map(op => op.id), ['export.pack.snapshot']);
+  const descriptor = discovery.operations[0];
+  assert.equal(descriptor.effect, 'read');
+  assert.equal(descriptor.inputSchema.additionalProperties, false);
+  assert.equal(descriptor.inputSchema.properties.out, undefined);
+  const { projectId } = await f.invoke('project.create', 'm3-project', { title: 'M3' });
+  await f.invoke('project.profile.revise', 'm3-profile', { projectId, expectedRevision: 0, slug: 'm3', styleBible: { aesthetic: 'Watercolor' } });
+  await f.invoke('entity.create', 'm3-entity', { projectId, name: 'Harbor', kind: 'location', slug: 'harbor' });
+  const pack = await mcpOperation(call, 'export.pack.snapshot', 'm3-snapshot', { projectId });
+  assert.equal(pack.schemaVersion, 'sth-story-pack/1');
+  assert.equal(pack.counts.entities, 1);
+  assert.deepEqual(pack.validation.errors, []);
+  assert.deepEqual(await f.invoke('export.pack.snapshot', 'm3-web', { projectId }), pack);
+  const replay = (await call(invoke, { operationId: 'export.pack.snapshot', stepId: 'm3-snapshot', input: { projectId } })).structuredContent;
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(replay.result, pack);
+  toolError(await call(invoke, { operationId: 'export.pack.snapshot', stepId: 'm3-path', input: { projectId, out: 'arbitrary' } }), 'operation_invalid_input');
+});
+
 test('installed Hermes QQ and WeChat continue one source with the web and MCP stdio', {
   skip: !python && 'Set STH_TEST_HERMES_PYTHON to the installed Hermes interpreter', timeout: 90_000,
 }, async t => {

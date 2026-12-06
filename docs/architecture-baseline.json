@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "inputSha256": "de52d6780460e6c31796136c6b4315259057330b1e5a01d50f91d43eb2238986",
+  "inputSha256": "0c3f63fec1a618b00e8b9b6b2f0c541a23e742a9b660f7b1c7a76209d00bcc0f",
   "inputs": [
     {
       "file": "package.json",
-      "sha256": "de14798b884f463732c02beca94ee266426ca5688221f27f68d7237103a0898d"
+      "sha256": "11c705c2184957d1961183162f06a7a5843289f2030f88eb5c366661b006bdc6"
     },
     {
       "file": "package-lock.json",
@@ -70,7 +70,7 @@
         "files": 1
       },
       "adapters/test/mjs": {
-        "bytes": 75580,
+        "bytes": 77415,
         "complexity": 6,
         "dependencies": 6,
         "duplicates": 6,
@@ -133,11 +133,11 @@
         "files": 1
       },
       "scripts/source/ts": {
-        "bytes": 2432,
-        "complexity": 2,
-        "dependencies": 2,
-        "duplicates": 2,
-        "files": 2
+        "bytes": 16060,
+        "complexity": 3,
+        "dependencies": 3,
+        "duplicates": 3,
+        "files": 3
       },
       "scripts/test/py": {
         "bytes": 7138,
@@ -147,11 +147,11 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 544077,
-        "complexity": 74,
-        "dependencies": 74,
-        "duplicates": 74,
-        "files": 74
+        "bytes": 567527,
+        "complexity": 77,
+        "dependencies": 77,
+        "duplicates": 77,
+        "files": 77
       },
       "tests/test/mjs": {
         "bytes": 330192,
@@ -161,11 +161,11 @@
         "files": 19
       },
       "tests/test/ts": {
-        "bytes": 452501,
-        "complexity": 29,
-        "dependencies": 29,
-        "duplicates": 29,
-        "files": 29
+        "bytes": 479940,
+        "complexity": 30,
+        "dependencies": 30,
+        "duplicates": 30,
+        "files": 30
       },
       "web/source/html": {
         "bytes": 441,
@@ -854,15 +854,15 @@
       "file": "adapters/tests/personal.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 29064,
-      "sha256": "fda43f10216dadebc17489c8bc9500d069b79d2ef51c6832e0df9e5b444855f7",
+      "bytes": 30899,
+      "sha256": "2df7c2bf7a47f2c22526c0a2dd2c9b05ee8a7485b2b17047fc73d61e313da471",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 48,
+        "functions": 50,
         "total": 24,
         "max": 5,
         "hotspots": []
@@ -4002,6 +4002,40 @@
       }
     },
     {
+      "file": "scripts/export-pack.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 13628,
+      "sha256": "cbf966fa00c0fdbd7ef532bf5724759aa4cbc457b88aabf367984ba1bb9dc6e9",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 20,
+        "total": 126,
+        "max": 45,
+        "hotspots": [
+          {
+            "name": "argumentsOf",
+            "line": 19,
+            "score": 20
+          },
+          {
+            "name": "verifyPack",
+            "line": 77,
+            "score": 45
+          },
+          {
+            "name": "exportPack",
+            "line": 157,
+            "score": 24
+          }
+        ]
+      }
+    },
+    {
       "file": "scripts/manuscript-fixture.mjs",
       "kind": "source",
       "format": "mjs",
@@ -4451,6 +4485,71 @@
             "name": "toEntity",
             "line": 41,
             "score": 12
+          }
+        ]
+      }
+    },
+    {
+      "file": "src/export/contracts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 5371,
+      "sha256": "30eddc1e67c3aae73775a5adeb2fe61a04dae4b3975e629c515792adc474abb0",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 1,
+        "total": 5,
+        "max": 5,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/export/index.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 902,
+      "sha256": "a8ad11d681c43cdf36af3bb4d4176f0ee19d49302dddc5a7d7d7d468d690076f",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 1,
+        "total": 0,
+        "max": 0,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/export/pack-builder.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 17052,
+      "sha256": "eb058f760788bb9b3c6862d17b8a11cacba134f2a7373cc4b75f9b756dd6a7f4",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 53,
+        "total": 151,
+        "max": 72,
+        "hotspots": [
+          {
+            "name": "storyContext",
+            "line": 62,
+            "score": 25
+          },
+          {
+            "name": "buildStoryPack",
+            "line": 104,
+            "score": 72
           }
         ]
       }
@@ -5032,8 +5131,8 @@
       "file": "src/library/project-profile.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 13184,
-      "sha256": "174345b13561b1ba2cf5ca7a5c095c112d7ce87ee53bd1188a712e6e464518b3",
+      "bytes": 13191,
+      "sha256": "4433769bdd1d44d3229f71a80fdb1a5e25130be427c1d95ca7957f89fe454730",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5763,8 +5862,8 @@
       "file": "src/workspace.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 2143,
-      "sha256": "ecdc01c0e8bfbd19f6e0dfa2ebdcad45e3cda9a85d64165dbb1733daf5d1d8e1",
+      "bytes": 2261,
+      "sha256": "05c09c09fc5ea5994c0c7bb2e9949c028c257a2242074c232270dfe85c876a5c",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6200,6 +6299,24 @@
         "functions": 84,
         "total": 8,
         "max": 2,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/export-pack.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 27439,
+      "sha256": "58cac39ce81f0f7579667608f7b68ea16e8fb4aeaeee1b441b1ec3f42f922366",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 81,
+        "total": 14,
+        "max": 3,
         "hotspots": []
       }
     },
@@ -8623,6 +8740,41 @@
         "column": 1
       },
       {
+        "from": "scripts/export-pack.ts",
+        "to": "src/assets/index.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "scripts/export-pack.ts",
+        "to": "src/core/json.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "scripts/export-pack.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "scripts/export-pack.ts",
+        "to": "src/export/contracts.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "scripts/export-pack.ts",
+        "to": "src/export/pack-builder.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
         "from": "scripts/manuscript-fixture.mjs",
         "to": "tests/browser/harness.mjs",
         "type": "static",
@@ -9012,6 +9164,174 @@
         "to": "src/library/storage.ts",
         "type": "static",
         "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/library/character-contracts.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/library/project-profile.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/sources/contracts.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/story/contracts.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/story/decision-contracts.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/story/fact-contracts.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/export/contracts.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "src/export/index.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 1,
+        "column": 1
+      },
+      {
+        "from": "src/export/index.ts",
+        "to": "src/export/contracts.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/export/index.ts",
+        "to": "src/export/pack-builder.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/assets/index.ts",
+        "type": "static",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/core/json.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/entities/storage.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/export/contracts.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/library/project-profile.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/branches.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/decision-storage.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/facts.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "type",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/narrative-storage.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "src/export/pack-builder.ts",
+        "to": "src/story/storage.ts",
+        "type": "static",
+        "line": 14,
         "column": 1
       },
       {
@@ -10962,6 +11282,13 @@
       },
       {
         "from": "src/workspace.ts",
+        "to": "src/export/index.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "src/workspace.ts",
         "to": "src/generation/index.ts",
         "type": "static",
         "line": 7,
@@ -11364,6 +11691,76 @@
         "to": "src/workspace.ts",
         "type": "static",
         "line": 16,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/core/json.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/entities/contracts.ts",
+        "type": "type",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/export/contracts.ts",
+        "type": "type",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/export/pack-builder.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/library/character-contracts.ts",
+        "type": "type",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/story/contracts.ts",
+        "type": "type",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/story/decision-contracts.ts",
+        "type": "type",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/story/fact-contracts.ts",
+        "type": "type",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "type",
+        "line": 17,
+        "column": 1
+      },
+      {
+        "from": "tests/export-pack.test.ts",
+        "to": "tests/m2-fixture.ts",
+        "type": "static",
+        "line": 18,
         "column": 1
       },
       {
@@ -12294,8 +12691,10 @@
       "scripts -> frontend (dynamic)": 1,
       "scripts -> scripts (static)": 9,
       "scripts -> src (dynamic)": 3,
-      "scripts -> src (static)": 2,
-      "scripts -> src/core (static)": 2,
+      "scripts -> src (static)": 3,
+      "scripts -> src/assets (static)": 1,
+      "scripts -> src/core (static)": 3,
+      "scripts -> src/export (static)": 2,
       "scripts -> src/generation (dynamic)": 1,
       "scripts -> src/jobs (dynamic)": 1,
       "scripts -> src/sources (dynamic)": 1,
@@ -12305,6 +12704,7 @@
       "src -> src/core (static)": 5,
       "src -> src/core (type)": 1,
       "src -> src/entities (static)": 2,
+      "src -> src/export (static)": 1,
       "src -> src/generation (static)": 3,
       "src -> src/jobs (static)": 4,
       "src -> src/library (static)": 3,
@@ -12318,6 +12718,14 @@
       "src/entities -> src/entities (type)": 2,
       "src/entities -> src/library (static)": 6,
       "src/entities -> src/sources (static)": 3,
+      "src/export -> src/assets (static)": 1,
+      "src/export -> src/core (static)": 3,
+      "src/export -> src/entities (static)": 2,
+      "src/export -> src/export (static)": 3,
+      "src/export -> src/library (static)": 4,
+      "src/export -> src/sources (static)": 1,
+      "src/export -> src/story (static)": 9,
+      "src/export -> src/story (type)": 1,
       "src/generation -> src/assets (static)": 2,
       "src/generation -> src/core (static)": 11,
       "src/generation -> src/generation (static)": 34,
@@ -12357,19 +12765,21 @@
       "tests -> adapters (static)": 1,
       "tests -> src (static)": 35,
       "tests -> src/assets (static)": 3,
-      "tests -> src/core (static)": 21,
+      "tests -> src/core (static)": 22,
       "tests -> src/entities (static)": 3,
-      "tests -> src/entities (type)": 1,
+      "tests -> src/entities (type)": 2,
+      "tests -> src/export (static)": 1,
+      "tests -> src/export (type)": 1,
       "tests -> src/generation (static)": 6,
       "tests -> src/generation (type)": 5,
       "tests -> src/jobs (static)": 3,
       "tests -> src/library (static)": 17,
-      "tests -> src/library (type)": 5,
+      "tests -> src/library (type)": 6,
       "tests -> src/sources (static)": 12,
       "tests -> src/sources (type)": 3,
       "tests -> src/story (static)": 19,
-      "tests -> src/story (type)": 14,
-      "tests -> tests (static)": 31,
+      "tests -> src/story (type)": 18,
+      "tests -> tests (static)": 32,
       "web -> frontend (html)": 1,
       "web -> web (html)": 1
     },
@@ -13114,7 +13524,7 @@
       "media",
       "compositions"
     ],
-    "sha256": "508e907f0cbb1414eab8dfda01e523d8a110881332d385cbe234ab6e7badc249",
+    "sha256": "0fadbf23c014a3ac10f6f9264cf4f79d5fa39129045ead91a8985e77dfde83b3",
     "operations": [
       {
         "id": "asset.import",
@@ -13365,6 +13775,11 @@
         "id": "event.save",
         "effect": "write",
         "sha256": "75972bda7bd1b603148a9505c68bf3764415a870a28524e620e9dae9a1b3baf9"
+      },
+      {
+        "id": "export.pack.snapshot",
+        "effect": "read",
+        "sha256": "b630ede71468f0b4826375623fd5307807ec16b8562b0d1fab3d2576518c957b"
       },
       {
         "id": "external.archive",

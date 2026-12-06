@@ -103,7 +103,7 @@ export function readProjectProfile(db: DatabaseSync, projectId: string, revision
   };
 }
 
-function resolveProfile(db: DatabaseSync, profile: ProjectProfile): ProjectProfile {
+export function resolveProfile(db: DatabaseSync, profile: ProjectProfile): ProjectProfile {
   const ancestors: ProjectProfile[] = [];
   const seen = new Set([profile.projectId]);
   let parentId = profile.parentProjectId;

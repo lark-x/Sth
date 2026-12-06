@@ -9,6 +9,7 @@ import { jobsDDL, jobsOperations } from './jobs/index.ts';
 import { assetsDDL, assetOperations } from './assets/index.ts';
 import { taskActivity } from './jobs/activity.ts';
 import { manuscriptDDL, recentManuscripts } from './manuscripts.ts';
+import { exportOperations } from './export/index.ts';
 
 interface WorkspaceModule {
   ddl: string;
@@ -23,6 +24,7 @@ const modules: WorkspaceModule[] = [
   { ddl: sourcesDDL + externalDDL, operations: [...sourceOperations, ...externalOperations], resourcePaths: ['sources', 'judgments', 'research'] },
   { ddl: entitiesDDL, operations: entityOperations, resourcePaths: ['entities'] },
   { ddl: storyDDL, operations: storyOperations, resourcePaths: ['scenes', 'drafts', 'chapters', 'events', 'narratives', 'branches'] },
+  { ddl: '', operations: exportOperations, resourcePaths: [] },
   { ddl: generationDDL, operations: generationOperations, resourcePaths: ['templates', 'writing-requirements', 'generation-plans', 'generation-batches', 'generations'] },
   { ddl: jobsDDL, operations: [...jobsOperations, taskActivity], resourcePaths: ['jobs', 'media', 'compositions'] },
   { ddl: manuscriptDDL, operations: [recentManuscripts], resourcePaths: [] },
