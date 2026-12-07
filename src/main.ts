@@ -3,6 +3,7 @@ import { createApp } from './server.ts';
 import { createMediaProviderFromEnv, startJobsWorker } from './jobs/index.ts';
 import { startGenerationWorker } from './generation/index.ts';
 import { startExternalWorker } from './sources/external.ts';
+import { createStudioConfigFromEnv } from './studio/index.ts';
 
 const port = Number(process.env.STH_PORT || 9321);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid STH_PORT');
@@ -15,7 +16,7 @@ catch {
   console.error('Sth media configuration is invalid. Check the ComfyUI URL, workflow file and node IDs.');
 }
 const server = createApp(db, { publicOrigin: process.env.STH_PUBLIC_ORIGIN, webPassword: process.env.STH_WEB_PASSWORD,
-  mediaProvider: media, invalidMediaConfig });
+  mediaProvider: media, invalidMediaConfig, studio: createStudioConfigFromEnv() });
 const workers = [startGenerationWorker(db), startExternalWorker(db)];
 if (media) workers.push(startJobsWorker(db, { provider: media }));
 server.once('close', async () => {
