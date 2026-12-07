@@ -16,6 +16,8 @@ import { S, applyPath, freezeAndAwaitInflight, beginEdit, discardAllDrafts as di
 import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
+import CreateDialog from './library/CreateDialog.vue'
+import { CREATION, takeCreationTarget } from './library/creation'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
@@ -391,7 +393,7 @@ function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing) return
   const t = e.target as HTMLElement
   // 采用确认框和菜单打开时不允许切换上下文，Ctrl K 也不例外
-  if (S.adoptTarget || t.closest('[role="menu"], [role="alertdialog"]')) return
+  if (CREATION.open || S.adoptTarget || t.closest('[role="menu"], [role="alertdialog"]')) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); endEdit(); S.help = false; S.palette = !S.palette; return }
   if (S.palette || S.help) return
   if (t.closest('[role="dialog"]')) return
@@ -482,6 +484,7 @@ let holdFocus = false
 const onPointerDown = () => { pointerDown = true }
 const onPointerUp = () => { setTimeout(() => {
   pointerDown = false
+  if (CREATION.open) return
   // 路由切换会卸载被点击的行；桌面和手机都要在指针保护结束后把焦点补到新栏的当前项。
   const active = document.activeElement as HTMLElement | null
   if (!active?.closest(`[data-col="${S.focus}"]`)) currentNav()?.focus({ preventScroll: true })
@@ -494,10 +497,22 @@ function currentNav(fallback = false) {
   return document.querySelector<HTMLElement>(`[data-col="${S.focus}"] [data-nav][data-current="true"]`)
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
+function finishLibraryCreation(event: Event) {
+  event.preventDefault()
+  const { path, trigger } = takeCreationTarget()
+  if (path) {
+    hold(); navigate(path)
+    requestAnimationFrame(() => { holdFocus = false; currentNav()?.focus({ preventScroll: true }) })
+  }
+  else requestAnimationFrame(() => {
+    if (trigger?.isConnected && !trigger.closest('[inert]')) trigger.focus({ preventScroll: true })
+    else currentNav(true)?.focus({ preventScroll: true })
+  })
+}
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
 watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, ENTITIES.selectedId, CHARACTERS.list.length, SOURCES.list.length, ENTITIES.list.length, TASKS.selectedHref, TASKS.items.length, GENERATION.selected, LEGACY.selected], async () => {
   await nextTick()
-  if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
+  if (pointerDown || holdFocus || CREATION.open || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
   if (a && a !== document.body && a.closest(`[data-col="${S.focus}"]`) && !a.closest('[data-nav]')) return
   const el = currentNav()
@@ -605,6 +620,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
       </div>
     </div>
 
+    <CreateDialog @close="finishLibraryCreation" />
     <CommandDialog v-model:open="S.palette" title="快速打开" description="搜索稿件、素材、判断" @close-auto-focus="onPaletteClose">
       <CommandInput placeholder="搜索稿件、素材、判断" />
       <CommandList class="max-h-[380px]">

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { Clock3, FileText, Image, LayoutGrid, ListChecks, Settings, Users } from '@lucide/vue'
+import { Clock3, FileText, Image, LayoutGrid, ListChecks, Plus, Settings, Users } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { FOOT, LIBRARY, sections, type LibIcon } from './library'
+import { FOOT, LIBRARY, libItem, loadLibrary, sections, type LibIcon } from './library'
+import { CREATION, openCreation } from './creation'
 import { S, pickLib } from '../writing/store'
 
 const ICONS: Record<LibIcon, Component> = { clock: Clock3, diary: FileText, people: Users, grid: LayoutGrid, img: Image, tasks: ListChecks, gear: Settings }
@@ -13,12 +16,32 @@ const rowCls = (id: string) => cn(
   S.lib === id ? (S.focus === 'lib' ? 'bg-sel-side-strong text-ink hover:bg-sel-side-strong' : 'bg-sel-side text-ink hover:bg-sel-side') : 'hover:bg-sel-side/70',
 )
 const heading = () => LIBRARY.projects.length === 1 ? LIBRARY.projects[0]!.title : 'Sth'
+function fromMenu(kind: 'project' | 'chapter') {
+  const projectId = libItem(S.lib)?.chapter?.projectId ?? new URLSearchParams(location.search).get('projectId') ?? ''
+  openCreation(kind, projectId, document.querySelector<HTMLElement>('[data-library-create]'))
+}
+function closeMenu(event: Event) {
+  event.preventDefault()
+  if (!CREATION.open) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-col="lib"] [data-current="true"]')?.focus())
+}
 </script>
 
 <template>
   <aside data-col="lib" class="flex h-full flex-col bg-side px-2.5">
-    <div class="flex h-[52px] flex-none items-end px-2.5 pb-1">
-      <span class="truncate text-head font-bold tracking-tight">{{ heading() }}</span>
+    <div class="flex h-[52px] flex-none items-end gap-1 px-2.5 pb-1">
+      <span class="min-w-0 flex-1 truncate text-head font-bold tracking-tight">{{ heading() }}</span>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger as-child><DropdownMenuTrigger as-child>
+            <Button variant="ghost" size="icon-sm" data-library-create aria-label="新建作品或章节" class="shrink-0 text-ink-2" :disabled="CREATION.busy"><Plus class="size-4" /></Button>
+          </DropdownMenuTrigger></TooltipTrigger>
+          <TooltipContent>新建作品或章节</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" class="bg-paper" @close-auto-focus="closeMenu">
+          <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="fromMenu('project')">新建作品</DropdownMenuItem>
+          <DropdownMenuItem v-if="LIBRARY.projects.length" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="fromMenu('chapter')">新建章节</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
     <ScrollArea class="min-h-0 flex-1">
       <nav aria-label="资料库" role="tree" class="pt-2">
@@ -39,9 +62,15 @@ const heading = () => LIBRARY.projects.length === 1 ? LIBRARY.projects[0]!.title
             <span v-if="x.n" class="ml-auto text-cap text-ink-3">{{ x.n }}</span>
           </Button>
         </template>
-        <p v-if="LIBRARY.state === 'ready' && !LIBRARY.projects.length" class="px-2.5 pt-5 text-meta text-ink-3">还没有作品。</p>
-        <p v-else-if="LIBRARY.state === 'error'" class="px-2.5 pt-5 text-meta text-ink-3">作品列表没有读出来。</p>
       </nav>
+      <div v-if="LIBRARY.state === 'ready' && !LIBRARY.projects.length" class="px-2.5 pt-5">
+        <p class="text-meta text-ink-3">还没有作品。</p>
+        <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink-2" :disabled="CREATION.busy" @click="openCreation('project')">新建作品</Button>
+      </div>
+      <div v-else-if="LIBRARY.state === 'error'" class="px-2.5 pt-5">
+        <p class="text-meta text-ink-3">作品列表没有读出来。</p>
+        <Button variant="ghost" size="sm" class="-ml-2.5 mt-1" @click="loadLibrary().catch(() => {})">重试</Button>
+      </div>
     </ScrollArea>
     <div class="flex-none border-t border-line/70 py-2">
       <Button

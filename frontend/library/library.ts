@@ -1,6 +1,7 @@
 // 资料库：最近写过、日记、各作品的章、全书浏览入口、任务与设置。
 import { computed, reactive } from 'vue'
 import type { ChapterSummary, ProjectSummary } from '../api/types'
+import { loggedPending, onceLogged } from '../api/invoke'
 import { all } from '../writing/docs'
 
 export type LibIcon = 'clock' | 'diary' | 'people' | 'grid' | 'img' | 'tasks' | 'gear'
@@ -71,6 +72,28 @@ export async function loadLibrary() {
     LIBRARY.state = 'error'
     throw error
   }
+}
+
+/** 新动作由 onceLogged 分配 fresh stepId 并调用 invoke({ write: true })；
+ *  结果不明时保留原输入，重试先查回执，避免重复创建。 */
+export async function createProject(title: string): Promise<ProjectSummary> {
+  const key = 'library:project.create'
+  const pending = loggedPending(key)
+  const { result } = await onceLogged<ProjectSummary>(key, pending, 'project.create', pending?.input ?? { title })
+  if (!LIBRARY.projects.some(p => p.projectId === result.projectId)) LIBRARY.projects.push(result)
+  // 创建已成功，列表读取失败不能变成“创建失败”而诱发重复提交；列表保留重试入口。
+  await loadLibrary().catch(() => {})
+  return result
+}
+
+export async function createChapter(projectId: string, title: string): Promise<ChapterSummary> {
+  const key = 'library:chapter.create'
+  const pending = loggedPending(key)
+  const { result } = await onceLogged<ChapterSummary>(key, pending, 'chapter.create', pending?.input ?? { projectId, title })
+  const chapters = LIBRARY.chapters[result.projectId] ??= []
+  if (!chapters.some(c => c.chapterId === result.chapterId)) chapters.push(result)
+  await loadLibrary().catch(() => {})
+  return result
 }
 
 /** 地址 → 资料库条目。后端产出 href 的全部路径头都在这里；未重建的页面由 App.vue 的 pending 页承接地址。

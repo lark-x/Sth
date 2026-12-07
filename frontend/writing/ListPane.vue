@@ -52,9 +52,9 @@ watch(() => [S.row, S.multi, S.tick], async () => {
         </template>
         <template v-else-if="inChapter()">
           <p>这一章还没有场景。</p>
-          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" data-nav @click="createSceneInChapter()">在这一章新建一幕</Button>
+          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" data-nav data-current="true" @keydown.enter.stop @click="createSceneInChapter()">在这一章新建一幕</Button>
         </template>
-        <!-- 作品与章本身仍由后端/委托任务创建，「最近写过」空态只说明事实，不摆一个点不动的按钮 -->
+        <!-- 作品与章节由资料库创建；最近写过只展示已有内容。 -->
         <p v-else>这里还没有内容。写过日记、或作品有了章和场景之后，最近写过的会出现在这里。</p>
       </div>
       <div v-else role="listbox" :aria-label="listModel.title" aria-multiselectable="true" class="pb-8">

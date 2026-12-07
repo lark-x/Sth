@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LIBRARY, loadLibrary } from '../library/library'
+import { CREATION, openCreation } from '../library/creation'
 import { PROJECTS, cancelEdit, checkPack, discardDraft, fromProfile, keepMine, loadAssets, loadConflict, loadProfile, restorePendingWrites, saveDraft, saveProfile, takeTheirs } from './projects'
 import { BIBLE_FIELDS, type ProfileDraft, type StyleBible } from './project-types'
 
@@ -64,12 +65,30 @@ function sourceName(key: keyof StyleBible) { const id = profile.value?.styleBibl
       <div class="px-5 pb-16 pt-4 sm:px-14"><div class="mx-auto max-w-[36em]">
         <p v-if="LIBRARY.state === 'loading'" role="status" class="text-ui text-ink-3">正在读取作品…</p>
         <div v-else-if="LIBRARY.state === 'error'"><p class="text-ui text-ink-2">作品列表没有读出来。</p><Button variant="ghost" @click="loadLibrary().catch(() => {})">重试</Button></div>
-        <p v-else-if="!LIBRARY.projects.length" class="text-ui text-ink-3">还没有作品。创建作品后，可以在这里维护设定并检查导出包。</p>
+        <div v-else-if="!LIBRARY.projects.length">
+          <p class="text-ui text-ink-3">还没有作品。创建作品后，可以在这里维护设定并检查导出包。</p>
+          <Button variant="ghost" class="-ml-3 mt-2 text-ink-2" :disabled="CREATION.busy" @click="openCreation('project')">新建作品</Button>
+        </div>
         <template v-else>
-          <label class="block text-ui text-ink-2">作品<select aria-label="作品" :value="selected" :class="selectClass" @change="navigate(`/settings/projects?projectId=${encodeURIComponent(($event.target as HTMLSelectElement).value)}`)"><option v-for="p in LIBRARY.projects" :key="p.projectId" :value="p.projectId">{{ p.title }}</option></select></label>
+          <div class="flex items-end gap-2">
+            <label class="block min-w-0 flex-1 text-ui text-ink-2">作品<select aria-label="作品" :value="selected" :class="selectClass" @change="navigate(`/settings/projects?projectId=${encodeURIComponent(($event.target as HTMLSelectElement).value)}`)"><option v-for="p in LIBRARY.projects" :key="p.projectId" :value="p.projectId">{{ p.title }}</option></select></label>
+            <Button variant="ghost" class="shrink-0 text-ink-2" :disabled="CREATION.busy" @click="openCreation('project')">新建作品</Button>
+          </div>
           <p v-if="!ready" role="status" class="mt-5 text-ui text-ink-3">正在读取设定…</p>
           <div v-else-if="PROJECTS.state[selected] === 'error'" class="mt-5"><p role="alert" class="text-ui text-brand">{{ PROJECTS.error[selected] }}</p><Button variant="ghost" @click="loadProfile(selected).then(reset)">重试</Button></div>
           <template v-else-if="profile">
+            <section class="mt-6" aria-labelledby="chapters-cap">
+              <div class="flex items-center justify-between gap-2">
+                <h2 id="chapters-cap" class="text-cap font-semibold text-ink-3">章节</h2>
+                <Button variant="ghost" size="sm" class="text-ink-2" :disabled="CREATION.busy" @click="openCreation('chapter', selected)">新建章节</Button>
+              </div>
+              <ul v-if="LIBRARY.chapters[selected]?.length" class="mt-1">
+                <li v-for="chapter in LIBRARY.chapters[selected]" :key="chapter.chapterId">
+                  <Button variant="ghost" as="a" :href="chapter.href" class="-ml-3 w-full justify-start text-ink-2" @click.prevent="navigate(chapter.href)"><span class="truncate">{{ chapter.title }}</span></Button>
+                </li>
+              </ul>
+              <p v-else class="mt-1 text-meta text-ink-3">还没有章节。</p>
+            </section>
             <form aria-label="作品设定" class="mt-8 space-y-5" @submit.prevent="save">
               <h2 class="text-cap font-semibold text-ink-3">作品层级</h2>
               <label class="block text-ui text-ink-2">作品类型<select aria-label="作品类型" v-model="draft.kind" :class="selectClass"><option value="standalone">独立作品</option><option value="universe">母宇宙</option><option value="world">子世界</option></select></label>

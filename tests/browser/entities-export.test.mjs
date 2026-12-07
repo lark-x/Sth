@@ -15,7 +15,7 @@ async function open(t, browser, origin, path, viewport = desktop) {
   page.on('pageerror', e => errors.push(e.message));
   // 409 是本组故意制造并逐次断言的领域响应，Chromium 也会打印资源诊断；其他控制台错误一律失败。
   page.on('console', m => {
-    if (m.type() === 'error' && !/^Failed to load resource: the server responded with a status of 409\b/.test(m.text())) errors.push(m.text());
+    if (m.type() === 'error' && !/^Failed to load resource: the server responded with a status of 409\b/.test(m.text())) errors.push(`${m.text()} (${m.location().url})`);
   });
   page.on('response', r => { if (r.status() === 409) conflicts.push(r); });
   await page.exposeFunction('__recordM4Csp', detail => violations.push(detail));
@@ -75,6 +75,213 @@ async function touchTargets(page) {
   }));
   assert.deepEqual(small, [], 'mobile controls are at least 44px');
 }
+
+for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
+  test(`Empty workspace creation: ${size} project → settings → chapter → first scene`, async t => {
+    const origin = await startService(t);
+    const invoke = client(origin);
+    const browser = await chromium.launch({ channel: 'msedge' });
+    t.after(() => browser.close());
+    assert.deepEqual((await invoke('project.list')).items, []);
+    const page = await open(t, browser, origin, '/settings/projects', viewport);
+    const editor = page.locator('[data-col="editor"]'), lib = page.locator('[data-col="lib"]');
+    const activate = locator => size === 'phone' ? locator.tap() : locator.click();
+    const dialog = page.getByRole('dialog');
+    const writes = [];
+    page.on('request', request => {
+      if (!request.url().endsWith('/api/web/invoke')) return;
+      const body = request.postDataJSON();
+      if (['project.create', 'chapter.create'].includes(body.operationId)) writes.push(body);
+    });
+    await editor.getByRole('button', { name: '新建作品', exact: true }).waitFor();
+    await screenshot(page, size, 'creation-empty-settings');
+    if (size === 'phone') { await pane(page); await touchTargets(page); }
+    await activate(editor.getByRole('button', { name: '新建作品', exact: true }));
+    await dialog.getByLabel('作品名称', { exact: true }).fill('取消的作品');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.textContent === '新建作品');
+    assert.deepEqual((await invoke('project.list')).items, []);
+
+    await page.goto('/');
+    if (size === 'phone') { await activate(page.getByRole('button', { name: '返回资料库' })); await pane(page, 'lib'); }
+    await lib.getByRole('button', { name: '新建作品', exact: true }).waitFor();
+    assert.equal(await lib.locator('[role="tree"] button:not([data-nav])').count(), 0);
+    assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), ['最近写过', '日记', '角色与资料', '研究', '插画与媒体', '任务', '设置']);
+    await activate(lib.getByRole('button', { name: '新建作品或章节' }));
+    await page.getByRole('menuitem', { name: '新建作品', exact: true }).waitFor();
+    assert.equal(await page.getByRole('menuitem', { name: '新建章节', exact: true }).count(), 0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menu').waitFor({ state: 'detached' });
+    await screenshot(page, size, 'creation-empty-library');
+    await activate(lib.getByRole('button', { name: '新建作品', exact: true }));
+    await dialog.getByLabel('作品名称', { exact: true }).fill('初次写作');
+    await screenshot(page, size, 'creation-project-dialog');
+    await assertFitsViewport(page);
+    const createdProject = page.waitForResponse(r => r.url().endsWith('/api/web/invoke') && r.request().postDataJSON().operationId === 'project.create');
+    await page.keyboard.press('Enter');
+    const project = (await (await createdProject).json()).result;
+    await page.waitForURL(`**/settings/projects?projectId=${project.projectId}`);
+    await page.getByLabel('作品', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('作品', { exact: true }).inputValue(), project.projectId);
+    assert.match(await lib.textContent(), /初次写作/);
+    await page.getByLabel('简介', { exact: true }).fill('从空工作区开始写作。');
+    await submit(page, '保存设定', 'project.profile.revise');
+    await page.getByText('已保存 · 修订 1', { exact: true }).waitFor();
+    await page.getByLabel('作品', { exact: true }).scrollIntoViewIfNeeded();
+    await screenshot(page, size, 'creation-project-settings');
+    assert.equal((await invoke('project.profile.read', { projectId: project.projectId })).summary, '从空工作区开始写作。');
+    await activate(page.getByRole('button', { name: '新建章节', exact: true }));
+    await dialog.getByLabel('章节名称', { exact: true }).fill('第一章');
+    assert.equal(await dialog.getByRole('button', { name: /所属作品/ }).count(), 0, 'single project is automatic');
+    assert.match(await dialog.textContent(), /初次写作/);
+    await screenshot(page, size, 'creation-chapter-dialog');
+    const chapter = await submit(page, '创建', 'chapter.create');
+    await page.waitForURL(`**/chapters/${chapter.chapterId}`);
+    await page.getByRole('button', { name: '在这一章新建一幕', exact: true }).waitFor();
+    if (size === 'phone') await pane(page, 'list');
+    await page.waitForFunction(() => document.activeElement?.closest('[data-col="list"]'));
+    assert.match(await lib.textContent(), /第一章/);
+    assert.equal(chapter.projectId, project.projectId);
+    const scene = await submit(page, '在这一章新建一幕', 'chapter.scene.create');
+    await page.waitForURL(`**/scenes/${scene.sceneId}`);
+    if (size === 'desktop') await activate(page.getByRole('option', { name: '开始写第一稿', exact: true }));
+    await page.locator('[data-col="editor"] article').focus();
+    await page.keyboard.press('Enter');
+    const prose = page.locator('.prose-sth[contenteditable="true"]');
+    await prose.fill('第一幕，从这里开始。');
+    await page.waitForFunction(() => !document.querySelector('[data-col="editor"] h1 [role="status"]'));
+    const drafts = (await invoke('draft.list', { sceneId: scene.sceneId })).items;
+    assert.equal(drafts.length, 1);
+    assert.equal((await invoke('draft.read', { draftId: drafts[0].draftId })).body, '第一幕，从这里开始。');
+    assert.equal((await invoke('chapter.read', { chapterId: chapter.chapterId })).scenes[0].sceneId, scene.sceneId);
+    await screenshot(page, size, 'creation-first-scene');
+    await assertFitsViewport(page);
+
+    // 再从设置的非空入口建作品；多作品章节选择器仍允许选择原作品。
+    await page.goto(`/settings/projects?projectId=${project.projectId}`);
+    await page.getByRole('link', { name: '第一章', exact: true }).waitFor();
+    await activate(editor.getByRole('button', { name: '新建作品', exact: true }));
+    await dialog.getByLabel('作品名称', { exact: true }).fill('第二部作品');
+    const second = await submit(page, '创建', 'project.create');
+    await page.waitForURL(`**/settings/projects?projectId=${second.projectId}`);
+    await page.getByRole('button', { name: '新建章节', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('作品', { exact: true }).inputValue(), second.projectId);
+    await activate(page.getByRole('button', { name: '新建章节', exact: true }));
+    await activate(dialog.getByRole('button', { name: '所属作品 第二部作品' }));
+    await screenshot(page, size, 'creation-project-selector');
+    await activate(page.getByRole('menuitemradio', { name: '初次写作', exact: true }));
+    await dialog.getByLabel('章节名称', { exact: true }).fill('第二章');
+    const secondChapter = await submit(page, '创建', 'chapter.create');
+    await page.waitForURL(`**/chapters/${secondChapter.chapterId}`);
+    assert.equal(secondChapter.projectId, project.projectId);
+    if (size === 'phone') {
+      await activate(page.getByRole('button', { name: '返回资料库' }));
+      await pane(page, 'lib');
+    }
+    await lib.getByRole('treeitem', { name: '第二章', exact: true }).waitFor();
+    await screenshot(page, size, 'creation-populated-library');
+    assert.equal(writes.length, 4);
+    assert.equal(new Set(writes.map(w => w.stepId)).size, 4, 'each new create has a fresh stepId');
+    assert.ok(writes.every(w => !w.transient), 'writes retain recoverable receipts');
+    await page.close();
+  });
+}
+
+test('Creation recovery: uncertain responses, reload and list refresh failure never duplicate writes', async t => {
+  const origin = await startService(t);
+  const invoke = client(origin);
+  const browser = await chromium.launch({ channel: 'msedge' });
+  t.after(() => browser.close());
+  const page = await open(t, browser, origin, '/settings/projects');
+  const writes = [], receipts = [];
+  let recover = false, failRefresh = false;
+  await page.route('**/api/web/invoke', async route => {
+    const body = route.request().postDataJSON();
+    if (failRefresh && body.operationId === 'project.list') {
+      failRefresh = false;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
+    }
+    if (!['project.create', 'chapter.create'].includes(body.operationId)) return route.continue();
+    writes.push(body);
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
+  });
+  await page.route('**/api/web/receipt', route => {
+    receipts.push(route.request().postDataJSON());
+    return recover ? route.continue() : route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
+  });
+  await page.locator('[data-col="editor"]').getByRole('button', { name: '新建作品', exact: true }).click();
+  await page.getByLabel('作品名称').fill('回执里的作品');
+  await page.getByRole('button', { name: '创建', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: '创建结果未确认' }).waitFor();
+  assert.equal(await page.getByLabel('作品名称').getAttribute('readonly'), '');
+  await page.reload();
+  await page.locator('[data-col="editor"]').getByRole('button', { name: '新建作品', exact: true }).click();
+  assert.equal(await page.getByLabel('作品名称').inputValue(), '回执里的作品');
+  recover = true; failRefresh = true;
+  await page.getByRole('dialog').getByRole('button', { name: '重试', exact: true }).click();
+  const projects = (await invoke('project.list')).items;
+  assert.equal(projects.length, 1);
+  await page.waitForURL(`**/settings/projects?projectId=${projects[0].projectId}`);
+  await page.locator('[data-col="editor"]').getByRole('button', { name: '重试', exact: true }).click();
+  await page.getByRole('button', { name: '新建章节', exact: true }).click();
+  await page.getByLabel('章节名称').fill('回执里的章节');
+  recover = false;
+  await page.getByRole('button', { name: '创建', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: '创建结果未确认' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: '新建章节', exact: true }).click();
+  assert.equal(await page.getByLabel('章节名称').inputValue(), '回执里的章节');
+  recover = true;
+  await page.getByRole('dialog').getByRole('button', { name: '重试', exact: true }).click();
+  const chapters = (await invoke('chapter.list', { projectId: projects[0].projectId })).items;
+  assert.equal(chapters.length, 1);
+  await page.waitForURL(`**/chapters/${chapters[0].chapterId}`);
+  await page.getByRole('button', { name: '在这一章新建一幕', exact: true }).waitFor();
+  assert.equal(writes.length, 2);
+  assert.equal(new Set(writes.map(w => w.stepId)).size, 2);
+  for (const write of writes) assert.ok(receipts.filter(r => r.stepId === write.stepId).length >= 2);
+  await page.close();
+});
+
+test('Creation cancellation: an in-flight response refreshes the library without late navigation', async t => {
+  const origin = await startService(t);
+  const invoke = client(origin);
+  const browser = await chromium.launch({ channel: 'msedge' });
+  t.after(() => browser.close());
+  const page = await open(t, browser, origin, '/settings/projects');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  let writes = 0;
+  await page.route('**/api/web/invoke', async route => {
+    if (route.request().postDataJSON().operationId !== 'project.create') return route.continue();
+    writes++;
+    const response = await route.fetch();
+    await held;
+    return route.fulfill({ response });
+  });
+  try {
+    await page.locator('[data-col="editor"]').getByRole('button', { name: '新建作品', exact: true }).click();
+    await page.getByLabel('作品名称').fill('稍后建好的作品');
+    const sent = page.waitForRequest(r => r.url().endsWith('/api/web/invoke') && r.postDataJSON().operationId === 'project.create');
+    await page.getByRole('button', { name: '创建', exact: true }).click();
+    await sent;
+    assert.equal(await page.getByRole('button', { name: '正在创建…', exact: true }).isDisabled(), true);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('treeitem', { name: '日记', exact: true }).click();
+    await page.waitForURL('**/diaries');
+    release();
+    await page.locator('[data-col="lib"]').getByText('稍后建好的作品', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/diaries');
+    assert.equal(writes, 1);
+    assert.equal((await invoke('project.list')).items.length, 1);
+    await page.close();
+  } finally { release(); }
+});
 
 test('M4 restrained entity and Story Pack integration', async t => {
   const origin = await startService(t);

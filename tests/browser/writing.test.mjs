@@ -465,6 +465,55 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
   });
 });
 
+test('资料库创建菜单：不改变 data-nav 顺序，键盘打开、取消与提交后焦点可继续写作', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const { page } = await open(t, browser, origin, '/');
+  const lib = page.locator('[data-col="lib"]');
+  const before = await lib.locator('[data-nav]').allTextContents();
+  const trigger = lib.getByRole('button', { name: '新建作品或章节' });
+  assert.equal(await trigger.getAttribute('data-nav'), null);
+  assert.equal(await trigger.evaluate(el => !!el.closest('[role="tree"]')), false);
+  await lib.getByRole('treeitem', { name: '最近写过', exact: true }).click();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForURL('**/diaries');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForURL(`**/chapters/${f.chapters.fog}`);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: '新建作品', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '新建作品', exact: true });
+  await dialog.getByLabel('作品名称').fill('不提交');
+  await page.keyboard.press('Control+k');
+  assert.equal(await page.getByRole('dialog').count(), 1, 'creation blocks global command palette');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '新建作品或章节');
+  assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), before);
+
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: '新建章节', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const title = page.getByRole('dialog').getByLabel('章节名称');
+  await title.fill('键盘新章节');
+  await title.dispatchEvent('keydown', { key: 'Enter', code: 'Enter', isComposing: true });
+  assert.equal((await f.invoke('chapter.list', { projectId: f.projectId })).items.length, 3, 'IME confirmation is not a submit');
+  const response = page.waitForResponse(r => r.url().endsWith('/api/web/invoke') && r.request().postDataJSON()?.operationId === 'chapter.create');
+  await title.press('Enter');
+  const chapter = (await (await response).json()).result;
+  await page.waitForURL(`**/chapters/${chapter.chapterId}`);
+  await page.waitForFunction(() => document.activeElement?.closest('[data-col="list"]'));
+  // 样板作品已有全书素材，新章默认焦点在第一条素材；Shift+Tab 回到章工具栏。
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator(':focus').getAttribute('aria-label'), '在这一章新建一幕');
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/scenes/*');
+  await page.getByRole('group', { name: '新的一幕' }).waitFor();
+  assert.equal((await f.invoke('chapter.read', { chapterId: chapter.chapterId })).sceneCount, 1);
+});
+
 test('读写页：本稿面板读真实数据，对照稿提交任务', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
