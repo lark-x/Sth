@@ -79,7 +79,7 @@ function toolLabel(tool: StudioToolEvent): string {
 }
 function toolSummary(tool: StudioToolEvent): string {
   return readable(tool.summary || tool.error, toolStatus(tool) === 'error'
-    ? '执行结果尚未确认，请查看画布后再继续。' : toolLabel(tool))
+    ? '执行结果尚未确认，请查看画布后再继续。' : toolLabel(tool)).replaceAll('已挂载', '已添加')
 }
 function toolPreview(tool: StudioToolEvent): string {
   const text = tool.summary ? toolSummary(tool) : toolLabel(tool)

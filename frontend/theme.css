@@ -156,6 +156,18 @@
 .scroll-sth { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .scroll-sth:hover { scrollbar-color: var(--sel-side-strong) transparent; }
 
+/* Shared controls keep their theme and progress values out of inline CSS. */
+.toaster[data-sonner-toaster] {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  --border-radius: var(--radius);
+}
+.progress-sth { appearance: none; border: 0; background: transparent; }
+.progress-sth::-webkit-progress-bar { background: transparent; }
+.progress-sth::-webkit-progress-value { background: var(--primary); }
+.progress-sth::-moz-progress-bar { background: var(--primary); }
+
 @layer base {
   * { @apply border-border outline-ring/50; }
   html, body, #app { height: 100%; }

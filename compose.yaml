@@ -10,7 +10,13 @@ services:
     restart: unless-stopped
     ports:
       - '127.0.0.1:${STH_HOST_PORT:-9321}:${STH_HOST_PORT:-9321}'
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
+      STH_STUDIO_BASE_URL: ${STH_STUDIO_BASE_URL:-http://host.docker.internal:3425/v1}
+      STH_STUDIO_API_KEY: ${STH_STUDIO_API_KEY:-magpie}
+      STH_STUDIO_DEFAULT_MODEL: ${STH_STUDIO_DEFAULT_MODEL:-codex/gpt-6.2-astra}
+      STH_STUDIO_IMAGE_MODEL: ${STH_STUDIO_IMAGE_MODEL:-group/image}
       STH_PORT: ${STH_HOST_PORT:-9321}
       STH_PUBLIC_ORIGIN: ${STH_PUBLIC_ORIGIN:-}
       STH_WEB_PASSWORD: ${STH_WEB_PASSWORD:-}

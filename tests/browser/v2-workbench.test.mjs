@@ -60,7 +60,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       await screenshot(page, size, name);
     }
 
-    await page.goto('/');
+    await page.goto('/home');
     await page.getByRole('heading', { name: '从一个想法，走到一部作品' }).waitFor();
     assert.equal(await page.getByRole('heading', { level: 3 }).count(), 3);
     assert.match(await page.getByRole('button', { name: '新建第一个作品' }).getAttribute('class'), /bg-primary/);
@@ -254,7 +254,11 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       await nav.locator('[aria-current="step"]').filter({ hasText: label }).waitFor();
     }
     await activate(page.getByRole('link', { name: 'Sth · 返回首页' }));
-    await page.waitForURL('**/');
+    await page.waitForURL(url => url.pathname === '/');
+    await page.locator('[data-studio-page]').waitFor();
+    await activate(page.getByRole('button', { name: '更多视图', exact: true }));
+    await activate(page.getByRole('menuitem', { name: '作品总览', exact: true }));
+    await page.waitForURL('**/home');
     await page.getByText(/已就绪 \d \/ 5 步/).waitFor();
     await page.getByRole('button', { name: '进入工作台：雾港来信' }).waitFor();
     await screenshot(page, size, 'v2-home-cards');
@@ -290,7 +294,8 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.getByRole('heading', { name: '最近写过', exact: true }).waitFor();
     if (size === 'mobile') await activate(page.getByRole('button', { name: '返回资料库', exact: true }));
     await activate(page.getByRole('link', { name: '← 返回工作台' }));
-    await page.waitForURL('**/');
+    await page.waitForURL(url => url.pathname === '/');
+    await page.locator('[data-studio-page]').waitFor();
     assert.equal((await invoke('chapter.read', { chapterId: chapter.chapterId })).sceneCount, 1);
     await page.close();
   });

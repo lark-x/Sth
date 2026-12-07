@@ -463,7 +463,7 @@ onBeforeUnmount(() => { alive = false; scrollSequence++; window.removeEventListe
 
           <div data-canvas-gallery class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <figure v-for="image in gallery" :key="image.assetId" :data-resource-id="image.assetId" tabindex="-1" class="min-w-0 space-y-2">
-              <Button type="button" variant="ghost" class="block aspect-[4/3] h-auto w-full overflow-hidden rounded-lg border border-line bg-side p-0" :aria-label="`查看参考图：${image.label}`" @click="showImage(image, $event)">
+              <Button type="button" variant="ghost" class="block aspect-[4/3] h-auto w-full overflow-hidden rounded-lg border border-line bg-side p-0 sm:h-auto coarse:h-auto" :aria-label="`查看参考图：${image.label}`" @click="showImage(image, $event)">
                 <img v-if="!brokenImages[image.assetId]" :src="assetContentHref(image.assetId)" :alt="image.label" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="brokenImages[image.assetId] = true" />
                 <span v-else class="block whitespace-normal p-3 text-meta text-ink-2">图片暂时无法读取</span>
               </Button>

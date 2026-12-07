@@ -3,10 +3,7 @@ import type { ProgressRootProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
-import {
-  ProgressIndicator,
-  ProgressRoot,
-} from "reka-ui"
+import { ProgressRoot } from "reka-ui"
 
 const props = withDefaults(
   defineProps<ProgressRootProps & { class?: HTMLAttributes["class"] }>(),
@@ -29,10 +26,12 @@ const delegatedProps = reactiveOmit(props, "class")
       )
     "
   >
-    <ProgressIndicator
+    <progress
       data-slot="progress-indicator"
-      class="bg-primary h-full w-full flex-1 transition-all"
-      :style="`transform: translateX(-${100 - (props.modelValue ?? 0)}%);`"
+      aria-hidden="true"
+      class="progress-sth block h-full w-full"
+      :value="props.modelValue ?? undefined"
+      :max="props.max ?? 100"
     />
   </ProgressRoot>
 </template>

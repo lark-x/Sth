@@ -6,6 +6,28 @@ import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
+test('Wave S3：从旧写作页用键盘返回 Studio，输入与浮层按键不再被旧外壳接管', async t => {
+  const origin = await startService(t);
+  await seedWriting(origin);
+  const browser = await launch(t);
+  const { page } = await open(t, browser, origin, '/recent');
+  await page.getByRole('link', { name: '← 返回工作台' }).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('[data-studio-page]').waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="切换作品"]')?.value && !document.querySelector('[data-studio-composer]')?.disabled);
+  const composer = page.locator('[data-studio-composer]');
+  await composer.fill('雾港来信');
+  await composer.press('End');
+  await composer.press('ArrowLeft');
+  assert.equal(await composer.evaluate(el => el.selectionStart), 3);
+  await composer.press('Escape');
+  await composer.press('Control+k');
+  assert.equal(await composer.inputValue(), '雾港来信');
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await page.locator('[data-pane]').count(), 0);
+  assert.equal(new URL(page.url()).pathname, '/');
+});
+
 test('M4：从读写页进入实体集合再用键盘返回写作', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
