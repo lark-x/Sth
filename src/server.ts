@@ -10,8 +10,7 @@ import { workspaceOperations, workspaceResourcePaths, workspaceSchemaVersion } f
 import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './jobs/index.ts';
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
 import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/index.ts';
-import { createStudioConfigFromEnv, createStudioImageGenerator, handleStudioRequest,
-  type StudioConfig, type StudioImageGenerator } from './studio/index.ts';
+import { recordProvenanceWrite } from './provenance/recorder.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -96,14 +95,10 @@ export interface ServerSettings {
   webPassword?: string;
   mediaProvider?: MediaProvider;
   invalidMediaConfig?: boolean;
-  studio?: StudioConfig;
-  studioImageGenerator?: StudioImageGenerator;
 }
 
 export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
-  const operations = new Operations(db, workspaceOperations);
-  const studio = settings.studio ?? createStudioConfigFromEnv();
-  const studioImageGenerator = settings.studioImageGenerator ?? createStudioImageGenerator(studio);
+  const operations = new Operations(db, workspaceOperations, { onWrite: recordProvenanceWrite });
   const descriptors = operations.catalog().operations;
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
   const publicUrl = settings.publicOrigin ? new URL(settings.publicOrigin) : undefined;
@@ -151,9 +146,6 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         }
       }
       if (path.startsWith('/api/')) {
-        if (path.startsWith('/api/web/studio/')) {
-          return await handleStudioRequest(req, res, url, { db, operations, config: studio, generateImage: studioImageGenerator, readBody: body });
-        }
         if (req.method === 'GET' && path === '/api/web/providers/media') {
           return json(res, await getMediaProviderStatus(settings.mediaProvider, settings.invalidMediaConfig));
         }

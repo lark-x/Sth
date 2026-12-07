@@ -7,4 +7,5 @@ export {
   type Operation,
   type OperationContext,
   type OperationDefinition,
+  type OperationWriteEvent,
 } from './operations.ts';

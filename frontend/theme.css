@@ -43,6 +43,15 @@
   --brand-foreground: #ffffff;
   --art-label: rgb(0 0 0 / .38);
 
+  --prov-ai: #2f6b64;
+  --prov-ai-soft: #eaf2f0;
+  --prov-human: #8a5a1e;
+  --prov-human-soft: #f6efe4;
+  --prov-discuss: #a64628;
+  --prov-discuss-soft: #f7eae5;
+  --prov-muted: #6c6a64;
+  --prov-muted-soft: #eeece7;
+
   --radius: 0.5rem;
   --background: var(--paper);
   --foreground: var(--ink);
@@ -150,6 +159,14 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-art-label: var(--art-label);
+  --color-prov-ai: var(--prov-ai);
+  --color-prov-ai-soft: var(--prov-ai-soft);
+  --color-prov-human: var(--prov-human);
+  --color-prov-human-soft: var(--prov-human-soft);
+  --color-prov-discuss: var(--prov-discuss);
+  --color-prov-discuss-soft: var(--prov-discuss-soft);
+  --color-prov-muted: var(--prov-muted);
+  --color-prov-muted-soft: var(--prov-muted-soft);
 }
 
 /* 侧栏和列表的滚动容器（components/ui/scroll-area）：细滚动条，只在悬停时显出 */

@@ -13,7 +13,7 @@ import { migrateCharacterEntryMeta } from './library/character-entry-meta.ts';
 import { migrateStoryFacts } from './story/fact-schema.ts';
 import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
 import { manuscriptDDL } from './manuscripts.ts';
-import { migrateStudio } from './studio/schema.ts';
+import { migrateProvenance } from './provenance/schema.ts';
 
 const applicationId = 0x53746831;
 export const dataDir = () => resolve(process.env.STH_DATA_DIR || fileURLToPath(new URL('../.data', import.meta.url)));
@@ -45,7 +45,7 @@ export function openDatabase(directory = dataDir()) {
     migrateSceneEntityPins(db);
     migrateCharacterEntryMeta(db);
     migrateStoryFacts(db);
-    migrateStudio(db);
+    migrateProvenance(db);
     db.exec('COMMIT; PRAGMA journal_mode=WAL');
     return db;
   } catch (error) {

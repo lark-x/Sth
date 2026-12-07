@@ -38,6 +38,16 @@ export class OperationError extends Error {
 
 export interface OperationContext {
   readonly db: DatabaseSync;
+  readonly namespace?: string;
+}
+
+export interface OperationWriteEvent {
+  db: DatabaseSync;
+  namespace: string;
+  operationId: string;
+  stepId: string;
+  input: Record<string, unknown>;
+  result: unknown;
 }
 
 export interface OperationDefinition<Input extends TSchema, Output extends TSchema> {
@@ -104,10 +114,12 @@ export class Operations {
   private readonly operations = new Map<string, Operation>();
   private readonly findReceipt: StatementSync;
   private readonly insertReceipt: StatementSync;
+  private readonly onWrite?: (event: OperationWriteEvent) => void;
 
   /** Execute operationsDDL on the database before constructing the registry. */
-  constructor(db: DatabaseSync, operations: readonly Operation[]) {
+  constructor(db: DatabaseSync, operations: readonly Operation[], options?: { onWrite?: (event: OperationWriteEvent) => void }) {
     this.db = db;
+    this.onWrite = options?.onWrite;
     for (const { id, description, effect, inputSchema, outputSchema, interaction, run } of operations) {
       const descriptor = { id, description, effect, inputSchema, outputSchema, ...(interaction === undefined ? {} : { interaction }) };
       if (!Value.Check(OperationDescriptorSchema, descriptor)
@@ -195,7 +207,9 @@ export class Operations {
         const location = issue?.path || '(input)';
         throw new OperationError(400, 'operation_invalid_input', `${operationId} ${location}: ${issue?.message ?? 'Invalid input'}.`);
       }
-      const output: unknown = operation.run(normalizedInput, { db: this.db });
+      // Preserve the legacy enumerable context shape while exposing authenticated adapter metadata.
+      const context: OperationContext = Object.defineProperty({ db: this.db, namespace }, 'namespace', { enumerable: false });
+      const output: unknown = operation.run(normalizedInput, context);
       if (isPromise(output)) {
         void output.catch(() => {});
         throw asyncHandler(operationId);
@@ -211,6 +225,9 @@ export class Operations {
         const inserted = this.insertReceipt.run(namespace, stepId, operationId, hash, resultJson);
         if (inserted.changes !== 1) {
           throw new OperationError(500, 'operation_receipt_not_saved', `Could not save the receipt for ${operationId}.`);
+        }
+        if (operation.effect === 'write') {
+          this.onWrite?.({ db: this.db, namespace, operationId, stepId, input: normalizedInput as Record<string, unknown>, result });
         }
       }
       this.db.exec('COMMIT');

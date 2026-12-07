@@ -10,6 +10,7 @@ import { assetsDDL, assetOperations } from './assets/index.ts';
 import { taskActivity } from './jobs/activity.ts';
 import { manuscriptDDL, recentManuscripts } from './manuscripts.ts';
 import { exportOperations } from './export/index.ts';
+import { provenanceDDL, provenanceOperations } from './provenance/index.ts';
 
 interface WorkspaceModule {
   ddl: string;
@@ -28,6 +29,7 @@ const modules: WorkspaceModule[] = [
   { ddl: generationDDL, operations: generationOperations, resourcePaths: ['templates', 'writing-requirements', 'generation-plans', 'generation-batches', 'generations'] },
   { ddl: jobsDDL, operations: [...jobsOperations, taskActivity], resourcePaths: ['jobs', 'media', 'compositions'] },
   { ddl: manuscriptDDL, operations: [recentManuscripts], resourcePaths: [] },
+  { ddl: provenanceDDL, operations: provenanceOperations, resourcePaths: [] },
 ];
 
 export const workspaceSchemaVersion = 4;
