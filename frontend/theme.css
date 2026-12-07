@@ -22,8 +22,8 @@
 @custom-variant coarse (@media (pointer: coarse));
 
 /*
- * 两种底色：side（资料库、本稿面板）与 paper（文稿列表、正文）。
- * 唯一强调色 brand 只用于：未保存、失败、确认采用。选中态一律用灰。
+ * v2 审阅工作台（2026-12-07）：side 用于侧栏与辅助区，paper 用于正文与审阅卡片。
+ * 主按钮用 ink / paper；brand 保留给未保存、失败和风险确认。选中态一律用灰。
  */
 :root {
   --side: #f3f2ee;
@@ -46,10 +46,12 @@
   --radius: 0.5rem;
   --background: var(--paper);
   --foreground: var(--ink);
+  /* 卡片与正文共用纸面和墨色，分组由 border 提供，不增加第三种底色。 */
   --card: var(--paper);
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
+  /* default 实心主按钮：高对比深墨底、暖白字。 */
   --primary: var(--ink);
   --primary-foreground: var(--paper);
   --secondary: var(--side);
@@ -60,6 +62,7 @@
   --accent-foreground: var(--ink);
   --destructive: var(--brand);
   --destructive-foreground: var(--brand-foreground);
+  /* line 是柔和分组线；input 比 line 更深，明确标出输入框和 outline 按钮。 */
   --border: var(--line);
   --input: #dedbd4;
   --ring: #a9a59c;

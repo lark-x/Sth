@@ -1,0 +1,252 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { ChevronDown, ChevronUp, Plus } from '@lucide/vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import FactsTab from './FactsTab.vue'
+import {
+  beginCanonDraft, cancelCanonDraft, canonFor, confirmDecision, loadCanon, pendingDecisionCount,
+  proposeDecision, reopenQuestion, resolutionKey, resolveQuestion, retryCanonWrite, saveQuestion, selectedResolution,
+  type CanonDraftKind, type DecisionSummary, type OpenQuestion, type ResolvedQuestion,
+} from './decisions'
+
+const props = defineProps<{ projectId: string }>()
+const emit = defineEmits<{ changed: [] }>()
+const uid = useId()
+const state = computed(() => canonFor(props.projectId))
+const locked = computed(() => state.value.busy || state.value.uncertain)
+const showResolved = ref(false)
+const showAllConfirmed = ref(false)
+const confirmed = computed(() => showAllConfirmed.value ? state.value.confirmedDecisions : state.value.confirmedDecisions.slice(0, 5))
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+let view = 0
+
+watch(() => props.projectId, id => {
+  view++
+  showResolved.value = false; showAllConfirmed.value = false
+  void loadCanon(id).catch(() => {})
+}, { immediate: true })
+onBeforeUnmount(() => { view++ })
+
+async function focus(suffix: string, ticket = view) {
+  await nextTick()
+  if (ticket === view) document.getElementById(`${uid}-${suffix}`)?.focus()
+}
+async function refresh() { await loadCanon(props.projectId).catch(() => {}) }
+function begin(kind: CanonDraftKind) {
+  beginCanonDraft(props.projectId, kind)
+  if (state.value[kind]) void focus(`${kind}-title`)
+}
+function cancel(kind: CanonDraftKind) {
+  cancelCanonDraft(props.projectId, kind)
+  if (!state.value[kind]) void focus(`${kind}-add`)
+}
+async function act(work: (id: string) => Promise<unknown>, destination: string) {
+  if (locked.value) return
+  const id = props.projectId, ticket = view
+  try {
+    await work(id)
+    if (ticket !== view) return
+    emit('changed')
+    await focus(destination, ticket)
+  } catch { await focus('message', ticket) }
+}
+function submit(kind: CanonDraftKind) {
+  const draft = state.value[kind]
+  if (!draft) return
+  const { title, body } = draft
+  void act(id => kind === 'decisionDraft' ? proposeDecision(id, title, body) : saveQuestion(id, title, body), `${kind}-add`)
+}
+function confirm(decision: DecisionSummary) { void act(id => confirmDecision(id, decision), 'pending-heading') }
+function resolve(question: OpenQuestion) {
+  const decision = selectedResolution(props.projectId, question.questionId)
+  if (!decision) return
+  void act(id => resolveQuestion(id, question.questionId, question.revision, decision.decisionId, decision.revision), 'questions-heading')
+}
+function reopen(question: ResolvedQuestion) {
+  void act(id => reopenQuestion(id, question.questionId, question.revision), 'questions-heading')
+}
+async function recover() {
+  const id = props.projectId, ticket = view
+  try {
+    if (await retryCanonWrite(id) && ticket === view) {
+      emit('changed')
+      await focus('notice', ticket)
+    }
+  } catch { await focus('message', ticket) }
+}
+function resolutionLabel(question: ResolvedQuestion) {
+  const decision = state.value.confirmedDecisions.find(item => item.decisionId === question.resolution.decisionId && item.revision === question.resolution.revision)
+  return `${decision?.title ?? '历史确认决定'} · 修订 ${question.resolution.revision}`
+}
+function timestamp(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
+}
+function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && event.isComposing) event.preventDefault() }
+</script>
+
+<template>
+  <div class="min-w-0 space-y-5 text-ink">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-ui leading-relaxed text-ink-2">审阅 AI 提案、解决悬而未决的问题，把确定的设定留在这里。</p>
+      <Button type="button" variant="ghost" :disabled="state.state === 'loading' || state.busy" @click="refresh">{{ state.state === 'loading' ? '正在刷新…' : '刷新' }}</Button>
+    </div>
+    <p v-if="state.message" :id="`${uid}-message`" tabindex="-1" role="alert" class="text-ui leading-relaxed text-brand">{{ state.message }}</p>
+    <div v-if="state.uncertain" class="space-y-2">
+      <p class="text-ui text-ink-2">上次操作的结果尚未确认，核对后可以继续。表单内容仍保留。</p>
+      <Button type="button" variant="outline" :disabled="state.busy" @click="recover">{{ state.busy ? '正在核对…' : '核对上次操作结果' }}</Button>
+    </div>
+    <p v-if="state.notice" :id="`${uid}-notice`" tabindex="-1" role="status" class="text-ui leading-relaxed text-ink-2">{{ state.notice }}</p>
+    <p v-if="state.error" role="alert" class="text-ui leading-relaxed text-brand">列表未能刷新：{{ state.error }}。{{ state.loaded ? '下方保留上次读取的内容，请刷新后再核对。' : '请点击刷新重试。' }}</p>
+    <p v-if="state.state === 'loading' && !state.loaded" role="status" class="text-ui text-ink-2">正在读取提案和问题…</p>
+
+    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-pending-heading`">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0 space-y-2">
+          <h2 :id="`${uid}-pending-heading`" tabindex="-1" class="text-head font-semibold">待你拍板的 AI 提案</h2>
+          <Badge v-if="state.loaded" variant="secondary" class="bg-chip text-ink-2">待确认 {{ pendingDecisionCount(projectId) }} 条</Badge>
+        </div>
+        <Button v-if="!state.decisionDraft" :id="`${uid}-decisionDraft-add`" type="button" variant="outline" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-decision-form`" @click="begin('decisionDraft')">
+          <Plus class="size-4" aria-hidden="true" />手动提一条决定
+        </Button>
+      </div>
+      <p class="mt-3 text-ui leading-relaxed text-ink-2">核对完整内容后，点击“确认生效”以“作者”记录确认，正式写入正史。</p>
+      <form v-if="state.decisionDraft" :id="`${uid}-decision-form`" class="mt-5 space-y-4 border-t border-line pt-4" :aria-labelledby="`${uid}-decision-form-heading`" :aria-busy="state.busy" @submit.prevent="submit('decisionDraft')" @keydown="stopImeSubmit">
+        <h3 :id="`${uid}-decision-form-heading`" class="text-row font-semibold">手动提一条决定</h3>
+        <fieldset :disabled="locked" class="min-w-0 space-y-4">
+          <legend class="sr-only">提案内容</legend>
+          <div class="space-y-1.5">
+            <label :for="`${uid}-decisionDraft-title`" class="block text-ui text-ink-2">标题（必填）</label>
+            <Input :id="`${uid}-decisionDraft-title`" v-model="state.decisionDraft.title" name="title" required :maxlength="300" class="bg-paper text-body sm:text-ui" />
+          </div>
+          <div class="space-y-1.5">
+            <label :for="`${uid}-decision-body`" class="block text-ui text-ink-2">决定内容（必填）</label>
+            <Textarea :id="`${uid}-decision-body`" v-model="state.decisionDraft.body" name="body" required :maxlength="4000" :rows="4" class="bg-paper text-body sm:text-ui" placeholder="写下要确认的设定及理由…" />
+          </div>
+        </fieldset>
+        <div class="flex flex-wrap gap-2">
+          <Button type="submit" variant="default" :disabled="locked">{{ state.action === 'decision.propose:' ? '正在提交…' : '提交提案' }}</Button>
+          <Button type="button" variant="ghost" :disabled="locked" @click="cancel('decisionDraft')">取消</Button>
+        </div>
+      </form>
+      <p v-if="state.loaded && !state.pendingDecisions.length" class="mt-5 text-ui leading-relaxed text-ink-2">暂无待确认提案。你在对话中让 AI 整理的设定提案会出现在这里，点确认后正式写入正史。</p>
+      <ul v-if="state.pendingDecisions.length" class="mt-4 divide-y divide-line">
+        <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" class="min-w-0 space-y-3 py-4">
+          <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
+          <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ decision.body }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-meta text-ink-2">提案修订 {{ decision.revision }}</p>
+            <Button type="button" variant="default" :disabled="locked || state.state === 'loading'" :aria-label="`确认生效：${decision.title}，修订 ${decision.revision}`" @click="confirm(decision)">{{ state.action === `decision.confirm:${decision.decisionId}` ? '正在确认…' : '确认生效' }}</Button>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-questions-heading`">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0 space-y-2">
+          <h2 :id="`${uid}-questions-heading`" tabindex="-1" class="text-head font-semibold">待决问题</h2>
+          <p v-if="state.loaded" class="text-meta text-ink-2">{{ state.openQuestions.length }} 个问题待解决</p>
+        </div>
+        <Button v-if="!state.questionDraft" :id="`${uid}-questionDraft-add`" type="button" variant="outline" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-question-form`" @click="begin('questionDraft')">
+          <Plus class="size-4" aria-hidden="true" />记录待决问题
+        </Button>
+      </div>
+      <form v-if="state.questionDraft" :id="`${uid}-question-form`" class="mt-5 space-y-4 border-t border-line pt-4" :aria-labelledby="`${uid}-question-form-heading`" :aria-busy="state.busy" @submit.prevent="submit('questionDraft')" @keydown="stopImeSubmit">
+        <h3 :id="`${uid}-question-form-heading`" class="text-row font-semibold">记录待决问题</h3>
+        <fieldset :disabled="locked" class="min-w-0 space-y-4">
+          <legend class="sr-only">问题内容</legend>
+          <div class="space-y-1.5">
+            <label :for="`${uid}-questionDraft-title`" class="block text-ui text-ink-2">标题（必填）</label>
+            <Input :id="`${uid}-questionDraft-title`" v-model="state.questionDraft.title" name="title" required :maxlength="300" class="bg-paper text-body sm:text-ui" />
+          </div>
+          <div class="space-y-1.5">
+            <label :for="`${uid}-question-body`" class="block text-ui text-ink-2">问题内容（必填）</label>
+            <Textarea :id="`${uid}-question-body`" v-model="state.questionDraft.body" name="body" required :maxlength="4000" :rows="4" class="bg-paper text-body sm:text-ui" placeholder="记录还未想清楚、需要讨论的问题…" />
+          </div>
+        </fieldset>
+        <div class="flex flex-wrap gap-2">
+          <Button type="submit" variant="default" :disabled="locked">{{ state.action === 'question.save:' ? '正在保存…' : '保存问题' }}</Button>
+          <Button type="button" variant="ghost" :disabled="locked" @click="cancel('questionDraft')">取消</Button>
+        </div>
+      </form>
+      <p v-if="state.loaded && !state.openQuestions.length" class="mt-5 text-ui leading-relaxed text-ink-2">暂无待决问题。有还没想清楚的设定，可以先记下来，等决定确认后再关联解决。</p>
+      <ul v-if="state.openQuestions.length" class="mt-4 divide-y divide-line">
+        <li v-for="question in state.openQuestions" :key="question.questionId" class="min-w-0 space-y-3 py-4">
+          <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
+          <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ question.body }}</p>
+          <p class="text-meta text-ink-2">问题修订 {{ question.revision }}</p>
+          <div v-if="state.confirmedDecisions.length" class="space-y-2">
+            <label :for="`${uid}-answer-${question.questionId}`" class="block text-ui text-ink-2">关联已确认决定</label>
+            <div class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
+              <DropdownMenu :modal="false">
+                <DropdownMenuTrigger as-child>
+                  <Button :id="`${uid}-answer-${question.questionId}`" type="button" variant="outline" :disabled="locked || state.state === 'loading'" class="w-full min-w-0 justify-between sm:flex-1" :aria-label="`关联已确认决定：${question.title}`">
+                    <span class="truncate">{{ selectedResolution(projectId, question.questionId)?.title ?? '选择一条已确认决定' }}</span>
+                    <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" class="max-h-64 max-w-64 bg-paper">
+                  <DropdownMenuRadioGroup v-model="state.resolutions[question.questionId]" :aria-label="`解决“${question.title}”的决定`">
+                    <DropdownMenuRadioItem v-for="decision in state.confirmedDecisions" :key="resolutionKey(decision)" :value="resolutionKey(decision)" class="whitespace-normal break-words">
+                      {{ decision.title }} · 修订 {{ decision.revision }}
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button type="button" variant="default" :disabled="locked || state.state === 'loading' || !selectedResolution(projectId, question.questionId)" :aria-label="`标记已解决：${question.title}`" @click="resolve(question)">{{ state.action === `question.resolve:${question.questionId}` ? '正在标记…' : '标记已解决' }}</Button>
+            </div>
+            <p v-if="selectedResolution(projectId, question.questionId)" class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ selectedResolution(projectId, question.questionId)?.body }}</p>
+            <p v-else-if="state.resolutions[question.questionId]" class="text-meta text-brand">原先选择的决定已更新，请重新选择并核对内容。</p>
+          </div>
+          <p v-else class="text-ui text-ink-2">确认一条能回答这个问题的提案后，即可关联并标记为已解决。</p>
+        </li>
+      </ul>
+      <div v-if="state.resolvedQuestions.length" class="mt-4 border-t border-line pt-3">
+        <Button type="button" variant="ghost" :aria-expanded="showResolved" :aria-controls="`${uid}-resolved`" @click="showResolved = !showResolved">
+          <ChevronUp v-if="showResolved" class="size-4" aria-hidden="true" /><ChevronDown v-else class="size-4" aria-hidden="true" />
+          {{ showResolved ? '收起已解决问题' : '查看已解决问题' }}（{{ state.resolvedQuestions.length }}）
+        </Button>
+        <ul v-if="showResolved" :id="`${uid}-resolved`" class="mt-2 divide-y divide-line">
+          <li v-for="question in state.resolvedQuestions" :key="question.questionId" class="min-w-0 space-y-3 py-4">
+            <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
+            <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ question.body }}</p>
+            <p class="break-words text-meta text-ink-2">问题修订 {{ question.revision }} · 解决依据：{{ resolutionLabel(question) }}</p>
+            <Button type="button" variant="outline" :disabled="locked || state.state === 'loading'" :aria-label="`重新打开：${question.title}`" @click="reopen(question)">{{ state.action === `question.reopen:${question.questionId}` ? '正在打开…' : '重新打开' }}</Button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-confirmed-heading`">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 :id="`${uid}-confirmed-heading`" class="text-head font-semibold">已确认正史决定</h2>
+        <Badge v-if="state.loaded" variant="secondary" class="bg-chip text-ink-2">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
+      </div>
+      <p v-if="state.loaded && !state.confirmedDecisions.length" class="mt-5 text-ui leading-relaxed text-ink-2">还没有已确认的正史决定。上方提案经你确认后，会显示在这里。</p>
+      <ul v-if="confirmed.length" :id="`${uid}-confirmed`" class="mt-4 divide-y divide-line">
+        <li v-for="decision in confirmed" :key="resolutionKey(decision)" class="min-w-0 space-y-3 py-4">
+          <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
+          <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ decision.body }}</p>
+          <p class="break-words text-meta leading-relaxed text-ink-2">
+            修订 {{ decision.revision }} · {{ decision.confirmation.confirmedBy }} 确认于
+            <time :datetime="decision.confirmation.confirmedAt">{{ timestamp(decision.confirmation.confirmedAt) }}</time>
+          </p>
+        </li>
+      </ul>
+      <Button v-if="state.confirmedDecisions.length > 5" type="button" variant="ghost" class="mt-3" :aria-expanded="showAllConfirmed" :aria-controls="`${uid}-confirmed`" @click="showAllConfirmed = !showAllConfirmed">
+        <ChevronUp v-if="showAllConfirmed" class="size-4" aria-hidden="true" /><ChevronDown v-else class="size-4" aria-hidden="true" />
+        {{ showAllConfirmed ? '收起' : `展开全部（${state.confirmedDecisions.length} 条）` }}
+      </Button>
+    </section>
+
+    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-facts-heading`">
+      <h2 :id="`${uid}-facts-heading`" class="mb-4 text-head font-semibold">世界状态事实</h2>
+      <FactsTab :project-id="projectId" />
+    </section>
+  </div>
+</template>
