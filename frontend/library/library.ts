@@ -4,19 +4,20 @@ import type { ChapterSummary, ProjectSummary } from '../api/types'
 import { loggedPending, onceLogged } from '../api/invoke'
 import { all } from '../writing/docs'
 
-export type LibIcon = 'clock' | 'diary' | 'people' | 'grid' | 'img' | 'tasks' | 'gear'
+export type LibIcon = 'clock' | 'diary' | 'people' | 'grid' | 'img' | 'tasks' | 'gear' | 'book' | 'entity'
 export interface LibItem {
   id: string
   label: string
   icon?: LibIcon
   /** 章：缩进显示，属于某个作品 */
   chapter?: { chapterId: string, projectId: string }
+  projectId?: string
   /** 尚未重建的页面：列表栏显示占位说明 */
   page?: string
   path: string
   n?: string
 }
-export interface LibSection { cap?: string, items: LibItem[] }
+export interface LibSection { cap?: string, items: LibItem[], emptyProjectId?: string }
 
 export const LIBRARY = reactive({
   state: 'loading' as 'loading' | 'ready' | 'error',
@@ -29,7 +30,9 @@ const TOP: LibItem[] = [
   { id: 'diary', label: '日记', icon: 'diary', path: '/diaries' },
 ]
 const BROWSE: LibItem[] = [
-  { id: 'g-chars', label: '角色与资料', icon: 'people', path: '/characters' },
+  { id: 'g-chars', label: '角色', icon: 'people', path: '/characters' },
+  { id: 'g-sources', label: '资料', icon: 'diary', path: '/sources' },
+  { id: 'g-entities', label: '设定实体', icon: 'entity', path: '/entities' },
   { id: 'g-res', label: '研究', icon: 'grid', path: '/research' },
   { id: 'g-media', label: '插画与媒体', icon: 'img', path: '/media' },
 ]
@@ -44,14 +47,16 @@ export const FOOT: LibItem[] = [
 ]
 
 export const chapterLib = (chapterId: string) => `ch:${chapterId}`
+export const projectLib = (projectId: string) => `project:${projectId}`
 
 export const sections = computed<LibSection[]>(() => {
-  const works = LIBRARY.projects.map(p => ({
-    cap: LIBRARY.projects.length > 1 ? p.title : '章节',
-    items: (LIBRARY.chapters[p.projectId] ?? []).map(c => ({
+  const works: LibSection[] = LIBRARY.projects.map(p => ({
+    cap: p.title,
+    emptyProjectId: LIBRARY.chapters[p.projectId]?.length ? undefined : p.projectId,
+    items: [{ id: projectLib(p.projectId), label: '作品总览', icon: 'book', projectId: p.projectId, path: `/projects/${encodeURIComponent(p.projectId)}` }, ...(LIBRARY.chapters[p.projectId] ?? []).map(c => ({
       id: chapterLib(c.chapterId), label: c.title, chapter: { chapterId: c.chapterId, projectId: p.projectId },
       path: `/chapters/${encodeURIComponent(c.chapterId)}`, n: c.sceneCount ? `${c.sceneCount} 幕` : undefined,
-    })),
+    }))],
   }))
   return [{ items: TOP }, ...works, { cap: '全书浏览', items: BROWSE }]
 })
@@ -99,16 +104,17 @@ export async function createChapter(projectId: string, title: string): Promise<C
 /** 地址 → 资料库条目。后端产出 href 的全部路径头都在这里；未重建的页面由 App.vue 的 pending 页承接地址。
  *  段解码失败不抛 URIError：该段按空串处理（head 可能为空 → recent；id 为空的链接不反查领域条目）。 */
 export function libForPath(path: string): string | { draftId: string } | { sceneId: string } {
-  const segs = path.split('/').filter(Boolean).map(seg => { try { return decodeURIComponent(seg) } catch { return '' } })
+  const segs = path.split('?')[0]!.split('/').filter(Boolean).map(seg => { try { return decodeURIComponent(seg) } catch { return '' } })
   const [head, id] = segs
   if (!head) return 'recent'
   if (head === 'diaries') return 'diary'
   if (head === 'chapters' && id) return chapterLib(id)
+  if (head === 'projects' && id) return projectLib(id)
   if (head === 'drafts' && id) return { draftId: id }
   if (head === 'scenes' && id) return { sceneId: id }
   if (head === 'characters') return 'g-chars'
-  if (head === 'sources') return 'g-chars'
-  if (head === 'entities') return 'g-chars'
+  if (head === 'sources') return 'g-sources'
+  if (head === 'entities') return 'g-entities'
   if (['judgments', 'research'].includes(head)) return 'g-res'
   if (['media', 'compositions'].includes(head)) return 'g-media'
   if (['jobs', 'tasks', 'generations', 'generation-batches'].includes(head)) return 'tasks'

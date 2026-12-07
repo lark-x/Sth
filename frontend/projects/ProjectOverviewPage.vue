@@ -17,8 +17,8 @@ import {
 } from '../settings/projects'
 import { BIBLE_FIELDS, type Diagnostic, type ProfileDraft, type StyleBible } from '../settings/project-types'
 import FactsTab from './FactsTab.vue'
+import type { ProjectTab } from '../router'
 
-type ProjectTab = 'overview' | 'bible' | 'facts' | 'export'
 const props = defineProps<{ projectId?: string, initialTab?: ProjectTab, fromSettings?: boolean }>()
 const navigate = inject<(path: string) => void>('navigate')!
 const domainEscape = inject<() => void>('domainEscape', () => {})
@@ -115,10 +115,18 @@ function switchProject(event: Event) {
   if (id && id !== selected.value) navigate(projectHref(id))
 }
 async function jumpTab(tab: ProjectTab) {
-  activeTab.value = tab
+  changeTab(tab)
   await nextTick()
   document.getElementById(`${uid}-tab-${tab}`)?.focus({ preventScroll: true })
   revealTab(tab)
+}
+function changeTab(value: string | number) {
+  const tab = tabs.find(item => item.value === value)?.value
+  if (!tab) return
+  activeTab.value = tab
+  // Switching views keeps the same profile draft; reload and copied URLs retain the visible tab.
+  history.replaceState(history.state, '', projectHref(selected.value, tab))
+  window.dispatchEvent(new CustomEvent('sth:navigate', { detail: { identified: true } }))
 }
 function revealTab(tab: ProjectTab) {
   const trigger = document.getElementById(`${uid}-tab-${tab}`)
@@ -165,8 +173,8 @@ const diagnosticGroups = computed(() => (['errors', 'warnings'] as const).map(ki
   items: (result.value?.validation[kind] ?? []).map(d => {
     const formatted = formatPackDiagnostic(d, { projectId: selected.value })
     const url = formatted.href ? new URL(formatted.href, location.origin) : undefined
-    const projectLink = url?.pathname === '/settings/projects' || url?.pathname === `/projects/${encodeURIComponent(selected.value)}`
-    const targetId = url?.searchParams.get('projectId') ?? selected.value
+    const projectLink = url?.pathname === '/settings/projects' || url?.pathname.startsWith('/projects/')
+    const targetId = url?.pathname.startsWith('/projects/') ? decodeURIComponent(url.pathname.slice('/projects/'.length)) : url?.searchParams.get('projectId') ?? selected.value
     const targetTab = tabs.find(tab => tab.value === url?.searchParams.get('tab'))?.value ?? diagnosticTab(d)
     return { ...formatted, tab: projectLink && targetId === selected.value ? targetTab : undefined,
       href: projectLink ? projectHref(targetId, targetTab) : formatted.href }
@@ -205,7 +213,7 @@ async function copyCommand() {
           <option v-for="project in LIBRARY.projects" :key="project.projectId" :value="project.projectId">{{ project.title }}</option>
         </select>
       </div>
-      <h1 v-else class="page-title min-w-0 flex-1 truncate">{{ title }}</h1>
+      <h1 v-else data-nav data-current="true" tabindex="-1" class="page-title min-w-0 flex-1 truncate">{{ title }}<span class="sr-only"> · 作品总览</span></h1>
       <span v-if="dirty" role="status" class="flex-none"><span class="block size-1.5 rounded-full bg-brand" aria-hidden="true" /><span class="sr-only">未保存</span></span>
       <Button v-if="LIBRARY.projects.length" type="button" variant="ghost" class="shrink-0 text-ink-2" :disabled="CREATION.busy" @click="openCreation('project')">新建作品</Button>
     </header>
@@ -220,7 +228,7 @@ async function copyCommand() {
         </div>
         <p v-else-if="!ready" role="status" class="text-ui text-ink-2">正在读取设定…</p>
         <div v-else-if="PROJECTS.state[selected] === 'error'" class="space-y-2"><p role="alert" class="text-ui text-brand">{{ PROJECTS.error[selected] }}</p><Button type="button" variant="ghost" @click="refreshProfile">重新读取设定</Button></div>
-        <Tabs v-else-if="profile" :key="selected" v-model="activeTab" orientation="horizontal" activation-mode="manual" class="min-w-0 gap-6">
+        <Tabs v-else-if="profile" :key="selected" :model-value="activeTab" orientation="horizontal" activation-mode="manual" class="min-w-0 gap-6" @update:model-value="changeTab">
           <TabsList aria-label="作品内容" class="scroll-sth h-auto w-full justify-start overflow-x-auto rounded-none bg-paper p-1">
             <TabsTrigger v-for="tab in tabs" :id="`${uid}-tab-${tab.value}`" :key="tab.value" :value="tab.value" :class="tabClass">{{ tab.label }}</TabsTrigger>
           </TabsList>

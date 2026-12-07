@@ -102,7 +102,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <p v-if="!state.targetsLoading && !targets.length && !state.targetsError" class="text-meta text-ink-2">{{ draft.scope === 'character' ? '还没有可选角色，请先在“角色与资料”中创建。' : '还没有可选实体，请先在“角色与资料”中创建地点、物品等设定。' }}</p>
+          <p v-if="!state.targetsLoading && !targets.length && !state.targetsError" class="text-meta text-ink-2">{{ draft.scope === 'character' ? '还没有可选角色，请先在“角色”中创建。' : '还没有可选实体，请先在“设定实体”中创建地点、物品等设定。' }}</p>
         </div>
         <div class="space-y-1.5">
           <label :for="`${uid}-type`" class="block text-ui text-ink-2">值的类型</label>

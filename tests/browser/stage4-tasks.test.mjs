@@ -93,7 +93,7 @@ test('生成定义三页：列表、新建表单、编辑与读回', async t => 
   assert.ok(Number(countText) >= 5, `内置模板 + 种子模板应至少 5 条，实际 ${countText}`)
 
   // 新建模板：填表单、创建、落到详情
-  await page.click('text=新建')
+  await page.locator('[data-col="editor"]').getByRole('link', { name: '新建', exact: true }).click()
   await page.waitForURL('**/templates/new')
   await page.fill('input[placeholder="未命名"]', '分镜模板')
   await page.fill('input[placeholder="key"]', 'shot')

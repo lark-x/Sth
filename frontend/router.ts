@@ -14,6 +14,10 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
 
 /** 读写页地址头（含空路径头「最近写过」首页） */
 export const WRITING_HEADS = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
+export type ProjectTab = 'overview' | 'bible' | 'facts' | 'export'
+export function projectTab(value: string | null): ProjectTab {
+  return value === 'bible' || value === 'facts' || value === 'export' ? value : 'overview'
+}
 
 export function onEditableRoute(collection: string, id: string) {
   const route = parsePath(location.pathname + location.search)
@@ -54,10 +58,12 @@ export function parsePath(path: string): ParsedPath {
   const head = segments[0] ?? ''
   if (WRITING_HEADS.has(head) && segments.length > 2) invalid = true
   if (head === 'entities' && segments.length > 2) invalid = true
+  if (head === 'projects' && segments.length !== 2) invalid = true
   const params = new URLSearchParams(search)
   const revisionRaw = params.get('revision')
   let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
   if (revisionRaw !== null && revision === undefined) { revision = -1; invalid = true }
   if (head === 'entities' && revision !== undefined && (!segments[1] || segments[1] === 'new')) invalid = true
+  if (head === 'projects' && revision !== undefined) invalid = true
   return { pathname, search, segments, head, id: segments[1], revision, invalid }
 }

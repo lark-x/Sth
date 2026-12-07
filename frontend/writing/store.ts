@@ -499,9 +499,13 @@ export async function pickLib(id: string, advance = true) {
   S.row = null
   // 手机上「点进条目」要落到可见栏：读写页落在列表，领域页（角色/研究/任务/设置等）落在正文。
   // 方向键（advance=false）只是移动资料库选择，仍留在资料库。
-  const domainPage = !!item.page || ['characters', 'sources', 'research', 'media', 'jobs', 'tasks', 'settings'].some(h => item.path.slice(1) === h || item.path.slice(1).startsWith(h + '/'))
+  const domainPage = !!item.page || !WRITING_HEADS.has(item.path.split('/')[1] ?? '')
   S.focus = S.tier === 'xs' && advance ? (domainPage ? 'editor' : 'list') : 'lib'
   pushPath(item.path)
+  if (domainPage) {
+    if (!advance) S.focus = 'lib'
+    return
+  }
   void selectAfterLoad(id)
   S.row = firstReadable()
 }
@@ -704,8 +708,10 @@ export async function applyPath(path: string) {
     return
   }
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
-  if (head === 'characters' || head === 'sources' || head === 'entities') {
-    S.lib = 'g-chars'
+  if (['characters', 'sources', 'entities', 'projects'].includes(head)) {
+    const target = libForPath(pathname)
+    if (typeof target === 'string') S.lib = target
+    S.pathNotFound = false
     S.multi = null
     S.compareSide = 0
     S.focus = 'editor'

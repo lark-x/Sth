@@ -8,6 +8,7 @@ export const CREATION = reactive({
 })
 let trigger: HTMLElement | null = null
 let destination = ''
+let projectDestination = '/projects/'
 
 export function openCreation(kind: CreationKind, projectId = '', origin = document.activeElement as HTMLElement | null) {
   if (CREATION.busy) return
@@ -15,6 +16,7 @@ export function openCreation(kind: CreationKind, projectId = '', origin = docume
   const input = pending?.input as { title?: string, projectId?: string } | undefined
   trigger = origin
   destination = ''
+  projectDestination = location.pathname === '/settings/projects' ? '/settings/projects?projectId=' : '/projects/'
   Object.assign(CREATION, {
     open: true, kind, title: input?.title ?? '',
     projectId: input?.projectId ?? (LIBRARY.projects.some(p => p.projectId === projectId) ? projectId : LIBRARY.projects[0]?.projectId ?? ''),
@@ -37,7 +39,7 @@ export async function submitCreation() {
   CREATION.busy = true; CREATION.error = ''
   try {
     const path = CREATION.kind === 'project'
-      ? `/settings/projects?projectId=${encodeURIComponent((await createProject(title)).projectId)}`
+      ? `${projectDestination}${encodeURIComponent((await createProject(title)).projectId)}`
       : `/chapters/${encodeURIComponent((await createChapter(CREATION.projectId, title)).chapterId)}`
     // Esc 可以关闭在途表单；迟到结果只刷新资料库，不拉走已经离开的作者。
     if (CREATION.open) { destination = path; closeCreation() }

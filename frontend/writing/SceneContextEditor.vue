@@ -277,7 +277,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
               <DropdownMenuCheckboxItem v-for="character in state.characters" :key="character.characterId" :model-value="characterSelected(character.characterId)" :disabled="locked || (!characterSelected(character.characterId) && draft.characters.length >= 32)" class="whitespace-normal break-words" @select.prevent @update:model-value="toggleCharacter(state, character, $event === true)">{{ character.name }}</DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <p v-if="!state.targetsLoading && !state.characters.length && !state.targetsError" class="text-meta text-ink-2">还没有可选角色，可先在“角色与资料”中创建。</p>
+          <p v-if="!state.targetsLoading && !state.characters.length && !state.targetsError" class="text-meta text-ink-2">还没有可选角色，可先在“角色”中创建。</p>
           <p v-if="draft.characters.length >= 32" class="text-meta text-ink-2">一幕最多添加 32 位角色。</p>
         </fieldset>
         <fieldset class="min-w-0 space-y-2">

@@ -11,11 +11,11 @@ test('M4：从读写页进入实体集合再用键盘返回写作', async t => {
   const f = await seedWriting(origin);
   const browser = await launch(t);
   const { page } = await open(t, browser, origin, '/');
-  await page.getByRole('treeitem', { name: '角色与资料', exact: true }).click();
+  await page.getByRole('treeitem', { name: '角色', exact: true }).click();
   await page.getByRole('link', { name: '实体', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.waitForURL('**/entities');
-  await page.getByRole('heading', { name: '设定实体' }).waitFor();
+  await page.locator('[data-col="editor"]').getByRole('heading', { name: '设定实体', exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'lib');
   // 资料库采用 roving tabindex，方向键同时更新逻辑选择与实际焦点；
@@ -28,6 +28,44 @@ test('M4：从读写页进入实体集合再用键盘返回写作', async t => {
   await page.waitForURL('**/diaries');
   await page.locator('[data-col="list"] [role="option"]').first().waitFor();
   assert.ok((await f.invoke('diary.list', {})).items.length > 0);
+});
+
+test('Wave 3：作品总览与独立浏览入口保持键盘导航和精确选中', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const empty = await f.invoke('project.create', { title: '尚无章节的新作品' });
+  await f.invoke('entity.create', { projectId: empty.projectId, name: '键盘可达的灯塔', kind: 'location' });
+  const browser = await launch(t);
+  const { page } = await open(t, browser, origin, '/');
+  await page.goto(`/projects/${empty.projectId}`);
+  const lib = page.locator('[data-col="lib"]');
+  await page.getByRole('heading', { name: '创作就绪清单', exact: true }).waitFor();
+  assert.equal(await lib.locator('[aria-current="page"]').textContent(), '作品总览');
+  await page.getByRole('tab', { name: '概览与章节', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'lib');
+  await lib.getByRole('button', { name: '新建第一章', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  assert.match(await page.getByRole('dialog').textContent(), /尚无章节的新作品/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.textContent === '新建第一章');
+  await lib.getByRole('treeitem', { name: '角色', exact: true }).click();
+  await page.waitForURL('**/characters');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'lib');
+  for (const [path, label] of [['/sources', '资料'], ['/entities', '设定实体'], ['/research', '研究']]) {
+    await page.keyboard.press('ArrowDown');
+    await page.waitForURL(`**${path}`);
+    await page.waitForFunction(label => document.activeElement?.textContent === label, label);
+    assert.equal(await lib.locator('[aria-current="page"]').textContent(), label);
+    assert.equal(await lib.locator('[aria-selected="true"]').count(), 1);
+  }
+  await page.keyboard.press('ArrowUp');
+  await page.waitForURL('**/entities');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'editor');
 });
 
 async function launch(t) {
@@ -426,9 +464,9 @@ test('读写页：键盘、编辑保存、采用、比稿、首稿、浮层焦�
     await wait(300);
     await x.lib('最近写过').click();
     await wait(300);
-    // 资料库顺序：最近写过 → 日记 → 雾港 → 渡口 → 回声(研究,外部链接) → ……
-    // 3 次 ↓ 落到「渡口」，既越过了 420px 窗口首屏需要跟随滚动，又不会踩进「回声」这类外链行的点击导航。
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); await wait(80); }
+    // 资料库顺序：最近写过 → 日记 → 作品总览 → 雾港 → 渡口 → 回声。
+    // 总览是独立导航项；4 次 ↓ 仍验证渡口的实际焦点和滚动可见性。
+    for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); await wait(80); }
     await wait(400);
     const vis = await x.ev(() => {
       const el = document.querySelector('[data-col="lib"] [data-current="true"]');
@@ -478,6 +516,8 @@ test('资料库创建菜单：不改变 data-nav 顺序，键盘打开、取消�
   await lib.getByRole('treeitem', { name: '最近写过', exact: true }).click();
   await page.keyboard.press('ArrowDown');
   await page.waitForURL('**/diaries');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForURL(`**/projects/${f.projectId}`);
   await page.keyboard.press('ArrowDown');
   await page.waitForURL(`**/chapters/${f.chapters.fog}`);
   await trigger.focus();

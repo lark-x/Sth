@@ -185,8 +185,10 @@ test('阶段三：角色与资料', async t => {
     assert.equal(await page.$eval('[data-col="editor"] h1', e => e.textContent.trim()), '阿舟')
     await page.waitForSelector('[data-col="editor"] img')
     await page.waitForSelector('[data-col="editor"] audio')
+    await page.getByRole('link', { name: /北港渡船/ }).waitFor()
     const refText = await page.$eval('[data-col="editor"]', e => e.textContent)
-    assert.ok(refText.includes('引用 source'))
+    assert.ok(refText.includes('北港渡船'))
+    assert.ok(!refText.includes('引用 source'))
     assert.ok(refText.includes('北港末班渡船是晚上十点'))
 
     // 历史快照：revision=1 是 create 时的初始版本，当前已是 revise 后的版本

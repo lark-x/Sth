@@ -387,7 +387,7 @@ function onMenuClose(e: Event) {
     >
       <div class="mx-auto max-w-[36em]">
         <WelcomeGuide
-          v-if="!readable && S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.state === 'ready' && !listModel.groups.length"
+          v-if="S.tier !== 'xs' && !readable && S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.state === 'ready' && !listModel.groups.length"
           :project-count="0" :recent-count="0"
           @create-project="openCreation('project')" @create-diary="createTodayDiary()"
           @keydown.enter.stop @click.stop

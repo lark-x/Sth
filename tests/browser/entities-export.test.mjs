@@ -107,7 +107,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     if (size === 'phone') { await activate(page.getByRole('button', { name: '返回资料库' })); await pane(page, 'lib'); }
     await lib.getByRole('button', { name: '新建作品', exact: true }).waitFor();
     assert.equal(await lib.locator('[role="tree"] button:not([data-nav])').count(), 0);
-    assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), ['最近写过', '日记', '角色与资料', '研究', '插画与媒体', '任务', '设置']);
+    assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), ['最近写过', '日记', '角色', '资料', '设定实体', '研究', '插画与媒体', '任务', '设置']);
     await activate(lib.getByRole('button', { name: '新建作品或章节' }));
     await page.getByRole('menuitem', { name: '新建作品', exact: true }).waitFor();
     assert.equal(await page.getByRole('menuitem', { name: '新建章节', exact: true }).count(), 0);
@@ -121,14 +121,14 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     const createdProject = page.waitForResponse(r => r.url().endsWith('/api/web/invoke') && r.request().postDataJSON().operationId === 'project.create');
     await page.keyboard.press('Enter');
     const project = (await (await createdProject).json()).result;
-    await page.waitForURL(`**/settings/projects?projectId=${project.projectId}`);
-    await page.getByLabel('作品', { exact: true }).waitFor();
-    assert.equal(await page.getByLabel('作品', { exact: true }).inputValue(), project.projectId);
+    await page.waitForURL(`**/projects/${project.projectId}`);
+    await page.getByRole('heading', { name: '初次写作 · 作品总览', exact: true }).waitFor();
+    assert.equal(await lib.getByRole('treeitem', { name: '作品总览' }).getAttribute('aria-current'), 'page');
     assert.match(await lib.textContent(), /初次写作/);
-    await page.getByLabel('简介', { exact: true }).fill('从空工作区开始写作。');
+    await page.getByLabel('作品简介', { exact: true }).fill('从空工作区开始写作。');
     await submit(page, '保存设定', 'project.profile.revise');
     await page.getByText('已保存 · 修订 1', { exact: true }).waitFor();
-    await page.getByLabel('作品', { exact: true }).scrollIntoViewIfNeeded();
+    await page.getByRole('tab', { name: '概览与章节' }).scrollIntoViewIfNeeded();
     await screenshot(page, size, 'creation-project-settings');
     assert.equal((await invoke('project.profile.read', { projectId: project.projectId })).summary, '从空工作区开始写作。');
     await activate(page.getByRole('button', { name: '新建章节', exact: true }));
@@ -225,7 +225,7 @@ test('Creation recovery: uncertain responses, reload and list refresh failure ne
   const projects = (await invoke('project.list')).items;
   assert.equal(projects.length, 1);
   await page.waitForURL(`**/settings/projects?projectId=${projects[0].projectId}`);
-  await page.locator('[data-col="editor"]').getByRole('button', { name: '重试', exact: true }).click();
+  await page.locator('[data-col="editor"]').getByRole('button', { name: '重新读取作品', exact: true }).click();
   await page.getByRole('button', { name: '新建章节', exact: true }).click();
   await page.getByLabel('章节名称').fill('回执里的章节');
   recover = false;
@@ -302,13 +302,14 @@ test('M4 restrained entity and Story Pack integration', async t => {
     await page.getByRole('link', { name: '实体', exact: true }).focus();
     await page.keyboard.press('Enter');
     await page.waitForURL('**/entities');
-    assert.match(await page.locator('[data-col="lib"] [data-current="true"]').textContent(), /角色与资料/);
+    assert.match(await page.locator('[data-col="lib"] [data-current="true"]').textContent(), /设定实体/);
     await page.getByRole('link', { name: '新建实体' }).click();
     await page.waitForURL('**/entities/new');
     await page.getByLabel('名称', { exact: true }).fill('旧灯塔');
     await page.getByLabel('类型', { exact: true }).selectOption('location');
     await page.getByLabel('所属作品').selectOption(project.projectId);
-    await page.getByLabel('Slug（可选）').fill('old-lighthouse');
+    await page.locator('summary', { hasText: '更多设置' }).click();
+    await page.getByLabel('导出代号（可选）').fill('old-lighthouse');
     await page.getByLabel('简介', { exact: true }).fill('海雾里的旧灯塔，石阶通向码头。');
     await page.getByLabel('父实体').selectOption(neighbor.entityId);
     for (const [key, type, value] of [['material', 'string', '石与木'], ['height', 'number', '32.5'], ['active', 'boolean', 'true'], ['tags', 'array', '海岸\n灯塔']]) {
@@ -479,30 +480,38 @@ test('M4 restrained entity and Story Pack integration', async t => {
     await page.getByRole('link', { name: /作品设定与导出/ }).focus();
     await page.keyboard.press('Enter');
     await page.waitForURL('**/settings/projects');
+    await page.getByLabel('作品', { exact: true }).selectOption(parent.projectId);
     await page.getByLabel('作品', { exact: true }).selectOption(project.projectId);
-    await page.waitForURL(`**/settings/projects?projectId=${project.projectId}`);
+    await page.waitForURL(url => url.pathname === '/settings/projects' && url.searchParams.get('projectId') === project.projectId);
     await page.getByLabel('作品类型').selectOption('world');
-    await page.getByLabel('Slug（可选）').fill('north-letters');
+    await page.getByLabel('导出代号（可选）').fill('north-letters');
     await page.getByLabel('上级作品').selectOption(parent.projectId);
-    await page.getByLabel('简介', { exact: true }).fill('海雾中的来信与归人。');
-    await page.getByLabel('时代与文化').fill('二十世纪的海岸小镇');
-    await page.getByLabel(/色板关键词/).fill('灰蓝，米白');
-    await page.getByLabel(/建筑与环境材质/).fill('木材\n旧石');
-    await page.getByLabel('构图规则').fill('保留宽阔的天空。');
-    await page.getByLabel(/禁止项/).fill('霓虹\n金属镜面');
+    await page.getByLabel('作品简介', { exact: true }).fill('海雾中的来信与归人。');
+    assert.equal(await page.getByRole('tablist', { name: '作品内容' }).getByRole('tab').count(), 4);
+    await page.getByRole('tab', { name: '视觉圣经', exact: true }).click();
+    await page.getByLabel('时代与文化', { exact: true }).fill('二十世纪的海岸小镇');
+    await page.getByLabel('色板关键词', { exact: true }).fill('灰蓝，米白');
+    await page.getByLabel('建筑与环境材质', { exact: true }).fill('木材\n旧石');
+    await page.getByLabel('构图规则', { exact: true }).fill('保留宽阔的天空。');
+    await page.getByLabel('禁止项', { exact: true }).fill('霓虹\n金属镜面');
+    await page.getByRole('tab', { name: '导出故事包', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: '检查导出包' }).isDisabled(), true);
+    await page.getByRole('tab', { name: '视觉圣经', exact: true }).click();
     const saved = await submit(page, '保存设定', 'project.profile.revise');
     await page.getByText(`已保存 · 修订 ${saved.revision}`).waitFor();
     assert.equal(await blocked(page), false);
     await page.reload();
-    await page.getByLabel('简介', { exact: true }).waitFor();
-    assert.equal(await page.getByLabel('简介', { exact: true }).inputValue(), '海雾中的来信与归人。');
+    await page.getByRole('tab', { name: '概览与章节', exact: true }).click();
+    await page.getByLabel('作品简介', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('作品简介', { exact: true }).inputValue(), '海雾中的来信与归人。');
     assert.equal(await page.getByLabel('作品类型').inputValue(), 'world');
-    assert.equal(await page.getByLabel('Slug（可选）').inputValue(), 'north-letters');
+    assert.equal(await page.getByLabel('导出代号（可选）').inputValue(), 'north-letters');
+    await page.getByRole('tab', { name: '视觉圣经', exact: true }).click();
     await page.locator('[data-resolved-bible]', { hasText: '克制的水彩' }).waitFor();
     const profile = await invoke('project.profile.read', { projectId: project.projectId, resolveInheritance: true });
     assert.deepEqual(profile.styleBible.paletteKeywords, ['灰蓝', '米白']);
     assert.equal(profile.resolvedStyleBible.lightingMood, '暮色');
+    await page.getByRole('tab', { name: '导出故事包', exact: true }).click();
     const pack = await submit(page, '检查导出包', 'export.pack.snapshot');
     await page.locator('[data-content-sha]').waitFor();
     assert.match(await page.locator('[data-content-sha]').textContent(), /^[a-f0-9]{64}$/);
@@ -512,12 +521,26 @@ test('M4 restrained entity and Story Pack integration', async t => {
     for (const [key, value] of Object.entries(pack.counts)) assert.equal(Number(await page.locator(`[data-pack-count="${key}"] dd`).textContent()), value);
     assert.ok(pack.counts.entities >= 2);
     assert.ok(pack.validation.warnings.some(w => w.code === 'scene_missing_adopted_draft'));
-    for (const kind of ['errors', 'warnings']) for (const diagnostic of pack.validation[kind]) {
-      assert.ok((await page.locator(`[data-diagnostics="${kind}"]`).textContent()).includes(diagnostic.message));
+    const diagnosticTitles = {
+      scene_missing_adopted_draft: '场景还没有采用稿',
+      character_missing_visual_ref: '角色缺少视觉母图',
+      character_missing_appearance_spec: '角色缺少外貌约束',
+    };
+    for (const kind of ['errors', 'warnings']) {
+      const diagnostics = page.locator(`[data-diagnostics="${kind}"] li`);
+      assert.equal(await diagnostics.count(), pack.validation[kind].length);
+      for (const [index, diagnostic] of pack.validation[kind].entries()) {
+        const item = diagnostics.nth(index);
+        assert.equal(await item.locator('h4').textContent(), diagnosticTitles[diagnostic.code], `localized ${diagnostic.code}`);
+        assert.match(await item.locator('p').textContent(), /[\u4e00-\u9fff]/);
+        assert.equal(await item.getByRole('link', { name: /^去补充/ }).count(), 1);
+      }
     }
     assert.deepEqual(pack.validation.errors, []);
+    assert.match(await page.locator('[data-export-command]').textContent(), /^docker compose exec -T web/);
+    await page.getByRole('button', { name: '本机源码', exact: true }).click();
     const command = await page.locator('[data-export-command]').textContent();
-    assert.equal(command, `npm run export:pack -- --project ${project.projectId} --out "./story-pack" --strict --deterministic`);
+    assert.equal(command, `npm run export:pack -- --project "${project.projectId}" --out "./story-pack" --strict --deterministic`);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.getByRole('button', { name: '复制命令' }).click();
     await page.getByText('命令已复制', { exact: true }).waitFor();
@@ -530,23 +553,24 @@ test('M4 restrained entity and Story Pack integration', async t => {
   await t.test('project draft reload and 409 resolution do not overwrite local style fields', async st => {
     const page = await open(st, browser, origin, `/settings/projects?projectId=${project.projectId}`);
     page.on('dialog', d => d.accept());
-    await page.getByLabel('审美基调').fill('本地审美');
+    await page.getByRole('tab', { name: '视觉圣经', exact: true }).click();
+    await page.getByLabel('审美基调', { exact: true }).fill('本地审美');
     await page.reload();
-    await page.getByLabel('审美基调').waitFor();
-    assert.equal(await page.getByLabel('审美基调').inputValue(), '本地审美');
+    await page.getByLabel('审美基调', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('审美基调', { exact: true }).inputValue(), '本地审美');
     const current = await invoke('project.profile.read', { projectId: project.projectId });
     await invoke('project.profile.revise', { projectId: project.projectId, expectedRevision: current.revision, summary: '远端简介' });
     await submit(page, '保存设定', 'project.profile.revise', 409);
-    assert.equal(await page.getByLabel('审美基调').inputValue(), '本地审美');
+    assert.equal(await page.getByLabel('审美基调', { exact: true }).inputValue(), '本地审美');
     await page.getByRole('button', { name: '保留我的改动' }).click();
     const mine = await submit(page, '保存设定', 'project.profile.revise');
     await page.getByText(`已保存 · 修订 ${mine.revision}`).waitFor();
     assert.equal(mine.styleBible.aesthetic, '本地审美');
-    await page.getByLabel('审美基调').fill('不保留这一稿');
+    await page.getByLabel('审美基调', { exact: true }).fill('不保留这一稿');
     await invoke('project.profile.revise', { projectId: project.projectId, expectedRevision: mine.revision, styleBible: { aesthetic: '最新审美' } });
     await submit(page, '保存设定', 'project.profile.revise', 409);
     await page.getByRole('button', { name: '改用最新版本' }).click();
-    assert.equal(await page.getByLabel('审美基调').inputValue(), '最新审美');
+    assert.equal(await page.getByLabel('审美基调', { exact: true }).inputValue(), '最新审美');
     assert.equal(await blocked(page), false);
   });
 
@@ -599,6 +623,7 @@ test('M4 restrained entity and Story Pack integration', async t => {
       await page.route('**/api/web/receipt', route => allowReceipt ? route.continue()
         : route.fulfill({ status: 200, contentType: 'application/json', body: '{' }));
       if (!isProfile) await page.getByRole('button', { name: '编辑', exact: true }).click();
+      else await page.getByRole('tab', { name: '视觉圣经', exact: true }).click();
       const field = page.getByLabel(isProfile ? '审美基调' : '语义角色', { exact: true });
       if (isProfile) await field.fill('已发出的审美');
       else { await field.selectOption('appearance_spec'); await page.getByLabel('导出策略', { exact: true }).selectOption('include'); }
@@ -662,11 +687,12 @@ test('M4 restrained entity and Story Pack integration', async t => {
     await page.getByRole('button', { name: '设置', exact: true }).tap();
     await page.getByRole('link', { name: /作品设定与导出/ }).tap();
     await page.getByLabel('作品', { exact: true }).selectOption(project.projectId);
-    await page.getByLabel('审美基调').waitFor();
+    await page.getByLabel('作品简介', { exact: true }).waitFor();
     await pane(page);
     await touchTargets(page);
-    await page.getByLabel('简介', { exact: true }).fill('手机编辑的设定。');
+    await page.getByLabel('作品简介', { exact: true }).fill('手机编辑的设定。');
     await submit(page, '保存设定', 'project.profile.revise');
+    await page.getByRole('tab', { name: '导出故事包', exact: true }).tap();
     await page.getByRole('button', { name: '检查导出包' }).waitFor({ state: 'visible' });
     await submit(page, '检查导出包', 'export.pack.snapshot');
     await page.locator('[data-pack-result]').scrollIntoViewIfNeeded();

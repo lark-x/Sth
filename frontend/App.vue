@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { DOCS, SCENES } from './writing/docs'
 import type { Col } from './writing/store'
-import { S, applyPath, freezeAndAwaitInflight, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
+import { LIBRARY, S, applyPath, freezeAndAwaitInflight, beginEdit, discardAllDrafts as discardWritingDrafts, doAdopt, endEdit, escape, hasUnsaved as writingUnsaved, hotJudgment, isAdoptedDoc, listModel, moveCol, openDoc, sceneOf, start, stepLib, stepList, stepView, switchCompareSide } from './writing/store'
 import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
@@ -30,6 +30,7 @@ import { discardAllDrafts as discardProfileDrafts, hasUnsaved as profilesUnsaved
 import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved, restorePendingWrites as restoreSourceWrites } from './sources/store'
 import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved, restorePendingWrites as restoreGenerationWrites } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
+import ProjectOverviewPage from './projects/ProjectOverviewPage.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
 import { TASKS, filteredTasks } from './tasks/store'
@@ -39,7 +40,7 @@ import { GENERATION } from './generation/store'
 import LegacyPage from './legacy/LegacyPage.vue'
 import { LEGACY, legacyHref } from './legacy/store'
 import type { SourceKind } from './sources/types'
-import { parsePath } from './router'
+import { parsePath, projectTab } from './router'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 
@@ -130,6 +131,7 @@ const route = computed(() => {
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
   const q = params.get('q') ?? undefined
+  if (!invalid && head === 'projects' && id) return { page: 'projects' as const, path: pathname, id, tab: projectTab(params.get('tab')), revision, projectId: id, kind, q, invalid }
   // characters/sources 的地址形状与非法 revision 都交给领域页处理，领域页显示领域 404 文案
   if (head === 'characters' && segments.length <= 3) return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (head === 'sources' && segments.length <= 3) return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
@@ -180,7 +182,7 @@ const route = computed(() => {
 // 进入任何非读写页时逻辑焦点落在正文（领域列表在正文区，方向键/Enter 由 onDomainKey 接管）；
 // 返回读写页时回到列表。不能用 popstate 之外的方式再推导，直接看路由。
 watch(() => route.value.page, page => {
-  if (page !== 'writing' && S.focus !== 'editor') S.focus = 'editor'
+  if (page !== 'writing' && S.focus !== 'editor' && S.focus !== 'lib') S.focus = 'editor'
   if (page === 'writing' && !['lib', 'list', 'editor', 'panel'].includes(S.focus)) S.focus = 'list'
 }, { immediate: true })
 
@@ -324,7 +326,8 @@ function openDomain() {
   navigate(domainDetailHref(id))
 }
 function escapeDomain() {
-  if (!domainCollection()) navigate(domainCollectionHref())
+  if (route.value.page === 'projects') S.focus = 'lib'
+  else if (!domainCollection()) navigate(domainCollectionHref())
   else S.focus = 'lib'
 }
 provide('domainEscape', escapeDomain)
@@ -487,6 +490,9 @@ const onPointerUp = () => { setTimeout(() => {
   if (CREATION.open) return
   // 路由切换会卸载被点击的行；桌面和手机都要在指针保护结束后把焦点补到新栏的当前项。
   const active = document.activeElement as HTMLElement | null
+  // Non-modal pickers live in a portal. Their focus belongs to the open menu,
+  // even though it is outside the pane that owns the trigger.
+  if (active?.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return
   if (!active?.closest(`[data-col="${S.focus}"]`)) currentNav()?.focus({ preventScroll: true })
 }) }
 /**
@@ -563,7 +569,8 @@ const hideLib = computed(() => S.tier === 'xs' ? S.focus !== 'lib' : S.tier === 
 // 资料库浮层开着时，下面的列表+正文保持展开（DESIGN.md：浮层盖在正文上，正文体宽度保留；比稿中也不让列表塌缩）。
 const hideList = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'list' : S.tier === 'md' ? !libOverlay.value && (!(S.focus === 'list' || S.focus === 'editor') || !!S.multi) : S.focusMode))
 const hideEditor = computed(() => S.tier === 'xs' ? S.focus !== 'editor' : false)
-const hidePanel = computed(() => route.value.page !== 'writing' || (S.tier === 'xs' ? S.focus !== 'panel' : S.tier === 'md' ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
+const emptyWelcome = computed(() => S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.value.state === 'ready' && !listModel.value.groups.length)
+const hidePanel = computed(() => route.value.page !== 'writing' || emptyWelcome.value || (S.tier === 'xs' ? S.focus !== 'panel' : S.tier === 'md' ? S.focus !== 'panel' : !S.panel || S.focusMode || !!S.multi))
 // 平板档（md）读写页里，焦点进入资料库时它以侧边浮层盖在左侧：自身脱离文档流并脱离宽度过渡，
 // 宽度与列表栏一致（300px），右侧正文保持原宽、继续可读（DESIGN.md：浮层盖在正文上，不整宽替换）。
 // 手机档（xs）不走浮层：资料库整宽占满单 pane。浮层保持栏流内（参与 inert 与 data-pane），开着时只有列表+正文 inert。
@@ -589,6 +596,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
         <EntityPage v-else-if="route.page === 'entities'" v-bind="route" />
+        <ProjectOverviewPage v-else-if="route.page === 'projects'" :project-id="route.id" :initial-tab="route.tab" />
         <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" :project-id="route.projectId" />
         <TaskPage v-else-if="route.page === 'tasks'" :path="route.path" :kind="route.kind" :href="route.href" />
         <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" :q="route.q" />

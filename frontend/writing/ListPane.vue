@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WelcomeGuide from './WelcomeGuide.vue'
 import { nextTick, watch } from 'vue'
 import { ArrowLeft, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -46,6 +47,7 @@ watch(() => [S.row, S.multi, S.tick], async () => {
         <p>列表没有读出来。</p>
         <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="reloadLib()">重试</Button>
       </div>
+      <WelcomeGuide v-else-if="S.tier === 'xs' && S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.state === 'ready' && !listModel.groups.length" :project-count="0" :recent-count="0" @create-project="openCreation('project')" @create-diary="createTodayDiary()" @keydown.enter.stop />
       <div v-else-if="!listModel.groups.length" class="px-5 py-4 text-ui text-ink-3">
         <template v-if="isDiaryList()">
           <p>这里还没有内容。</p>
