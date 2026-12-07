@@ -704,7 +704,7 @@ export async function applyPath(path: string) {
     return
   }
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
-  if (head === 'characters' || head === 'sources') {
+  if (head === 'characters' || head === 'sources' || head === 'entities') {
     S.lib = 'g-chars'
     S.multi = null
     S.compareSide = 0

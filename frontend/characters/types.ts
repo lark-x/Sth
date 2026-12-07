@@ -23,6 +23,8 @@ export interface CharacterBlock {
 export interface CharacterEntry {
   entryId?: string
   label: string
+  role?: 'note' | 'appearance_spec' | 'visual_ref' | 'voice_ref' | 'dialogue_hook' | 'behavior_routine' | 'canon_rule' | 'wip'
+  exportPolicy?: 'include' | 'exclude'
   blocks: CharacterBlock[]
 }
 

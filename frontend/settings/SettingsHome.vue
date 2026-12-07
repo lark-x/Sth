@@ -45,6 +45,18 @@ const mediaLabel = computed(() => {
           <ChevronRight class="size-4 flex-none text-ink-3" />
         </a>
 
+        <a
+          href="/settings/projects"
+          class="group flex min-h-11 items-center gap-3 rounded-md px-3 py-3 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45"
+          @click.prevent="navigate('/settings/projects')"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="text-ui font-semibold text-ink">作品设定与导出</p>
+            <p class="mt-0.5 text-meta text-ink-3">作品层级、视觉圣经与离线 Story Pack 自检</p>
+          </div>
+          <ChevronRight class="size-4 flex-none text-ink-3" />
+        </a>
+
         <section class="mt-8" aria-labelledby="media-cap">
           <h2 id="media-cap" class="text-cap font-semibold tracking-wide text-ink-3">出图供应商</h2>
           <p class="mt-2 text-ui text-ink-2" data-media-status>{{ mediaLabel }}</p>

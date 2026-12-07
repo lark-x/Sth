@@ -53,9 +53,11 @@ export function parsePath(path: string): ParsedPath {
   // 不校验段数会让 /diaries/x/extra 这类地址穿过 App 的 404 仍被数据层当详情读出。
   const head = segments[0] ?? ''
   if (WRITING_HEADS.has(head) && segments.length > 2) invalid = true
+  if (head === 'entities' && segments.length > 2) invalid = true
   const params = new URLSearchParams(search)
   const revisionRaw = params.get('revision')
   let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
   if (revisionRaw !== null && revision === undefined) { revision = -1; invalid = true }
+  if (head === 'entities' && revision !== undefined && (!segments[1] || segments[1] === 'new')) invalid = true
   return { pathname, search, segments, head, id: segments[1], revision, invalid }
 }

@@ -6,6 +6,30 @@ import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
+test('M4：从读写页进入实体集合再用键盘返回写作', async t => {
+  const origin = await startService(t);
+  const f = await seedWriting(origin);
+  const browser = await launch(t);
+  const { page } = await open(t, browser, origin, '/');
+  await page.getByRole('treeitem', { name: '角色与资料', exact: true }).click();
+  await page.getByRole('link', { name: '实体', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/entities');
+  await page.getByRole('heading', { name: '设定实体' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'lib');
+  // 资料库采用 roving tabindex，方向键同时更新逻辑选择与实际焦点；
+  // 直接 focus 一个 tabindex=-1 的旧项会被当前选择的焦点同步纠正，不是真实键盘路径。
+  for (let i = 0; i < 10 && new URL(page.url()).pathname !== '/diaries'; i++) {
+    const selected = await page.locator('[data-col="lib"] [data-current="true"]').textContent();
+    await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(previous => document.querySelector('[data-col="lib"] [data-current="true"]')?.textContent !== previous, selected);
+  }
+  await page.waitForURL('**/diaries');
+  await page.locator('[data-col="list"] [role="option"]').first().waitFor();
+  assert.ok((await f.invoke('diary.list', {})).items.length > 0);
+});
+
 async function launch(t) {
   for (const options of [{ channel: 'msedge' }, { channel: 'chrome' }, {}]) {
     try {

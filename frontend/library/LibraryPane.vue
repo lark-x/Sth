@@ -28,6 +28,7 @@ const heading = () => LIBRARY.projects.length === 1 ? LIBRARY.projects[0]!.title
             v-for="x in sec.items" :key="x.id" variant="ghost"
             role="treeitem" data-nav
             :aria-selected="S.lib === x.id"
+            :aria-description="x.id === 'g-chars' ? '浏览角色、资料与设定实体' : undefined"
             :data-current="S.lib === x.id"
             :tabindex="S.lib === x.id ? 0 : -1"
             :class="cn(rowCls(x.id), x.chapter && 'pl-[38px]')"

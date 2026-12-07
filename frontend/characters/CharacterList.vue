@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogNav from '../library/CatalogNav.vue'
 import { computed, inject, watch } from 'vue'
 import { ArrowLeft, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,7 @@ function pick(c: { characterId: string }) {
         <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" as="a" :href="createHref()"><Plus class="size-4" />新建角色</Button>
       </span>
     </header>
+    <CatalogNav current="/characters" :project-id="projectId" />
     <ScrollArea class="min-h-0 flex-1">
       <p v-if="state === 'loading' && !list.length" role="status" class="px-5 py-4 text-ui text-ink-3">正在读取…</p>
       <div v-else-if="state === 'error'" class="px-5 py-4 text-ui text-ink-2">

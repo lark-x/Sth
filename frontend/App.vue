@@ -21,6 +21,10 @@ import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
 import { CHARACTERS, discardAllDrafts as discardCharacterDrafts, hasUnsaved as charactersUnsaved, restorePendingWrites as restoreCharacterWrites } from './characters/store'
 import SourcePage from './sources/SourcePage.vue'
+import EntityPage from './entities/EntityPage.vue'
+import { ENTITIES, discardAllDrafts as discardEntityDrafts, hasUnsaved as entitiesUnsaved, restorePendingWrites as restoreEntityWrites } from './entities/store'
+import { KIND_LABEL as ENTITY_KINDS, entityHref, type EntityKind } from './entities/types'
+import { discardAllDrafts as discardProfileDrafts, hasUnsaved as profilesUnsaved, restorePendingWrites as restoreProfileWrites } from './settings/projects'
 import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved, restorePendingWrites as restoreSourceWrites } from './sources/store'
 import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved, restorePendingWrites as restoreGenerationWrites } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
@@ -41,7 +45,7 @@ const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 const routePath = ref(location.pathname + location.search)
 function syncRoute() { routePath.value = location.pathname + location.search }
 /** 有未保存输入（含保存结果未确认、正在保存）的任一领域，离开页面或换路由前都要给作者一个明示 */
-function anyUnsaved() { return writingUnsaved() || charactersUnsaved() || sourcesUnsaved() || generationUnsaved() }
+function anyUnsaved() { return writingUnsaved() || charactersUnsaved() || sourcesUnsaved() || generationUnsaved() || entitiesUnsaved() || profilesUnsaved() }
 function onBeforeUnload(e: BeforeUnloadEvent) {
   if (anyUnsaved()) e.preventDefault()
 }
@@ -62,6 +66,8 @@ async function confirmLeave() {
   discardCharacterDrafts()
   discardSourceDrafts()
   discardGenerationDrafts()
+  discardEntityDrafts()
+  discardProfileDrafts()
   await freezeAndAwaitInflight()
   discardWritingDrafts()
   g.proceed()
@@ -125,7 +131,8 @@ const route = computed(() => {
   // characters/sources 的地址形状与非法 revision 都交给领域页处理，领域页显示领域 404 文案
   if (head === 'characters' && segments.length <= 3) return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (head === 'sources' && segments.length <= 3) return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
-  if (!invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'connections'))) return { page: 'settings' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  if (head === 'entities') return { page: 'entities' as const, path: pathname, id, revision, projectId, kind: kindRaw && Object.hasOwn(ENTITY_KINDS, kindRaw) ? kindRaw as EntityKind : undefined, q, invalid }
+  if (!invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && ['connections', 'projects'].includes(segments[1]!)))) return { page: 'settings' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   // 任务列表：/jobs 与 /tasks 同一页；详情地址是后端产出的任务 href（/jobs/:id、/generation-batches/:id、/generations/:id、/research/:id）
   // 列表消费 ?kind= 筛选（任务类与资料类共用参数名，按页面各自取值）；详情页的 kind 由路径头决定，不看查询
   if (!invalid && (head === 'jobs' || head === 'tasks')) {
@@ -195,6 +202,14 @@ function legacyIds(): string[] {
   return visible.map(x => String((x as unknown as Record<string, unknown>)[`${kind}Id`] ?? ''))
 }
 const DOMAIN: Record<string, DomainAdapter> = {
+  entities: {
+    ids: () => ENTITIES.list.map(e => e.entityId),
+    selected: () => ENTITIES.selectedId,
+    select: id => { ENTITIES.selectedId = id },
+    detailHref: id => entityHref(id, route.value.page === 'entities' ? route.value : {}),
+    collectionHref: () => entityHref(undefined, route.value.page === 'entities' ? route.value : {}),
+    isCollection: () => route.value.path === '/entities',
+  },
   characters: {
     ids: () => CHARACTERS.list.map(c => c.characterId),
     selected: () => CHARACTERS.selectedId,
@@ -384,7 +399,7 @@ function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); endEdit(); editor.value?.focusPaper() }
     return
   }
-  if (t.closest('input, textarea, [contenteditable="true"]')) return
+  if (t.closest('input, textarea, select, [contenteditable="true"]')) return
   if (e.key === '?') { e.preventDefault(); S.help = true; return }
   if (!NAV_KEYS.includes(e.key)) return
   // 焦点在普通按钮、页签等控件上时，回车和上下键交给控件自己处理
@@ -442,6 +457,8 @@ onMounted(() => {
   void restoreCharacterWrites()
   void restoreSourceWrites()
   void restoreGenerationWrites()
+  void restoreEntityWrites()
+  void restoreProfileWrites()
   void restorePanelWrites()
 })
 onUnmounted(() => {
@@ -478,7 +495,7 @@ function currentNav(fallback = false) {
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
 // listModel 的行数也要监听：列表加载完成后，当前项才出现，焦点要补上
-watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, CHARACTERS.list.length, SOURCES.list.length, TASKS.selectedHref, TASKS.items.length, GENERATION.selected, LEGACY.selected], async () => {
+watch(() => [S.focus, S.row, S.multi, S.lib, S.view, S.panel, S.focusMode, S.tier, S.palette, S.help, S.listState[S.lib], routePath.value, CHARACTERS.selectedId, SOURCES.selectedId, ENTITIES.selectedId, CHARACTERS.list.length, SOURCES.list.length, ENTITIES.list.length, TASKS.selectedHref, TASKS.items.length, GENERATION.selected, LEGACY.selected], async () => {
   await nextTick()
   if (pointerDown || holdFocus || S.editing || S.palette || S.adoptTarget || S.help) return
   const a = document.activeElement as HTMLElement | null
@@ -556,7 +573,8 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
       <div data-pane="editor" :class="cn(colBase, hideEditor ? 'w-0 flex-none opacity-0' : 'min-w-0 flex-1')" :inert="hideEditor || libOverlay">
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
-        <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" />
+        <EntityPage v-else-if="route.page === 'entities'" v-bind="route" />
+        <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" :project-id="route.projectId" />
         <TaskPage v-else-if="route.page === 'tasks'" :path="route.path" :kind="route.kind" :href="route.href" />
         <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" :q="route.q" />
         <section v-else-if="route.page === 'generation-batches'" data-col="editor" class="flex h-full flex-col bg-paper">

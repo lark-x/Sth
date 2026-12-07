@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogNav from '../library/CatalogNav.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { ArrowLeft, ChevronDown, Plus, Search } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -73,6 +74,7 @@ function setKind(e: Event) {
         <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" as="a" :href="createHref()"><Plus class="size-4" />新建资料</Button>
       </span>
     </header>
+    <CatalogNav current="/sources" :project-id="projectId" />
 
     <div class="flex-none border-b border-line/70 px-5 py-2">
       <Button variant="ghost" size="sm" class="h-11 w-full justify-between text-ui text-ink-2 sm:h-8" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">

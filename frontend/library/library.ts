@@ -32,6 +32,11 @@ const BROWSE: LibItem[] = [
   { id: 'g-res', label: '研究', icon: 'grid', path: '/research' },
   { id: 'g-media', label: '插画与媒体', icon: 'img', path: '/media' },
 ]
+export const CATALOG_LINKS = [
+  { path: '/characters', label: '角色' },
+  { path: '/sources', label: '资料' },
+  { path: '/entities', label: '实体' },
+] as const
 export const FOOT: LibItem[] = [
   { id: 'tasks', label: '任务', icon: 'tasks', path: '/jobs' },
   { id: 'settings', label: '设置', icon: 'gear', path: '/settings' },
@@ -80,6 +85,7 @@ export function libForPath(path: string): string | { draftId: string } | { scene
   if (head === 'scenes' && id) return { sceneId: id }
   if (head === 'characters') return 'g-chars'
   if (head === 'sources') return 'g-chars'
+  if (head === 'entities') return 'g-chars'
   if (['judgments', 'research'].includes(head)) return 'g-res'
   if (['media', 'compositions'].includes(head)) return 'g-media'
   if (['jobs', 'tasks', 'generations', 'generation-batches'].includes(head)) return 'tasks'

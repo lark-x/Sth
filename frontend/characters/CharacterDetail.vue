@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { replaceCreatedRoute } from '../router'
 import { computed, inject, reactive, ref, watch } from 'vue'
-import { ArrowLeft, Pencil } from '@lucide/vue'
+import { ArrowLeft, Pencil, Plus } from '@lucide/vue'
+import EntrySemantics from './EntrySemantics.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -169,7 +170,7 @@ function backHref() {
       <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">
         {{ isNew ? '新建角色' : displayName(current) }}
       </h1>
-      <span v-if="historical" class="flex-none rounded-sm bg-chip px-2 py-1 text-meta text-ink-2">历史修订 {{ props.revision }} · 只读</span>
+      <span v-if="historical" class="flex-none text-meta text-ink-3">历史修订 {{ props.revision }} · 只读</span>
       <Button v-else-if="!editing && current && state === 'ready'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" @click="beginEdit(current.characterId)"><Pencil class="size-4" />编辑</Button>
     </header>
 
@@ -198,11 +199,12 @@ function backHref() {
                 <span class="text-ui text-ink-2">条目</span>
                 <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" @click="addEntry"><Plus class="size-4" />添加条目</Button>
               </div>
-              <div v-for="(entry, ei) in draft.entries" :key="ei" class="mb-4 rounded-md border border-line p-3">
+              <div v-for="(entry, ei) in draft.entries" :key="ei" class="mb-6" data-entry>
                 <div class="mb-2 flex items-center gap-2">
                   <Input v-model="entry.label" placeholder="条目标签" class="h-11 flex-1 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
                   <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" @click="removeEntry(ei)">移除</Button>
                 </div>
+                <EntrySemantics :entry="entry" editing @change="value => { Object.assign(entry, value); markDirty(props.characterId ?? 'new') }" />
                 <div v-for="(block, bi) in entry.blocks" :key="bi" class="mb-2 flex gap-2">
                   <template v-if="block.type === 'text'">
                     <Textarea v-model="block.text" rows="2" class="flex-1 text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
@@ -219,7 +221,7 @@ function backHref() {
                   </template>
                   <Button variant="ghost" size="icon-sm" aria-label="移除块" class="h-11 w-11 flex-none text-ink-2 sm:h-9 sm:w-9" @click="removeBlock(entry, bi)">×</Button>
                 </div>
-                <div class="flex gap-1">
+                <div class="flex flex-wrap gap-1">
                   <Button variant="ghost" size="sm" class="h-11 text-meta text-ink-2 sm:h-8" @click="addBlock(entry, 'text')">+ 文本</Button>
                   <Button variant="ghost" size="sm" class="h-11 text-meta text-ink-2 sm:h-8" @click="addBlock(entry, 'image')">+ 图片</Button>
                   <Button variant="ghost" size="sm" class="h-11 text-meta text-ink-2 sm:h-8" @click="addBlock(entry, 'audio')">+ 音频</Button>
@@ -228,9 +230,9 @@ function backHref() {
               </div>
             </div>
 
-            <div v-if="saveState === 'conflict'" role="alert" class="rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">
+            <div v-if="saveState === 'conflict'" role="alert" class="text-ui text-ink-2">
               <p>这个角色在别处改过了<template v-if="conflict">，最新是修订 {{ conflict.revision }}</template>。你的改动还在这里，没有丢。</p>
-              <div class="mt-2 flex gap-1">
+              <div class="mt-2 flex flex-wrap gap-1">
                 <Button variant="ghost" size="sm" class="text-ink" :disabled="!conflict" @click="keepMine(props.characterId!)">保留我的改动</Button>
                 <Button variant="ghost" size="sm" class="text-ink-2" :disabled="!conflict" @click="takeTheirs(props.characterId!); resetDraft()">改用最新版本</Button>
               </div>
@@ -238,8 +240,8 @@ function backHref() {
             <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="text-meta text-brand">{{ saveState === 'uncertain' ? '保存结果未确认，稍后再试' : '没有保存' }}</p>
 
             <div class="flex gap-2">
-              <Button class="h-11 flex-1 sm:h-9" :disabled="unchanged || saveState === 'saving' || saveState === 'conflict'" @click="save">{{ saveState === 'saving' ? '正在保存' : '保存' }}</Button>
-              <Button variant="outline" class="h-11 sm:h-9" @click="cancelEdit(props.characterId ?? 'new'); resetDraft()">取消</Button>
+              <Button variant="ghost" class="h-11 sm:h-9" :disabled="unchanged || saveState === 'saving' || saveState === 'conflict'" @click="save">{{ saveState === 'saving' ? '正在保存' : '保存' }}</Button>
+              <Button variant="ghost" class="h-11 sm:h-9" @click="cancelEdit(props.characterId ?? 'new'); resetDraft()">取消</Button>
             </div>
           </div>
         </template>
@@ -252,12 +254,13 @@ function backHref() {
             <div v-if="current.entries.length" class="mt-10 space-y-8">
               <section v-for="entry in current.entries" :key="entry.entryId" class="border-t border-line pt-5">
                 <h3 class="text-head font-semibold">{{ entry.label }}</h3>
+                <EntrySemantics :entry="entry" />
                 <div class="mt-3 space-y-3">
                   <template v-for="(block, bi) in entry.blocks" :key="bi">
                     <p v-if="block.type === 'text'" class="whitespace-pre-wrap text-body text-ink">{{ block.text }}</p>
                     <img v-else-if="block.type === 'image' && block.assetId" :src="assetHref(block)" :alt="entry.label" class="max-w-full rounded-md" />
                     <audio v-else-if="block.type === 'audio' && block.assetId" :src="assetHref(block)" controls class="w-full" />
-                    <div v-else-if="block.type === 'reference'" class="rounded-md bg-chip px-3 py-2 text-ui text-ink-2">
+                    <div v-else-if="block.type === 'reference'" class="break-words text-ui text-ink-2">
                       引用 {{ block.kind }} · {{ block.id }} · 修订 {{ block.revision }}<template v-if="block.excerpt">：{{ block.excerpt }}</template>
                     </div>
                   </template>
