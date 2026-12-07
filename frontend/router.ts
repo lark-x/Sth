@@ -12,8 +12,19 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
   try { return decodeURIComponent(raw) } catch { return undefined }
 }
 
-/** 读写页地址头（含空路径头「最近写过」首页） */
-export const WRITING_HEADS = new Set(['', 'diaries', 'chapters', 'drafts', 'scenes'])
+/** 旧版读写页地址头；首页由工作台接管。 */
+export const WRITING_HEADS = new Set(['recent', 'diaries', 'chapters', 'drafts', 'scenes'])
+export type WorkbenchStep = 'world' | 'cast' | 'story' | 'canon' | 'export'
+export function workbenchStep(value?: string | null, legacyTab?: string | null): WorkbenchStep {
+  if (value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'export') return value
+  return legacyTab === 'facts' ? 'canon' : legacyTab === 'export' ? 'export' : 'world'
+}
+export function workbenchHref(projectId: string, step: WorkbenchStep = 'world', target?: { resourceKind?: string, resourceId?: string }) {
+  const params = new URLSearchParams({ step })
+  if (target?.resourceKind) params.set('focusKind', target.resourceKind)
+  if (target?.resourceId) params.set('focusId', target.resourceId)
+  return `/projects/${encodeURIComponent(projectId)}?${params}`
+}
 export type ProjectTab = 'overview' | 'bible' | 'facts' | 'export'
 export function projectTab(value: string | null): ProjectTab {
   return value === 'bible' || value === 'facts' || value === 'export' ? value : 'overview'
@@ -57,6 +68,7 @@ export function parsePath(path: string): ParsedPath {
   // 不校验段数会让 /diaries/x/extra 这类地址穿过 App 的 404 仍被数据层当详情读出。
   const head = segments[0] ?? ''
   if (WRITING_HEADS.has(head) && segments.length > 2) invalid = true
+  if (head === 'recent' && segments.length !== 1) invalid = true
   if (head === 'entities' && segments.length > 2) invalid = true
   if (head === 'projects' && segments.length !== 2) invalid = true
   const params = new URLSearchParams(search)

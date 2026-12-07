@@ -16,8 +16,9 @@ import { LIBRARY, S, applyPath, freezeAndAwaitInflight, beginEdit, discardAllDra
 import { P, restorePendingWrites as restorePanelWrites } from './panel/panel'
 import EditorPane from './writing/EditorPane.vue'
 import LibraryPane from './library/LibraryPane.vue'
+import { libItem } from './library/library'
 import CreateDialog from './library/CreateDialog.vue'
-import { CREATION, takeCreationTarget } from './library/creation'
+import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import ListPane from './writing/ListPane.vue'
 import PanelPane from './panel/PanelPane.vue'
 import CharacterPage from './characters/CharacterPage.vue'
@@ -30,7 +31,9 @@ import { discardAllDrafts as discardProfileDrafts, hasUnsaved as profilesUnsaved
 import { SOURCES, discardAllDrafts as discardSourceDrafts, hasUnsaved as sourcesUnsaved, restorePendingWrites as restoreSourceWrites } from './sources/store'
 import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUnsaved, restorePendingWrites as restoreGenerationWrites } from './generation/store'
 import SettingsPage from './settings/SettingsPage.vue'
-import ProjectOverviewPage from './projects/ProjectOverviewPage.vue'
+import HomeDashboard from './workbench/HomeDashboard.vue'
+import WorkbenchHeader from './workbench/WorkbenchHeader.vue'
+import WorkbenchShell from './workbench/WorkbenchShell.vue'
 import TaskPage from './tasks/TaskPage.vue'
 import type { TaskItem } from './tasks/types'
 import { TASKS, filteredTasks } from './tasks/store'
@@ -40,12 +43,15 @@ import { GENERATION } from './generation/store'
 import LegacyPage from './legacy/LegacyPage.vue'
 import { LEGACY, legacyHref } from './legacy/store'
 import type { SourceKind } from './sources/types'
-import { parsePath, projectTab } from './router'
+import { parsePath, workbenchHref, workbenchStep } from './router'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
+const homeHeader = ref<InstanceType<typeof WorkbenchHeader>>()
+const activeConnections = ref(0)
 
 /** 完整地址（含查询）驱动正文区路由；popstate 与 pushState 都从这里进 */
 const routePath = ref(location.pathname + location.search)
+provide('routePath', routePath)
 function syncRoute() { routePath.value = location.pathname + location.search }
 /** 有未保存输入（含保存结果未确认、正在保存）的任一领域，离开页面或换路由前都要给作者一个明示 */
 function anyUnsaved() { return writingUnsaved() || charactersUnsaved() || sourcesUnsaved() || generationUnsaved() || entitiesUnsaved() || profilesUnsaved() }
@@ -56,6 +62,9 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
    popstate 无法取消，先放行再补询问，选「继续编辑」时回到原地址。 */
 const leaveGuard = ref<{ proceed: () => void } | null>(null)
 function requestLeave(proceed: () => void) {
+  // Workbench profiles persist in the profile store and journal; Cast/Story own
+  // persistent buffers too. Switching steps/projects retains those drafts.
+  if (route.value.page === 'projects' && !writingUnsaved() && !charactersUnsaved() && !sourcesUnsaved() && !generationUnsaved() && !entitiesUnsaved()) { proceed(); return }
   if (!anyUnsaved()) { proceed(); return }
   leaveGuard.value = { proceed }
 }
@@ -105,7 +114,7 @@ function onInternalNavigate(event: Event) {
     // App 不重复 applyPath——applyPath 的列表落点会在同一个 tick 里盖掉方向键刚设好的资料库焦点。
     // 其他地址（Esc 退出、领域页链接）仍由路由驱动。
     const head = location.pathname.split('/').filter(Boolean)[0]
-    if (!head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)) return
+    if (['recent', 'diaries', 'chapters', 'drafts', 'scenes'].includes(head ?? '')) return
     void applyPath(location.pathname + location.search)
   }
   if ((event as CustomEvent<{ identified?: boolean }>).detail?.identified) sync()
@@ -131,7 +140,8 @@ const route = computed(() => {
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
   const q = params.get('q') ?? undefined
-  if (!invalid && head === 'projects' && id) return { page: 'projects' as const, path: pathname, id, tab: projectTab(params.get('tab')), revision, projectId: id, kind, q, invalid }
+  if (!invalid && !head) return { page: 'home' as const, path: pathname, id, revision, projectId, kind, q, invalid }
+  if (!invalid && head === 'projects' && id) return { page: 'projects' as const, path: pathname, id, step: workbenchStep(params.get('step'), params.get('tab')), revision, projectId: id, kind, q, invalid }
   // characters/sources 的地址形状与非法 revision 都交给领域页处理，领域页显示领域 404 文案
   if (head === 'characters' && segments.length <= 3) return { page: 'characters' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (head === 'sources' && segments.length <= 3) return { page: 'sources' as const, path: pathname, id, revision, projectId, kind, q, invalid }
@@ -172,7 +182,7 @@ const route = computed(() => {
   }
   // 读写页深链接：日记/章节/稿件/场景消费 id 与 revision（场景、章节的 ?revision= 也落在 S.revision）。
   // 形状严格：只收 /head 与 /head/:id 两种；多余片段（如 /diaries/a/b）上面已按段数 404。
-  const writingHead = !head || ['diaries', 'chapters', 'drafts', 'scenes'].includes(head)
+  const writingHead = ['recent', 'diaries', 'chapters', 'drafts', 'scenes'].includes(head)
   if (!invalid && writingHead && segments.length <= 2) {
     return { page: 'writing' as const, path: pathname, id, revision, projectId: undefined, kind: undefined, q: undefined, invalid: false }
   }
@@ -304,7 +314,7 @@ function selectDomain(id: string | null) {
   if (id === null) { domain.value?.select(null); return }
   domain.value?.select(route.value.page === 'tasks' ? id : domainKey(id))
 }
-function domainCollectionHref() { return domain.value?.collectionHref() ?? '/' }
+function domainCollectionHref() { return domain.value?.collectionHref() ?? '/recent' }
 function domainDetailHref(id: string) { return domain.value?.detailHref(id) ?? '/' }
 function domainCollection() { return domain.value?.isCollection() ?? false }
 function stepDomain(dir: number) {
@@ -334,6 +344,7 @@ provide('domainEscape', escapeDomain)
 function onDomainKey(e: KeyboardEvent) {
   if (e.key === 'Escape') { if (S.focus !== 'lib') escapeDomain(); return }
   if (S.focus === 'lib') {
+    if ((e.key === 'ArrowRight' || e.key === 'Enter') && libItem(S.lib)?.projectId && !libItem(S.lib)?.chapter) { navigate(libItem(S.lib)!.path); return }
     if (e.key === 'ArrowRight' || e.key === 'Enter') S.focus = 'editor'
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stepLib(e.key === 'ArrowDown' ? 1 : -1)
     return
@@ -394,6 +405,9 @@ const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'E
 function onKey(e: KeyboardEvent) {
   pointerDown = false // 有键盘输入就不再是指针操作中，否则松开鼠标后立刻按键会跳过焦点同步
   if (e.defaultPrevented || e.isComposing) return
+  // The new surfaces own their native controls and step navigation. Four-column
+  // keyboard shortcuts must never steal arrows/Escape from the workbench.
+  if (route.value.page === 'home' || route.value.page === 'projects') return
   const t = e.target as HTMLElement
   // 采用确认框和菜单打开时不允许切换上下文，Ctrl K 也不例外
   if (CREATION.open || S.adoptTarget || t.closest('[role="menu"], [role="alertdialog"]')) return
@@ -500,6 +514,7 @@ const onPointerUp = () => { setTimeout(() => {
  * 平时的同步不退到正文，否则列表还在加载时焦点会被抢到正文，逻辑焦点也跟着跳过去。
  */
 function currentNav(fallback = false) {
+  if (route.value.page === 'home' || route.value.page === 'projects') return null
   return document.querySelector<HTMLElement>(`[data-col="${S.focus}"] [data-nav][data-current="true"]`)
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
@@ -508,7 +523,11 @@ function finishLibraryCreation(event: Event) {
   const { path, trigger } = takeCreationTarget()
   if (path) {
     hold(); navigate(path)
-    requestAnimationFrame(() => { holdFocus = false; currentNav()?.focus({ preventScroll: true }) })
+    requestAnimationFrame(() => {
+      holdFocus = false
+      const target = currentNav() ?? document.querySelector<HTMLElement>('[data-workbench] [aria-current="step"]')
+      target?.focus({ preventScroll: true })
+    })
   }
   else requestAnimationFrame(() => {
     if (trigger?.isConnected && !trigger.closest('[inert]')) trigger.focus({ preventScroll: true })
@@ -585,7 +604,12 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
 
 <template>
   <TooltipProvider :delay-duration="500">
-    <div class="flex h-screen w-full overflow-hidden">
+    <div v-if="route.page === 'home'" class="flex h-dvh min-w-0 flex-col overflow-hidden bg-paper">
+      <WorkbenchHeader ref="homeHeader" @status-change="activeConnections = $event" />
+      <HomeDashboard class="min-h-0 flex-1" :active-connections="activeConnections" @open-project="(id, step) => navigate(workbenchHref(id, step))" @open-ai-connect="homeHeader?.openAi()" @create-project="openCreation('project')" @open-diary="navigate('/diaries')" />
+    </div>
+    <WorkbenchShell v-else-if="route.page === 'projects'" :project-id="route.id" :initial-step="route.step" />
+    <div v-else class="flex h-screen w-full overflow-hidden">
       <div data-pane="lib" :class="libCls" :inert="hideLib" @mousedown="claim('lib', $event)">
         <div class="h-full w-full"><LibraryPane /></div>
       </div>
@@ -596,7 +620,6 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
         <CharacterPage v-if="route.page === 'characters'" v-bind="route" />
         <SourcePage v-else-if="route.page === 'sources'" v-bind="route" />
         <EntityPage v-else-if="route.page === 'entities'" v-bind="route" />
-        <ProjectOverviewPage v-else-if="route.page === 'projects'" :project-id="route.id" :initial-tab="route.tab" />
         <SettingsPage v-else-if="route.page === 'settings'" :path="route.path" :project-id="route.projectId" />
         <TaskPage v-else-if="route.page === 'tasks'" :path="route.path" :kind="route.kind" :href="route.href" />
         <GenerationPage v-else-if="route.page === 'generations'" :path="route.path" :id="route.id" :page="route.sub" :result-id="route.resultId" :q="route.q" />
@@ -617,7 +640,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
           <div class="px-5 py-4 text-ui leading-7 text-ink-2">
             <p>「{{ route.displayPath }}」不是 Sth 的页面。地址可能抄错了，也可能来自已经删除的旧链接。</p>
             <p class="mt-2">
-              <a href="/" class="text-ink underline" @click.prevent="navigate('/')">回到最近写过</a>
+              <a href="/recent" class="text-ink underline" @click.prevent="navigate('/recent')">回到最近写过</a>
             </p>
           </div>
         </section>

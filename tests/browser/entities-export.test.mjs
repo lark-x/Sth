@@ -103,7 +103,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     await page.waitForFunction(() => document.activeElement?.textContent === '新建作品');
     assert.deepEqual((await invoke('project.list')).items, []);
 
-    await page.goto('/');
+    await page.goto('/recent');
     if (size === 'phone') { await activate(page.getByRole('button', { name: '返回资料库' })); await pane(page, 'lib'); }
     await lib.getByRole('button', { name: '新建作品', exact: true }).waitFor();
     assert.equal(await lib.locator('[role="tree"] button:not([data-nav])').count(), 0);
@@ -121,9 +121,10 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     const createdProject = page.waitForResponse(r => r.url().endsWith('/api/web/invoke') && r.request().postDataJSON().operationId === 'project.create');
     await page.keyboard.press('Enter');
     const project = (await (await createdProject).json()).result;
-    await page.waitForURL(`**/projects/${project.projectId}`);
-    await page.getByRole('heading', { name: '初次写作 · 作品总览', exact: true }).waitFor();
-    assert.equal(await lib.getByRole('treeitem', { name: '作品总览' }).getAttribute('aria-current'), 'page');
+    await page.waitForURL(`**/projects/${project.projectId}?step=world`);
+    await page.goto(`/settings/projects?projectId=${project.projectId}`);
+    await page.getByRole('heading', { name: '初次写作 · 作品概览', exact: true }).waitFor();
+    assert.equal(await lib.getByRole('button', { name: '设置', exact: true }).getAttribute('aria-current'), 'page');
     assert.match(await lib.textContent(), /初次写作/);
     await page.getByLabel('作品简介', { exact: true }).fill('从空工作区开始写作。');
     await submit(page, '保存设定', 'project.profile.revise');
@@ -164,7 +165,8 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     await activate(editor.getByRole('button', { name: '新建作品', exact: true }));
     await dialog.getByLabel('作品名称', { exact: true }).fill('第二部作品');
     const second = await submit(page, '创建', 'project.create');
-    await page.waitForURL(`**/settings/projects?projectId=${second.projectId}`);
+    await page.waitForURL(`**/projects/${second.projectId}?step=world`);
+    await page.goto(`/settings/projects?projectId=${second.projectId}`);
     await page.getByRole('button', { name: '新建章节', exact: true }).waitFor();
     assert.equal(await page.getByLabel('作品', { exact: true }).inputValue(), second.projectId);
     await activate(page.getByRole('button', { name: '新建章节', exact: true }));
@@ -224,8 +226,12 @@ test('Creation recovery: uncertain responses, reload and list refresh failure ne
   await page.getByRole('dialog').getByRole('button', { name: '重试', exact: true }).click();
   const projects = (await invoke('project.list')).items;
   assert.equal(projects.length, 1);
-  await page.waitForURL(`**/settings/projects?projectId=${projects[0].projectId}`);
-  await page.locator('[data-col="editor"]').getByRole('button', { name: '重新读取作品', exact: true }).click();
+  await page.waitForURL(`**/projects/${projects[0].projectId}?step=world`);
+  // Return to the retained settings surface to continue its original recovery checks.
+  await page.evaluate(path => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')); }, `/settings/projects?projectId=${projects[0].projectId}`);
+  // WorldStep retries the failed library refresh on mount; verify the recovered project.
+  await page.getByLabel('作品', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('作品', { exact: true }).inputValue(), projects[0].projectId);
   await page.getByRole('button', { name: '新建章节', exact: true }).click();
   await page.getByLabel('章节名称').fill('回执里的章节');
   recover = false;

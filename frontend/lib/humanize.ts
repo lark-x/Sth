@@ -1,3 +1,5 @@
+import { workbenchHref } from '../router.ts'
+
 export const PROJECT_KIND_LABEL = { standalone: '独立作品', universe: '母宇宙', world: '子世界' } as const
 export const ENTRY_ROLE_LABEL = {
   note: '普通笔记', appearance_spec: '外貌约束', visual_ref: '视觉母图', voice_ref: '声音参考',
@@ -32,17 +34,19 @@ export interface HumanizedDiagnostic { title: string, detail: string, actionLabe
 export function formatPackDiagnostic(d: PackDiagnostic, context: { projectId?: string, names?: Record<string, string> } = {}): HumanizedDiagnostic {
   const projectId = d.resourceKind === 'project' ? d.resourceId ?? context.projectId : context.projectId
   const projectHref = projectId ? `/projects/${encodeURIComponent(projectId)}` : '/settings/projects'
-  const bibleHref = `${projectHref}?tab=bible`
-  const overviewHref = `${projectHref}?tab=overview`
+  const bibleHref = projectId ? workbenchHref(projectId, 'world') : projectHref
+  const overviewHref = bibleHref
   const name = d.resourceId ? context.names?.[`${d.resourceKind}:${d.resourceId}`] ?? context.names?.[d.resourceId] : undefined
   const subject = (fallback: string) => name ? `「${name}」` : fallback
-  const resourceHref = (collection: string) => `/${collection}${d.resourceId ? `/${encodeURIComponent(d.resourceId)}` : ''}`
+  const resourceHref = (collection: string) => projectId
+    ? workbenchHref(projectId, collection === 'scenes' ? 'story' : 'cast', { resourceKind: collection === 'scenes' ? 'scene' : collection === 'characters' ? 'character' : 'entity', resourceId: d.resourceId })
+    : `/${collection}${d.resourceId ? `/${encodeURIComponent(d.resourceId)}` : ''}`
   switch (d.code) {
     case 'missing_style_bible': return { title: '还没有视觉规范', detail: `${subject('这个作品')}尚未设置可用的视觉规范。补充画风、配色和参考图，方便后续创作保持一致。`, actionLabel: '补充视觉规范', href: bibleHref }
     case 'scene_missing_adopted_draft': return { title: '场景还没有采用稿', detail: `${subject('这个场景')}尚未确定采用哪份稿件。打开场景，核对稿件后采用需要的修订。`, actionLabel: '选择采用稿', href: resourceHref('scenes') }
     case 'unresolved_open_questions': {
       const count = d.message.match(/^(\d+)\s/)
-      return { title: '还有待定问题', detail: `${subject('这个作品')}${count ? `还有 ${count[1]} 个` : '还有'}基线问题未解决。请核对已确认的决定，再关闭已解决的问题。`, actionLabel: '查看作品', href: overviewHref }
+      return { title: '还有待定问题', detail: `${subject('这个作品')}${count ? `还有 ${count[1]} 个` : '还有'}基线问题未解决。请核对已确认的决定，再关闭已解决的问题。`, actionLabel: '查看作品', href: projectId ? workbenchHref(projectId, 'canon') : projectHref }
     }
     case 'character_missing_visual_ref': return { title: '角色缺少视觉母图', detail: `${subject('这个角色')}没有会随作品导出的参考图片。添加图片条目，将用途设为「视觉母图」，并允许导出。`, actionLabel: '补充参考图', href: resourceHref('characters') }
     case 'character_missing_appearance_spec': return { title: '角色缺少外貌约束', detail: `为${subject('这个角色')}补充外貌和服饰说明，将条目用途设为「外貌约束」，并允许导出。`, actionLabel: '补充外貌约束', href: resourceHref('characters') }

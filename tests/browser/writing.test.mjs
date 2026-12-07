@@ -10,7 +10,7 @@ test('M4：从读写页进入实体集合再用键盘返回写作', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
   const browser = await launch(t);
-  const { page } = await open(t, browser, origin, '/');
+  const { page } = await open(t, browser, origin, '/recent');
   await page.getByRole('treeitem', { name: '角色', exact: true }).click();
   await page.getByRole('link', { name: '实体', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -36,12 +36,15 @@ test('Wave 3：作品总览与独立浏览入口保持键盘导航和精确选�
   const empty = await f.invoke('project.create', { title: '尚无章节的新作品' });
   await f.invoke('entity.create', { projectId: empty.projectId, name: '键盘可达的灯塔', kind: 'location' });
   const browser = await launch(t);
-  const { page } = await open(t, browser, origin, '/');
-  await page.goto(`/projects/${empty.projectId}`);
+  const { page } = await open(t, browser, origin, '/recent');
+  await page.goto(`/settings/projects?projectId=${empty.projectId}`);
   const lib = page.locator('[data-col="lib"]');
   await page.getByRole('heading', { name: '创作就绪清单', exact: true }).waitFor();
-  assert.equal(await lib.locator('[aria-current="page"]').textContent(), '作品总览');
+  assert.equal(await lib.locator('[aria-current="page"]').textContent(), '设置');
   await page.getByRole('tab', { name: '概览与章节', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await page.waitForURL('**/recent');
+  await page.locator('[data-col="list"] [role="option"]').first().waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'lib');
   await lib.getByRole('button', { name: '新建第一章', exact: true }).focus();
@@ -507,7 +510,7 @@ test('资料库创建菜单：不改变 data-nav 顺序，键盘打开、取消�
   const origin = await startService(t);
   const f = await seedWriting(origin);
   const browser = await launch(t);
-  const { page } = await open(t, browser, origin, '/');
+  const { page } = await open(t, browser, origin, '/recent');
   const lib = page.locator('[data-col="lib"]');
   const before = await lib.locator('[data-nav]').allTextContents();
   const trigger = lib.getByRole('button', { name: '新建作品或章节' });
@@ -517,7 +520,7 @@ test('资料库创建菜单：不改变 data-nav 顺序，键盘打开、取消�
   await page.keyboard.press('ArrowDown');
   await page.waitForURL('**/diaries');
   await page.keyboard.press('ArrowDown');
-  await page.waitForURL(`**/projects/${f.projectId}`);
+  await page.waitForFunction(() => document.querySelector('[data-col="lib"] [data-current="true"]')?.textContent === '作品总览');
   await page.keyboard.press('ArrowDown');
   await page.waitForURL(`**/chapters/${f.chapters.fog}`);
   await trigger.focus();
@@ -691,7 +694,7 @@ test('读写页：最近写过、日记与深链接', async t => {
   const origin = await startService(t);
   const f = await seedWriting(origin);
   const browser = await launch(t);
-  const x = await open(t, browser, origin, '/');
+  const x = await open(t, browser, origin, '/recent');
   const { page } = x;
   assert.equal(await x.ev(() => document.querySelector('[data-col="list"] h2')?.textContent), '最近写过');
   assert.ok((await x.tags()).some(s => s.startsWith('渡口 · 候选 1')));
@@ -860,7 +863,7 @@ test('读写页：Ctrl K 打开未加载章节的稿件，读取期间点日记�
   const origin = await startService(t);
   await seedWriting(origin);
   const browser = await launch(t);
-  const x = await open(t, browser, origin, '/');
+  const x = await open(t, browser, origin, '/recent');
   const { page } = x;
   let slowChapter = true;
   await page.route('**/api/web/invoke', async route => {
@@ -935,7 +938,7 @@ test('读写页：手机直接 URL、单 pane 触摸导航与编辑保存', asyn
 
   await t.test('最近、日记、章落到列表，稿件和场景落到正文', async st => {
     const urls = [
-      ['/', 'list', '最近写过'],
+      ['/recent', 'list', '最近写过'],
       ['/diaries', 'list', '日记'],
       [`/chapters/${f.chapters.ferry}`, 'list', '渡口'],
       [`/drafts/${f.drafts.d2.draftId}`, 'editor', '渡口'],
@@ -950,7 +953,7 @@ test('读写页：手机直接 URL、单 pane 触摸导航与编辑保存', asyn
   });
 
   await t.test('真实点击逐级进出，保留焦点、44px 目标并保存正文', async st => {
-    const x = await open(st, browser, origin, '/', viewport);
+    const x = await open(st, browser, origin, '/recent', viewport);
     const { page } = x;
     await page.locator('[data-pane="list"] h2').filter({ hasText: '最近写过' }).waitFor();
     await expectPane(page, 'list');
@@ -1059,7 +1062,7 @@ test('读写页：资料打开还没读完时用方向键换稿，留在新选�
   const origin = await startService(t);
   await seedWriting(origin);
   const browser = await launch(t);
-  const x = await open(t, browser, origin, '/');
+  const x = await open(t, browser, origin, '/recent');
   const { page } = x;
   await x.row('渡口 · 候选 1').click();
   await page.getByRole('tab', { name: '依据' }).click();
@@ -1081,7 +1084,7 @@ test('读写页：资料打开还没读完时用方向键换稿，留在新选�
   await x.wait(2000);
   assert.equal(await x.h1(), picked, '迟到的资料读取没有覆盖方向键选的稿件');
   assert.ok(await x.selTitle(), '列表仍有选中项');
-  assert.equal(new URL(page.url()).pathname, '/');
+  assert.equal(new URL(page.url()).pathname, '/recent');
 });
 
 test('读写页：空场景打开对照稿能列出方案', async t => {

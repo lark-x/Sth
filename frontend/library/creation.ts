@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { describe, loggedPending, UncertainError } from '../api/invoke'
 import { createChapter, createProject, LIBRARY } from './library'
+import { parsePath, workbenchHref } from '../router'
 
 type CreationKind = 'project' | 'chapter'
 export const CREATION = reactive({
@@ -8,7 +9,7 @@ export const CREATION = reactive({
 })
 let trigger: HTMLElement | null = null
 let destination = ''
-let projectDestination = '/projects/'
+let fromWorkbench = false
 
 export function openCreation(kind: CreationKind, projectId = '', origin = document.activeElement as HTMLElement | null) {
   if (CREATION.busy) return
@@ -16,7 +17,7 @@ export function openCreation(kind: CreationKind, projectId = '', origin = docume
   const input = pending?.input as { title?: string, projectId?: string } | undefined
   trigger = origin
   destination = ''
-  projectDestination = location.pathname === '/settings/projects' ? '/settings/projects?projectId=' : '/projects/'
+  fromWorkbench = parsePath(location.pathname).head === 'projects'
   Object.assign(CREATION, {
     open: true, kind, title: input?.title ?? '',
     projectId: input?.projectId ?? (LIBRARY.projects.some(p => p.projectId === projectId) ? projectId : LIBRARY.projects[0]?.projectId ?? ''),
@@ -38,9 +39,12 @@ export async function submitCreation() {
   if (CREATION.kind === 'chapter' && !CREATION.projectId) { CREATION.error = '请选择所属作品。'; return }
   CREATION.busy = true; CREATION.error = ''
   try {
-    const path = CREATION.kind === 'project'
-      ? `${projectDestination}${encodeURIComponent((await createProject(title)).projectId)}`
-      : `/chapters/${encodeURIComponent((await createChapter(CREATION.projectId, title)).chapterId)}`
+    let path: string
+    if (CREATION.kind === 'project') path = workbenchHref((await createProject(title)).projectId)
+    else {
+      const chapter = await createChapter(CREATION.projectId, title)
+      path = fromWorkbench ? workbenchHref(chapter.projectId, 'story') : `/chapters/${encodeURIComponent(chapter.chapterId)}`
+    }
     // Esc 可以关闭在途表单；迟到结果只刷新资料库，不拉走已经离开的作者。
     if (CREATION.open) { destination = path; closeCreation() }
   } catch (error) {

@@ -100,7 +100,7 @@ test('视口档位：320 手机档、768 平板档、比稿边界、粗指针触
     st.after(() => context.close());
     const page = await context.newPage();
     page.setDefaultTimeout(5_000);
-    await page.goto('/');
+    await page.goto('/recent');
     await page.locator('[data-pane="list"] h2').filter({ hasText: '最近写过' }).waitFor();
     await expectPane(page, 'list');
     await assertTouchTargets(page, 'list');

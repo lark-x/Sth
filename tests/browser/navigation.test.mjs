@@ -52,7 +52,7 @@ test('阶段四：路由与旧地址承接', async t => {
     assert.ok(text.includes('/definitely-not-a-page'));
     // 点「回到最近写过」恢复
     await page.getByRole('link', { name: '回到最近写过' }).click();
-    await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 });
+    await page.waitForFunction(() => location.pathname === '/recent', null, { timeout: 5000 });
     await page.locator('[data-col="list"] [role="option"]').first().waitFor();
 
     // 过深的 settings 路径也是 404
@@ -148,11 +148,11 @@ test('阶段四：路由与旧地址承接', async t => {
     await page.waitForSelector('[data-col="editor"] [role="option"]');
     assert.ok((await page.evaluate(() => location.search)).includes('kind=setting'));
     await page.goBack();
-    await page.waitForFunction(() => location.pathname === '/settings/connections' || location.pathname === '/sources' || location.pathname === '/', null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => location.pathname === '/settings/connections' || location.pathname === '/sources' || location.pathname === '/recent', null, { timeout: 5000 }).catch(() => {});
   });
 
   await t.test('设置页与读写页之间的前进后退', async () => {
-    const page = await open(t, browser, origin, '/');
+    const page = await open(t, browser, origin, '/recent');
     await page.locator('[data-col="list"] [role="option"]').first().waitFor();
     // 直接导航到设置（不等价于点资料库，因为资料库当前项取决于初始状态）
     await page.evaluate(() => history.pushState(null, '', '/settings'));

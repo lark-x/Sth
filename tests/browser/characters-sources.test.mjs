@@ -529,7 +529,7 @@ test('阶段三：角色与资料', async t => {
     await page.waitForFunction(() => location.pathname.startsWith('/characters/'), null, { timeout: 6000 })
     await page.locator('[data-col="editor"] h1', { hasText: '阿舟' }).waitFor()
     // 点击进入详情后逻辑焦点交给正文；指针保护结束后再由焦点同步落位
-    await page.mouse.click(20, 20)
+    await page.locator('[data-col="editor"] h1').click()
     await page.waitForFunction(() => document.activeElement?.closest('[data-col]')?.getAttribute('data-col') === 'editor', null, { timeout: 6000 })
     assert.equal(await page.$eval('[data-col="editor"] h1', e => e.textContent.trim()), '阿舟')
     const focusDetail = await page.evaluate(() => ({ col: document.activeElement?.closest('[data-col]')?.getAttribute('data-col'), label: document.activeElement?.getAttribute('aria-label') }))

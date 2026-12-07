@@ -494,6 +494,8 @@ export async function pickLib(id: string, advance = true) {
   await commit(S.row)
   navigate()
   S.lib = id
+  // Arrow traversal keeps the library mounted; click/Enter enters the workbench.
+  if (!advance && item.projectId && !item.chapter) { S.focus = 'lib'; return }
   S.multi = null
   S.compareSide = 0
   S.row = null
@@ -527,7 +529,7 @@ export async function openDoc(key: string, focus: Col = 'editor') {
   const lib = d.kind === 'diary' ? 'diary' : chapterId ? chapterLib(chapterId) : S.lib
   if (lib !== S.lib) {
     S.lib = lib
-    pushPath(libItem(lib)?.path ?? '/')
+    pushPath(libItem(lib)?.path ?? '/recent')
     await ensureLib(lib)
     if (superseded(mine)) return
   }
@@ -626,6 +628,7 @@ export async function doAdopt() {
 // ---- 键盘移动 ----
 const ORDER: Col[] = ['lib', 'list', 'editor', 'panel']
 export function moveCol(dir: number) {
+  if (dir > 0 && S.focus === 'lib' && libItem(S.lib)?.projectId && !libItem(S.lib)?.chapter) { void pickLib(S.lib); return }
   const i = ORDER.indexOf(S.focus) + dir
   if (i < 0 || i >= ORDER.length) return
   const to = ORDER[i]!
@@ -707,6 +710,7 @@ export async function applyPath(path: string) {
     S.focus = 'editor'
     return
   }
+  if (!head) { S.pathNotFound = false; S.focus = 'editor'; return }
   // 角色与资料的集合和详情都在正文区；手机也只显示这个 pane，不落到读写页中栏
   if (['characters', 'sources', 'entities', 'projects'].includes(head)) {
     const target = libForPath(pathname)

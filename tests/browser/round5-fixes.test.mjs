@@ -113,7 +113,7 @@ test('轮次五：takeTheirs 之后丢弃草稿回退到服务端版本（P1-8�
   // 等防抖(1100ms)把请求发出去并卡在 gate 上：此时服务端正文仍是「别处的新版本甲。」（请求未放行）
   await page.waitForTimeout(1400);
   // 导航触发守卫；确认丢弃会 awaitInflight() 等在途请求，在 release() 前先不 resolve
-  await ev(page, () => { history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await ev(page, () => { history.pushState(null, '', '/recent'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.getByRole('button', { name: '丢弃草稿' }).waitFor({ timeout: 8000 });
   const clicked = page.getByRole('button', { name: '丢弃草稿' }).click(); // awaitInflight 挂起，先不 await
   await page.waitForTimeout(200);
@@ -123,7 +123,7 @@ test('轮次五：takeTheirs 之后丢弃草稿回退到服务端版本（P1-8�
   const after = await f.invoke('draft.read', { draftId: f.drafts.d3.draftId });
   assert.equal(after.body, '别处的新版本甲。要丢弃的字', '丢弃不主动发送，但在途已发出的请求对账后照常落库（P1-7）');
   // 丢弃后不再弹守卫、无未保存标记
-  await ev(page, () => { history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await ev(page, () => { history.pushState(null, '', '/recent'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.waitForTimeout(300);
   assert.equal(await page.getByRole('button', { name: '丢弃草稿' }).count(), 0, '丢弃完成后不得再弹离页守卫');
 });
@@ -147,7 +147,7 @@ test('轮次六：takeTheirs 后输入未保存内容再丢弃，正文回退到
   await page.waitForFunction(() => document.querySelector('.prose-sth p')?.textContent === '别处的新版本甲。');
   // 再输入一段并停在防抖窗口里（绝不等到自动保存成功覆盖基线），然后离页并确认丢弃
   await edit(page, '又一段未落盘');
-  await ev(page, () => { history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await ev(page, () => { history.pushState(null, '', '/recent'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.getByRole('button', { name: '丢弃草稿' }).waitFor({ timeout: 8000 });
   await page.getByRole('button', { name: '丢弃草稿' }).click();
   // 丢弃完成 = 确认框真的关闭；正文此时已回退到基线（修订 2 的原文），未落盘输入消失

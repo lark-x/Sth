@@ -345,6 +345,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import SceneContextEditor from '../writing/SceneContextEditor.vue'
+import StoryProse from './StoryProse.vue'
 import { countOf, paragraphs } from '../writing/text'
 import { P, STATUS, loadEvidence, loadPlans, loadPrompt, restorePendingWrites, submitDraft } from '../panel/panel'
 
@@ -762,7 +763,8 @@ onBeforeUnmount(() => {
               </div>
               <div v-else class="space-y-2">
                 <label :for="`${uid}-body`" class="text-ui text-ink-2">本幕正文</label>
-                <Textarea :id="`${uid}-body`" :key="buffer.key" :model-value="buffer.body" :maxlength="100000" :rows="16" :readonly="locked || buffer.conflict" :aria-invalid="!!buffer.error" :aria-describedby="buffer.conflict ? `${uid}-body-conflict` : buffer.error ? `${uid}-body-error` : `${uid}-save-status`" class="min-h-96 resize-y bg-paper p-4 text-body shadow-none sm:text-body" placeholder="直接在这里写下本幕正文，输入后自动保存…" @update:model-value="editBody(active, buffer, $event)" @blur="saveStoryBody(active, buffer)" @compositionstart="buffer.composing = true" @compositionend="buffer.composing = false; scheduleBody(active, buffer)" />
+                <StoryProse :id="`${uid}-body`" :key="buffer.key" :model-value="buffer.body" :readonly="locked || buffer.conflict" :aria-invalid="!!buffer.error" :aria-describedby="buffer.conflict ? `${uid}-body-conflict` : buffer.error ? `${uid}-body-error` : `${uid}-save-status`" @update:model-value="editBody(active, buffer, $event)" @blur="saveStoryBody(active, buffer)" @compositionstart="buffer.composing = true" @compositionend="buffer.composing = false; scheduleBody(active, buffer)" />
+                <p v-if="!buffer.body" class="text-meta text-ink-2">直接在上方写下本幕正文，输入后自动保存。</p>
               </div>
             </template>
           </template>

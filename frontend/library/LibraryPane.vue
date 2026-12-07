@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { inject } from 'vue'
 import { BookOpen, Boxes, Clock3, FileText, Image, LayoutGrid, ListChecks, Plus, Settings, Users } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { FOOT, LIBRARY, libItem, loadLibrary, sections, type LibIcon } from './library'
 import { CREATION, openCreation } from './creation'
 import { S, pickLib } from '../writing/store'
+const navigate = inject<(path: string) => void>('navigate')!
 
 const ICONS: Record<LibIcon, Component> = { clock: Clock3, diary: FileText, people: Users, grid: LayoutGrid, img: Image, tasks: ListChecks, gear: Settings, book: BookOpen, entity: Boxes }
 const rowCls = (id: string) => cn(
@@ -29,7 +31,7 @@ function closeMenu(event: Event) {
 <template>
   <aside data-col="lib" class="flex h-full flex-col bg-side px-2.5">
     <div class="flex h-[52px] flex-none items-end gap-1 px-2.5 pb-1">
-      <span class="min-w-0 flex-1 truncate text-head font-bold tracking-tight">Sth</span>
+      <Button as="a" href="/" variant="ghost" class="min-w-0 flex-1 justify-start px-0 text-ui text-ink-2" @click.prevent="navigate('/')">← 返回工作台</Button>
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger as-child><DropdownMenuTrigger as-child>

@@ -43,7 +43,7 @@ const id = useId()
         <p v-if="CREATION.error" :id="`${id}-error`" role="alert" class="text-ui text-brand">{{ CREATION.error }}</p>
         <DialogFooter>
           <Button type="button" variant="ghost" @click="closeCreation">取消</Button>
-          <Button type="submit" variant="ghost" :disabled="CREATION.busy">{{ CREATION.busy ? '正在创建…' : CREATION.uncertain ? '重试' : '创建' }}</Button>
+          <Button type="submit" variant="default" :disabled="CREATION.busy">{{ CREATION.busy ? '正在创建…' : CREATION.uncertain ? '重试' : '创建' }}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

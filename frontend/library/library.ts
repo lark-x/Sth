@@ -26,7 +26,7 @@ export const LIBRARY = reactive({
 })
 
 const TOP: LibItem[] = [
-  { id: 'recent', label: '最近写过', icon: 'clock', path: '/' },
+  { id: 'recent', label: '最近写过', icon: 'clock', path: '/recent' },
   { id: 'diary', label: '日记', icon: 'diary', path: '/diaries' },
 ]
 const BROWSE: LibItem[] = [

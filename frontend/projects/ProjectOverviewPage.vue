@@ -173,7 +173,7 @@ const diagnosticGroups = computed(() => (['errors', 'warnings'] as const).map(ki
   items: (result.value?.validation[kind] ?? []).map(d => {
     const formatted = formatPackDiagnostic(d, { projectId: selected.value })
     const url = formatted.href ? new URL(formatted.href, location.origin) : undefined
-    const projectLink = url?.pathname === '/settings/projects' || url?.pathname.startsWith('/projects/')
+    const projectLink = url?.pathname === '/settings/projects' || (url?.pathname.startsWith('/projects/') && url.searchParams.get('step') === 'world')
     const targetId = url?.pathname.startsWith('/projects/') ? decodeURIComponent(url.pathname.slice('/projects/'.length)) : url?.searchParams.get('projectId') ?? selected.value
     const targetTab = tabs.find(tab => tab.value === url?.searchParams.get('tab'))?.value ?? diagnosticTab(d)
     return { ...formatted, tab: projectLink && targetId === selected.value ? targetTab : undefined,

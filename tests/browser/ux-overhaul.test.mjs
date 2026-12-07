@@ -12,12 +12,12 @@ import { parsePath, projectTab } from '../../frontend/router.ts';
 
 test('Project routes and diagnostics preserve encoded identity and select the repair tab', () => {
   const projectId = '港口 世界', path = `/projects/${encodeURIComponent(projectId)}`;
-  for (const [code, tab] of [['missing_style_bible', 'bible'], ['missing_project_slug', 'overview'], ['unresolved_open_questions', 'overview'], ['missing_asset', 'bible'], ['invalid_master_asset_kind', 'bible']]) {
+  for (const [code, tab] of [['missing_style_bible', 'bible'], ['missing_project_slug', 'overview'], ['unresolved_open_questions', 'canon'], ['missing_asset', 'bible'], ['invalid_master_asset_kind', 'bible']]) {
     const href = formatPackDiagnostic({ code, message: '3 baseline questions remain open.' }, { projectId }).href;
-    assert.equal(href, `${path}?tab=${tab}`);
+    assert.equal(href, `${path}?step=${tab === 'canon' ? 'canon' : 'world'}`);
     const route = parsePath(href);
     assert.equal(route.invalid, false); assert.equal(route.id, projectId);
-    assert.equal(projectTab(new URLSearchParams(route.search).get('tab')), tab);
+    assert.equal(new URLSearchParams(route.search).get('step'), tab === 'canon' ? 'canon' : 'world');
   }
   for (const invalid of ['/projects', '/projects/id/extra', '/projects/%ZZ', '/projects/id?revision=1']) assert.equal(parsePath(invalid).invalid, true);
   assert.equal(projectTab('unknown'), 'overview');
@@ -116,19 +116,20 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       await assertFitsViewport(page);
     }
     async function browse(name) {
+      await page.goto('/recent');
       if (size === 'mobile') {
         for (const label of ['返回实体列表', '返回角色列表']) {
           const back = page.getByRole('link', { name: label, exact: true });
           if (await back.isVisible()) await activate(back);
         }
-        await activate(editor.getByRole('button', { name: '返回资料库', exact: true }));
+        await activate(page.getByRole('button', { name: '返回资料库', exact: true }));
       }
       await activate(library.getByRole('treeitem', { name, exact: true }));
       assert.equal(await library.getByRole('treeitem', { name, exact: true, includeHidden: true }).getAttribute('aria-selected'), 'true');
     }
 
     // 1. Both entry points are actionable on a truly empty workspace.
-    await page.goto('/');
+    await page.goto('/recent');
     const welcome = page.getByRole('region', { name: '开始你的创作' });
     await welcome.waitFor();
     await screenshot(page, size, 'ux-welcome');
@@ -136,37 +137,38 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.waitForURL('**/diaries');
     await page.locator('.prose-sth').waitFor();
     assert.deepEqual((await invoke('diary.list')).items, [], 'empty diary stays local until prose is entered');
-    await page.goto('/');
+    await page.goto('/recent');
     await activate(welcome.getByRole('button', { name: '新建作品', exact: true }));
     await page.getByRole('dialog').getByLabel('作品名称').fill('雾港来信');
     const project = await operation(page, 'project.create', () => page.getByRole('dialog').getByRole('button', { name: '创建', exact: true }).click());
-    const projectPath = `/projects/${project.projectId}`;
-    await page.waitForURL(`**${projectPath}`);
+    const projectPath = `/settings/projects?projectId=${project.projectId}`;
+    await page.waitForURL(`**/projects/${project.projectId}?step=world`);
+    await page.goto(projectPath);
     await phonePane();
 
     // 2. Zero chapters still has a live project section and a direct creation action.
     await page.getByRole('heading', { name: '创作就绪清单', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: '新建章节', exact: true }).count(), 1);
     assert.match(await library.textContent(), /雾港来信.*作品总览.*新建第一章/s);
-    assert.equal(await library.locator('[data-current="true"]').textContent(), '作品总览');
+    assert.equal(await library.locator('[data-current="true"]').textContent(), '设置');
     await assertFitsViewport(page);
     await screenshot(page, size, 'ux-project-overview');
-    if (size === 'mobile') await activate(editor.getByRole('button', { name: '返回资料库' }));
+    if (size === 'mobile') { await page.goto('/recent'); await activate(page.getByRole('button', { name: '返回资料库' })); }
     await activate(library.getByRole('button', { name: '新建第一章', exact: true }));
     assert.match(await page.getByRole('dialog').textContent(), /雾港来信/);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    if (size === 'mobile') await activate(library.getByRole('treeitem', { name: '作品总览' }));
+    if (size === 'mobile') await page.goto(projectPath);
 
     await tab('导出故事包');
     const bibleFix = page.getByRole('link', { name: '去补充：还没有视觉规范', exact: true });
-    assert.equal(await bibleFix.getAttribute('href'), `${projectPath}?tab=bible`);
+    assert.equal(await bibleFix.getAttribute('href'), `/settings/projects?tab=bible&projectId=${project.projectId}`);
     await activate(bibleFix);
     assert.equal(await page.getByRole('tab', { name: '视觉圣经', exact: true }).getAttribute('aria-selected'), 'true');
 
     // 3. Upload bytes through the real file input, save and read back masterAssetIds.
     await tab('视觉圣经');
-    await page.waitForURL(`**${projectPath}?tab=bible`);
+    await page.waitForURL(url => url.pathname === '/settings/projects' && url.searchParams.get('tab') === 'bible');
     const master = await operation(page, 'asset.import', () => page.locator('input[type="file"]').setInputFiles(files.png));
     await imagesLoaded(page.getByRole('list', { name: '已选视觉母图' }).locator('img'));
     await operation(page, 'project.profile.revise', () => page.getByRole('button', { name: '保存设定', exact: true }).click());
@@ -234,7 +236,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.ok(blocks.some(b => b.type === 'reference' && b.id === source.sourceId && b.revision === 1));
 
     // 6. Boolean and integer values stay typed after a reload.
-    await page.goto(`${projectPath}?tab=facts`);
+    await page.goto(`${projectPath}&tab=facts`);
     for (const [note, kind, value] of [['灯塔已经点亮', 'boolean', true], ['距离归航的天数', 'integer', 7]]) {
       await activate(page.getByRole('button', { name: '添加故事事实', exact: true }));
       await page.getByLabel('事实说明', { exact: true }).fill(note);
@@ -296,7 +298,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.equal(adopted.entities[0].entityId, entity.entityId);
 
     // 8. Chinese diagnostics link to the precise editing tab, and both command modes copy exactly.
-    await page.goto(`${projectPath}?tab=export`);
+    await page.goto(`${projectPath}&tab=export`);
     await phonePane();
     const pack = await operation(page, 'export.pack.snapshot', () => page.getByRole('button', { name: '检查导出包', exact: true }).click());
     assert.equal(await page.locator('[data-content-sha]').textContent(), pack.contentSha256);
@@ -318,10 +320,11 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), command);
     }
     const fix = page.getByRole('link', { name: '去补充：角色缺少外貌约束', exact: true });
-    assert.equal(await fix.getAttribute('href'), `/characters/${hero.characterId}`);
+    assert.equal(await fix.getAttribute('href'), `/projects/${project.projectId}?step=cast&focusKind=character&focusId=${hero.characterId}`);
     await activate(fix);
-    await page.waitForURL(`**/characters/${hero.characterId}`);
-    await page.getByRole('button', { name: '编辑', exact: true }).waitFor();
+    await page.waitForURL(`**/projects/${project.projectId}?step=cast&focusKind=character&focusId=${hero.characterId}`);
+    await page.getByLabel('外貌 / 材质硬约束').waitFor();
     await assertFitsViewport(page);
+    await page.close();
   });
 }
