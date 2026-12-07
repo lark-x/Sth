@@ -4,7 +4,8 @@ import { ArrowLeft, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { libItem } from '../library/library'
+import { openCreation } from '../library/creation'
+import { LIBRARY, libItem } from '../library/library'
 import { DOCS } from './docs'
 import { excerptOf } from './text'
 import { S, createSceneInChapter, createTodayDiary, escape, isAdoptedDoc, listModel, pickRow, reloadLib, sceneOf } from './store'
@@ -54,7 +55,13 @@ watch(() => [S.row, S.multi, S.tick], async () => {
           <p>这一章还没有场景。</p>
           <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" data-nav data-current="true" @keydown.enter.stop @click="createSceneInChapter()">在这一章新建一幕</Button>
         </template>
-        <!-- 作品与章节由资料库创建；最近写过只展示已有内容。 -->
+        <template v-else-if="S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.state === 'ready'">
+          <p>从一部作品或今天的日记开始，写过的内容会出现在这里。</p>
+          <div class="mt-2 flex flex-wrap gap-1">
+            <Button variant="ghost" size="sm" class="-ml-3 text-ink-2 hover:bg-sel-paper" data-nav data-current="true" @keydown.enter.stop @click="openCreation('project')">新建作品</Button>
+            <Button variant="ghost" size="sm" class="text-ink-2 hover:bg-sel-paper" @click="createTodayDiary()">写今天的日记</Button>
+          </div>
+        </template>
         <p v-else>这里还没有内容。写过日记、或作品有了章和场景之后，最近写过的会出现在这里。</p>
       </div>
       <div v-else role="listbox" :aria-label="listModel.title" aria-multiselectable="true" class="pb-8">

@@ -6,9 +6,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { openCreation } from '../library/creation'
+import { LIBRARY } from '../library/library'
+import WelcomeGuide from './WelcomeGuide.vue'
 import { DOCS, isReadonly } from './docs'
 import { fromDom, lines, toHtml } from './text'
-import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, switchCompareSide, takeTheirs } from './store'
+import { S, askAdopt, beginEdit, canAdopt, canCompare, compareNext, createTodayDiary, doc, escape, exitCompare, isAdopted, isAdoptedDoc, keepMine, listModel, loadConflict, markDirty, sceneOf, setView, switchCompareSide, takeTheirs } from './store'
 
 const prose = ref<HTMLElement | null>(null)
 const paper = ref<HTMLElement | null>(null)
@@ -266,6 +269,14 @@ const adoptState = computed(() => !S.row ? '' : isAdopted(S.row) ? 'adopted' : c
 // 采用记录指向这份稿件的旧修订时，菜单写明是「采用当前修订」
 const adoptLabel = computed(() => S.row && isAdoptedDoc(S.row) ? `采用修订 ${doc.value?.rev}…` : '采用此稿…')
 const SAVE_TEXT: Record<string, string> = { saving: '正在保存', uncertain: '保存结果未确认，稍后再试', error: '没有保存', conflict: '与别处的修改冲突' }
+const statusText = computed(() => {
+  if (saveState.value === 'saving') return '正在保存…'
+  if (saveState.value) return SAVE_TEXT[saveState.value]
+  if (S.editing) return '编辑中 · 自动保存'
+  if (dirty.value || !doc.value?.id) return '尚未保存'
+  if (doc.value.readonly) return '历史修订 · 只读'
+  return adoptState.value === 'adopted' ? '已采用' : '已保存'
+})
 
 // 菜单关闭后的焦点跟着动作走：打开了确认框就交给确认框；否则落到动作之后的逻辑焦点栏
 // （查看概览 → 面板页签，比稿 → 列表行，取消 → 正文），不回触发按钮
@@ -290,8 +301,8 @@ function onMenuClose(e: Event) {
 
 <template>
   <main data-col="editor" class="flex h-full min-w-0 flex-col bg-paper" @mousedown="S.focus !== 'editor' && !S.multi && (S.focus = 'editor')">
-    <!-- 工具栏：只放图标 -->
-    <div class="flex h-[52px] flex-none items-center gap-0.5 px-3">
+    <!-- 窄栏允许换行，保留图标按钮与采用入口的触控尺寸。 -->
+    <div class="flex min-h-[52px] flex-none flex-wrap items-center gap-0.5 px-3 py-1">
       <Button variant="ghost" size="icon-sm" aria-label="返回列表" class="-ml-2 flex-none text-ink-2 md:hidden" @click="escape()"><ArrowLeft class="size-4" /></Button>
       <Tooltip v-if="S.focusMode">
         <TooltipTrigger as-child>
@@ -299,7 +310,9 @@ function onMenuClose(e: Event) {
         </TooltipTrigger>
         <TooltipContent>退出专注 <Kbd>←</Kbd></TooltipContent>
       </Tooltip>
-      <span class="flex-1" />
+      <span v-if="!cmp && readable && doc && doc.kind !== 'empty'" class="order-last w-full px-1 pb-1 text-meta text-ink-3 sm:order-none sm:w-auto sm:min-w-24 sm:flex-1 sm:pb-0">{{ statusText }}</span>
+      <span v-if="!cmp && readable && doc && doc.kind !== 'empty'" class="flex-1 sm:hidden" />
+      <span v-else class="flex-1" />
       <template v-if="cmp">
         <Button v-if="S.tier === 'xs'" variant="ghost" size="sm" class="text-ink-2" aria-label="切换到另一份" @click="switchCompareSide()">
           <Columns2 class="size-4" />{{ S.compareSide === 0 ? '看对照稿' : '看当前稿' }}<Kbd>← →</Kbd>
@@ -319,6 +332,7 @@ function onMenuClose(e: Event) {
           </TooltipTrigger>
           <TooltipContent>专注：隐藏两侧栏</TooltipContent>
         </Tooltip>
+        <Button v-if="doc && doc.kind !== 'empty' && adoptState === 'can'" variant="ghost" size="sm" class="px-2 text-ui text-ink-2 hover:bg-sel-paper" :disabled="!!S.adoptPreparing" @click="onAdoptSelect">采用此稿</Button>
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger as-child>
@@ -372,7 +386,13 @@ function onMenuClose(e: Event) {
       class="min-h-0 flex-1 overflow-auto scroll-smooth px-5 pb-40 pt-10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/45 sm:px-14" @pointerdown="onPaperDown" @click="onPaperClick"
     >
       <div class="mx-auto max-w-[36em]">
-        <p v-if="!readable" class="pt-24 text-center text-ink-3">从列表选一份稿件，或按 <Kbd>Ctrl K</Kbd> 搜索。</p>
+        <WelcomeGuide
+          v-if="!readable && S.lib === 'recent' && LIBRARY.state === 'ready' && !LIBRARY.projects.length && listModel.state === 'ready' && !listModel.groups.length"
+          :project-count="0" :recent-count="0"
+          @create-project="openCreation('project')" @create-diary="createTodayDiary()"
+          @keydown.enter.stop @click.stop
+        />
+        <p v-else-if="!readable" class="pt-24 text-center text-ink-3">从列表选一份稿件，或按 <Kbd>Ctrl K</Kbd> 搜索。</p>
         <template v-else-if="doc">
           <h1 class="mb-9 flex items-center gap-3 text-title font-bold tracking-tight">
             {{ title }}
@@ -390,7 +410,10 @@ function onMenuClose(e: Event) {
             </div>
           </div>
           <p v-else-if="saveState === 'uncertain' || saveState === 'error'" role="status" class="-mt-5 mb-8 text-meta text-brand">{{ SAVE_TEXT[saveState] }}</p>
-          <p v-if="doc.kind === 'empty'" class="text-body leading-[1.9] text-ink-3">这一幕还没有稿件。按 <Kbd>↩</Kbd> 开始写，或在本稿面板的对照稿里让助手先写一稿。</p>
+          <div v-if="doc.kind === 'empty'">
+            <p class="text-body leading-[1.9] text-ink-3">这一幕还没有稿件。按 <Kbd>↩</Kbd> 开始写，或在本稿面板的对照稿里让助手先写一稿。</p>
+            <Button variant="ghost" size="sm" class="-ml-3 mt-3 text-ink-2 hover:bg-sel-paper" @keydown.enter.stop @click.stop="beginEdit()">开始写第一稿</Button>
+          </div>
           <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @beforeinput="onBeforeInput" @input="onInput" @keyup="markCur" @paste="onPaste" @copy="onCopy" />
         </template>
       </div>

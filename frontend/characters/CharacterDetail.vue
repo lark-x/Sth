@@ -3,14 +3,15 @@ import { replaceCreatedRoute } from '../router'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { ArrowLeft, Pencil, Plus } from '@lucide/vue'
 import EntrySemantics from './EntrySemantics.vue'
+import AssetPickerUpload from '../components/AssetPickerUpload.vue'
+import ReferencePicker from '../components/ReferencePicker.vue'
+import { REFERENCE_KIND_LABEL, resolveReferenceCandidate, resolveReferenceLabel, type ReferenceValue } from '../api/references'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { cn } from '@/lib/utils'
-import { escape } from '../writing/store'
 import { CHARACTERS, beginEdit, cancelEdit, discardDraft, displayName, draftOf, keepMine, loadCharacter, markDirty, restorePendingWrites, saveCharacter, saveDraft, takeTheirs } from './store'
-import type { Character, CharacterBlock, CharacterEntry } from './types'
+import type { CharacterBlock, CharacterEntry, CharacterRef } from './types'
 
 const props = defineProps<{ characterId?: string, revision?: number, projectId?: string, isNew?: boolean }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
@@ -31,6 +32,48 @@ const draft = reactive({
 })
 
 const draftKey = () => (isNew.value ? 'new' : props.characterId ?? 'new')
+const referenceKinds: CharacterRef['kind'][] = ['source', 'scene', 'draft', 'diary', 'character', 'judgment']
+// Stateful pickers must follow their block when an earlier block or entry is removed.
+const editorKeys = new WeakMap<object, symbol>()
+function editorKey(item: object) {
+  let key = editorKeys.get(item)
+  if (!key) { key = Symbol(); editorKeys.set(item, key) }
+  return key
+}
+function referenceValue(block: CharacterBlock): CharacterRef {
+  return { type: 'reference', kind: block.kind ?? 'source', id: block.id ?? '', revision: block.revision ?? 1,
+    ...(block.excerpt !== undefined ? { excerpt: block.excerpt } : {}), ...(block.range ? { range: block.range } : {}) }
+}
+function markBlockDirty() {
+  markDirty(props.characterId ?? 'new')
+  // Picking the already selected asset/reference must not leave an unsaved warning.
+  if (unchanged.value) discardDraft(draftKey())
+}
+function updateReference(block: CharacterBlock, value: ReferenceValue) {
+  if (value.kind === 'entity') return
+  Object.assign(block, value)
+  // Changing the target or excerpt must also clear stale quote offsets.
+  if (value.excerpt === undefined) delete block.excerpt
+  if (value.range === undefined) delete block.range
+  markBlockDirty()
+}
+const referenceKey = (block: CharacterBlock) => JSON.stringify([block.kind, block.id, block.revision])
+const referenceLabels = ref<Record<string, { title: string, href?: string }>>({})
+const readReferences = computed(() => editing.value || state.value !== 'ready' ? []
+  : current.value?.entries.flatMap(entry => entry.blocks.filter(block => block.type === 'reference')) ?? [])
+watch(readReferences, (blocks, _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  referenceLabels.value = {}
+  for (const block of new Map(blocks.map(block => [referenceKey(block), block])).values()) {
+    const key = referenceKey(block)
+    const { kind, id, revision } = referenceValue(block)
+    // Both helpers share the same cached request; href always pins the resolved revision.
+    void Promise.all([resolveReferenceLabel(kind, id, revision),
+      resolveReferenceCandidate(kind, id, revision).then(target => target.href).catch(() => undefined),
+    ]).then(([title, href]) => { if (active) referenceLabels.value[key] = { title, href } })
+  }
+}, { immediate: true })
 
 function resetDraft() {
   // 之前离页/切换留下的草稿优先恢复：未保存的输入不能因为换页就丢
@@ -190,7 +233,7 @@ function backHref() {
               <Input v-model="draft.name" placeholder="未命名角色" class="h-11 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
             </label>
             <label class="block">
-              <span class="mb-1.5 block text-ui text-ink-2">Persona</span>
+              <span class="mb-1.5 block text-ui text-ink-2">人物简介</span>
               <Textarea v-model="draft.persona" rows="4" class="text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
             </label>
 
@@ -199,25 +242,21 @@ function backHref() {
                 <span class="text-ui text-ink-2">条目</span>
                 <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" @click="addEntry"><Plus class="size-4" />添加条目</Button>
               </div>
-              <div v-for="(entry, ei) in draft.entries" :key="ei" class="mb-6" data-entry>
+              <div v-for="(entry, ei) in draft.entries" :key="editorKey(entry)" class="mb-6" data-entry>
                 <div class="mb-2 flex items-center gap-2">
                   <Input v-model="entry.label" placeholder="条目标签" class="h-11 flex-1 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
                   <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" @click="removeEntry(ei)">移除</Button>
                 </div>
                 <EntrySemantics :entry="entry" editing @change="value => { Object.assign(entry, value); markDirty(props.characterId ?? 'new') }" />
-                <div v-for="(block, bi) in entry.blocks" :key="bi" class="mb-2 flex gap-2">
+                <div v-for="(block, bi) in entry.blocks" :key="editorKey(block)" class="mb-3 flex items-start gap-2">
                   <template v-if="block.type === 'text'">
-                    <Textarea v-model="block.text" rows="2" class="flex-1 text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
+                    <Textarea v-model="block.text" rows="2" class="min-w-0 flex-1 text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
                   </template>
                   <template v-else-if="block.type === 'image' || block.type === 'audio'">
-                    <Input v-model="block.assetId" placeholder="assetId" class="h-11 flex-1 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
+                    <AssetPickerUpload v-model="block.assetId" mode="single" :kind="block.type" class="min-w-0 flex-1" @update:model-value="markBlockDirty" />
                   </template>
                   <template v-else>
-                    <div class="grid flex-1 grid-cols-2 gap-2">
-                      <Input v-model="block.kind" placeholder="kind" class="h-11 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
-                      <Input v-model="block.id" placeholder="id" class="h-11 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
-                      <Input v-model.number="block.revision" type="number" placeholder="revision" class="h-11 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
-                    </div>
+                    <ReferencePicker :model-value="referenceValue(block)" :allowed-kinds="referenceKinds" class="min-w-0 flex-1" @update:model-value="value => updateReference(block, value)" />
                   </template>
                   <Button variant="ghost" size="icon-sm" aria-label="移除块" class="h-11 w-11 flex-none text-ink-2 sm:h-9 sm:w-9" @click="removeBlock(entry, bi)">×</Button>
                 </div>
@@ -249,7 +288,7 @@ function backHref() {
         <template v-else-if="current">
           <div class="mx-auto max-w-[36em]">
             <p v-if="current.persona ?? current.description" class="whitespace-pre-wrap text-body text-ink">{{ current.persona ?? current.description }}</p>
-            <p v-else class="text-body text-ink-3">还没有 persona。</p>
+            <p v-else class="text-body text-ink-3">还没有人物简介。</p>
 
             <div v-if="current.entries.length" class="mt-10 space-y-8">
               <section v-for="entry in current.entries" :key="entry.entryId" class="border-t border-line pt-5">
@@ -261,7 +300,11 @@ function backHref() {
                     <img v-else-if="block.type === 'image' && block.assetId" :src="assetHref(block)" :alt="entry.label" class="max-w-full rounded-md" />
                     <audio v-else-if="block.type === 'audio' && block.assetId" :src="assetHref(block)" controls class="w-full" />
                     <div v-else-if="block.type === 'reference'" class="break-words text-ui text-ink-2">
-                      引用 {{ block.kind }} · {{ block.id }} · 修订 {{ block.revision }}<template v-if="block.excerpt">：{{ block.excerpt }}</template>
+                      <p class="text-meta text-ink-3">引用{{ REFERENCE_KIND_LABEL[block.kind ?? 'source'] }} · 修订 {{ block.revision }}</p>
+                      <a v-if="referenceLabels[referenceKey(block)]?.href" :href="referenceLabels[referenceKey(block)]?.href"
+                        class="inline-block min-h-11 min-w-11 max-w-full break-words rounded-sm py-2 underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 sm:py-1 coarse:min-h-11">{{ referenceLabels[referenceKey(block)]?.title }}</a>
+                      <p v-else class="mt-1">{{ referenceLabels[referenceKey(block)]?.title ?? '正在读取引用…' }}</p>
+                      <p v-if="block.excerpt" class="mt-1 whitespace-pre-wrap">{{ block.excerpt }}</p>
                     </div>
                   </template>
                 </div>
