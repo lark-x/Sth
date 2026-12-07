@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Music2, Upload } from '@lucide/vue'
+import { ChevronDown, Music2, Upload } from '@lucide/vue'
 import { ASSET_ACCEPT, uploadAssetFile } from '../api/assets'
 import type { AssetKind } from '../api/assets'
 import { Button } from '../components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { buildGalleryItems, matchesSourceFilter, openInspector, refreshVaultSection, VAULT } from './store'
 
@@ -90,24 +91,24 @@ function dropFiles(event: DragEvent) {
 
 <template>
   <section class="min-w-0 space-y-5" aria-label="视觉与音频素材" @dragenter.prevent="dragEnter" @dragover.prevent="dragOver" @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)" @drop.prevent="dropFiles">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-      <div role="group" aria-label="媒体类型" class="flex flex-wrap gap-1">
-        <Button v-for="filter in filters" :key="filter.key" type="button" variant="ghost" size="sm" class="rounded-full px-3 text-ui font-normal" :class="mediaFilter === filter.key ? 'bg-sel-paper font-medium text-ink' : 'text-ink-2'" :aria-pressed="mediaFilter === filter.key" @click="mediaFilter = filter.key">{{ filter.label }}</Button>
-      </div>
-      <span class="text-meta tabular-nums text-ink-3">{{ items.length }} 项</span>
-    </div>
     <input ref="fileInput" type="file" multiple :accept="accept" class="hidden" tabindex="-1" aria-label="选择图片或音频" :disabled="!canUpload" @change="selectFiles" />
     <p role="status" class="break-words text-ui text-ink-2" :class="uploadMessage ? '' : 'sr-only'">{{ uploadMessage }}</p>
     <ul v-if="uploadErrors.length" role="alert" class="space-y-1 text-ui text-brand"><li v-for="(message, index) in uploadErrors" :key="index" class="break-words">{{ message }}</li></ul>
     <p v-if="!items.length" class="text-ui leading-relaxed text-ink-2">{{ VAULT.loading ? '正在整理素材…' : VAULT.error ? '部分素材暂未加载，请刷新后再查看。' : !VAULT.activeProjectId ? '先选择作品，再整理图片与声音参考。' : mediaFilter !== 'all' || VAULT.sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}</p>
 
     <ul role="list" class="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <li>
+      <li class="space-y-3">
         <Button type="button" variant="ghost" class="flex h-auto min-h-44 w-full flex-col items-center justify-center gap-3 whitespace-normal rounded-xl border border-dashed px-5 py-8 text-center sm:h-auto coarse:h-auto" :class="dragDepth > 0 ? 'border-ink-3 bg-sel-paper text-ink' : 'border-line bg-side/30 text-ink-2 hover:border-ink-3/70 hover:bg-side/70'" :disabled="!canUpload" :aria-busy="uploading" @click="fileInput?.click()">
           <Upload class="size-5" aria-hidden="true" />
           <span class="text-ui font-medium">{{ uploading ? '正在上传…' : dragDepth > 0 ? '松开即可上传' : '拖入或上传图片 / 音频' }}</span>
           <span class="text-meta font-normal text-ink-2">{{ VAULT.activeProjectId ? '可一次选择多个文件 · 每个不超过 8 MiB' : '请先选择作品' }}</span>
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child><Button variant="ghost" size="sm" class="min-h-11 w-full justify-between text-meta font-normal text-ink-2" aria-label="筛选媒体类型">{{ filters.find(filter => filter.key === mediaFilter)?.label }} · {{ items.length }} 项<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" class="bg-paper">
+            <DropdownMenuRadioGroup v-model="mediaFilter"><DropdownMenuRadioItem v-for="filter in filters" :key="filter.key" :value="filter.key" class="min-h-11 text-ui">{{ filter.label }}</DropdownMenuRadioItem></DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </li>
       <li v-for="item in items" :key="item.assetId" class="group min-w-0 overflow-hidden rounded-xl border border-line/80 bg-side/40 transition-colors hover:border-ink-3/70 motion-reduce:transition-none">
         <Button v-if="item.kind === 'image'" type="button" variant="ghost" class="block h-auto w-full min-w-0 overflow-hidden rounded-none p-0 text-left whitespace-normal focus-visible:ring-inset sm:h-auto coarse:h-auto" :aria-label="`查看素材：${item.name}`" @click="openInspector({ kind: 'asset', id: item.assetId })">

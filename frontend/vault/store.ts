@@ -416,7 +416,7 @@ export function buildHarnessPrompt(target: VaultInspectorTarget): string {
     `请一起讨论 Sth 中的这项内容。`, '',
     `作品：${title}`, `projectId：${projectId || '未关联作品'}`,
     `内容：${kindLabel[target.kind]} · ${state?.title || content.title || search?.title || target.id}`,
-    `resourceId：${target.id}`, ...(revision === undefined ? [] : [`当前修订：第 ${revision} 版`]), '',
+    `resourceId：${target.id}`, `${target.kind}Id：${target.id}`, ...(revision === undefined ? [] : [`当前修订：第 ${revision} 版`]), '',
     `由谁创建：${state?.createdByLabel || '历史留存（未记录）'}`,
     `最近谁改过：${state?.lastEditedByLabel || '历史留存（未记录）'}`,
     `是否共同修订：${state ? (state.coAuthored ? '是' : '否') : '未记录'}`,

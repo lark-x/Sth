@@ -17,10 +17,10 @@ async function post(origin, path, body, { token, status = 200, code } = {}) {
 
 export const clientName = 'Browser acceptance';
 
-export async function pairPersonalClient(origin, code) {
+export async function pairPersonalClient(origin, code, name = clientName) {
   code ??= (await post(origin, '/api/web/connections/code', {})).code;
   assert.match(code, /^[A-Za-z0-9_-]{22}$/, 'owner API issued a pairing code');
-  const { token } = await post(origin, `${personal}/claim`, { code, clientName });
+  const { token } = await post(origin, `${personal}/claim`, { code, clientName: name });
   assert.ok(typeof token === 'string' && token.length > 0, 'claim issued a bearer token');
   return {
     catalog: (expected) => post(origin, `${personal}/catalog`, {}, { token, ...expected }),

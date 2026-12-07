@@ -6,23 +6,27 @@ import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
-test('Wave S3：从旧写作页用键盘返回 Studio，输入与浮层按键不再被旧外壳接管', async t => {
+test('Wave V3：从旧写作页用键盘返回 Vault，搜索与浮层按键不被旧外壳接管', async t => {
   const origin = await startService(t);
   await seedWriting(origin);
   const browser = await launch(t);
   const { page } = await open(t, browser, origin, '/recent');
   await page.getByRole('link', { name: '← 返回工作台' }).focus();
   await page.keyboard.press('Enter');
-  await page.locator('[data-studio-page]').waitFor();
-  await page.waitForFunction(() => document.querySelector('[aria-label="切换作品"]')?.value && !document.querySelector('[data-studio-composer]')?.disabled);
-  const composer = page.locator('[data-studio-composer]');
-  await composer.fill('雾港来信');
-  await composer.press('End');
-  await composer.press('ArrowLeft');
-  assert.equal(await composer.evaluate(el => el.selectionStart), 3);
-  await composer.press('Escape');
-  await composer.press('Control+k');
-  assert.equal(await composer.inputValue(), '雾港来信');
+  await page.locator('[data-vault-page]').waitFor();
+  await page.getByRole('button', { name: '新增', exact: true }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('[data-vault-page] main [aria-busy="true"]'));
+  const search = page.locator('[data-vault-search]');
+  await page.keyboard.press('/');
+  assert.equal(await search.evaluate(el => el === document.activeElement), true);
+  await search.fill('雾港来信');
+  await search.press('ArrowLeft');
+  assert.equal(await search.inputValue(), '雾港来信');
+  await search.press('Escape');
+  assert.equal(await search.inputValue(), '');
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.keyboard.press('Control+k');
+  assert.equal(await search.evaluate(el => el === document.activeElement), true);
   assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal(await page.locator('[data-pane]').count(), 0);
   assert.equal(new URL(page.url()).pathname, '/');

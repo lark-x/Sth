@@ -255,8 +255,9 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     }
     await activate(page.getByRole('link', { name: 'Sth · 返回首页' }));
     await page.waitForURL(url => url.pathname === '/');
-    await page.locator('[data-studio-page]').waitFor();
-    await activate(page.getByRole('button', { name: '更多视图', exact: true }));
+    await page.locator('[data-vault-page]').waitFor();
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '打开导航菜单' }));
+    await activate(page.getByRole('button', { name: '更多工具', exact: true }));
     await activate(page.getByRole('menuitem', { name: '作品总览', exact: true }));
     await page.waitForURL('**/home');
     await page.getByText(/已就绪 \d \/ 5 步/).waitFor();
@@ -295,7 +296,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     if (size === 'mobile') await activate(page.getByRole('button', { name: '返回资料库', exact: true }));
     await activate(page.getByRole('link', { name: '← 返回工作台' }));
     await page.waitForURL(url => url.pathname === '/');
-    await page.locator('[data-studio-page]').waitFor();
+    await page.locator('[data-vault-page]').waitFor();
     assert.equal((await invoke('chapter.read', { chapterId: chapter.chapterId })).sceneCount, 1);
     await page.close();
   });

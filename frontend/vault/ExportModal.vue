@@ -7,12 +7,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { formatPackDiagnostic } from '../lib/humanize'
 import { checkPack, PROJECTS } from '../settings/projects'
 import type { Diagnostic } from '../settings/project-types'
-import type { StudioCanvasSection } from './types'
+import type { VaultSection } from './types'
 
 const props = defineProps<{ open: boolean; projectId: string; projectTitle?: string }>()
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  jumpSection: [section: StudioCanvasSection, resourceId?: string]
+  jumpSection: [section: VaultSection, resourceId?: string]
 }>()
 const uid = useId()
 const result = computed(() => PROJECTS.checks[props.projectId])
@@ -34,18 +34,20 @@ watch(() => [props.open, props.projectId] as const, ([open, projectId]) => {
 watch(commandMode, () => { copied.value = ''; copySequence++ }, { flush: 'sync' })
 onBeforeUnmount(() => { copySequence++ })
 
-function diagnosticSection(diagnostic: Diagnostic): StudioCanvasSection {
+function diagnosticSection(diagnostic: Diagnostic): VaultSection {
   if (diagnostic.code === 'unresolved_open_questions') return 'canon'
-  if (diagnostic.code.startsWith('character_missing_') || diagnostic.code === 'missing_entity_slug') return 'cast'
+  if (diagnostic.code.startsWith('character_missing_')) return 'characters'
+  if (diagnostic.code === 'missing_entity_slug') return 'entities'
   if (diagnostic.code === 'scene_missing_adopted_draft') return 'story'
-  if (['missing_asset', 'invalid_master_asset_kind'].includes(diagnostic.code)) return 'assets'
-  if (['missing_style_bible', 'missing_project_slug'].includes(diagnostic.code)) return 'world'
+  if (['missing_asset', 'invalid_master_asset_kind'].includes(diagnostic.code)) return 'gallery'
+  if (['missing_style_bible', 'missing_project_slug'].includes(diagnostic.code)) return 'overview'
   switch (diagnostic.resourceKind) {
-    case 'character': case 'entity': return 'cast'
+    case 'character': return 'characters'
+    case 'entity': return 'entities'
     case 'chapter': case 'scene': case 'draft': case 'branch': case 'event': case 'narrative': return 'story'
     case 'decision': case 'fact': case 'judgment': case 'openQuestion': case 'question': return 'canon'
-    case 'asset': return 'assets'
-    default: return 'world'
+    case 'asset': return 'gallery'
+    default: return 'overview'
   }
 }
 const diagnosticGroups = computed(() => (['errors', 'warnings'] as const).map(kind => ({
@@ -85,7 +87,7 @@ async function copyCommand() {
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent class="max-w-2xl max-h-[85vh] overflow-y-auto overscroll-contain bg-paper border-line sm:max-w-2xl" :show-close-button="false" data-studio-export-modal @close-auto-focus="closeAutoFocus">
+    <DialogContent class="max-w-2xl max-h-[85vh] overflow-y-auto overscroll-contain bg-paper border-line sm:max-w-2xl" :show-close-button="false" data-vault-export-modal @close-auto-focus="closeAutoFocus">
       <DialogHeader class="min-w-0 text-left">
         <DialogTitle class="break-words text-head text-ink">检查与导出</DialogTitle>
         <DialogDescription class="break-words text-ui text-ink-2">{{ projectTitle || '当前作品' }} · 检查已保存的故事与素材，准备导出。</DialogDescription>
@@ -123,7 +125,7 @@ async function copyCommand() {
                     <h5 class="text-ui font-medium text-ink">{{ item.title }}</h5>
                     <p class="break-words text-ui leading-relaxed text-ink-2">{{ item.detail }}</p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" class="text-ui" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-4" aria-hidden="true" /></Button>
+                  <Button type="button" variant="outline" size="sm" class="min-h-11 text-ui" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-4" aria-hidden="true" /></Button>
                 </li>
               </ul>
             </div>
@@ -134,21 +136,21 @@ async function copyCommand() {
       <section class="min-w-0 space-y-4 border-t border-line pt-5" :aria-labelledby="`${uid}-command`">
         <h3 :id="`${uid}-command`" class="text-ui font-semibold text-ink">导出命令</h3>
         <div class="flex flex-wrap gap-2" role="group" aria-label="导出运行方式">
-          <Button type="button" :variant="commandMode === 'docker' ? 'default' : 'outline'" size="sm" class="text-ui" :aria-pressed="commandMode === 'docker'" @click="commandMode = 'docker'">Docker 容器（9321）</Button>
-          <Button type="button" :variant="commandMode === 'local' ? 'default' : 'outline'" size="sm" class="text-ui" :aria-pressed="commandMode === 'local'" @click="commandMode = 'local'">本机源码目录</Button>
+          <Button type="button" :variant="commandMode === 'docker' ? 'default' : 'outline'" size="sm" class="min-h-11 text-ui" :aria-pressed="commandMode === 'docker'" @click="commandMode = 'docker'">Docker 容器（9321）</Button>
+          <Button type="button" :variant="commandMode === 'local' ? 'default' : 'outline'" size="sm" class="min-h-11 text-ui" :aria-pressed="commandMode === 'local'" @click="commandMode = 'local'">本机源码目录</Button>
         </div>
         <p class="text-ui leading-relaxed text-ink-2">{{ commandMode === 'docker' ? '在工作区的 Compose 目录中执行第一行，成功后执行第二行，将故事包复制到本机。' : '在运行工作区的 Sth 源码目录中执行，故事包会保存在 story-pack 文件夹。' }}</p>
         <p v-if="result?.validation.errors.length" class="text-meta text-brand">请先修复体检错误，再执行导出。</p>
         <code v-if="command" class="block select-all whitespace-pre-wrap break-all rounded-lg border border-line bg-side p-4 font-mono text-meta leading-relaxed text-ink" data-export-command>{{ command }}</code>
         <p v-else class="text-ui text-ink-2">请重新选择作品后生成导出命令。</p>
         <div class="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" class="text-ui" :disabled="!command" @click="copyCommand"><Copy class="size-4" aria-hidden="true" />复制命令</Button>
-          <Button type="button" variant="ghost" size="sm" class="text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)"><RefreshCw class="size-4" :class="{ 'animate-spin motion-reduce:animate-none': checking }" aria-hidden="true" />{{ checking ? '正在体检…' : '重新体检' }}</Button>
+          <Button type="button" variant="outline" size="sm" class="min-h-11 text-ui" :disabled="!command" @click="copyCommand"><Copy class="size-4" aria-hidden="true" />复制命令</Button>
+          <Button type="button" variant="ghost" size="sm" class="min-h-11 text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)"><RefreshCw class="size-4" :class="{ 'animate-spin motion-reduce:animate-none': checking }" aria-hidden="true" />{{ checking ? '正在体检…' : '重新体检' }}</Button>
           <p role="status" class="text-meta text-ink-2">{{ copied }}</p>
         </div>
       </section>
       <div class="flex justify-end border-t border-line pt-4">
-        <Button type="button" variant="ghost" class="text-ui" @click="emit('update:open', false)">关闭</Button>
+        <Button type="button" variant="ghost" class="min-h-11 text-ui" @click="emit('update:open', false)">关闭</Button>
       </div>
     </DialogContent>
   </Dialog>

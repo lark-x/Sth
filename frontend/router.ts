@@ -71,7 +71,7 @@ export function parsePath(path: string): ParsedPath {
   if (head === 'recent' && segments.length !== 1) invalid = true
   if (head === 'entities' && segments.length > 2) invalid = true
   if (head === 'projects' && segments.length !== 2) invalid = true
-  if (head === 'studio' && segments.length > 2) invalid = true
+  if (head === 'vault' && segments.length !== 2) invalid = true
   if (head === 'home' && segments.length !== 1) invalid = true
   const params = new URLSearchParams(search)
   const revisionRaw = params.get('revision')
@@ -79,6 +79,6 @@ export function parsePath(path: string): ParsedPath {
   if (revisionRaw !== null && revision === undefined) { revision = -1; invalid = true }
   if (head === 'entities' && revision !== undefined && (!segments[1] || segments[1] === 'new')) invalid = true
   if (head === 'projects' && revision !== undefined) invalid = true
-  if ((!head || head === 'studio' || head === 'home') && revision !== undefined) invalid = true
+  if ((!head || head === 'vault' || head === 'home') && revision !== undefined) invalid = true
   return { pathname, search, segments, head, id: segments[1], revision, invalid }
 }

@@ -106,6 +106,7 @@ function navigateLegacy(path: string) {
           <Button type="button" variant="ghost" class="w-full justify-start px-2 text-ui font-normal text-ink-2"><MoreHorizontal class="size-4" aria-hidden="true" />更多工具</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" class="w-52 bg-paper">
+          <DropdownMenuItem class="min-h-11 text-ui sm:min-h-9 coarse:min-h-11" @select="navigateLegacy('/home')">作品总览</DropdownMenuItem>
           <DropdownMenuItem :disabled="!VAULT.activeProjectId" class="min-h-11 text-ui sm:min-h-9 coarse:min-h-11" @select="navigateLegacy(`/projects/${encodeURIComponent(VAULT.activeProjectId)}?step=world`)">分步审阅台</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem class="min-h-11 text-ui sm:min-h-9 coarse:min-h-11" @select="navigateLegacy('/diaries')">日记</DropdownMenuItem>
