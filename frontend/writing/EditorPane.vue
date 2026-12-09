@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { openCreation } from '../library/creation'
 import { LIBRARY } from '../library/library'
 import WelcomeGuide from './WelcomeGuide.vue'
+import { useDocumentExport } from '../export/store'
 import { DOCS, isReadonly } from './docs'
 import { fromDom, lines, toHtml } from './text'
 import { usePlainTextInput } from './plain-text-input'
@@ -21,6 +22,9 @@ const scene = computed(() => sceneOf(S.row))
 const title = computed(() => scene.value ? scene.value.title : doc.value?.name)
 const readable = computed(() => !!doc.value && !listModel.value.page)
 const dirty = computed(() => !!(S.row && (S.dirty[S.row] || S.save[S.row])))
+const { busy: exportBusy, download: exportDocument } = useDocumentExport(() => doc.value?.id && doc.value.kind !== 'empty'
+  ? { target: 'document', kind: doc.value.kind === 'diary' ? 'diary' : doc.value.kind === 'mat' ? 'source' : 'draft', id: doc.value.id, revision: doc.value.rev }
+  : undefined, () => dirty.value)
 const saveState = computed(() => S.row ? S.save[S.row] : undefined)
 const conflict = computed(() => S.row ? S.conflict[S.row] : undefined)
 const panelShown = computed(() => S.tier !== 'lg' ? S.focus === 'panel' : S.panel && !S.focusMode)
@@ -230,6 +234,7 @@ function onMenuClose(e: Event) {
             <DropdownMenuSeparator />
             <DropdownMenuItem :disabled="!doc?.sceneId" @select="setView('bt')"><Sparkles />生成新对照稿</DropdownMenuItem>
             <DropdownMenuItem @select="setView('ov')">查看修订与字数</DropdownMenuItem>
+            <DropdownMenuItem class="min-h-11 sm:min-h-8" :disabled="exportBusy || !doc?.id" @select="exportDocument">导出 Markdown<span v-if="dirty" class="text-meta text-ink-2">（已保存内容）</span></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </template>

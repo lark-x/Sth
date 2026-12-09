@@ -5,6 +5,26 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
+import { readFile } from 'node:fs/promises';
+
+test('Readable export: keyboard menu downloads draft and diary and restores editor focus', async t => {
+  const origin = await startService(t), f = await seedWriting(origin), browser = await launch(t);
+  const diaries = (await f.invoke('diary.list', {})).items;
+  const { page } = await open(t, browser, origin, `/drafts/${f.drafts.d1.draftId}?revision=1`);
+  for (const path of [`/drafts/${f.drafts.d1.draftId}?revision=1`, `/diaries/${diaries[0].noteId}`]) {
+    await page.goto(path);
+    await page.getByRole('button', { name: '稿件与版本', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: '导出 Markdown', exact: true }).focus();
+    const pending = page.waitForEvent('download');
+    await page.keyboard.press('Enter');
+    const file = await pending;
+    assert.equal(await file.failure(), null);
+    assert.match(await readFile(await file.path(), 'utf8'), /修订 1/);
+    await page.waitForFunction(() => document.activeElement?.closest('[data-col="editor"]'));
+    assert.equal(new URL(page.url()).pathname, new URL(path, origin).pathname);
+  }
+});
 
 test('Wave V3：从旧写作页用键盘返回 Vault，搜索与浮层按键不被旧外壳接管', async t => {
   const origin = await startService(t);

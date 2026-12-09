@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import ReadableExport from '../export/ReadableExport.vue'
+import { usePackCommand } from '../export/pack-command'
+import { computed, useId, watch } from 'vue'
 import { ArrowRight, Check, Circle, Copy } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { formatPackDiagnostic } from '../lib/humanize'
@@ -16,21 +18,15 @@ const checking = computed(() => !!PROJECTS.checking[props.projectId])
 const checkError = computed(() => PROJECTS.checkError[props.projectId])
 const hasLocalChanges = computed(() => !!PROJECTS.drafts[props.projectId]
   || ['saving', 'uncertain', 'conflict'].includes(PROJECTS.save[props.projectId] ?? ''))
-const commandMode = ref<'docker' | 'local'>('docker')
-const copied = ref('')
-let copySequence = 0
+const { commandMode, copied, command, copyCommand } = usePackCommand(() => props.projectId)
 const counts = {
   chapters: '章节', adoptedScenes: '已定稿场景', characters: '角色', entities: '设定实体',
   confirmedDecisions: '已确认决定', facts: '故事事实', assets: '素材',
 } as const
 
 watch(() => props.projectId, id => {
-  copied.value = ''
-  copySequence++
   if (id) void checkPack(id)
 }, { immediate: true, flush: 'sync' })
-watch(commandMode, () => { copied.value = ''; copySequence++ }, { flush: 'sync' })
-onBeforeUnmount(() => { copySequence++ })
 
 function diagnosticStep(diagnostic: Diagnostic): Step {
   if (diagnostic.code === 'unresolved_open_questions') return 'canon'
@@ -70,28 +66,13 @@ function readinessLabel(complete: boolean | undefined) {
   if (complete === undefined) return checking.value ? '检查中' : checkError.value ? '未能检查' : '待检查'
   return complete ? '已完成' : '待补充'
 }
-const command = computed(() => {
-  // Deep-link input must not become executable shell syntax (PowerShell, cmd, or POSIX).
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/.test(props.projectId)) return ''
-  const args = `--project "${props.projectId}" --out ${commandMode.value === 'docker' ? '/tmp/story-pack' : '"./story-pack"'} --strict --deterministic`
-  return commandMode.value === 'docker'
-    ? `docker compose exec -T web node scripts/export-pack.ts ${args}\ndocker compose cp web:/tmp/story-pack ./story-pack`
-    : `npm run export:pack -- ${args}`
-})
-async function copyCommand() {
-  const text = command.value, sequence = ++copySequence
-  if (!text) return
-  try {
-    await navigator.clipboard.writeText(text)
-    if (sequence === copySequence) copied.value = '已复制'
-  } catch {
-    if (sequence === copySequence) copied.value = '剪贴板不可用，请选择上方命令手动复制。'
-  }
-}
 </script>
 
 <template>
   <div class="min-w-0 space-y-6" data-export-step>
+    <ReadableExport :project-id="projectId" />
+    <details open class="space-y-5" data-machine-export>
+      <summary class="cursor-pointer rounded-md py-3 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
     <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">⑤ 检查与导出</h2>
@@ -182,5 +163,6 @@ async function copyCommand() {
         <p role="status" class="text-meta text-ink-2">{{ copied }}</p>
       </div>
     </section>
+    </details>
   </div>
 </template>

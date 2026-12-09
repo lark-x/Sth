@@ -3,6 +3,7 @@ import { computed, inject, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import DocumentExport from '../export/DocumentExport.vue'
 import { LEGACY, legacyHref, loadLegacyDetail } from './store'
 import type { BranchDetail, CompositionDetail, EventDetail, JudgmentDetail, MediaDetail, NarrativeDetail } from './types'
 
@@ -54,6 +55,9 @@ watch(() => [props.kind, props.id, props.revision], () => {
 
         <template v-else-if="detail">
           <div class="mx-auto max-w-[36em] space-y-5">
+            <div v-if="kind === 'judgment' && 'judgmentId' in detail" class="flex justify-end">
+              <DocumentExport :target="{ target: 'document', kind: 'judgment', id: detail.judgmentId, revision: detail.revision }" />
+            </div>
             <pre class="whitespace-pre-wrap rounded-md border border-line p-3 text-ui text-ink-2">{{ JSON.stringify(detail, null, 2) }}</pre>
           </div>
         </template>

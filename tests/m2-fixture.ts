@@ -27,7 +27,8 @@ export function temporaryDirectory(t: TestContext, close: () => void = () => {})
   t.after(() => {
     close();
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
-    assert(!resolve(directory).startsWith(resolve(fileURLToPath(new URL('../', import.meta.url)))));
+    // tmpdir may intentionally be an isolated .pai directory in an independent worktree.
+    assert.match(resolve(directory).slice(resolve(tmpdir()).length + 1), /^sth-m2-[a-z0-9]+$/i);
     rmSync(directory, { recursive: true, force: true });
   });
   return directory;

@@ -135,7 +135,11 @@ test('first create persists outside the clone and ignores legacy bind/data envir
   assert.equal(state.healthy, true);
   assert.deepEqual(state.hosts, ['codex']);
   assert(state.dataDir.startsWith(f.home));
-  assert(!state.dataDir.startsWith(root));
+  // A constrained worktree run may explicitly put TEMP beneath the clone. The
+  // isolated configured home must still win over the application's default data path.
+  if (!tmpdir().startsWith(root)) assert(!state.dataDir.startsWith(root));
+  assert(!state.dataDir.startsWith(join(root, '.data')));
+  assert(!state.dataDir.startsWith(f.cwd));
   assert.match(state.workspaceUri, /^sth:\/\/workspace\/[a-f\d-]{36}$/);
   assert.equal((await fetch(state.origin + '/api/health')).status, 200);
   assert.equal((await fetch(state.origin.replace('127.0.0.1', 'localhost') + '/api/health')).status, 200);

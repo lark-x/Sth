@@ -9,6 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { LIBRARY } from '../library/library'
 import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, restorePendingWrites, saveDraft, saveSource, takeTheirs } from './store'
 import type { SourceKind } from './types'
+import DocumentExport from '../export/DocumentExport.vue'
 
 const props = defineProps<{ sourceId?: string, revision?: number, projectId?: string, kind?: SourceKind, q?: string, isNew?: boolean }>()
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
@@ -168,6 +169,9 @@ function backHref() {
 
     <ScrollArea class="min-h-0 flex-1">
       <div class="px-5 pb-10 pt-4 sm:px-14">
+        <div v-if="current && state === 'ready'" class="mx-auto mb-3 flex max-w-[36em] justify-end">
+          <DocumentExport :target="{ target: 'document', kind: 'source', id: current.sourceId, revision: current.revision }" :dirty="!!dirty || (editing && !unchanged)" />
+        </div>
         <p v-if="state === 'loading'" role="status" class="text-ui text-ink-3">正在读取…</p>
         <div v-else-if="state === 'error'" class="text-ui text-ink-2">
           <p>资料没有读出来。</p>

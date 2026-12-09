@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import ReadableExport from '../export/ReadableExport.vue'
+import { usePackCommand } from '../export/pack-command'
+import { computed, useId, watch } from 'vue'
 import { ArrowRight, Check, Copy, RefreshCw } from '@lucide/vue'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
@@ -18,9 +20,7 @@ const uid = useId()
 const result = computed(() => PROJECTS.checks[props.projectId])
 const checking = computed(() => !!PROJECTS.checking[props.projectId])
 const checkError = computed(() => PROJECTS.checkError[props.projectId])
-const commandMode = ref<'docker' | 'local'>('docker')
-const copied = ref('')
-let copySequence = 0
+const { commandMode, copied, command, copyCommand } = usePackCommand(() => props.projectId, () => props.open)
 let jumping = false
 const counts = {
   chapters: '章节', adoptedScenes: '已定稿场景', characters: '角色', entities: '地点与设定',
@@ -28,11 +28,8 @@ const counts = {
 } as const
 
 watch(() => [props.open, props.projectId] as const, ([open, projectId]) => {
-  copied.value = ''; copySequence++
   if (open) { jumping = false; if (projectId) void checkPack(projectId) }
 }, { immediate: true })
-watch(commandMode, () => { copied.value = ''; copySequence++ }, { flush: 'sync' })
-onBeforeUnmount(() => { copySequence++ })
 
 function diagnosticSection(diagnostic: Diagnostic): VaultSection {
   if (diagnostic.code === 'unresolved_open_questions') return 'canon'
@@ -65,24 +62,6 @@ function repair(diagnostic: Diagnostic) {
   emit('jumpSection', diagnosticSection(diagnostic), diagnostic.resourceId)
 }
 function closeAutoFocus(event: Event) { if (jumping) event.preventDefault() }
-const command = computed(() => {
-  // Match ExportStep's shell-safe project validation exactly.
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/.test(props.projectId)) return ''
-  const args = `--project "${props.projectId}" --out ${commandMode.value === 'docker' ? '/tmp/story-pack' : '"./story-pack"'} --strict --deterministic`
-  return commandMode.value === 'docker'
-    ? `docker compose exec -T web node scripts/export-pack.ts ${args}\ndocker compose cp web:/tmp/story-pack ./story-pack`
-    : `npm run export:pack -- ${args}`
-})
-async function copyCommand() {
-  const text = command.value, sequence = ++copySequence
-  if (!text) return
-  try {
-    await navigator.clipboard.writeText(text)
-    if (sequence === copySequence) copied.value = '已复制'
-  } catch {
-    if (sequence === copySequence) copied.value = '剪贴板不可用，请选中命令手动复制。'
-  }
-}
 </script>
 
 <template>
@@ -92,6 +71,9 @@ async function copyCommand() {
         <DialogTitle class="break-words text-head text-ink">检查与导出</DialogTitle>
         <DialogDescription class="break-words text-ui text-ink-2">{{ projectTitle || '当前作品' }} · 检查已保存的故事与素材，准备导出。</DialogDescription>
       </DialogHeader>
+      <ReadableExport v-if="open" :project-id="projectId" />
+      <details open class="space-y-5" data-machine-export>
+        <summary class="cursor-pointer rounded-md py-3 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
 
       <section class="min-w-0 space-y-4" :aria-labelledby="`${uid}-counts`" :aria-busy="checking">
         <h3 :id="`${uid}-counts`" class="text-ui font-semibold text-ink">发布就绪统计</h3>
@@ -149,6 +131,7 @@ async function copyCommand() {
           <p role="status" class="text-meta text-ink-2">{{ copied }}</p>
         </div>
       </section>
+      </details>
       <div class="flex justify-end border-t border-line pt-4">
         <Button type="button" variant="ghost" class="min-h-11 text-ui" @click="emit('update:open', false)">关闭</Button>
       </div>

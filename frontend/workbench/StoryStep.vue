@@ -333,6 +333,7 @@ if (typeof window !== 'undefined') window.addEventListener('beforeunload', event
 </script>
 
 <script setup lang="ts">
+import DocumentExport from '../export/DocumentExport.vue'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ArrowLeft, ArrowRight, Check, Columns2, Plus } from '@lucide/vue'
@@ -725,6 +726,7 @@ onBeforeUnmount(() => {
                 </div>
                 <Button v-if="active.buffers.length >= 2" variant="outline" size="sm" :aria-pressed="compare" :disabled="locked" @click="toggleCompare"><Columns2 aria-hidden="true" />{{ compare ? '结束对比' : '并排对比' }}</Button>
                 <Button v-if="buffer.server" variant="outline" size="sm" :disabled="locked || !clean" @click="alternateVersion"><Plus aria-hidden="true" />新建对照版本</Button>
+                <DocumentExport v-if="buffer.server" :target="{ target: 'document', kind: 'draft', id: buffer.server.draftId, revision: buffer.server.revision }" :dirty="bodyDirty(buffer) || buffer.saving" />
                 <Button variant="ghost" size="sm" class="ml-auto" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
               </div>
 

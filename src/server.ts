@@ -11,6 +11,7 @@ import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './j
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
 import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/index.ts';
 import { recordProvenanceWrite } from './provenance/recorder.ts';
+import { serveReadable } from './export/readable-http.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -146,6 +147,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         }
       }
       if (path.startsWith('/api/')) {
+        if (req.method === 'GET' && path.startsWith('/api/web/exports/')) return serveReadable(db, url, res);
         if (req.method === 'GET' && path === '/api/web/providers/media') {
           return json(res, await getMediaProviderStatus(settings.mediaProvider, settings.invalidMediaConfig));
         }
@@ -172,6 +174,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
       if (req.method !== 'GET' && req.method !== 'HEAD') fail(405, 'method', '不支持此请求方法。');
       await page(path, res, req.method === 'HEAD');
     } catch (error) {
+      if (res.headersSent) { res.destroy(); return; }
       if (error instanceof OperationError) json(res, { error: error.code, code: error.code, message: error.message }, error.statusCode);
       else {
         console.error(error instanceof Error ? error.name : 'Request failed');
