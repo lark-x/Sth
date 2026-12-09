@@ -38,6 +38,16 @@ export class OperationError extends Error {
 
 export interface OperationContext {
   readonly db: DatabaseSync;
+  readonly namespace?: string;
+}
+
+export interface OperationWriteEvent {
+  db: DatabaseSync;
+  namespace: string;
+  operationId: string;
+  stepId: string;
+  input: Record<string, unknown>;
+  result: unknown;
 }
 
 export interface OperationDefinition<Input extends TSchema, Output extends TSchema> {
@@ -72,7 +82,13 @@ function hasOperationIdentity(request: OperationReceiptQuery): boolean {
 
 function assertInteractionFields(id: string, schema: TSchema, fields: readonly string[], side: 'input' | 'output') {
   for (const field of fields) {
-    if (!TypeGuard.IsObject(schema) || !Object.hasOwn(schema.properties, field)) {
+    let target = schema;
+    const found = (side === 'output' ? field.split('.') : [field]).every(key => {
+      if (!TypeGuard.IsObject(target) || !Object.hasOwn(target.properties, key)) return false;
+      target = target.properties[key];
+      return true;
+    });
+    if (!found) {
       throw new OperationError(500, 'operation_invalid_registration',
         `Interaction field ${JSON.stringify(field)} is not declared on the ${side} object schema for ${id}.`);
     }
@@ -98,10 +114,12 @@ export class Operations {
   private readonly operations = new Map<string, Operation>();
   private readonly findReceipt: StatementSync;
   private readonly insertReceipt: StatementSync;
+  private readonly onWrite?: (event: OperationWriteEvent) => void;
 
   /** Execute operationsDDL on the database before constructing the registry. */
-  constructor(db: DatabaseSync, operations: readonly Operation[]) {
+  constructor(db: DatabaseSync, operations: readonly Operation[], options?: { onWrite?: (event: OperationWriteEvent) => void }) {
     this.db = db;
+    this.onWrite = options?.onWrite;
     for (const { id, description, effect, inputSchema, outputSchema, interaction, run } of operations) {
       const descriptor = { id, description, effect, inputSchema, outputSchema, ...(interaction === undefined ? {} : { interaction }) };
       if (!Value.Check(OperationDescriptorSchema, descriptor)
@@ -116,7 +134,9 @@ export class Operations {
         const { identityFields = [], localDateField, resultLink } = interaction;
         const inputFields = localDateField === undefined ? identityFields : [...identityFields, localDateField];
         assertInteractionFields(id, inputSchema, inputFields, 'input');
-        if (resultLink) assertInteractionFields(id, outputSchema, [resultLink.hrefField, resultLink.labelField], 'output');
+        if (resultLink) assertInteractionFields(id, outputSchema,
+          [resultLink.hrefField, resultLink.labelField, resultLink.revisionField, resultLink.rangeField]
+            .filter((field): field is string => field !== undefined), 'output');
         descriptor.interaction = structuredClone(interaction);
       }
 
@@ -159,12 +179,14 @@ export class Operations {
       throw new OperationError(400, 'operation_invalid_invocation', 'Provide an operation ID, step ID and input.');
     }
 
-    const { operationId, stepId, input } = payload;
+    const { operationId, stepId, input, transient } = payload;
+    const operation = this.operations.get(operationId);
+    const transientRead = transient === true && operation?.effect === 'read';
     const inputJson = payloadJson(input, 'input', operationId);
     const hash = createHash('sha256').update(operationId).update('\0').update(inputJson).digest('hex');
 
-    // Acquire the write reservation before checking receipts, including for read operations.
-    this.db.exec('BEGIN IMMEDIATE');
+    // A transient read still uses a consistent snapshot. Only durable calls reserve the writer.
+    this.db.exec(transientRead ? 'BEGIN' : 'BEGIN IMMEDIATE');
     try {
       const receipt = this.findReceipt.get(namespace, stepId);
       if (receipt) {
@@ -176,7 +198,6 @@ export class Operations {
         return { operationId, stepId, replayed: true, result };
       }
 
-      const operation = this.operations.get(operationId);
       if (!operation) {
         throw new OperationError(404, 'operation_not_found', `Operation ${operationId} is not registered.`);
       }
@@ -186,7 +207,9 @@ export class Operations {
         const location = issue?.path || '(input)';
         throw new OperationError(400, 'operation_invalid_input', `${operationId} ${location}: ${issue?.message ?? 'Invalid input'}.`);
       }
-      const output: unknown = operation.run(normalizedInput, { db: this.db });
+      // Preserve the legacy enumerable context shape while exposing authenticated adapter metadata.
+      const context: OperationContext = Object.defineProperty({ db: this.db, namespace }, 'namespace', { enumerable: false });
+      const output: unknown = operation.run(normalizedInput, context);
       if (isPromise(output)) {
         void output.catch(() => {});
         throw asyncHandler(operationId);
@@ -198,9 +221,14 @@ export class Operations {
         throw new OperationError(500, 'operation_invalid_result', `Result does not match the schema for ${operationId}.`);
       }
 
-      const inserted = this.insertReceipt.run(namespace, stepId, operationId, hash, resultJson);
-      if (inserted.changes !== 1) {
-        throw new OperationError(500, 'operation_receipt_not_saved', `Could not save the receipt for ${operationId}.`);
+      if (!transientRead) {
+        const inserted = this.insertReceipt.run(namespace, stepId, operationId, hash, resultJson);
+        if (inserted.changes !== 1) {
+          throw new OperationError(500, 'operation_receipt_not_saved', `Could not save the receipt for ${operationId}.`);
+        }
+        if (operation.effect === 'write') {
+          this.onWrite?.({ db: this.db, namespace, operationId, stepId, input: normalizedInput as Record<string, unknown>, result });
+        }
       }
       this.db.exec('COMMIT');
       return { operationId, stepId, replayed: false, result };

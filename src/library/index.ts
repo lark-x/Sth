@@ -7,6 +7,7 @@ import {
   adoptionEntries, authorEntries, authorFields, character, characterBacklink, characterName, characterSummary, resourceKind,
 } from './character-contracts.ts';
 import { adoptCharacterEntries, prepareCharacterEntries, readCharacterBacklinks } from './character-entries.ts';
+import { projectProfileOperations } from './project-profile.ts';
 import {
   assertStorableText, currentCharacters, diaryDetails, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
@@ -58,7 +59,7 @@ function assertDiaryDate(date: string) {
   }
 }
 
-const resultLink = { hrefField: 'href', labelField: 'title' };
+const resultLink = { hrefField: 'href', labelField: 'title', revisionField: 'revision' };
 const characterResultLink = { hrefField: 'href', labelField: 'name' };
 
 export const libraryOperations = [
@@ -81,6 +82,7 @@ export const libraryOperations = [
       return { items: rows.map(row => ({ projectId: row.project_id, title: row.title })) };
     },
   }),
+  ...projectProfileOperations,
   defineOperation({
     id: 'character.create', effect: 'write',
     description: 'Create a character with an optional name, description (also accepted as persona), project, and ordered entries. Entry IDs can be omitted and will be assigned. A personal character can be reused across projects.',
@@ -130,7 +132,7 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'character.revise', effect: 'write',
-    description: 'Revise a character using the current revision as expectedRevision. Omit fields to keep them, use an empty name or description to clear it, and send entries with their entry IDs to preserve identity. Use [] to clear entries.',
+    description: 'Revise a character using the current revision as expectedRevision. Omit fields to keep them, use an empty name or description to clear it, and send entries with their entry IDs to preserve identity. Supplied entries replace the previous entries, including optional role and exportPolicy; omit those entry fields to clear them. Use [] to clear entries.',
     interaction: { resultLink: characterResultLink },
     inputSchema: Type.Object({ characterId: id, expectedRevision: revision, ...authorFields, entries: authorEntries }, strict),
     outputSchema: character,

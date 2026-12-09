@@ -1,0 +1,98 @@
+{
+  "task": "P1 高保真可点击设计样稿",
+  "workspace": "F:/Project/Sth-worktrees/prototype",
+  "branch": "work/ulysses-prototype",
+  "baselineHead": "fd60fc2801561045c1736aa37515a42a045f5dc4",
+  "entry": "docs/prototypes/ulysses-workspace.html",
+  "entryStates": {
+    "home": "ulysses-workspace.html#home",
+    "ordinaryReading": "ulysses-workspace.html#workspace",
+    "targetPassage": "ulysses-workspace.html#read",
+    "characterLibrary": "ulysses-workspace.html#character",
+    "sourceLibrary": "ulysses-workspace.html#source"
+  },
+  "data": "《第三声以后》的正文、三稿目标句、修订、章节、采用关系、原文及角色来自 scripts/manuscript-fixture.mjs。交互暂存于本页内存，刷新还原。",
+  "visualDirection": "Ulysses 灰白三栏，系统无衬线字体，18px 正文，32.4px 行高，13–14px 主导航。平板双栏，手机书库、列表、正文逐屏。",
+  "fontReview": {
+    "method": "Chromium CDP CSS.getPlatformFontsForNode，记录位于最终 manifest.fonts",
+    "defaultActualCJK": "Noto Sans SC，PostScript Noto-Sans-SC，isCustomFont=false",
+    "defaultBoldCJK": "Noto Sans SC，PostScript Noto-Sans-SC-Bold，isCustomFont=false",
+    "serifActualCJK": "SimSun，PostScript SimSun，isCustomFont=false",
+    "comparison": "四个尺寸的 chromium-*-read-start.png 与 chromium-*-read-serif.png 为同稿、同版、相同字号和行高的对照。宋体只由验收脚本注入比较。",
+    "recommendation": "默认使用系统无衬线体。本机 Noto Sans SC 的字面与笔画在 320/390px 更清楚，正文和工具栏更连续，也符合 Ulysses 的简洁阅读方向。其他设备按 PingFang SC、Microsoft YaHei UI 等系统字体回退。"
+  },
+  "fixedIssues": [
+    "正文前重复的历史提示条已移除。修订、采用及另有新修订在 toolbar 常显，完整场景名仍显示。",
+    "390/320px 普通稿首段段落盒顶部均为 222.78125px。目标句入口单独验证，正文前后文同时可见。",
+    "导航时主动清除前一页的暂存反馈，最终读稿与角色核心截图没有首页残留 toast。当前暂存成功截图保留其真实反馈。",
+    "角色页只保留 toolbar 的返回原稿入口，320px 按钮宽度溢出已修正。",
+    "依据中进入人物原条目默认显示固定修订 1，不含修订 2 的修船补记。角色库进入则显示当前修订 2。",
+    "角色及资料列表分别使用搜索角色/按名称排序、搜索资料/按标题排序。",
+    "目录原文摘要最多两行，完整幕名、采用修订及三份讲法数量保留。",
+    "移动端开启依据前捕获选区，关闭后恢复选区、焦点及精确滚动。桌面和手机之间调整宽度时正确切换 dialog 语义。",
+    "固定读稿入口明确选择林澈修订 1。切换候选只浏览，章节采用只在作者点选采用动作后改变。"
+  ],
+  "verification": {
+    "command": "node docs/prototypes/ulysses-workspace-verify.mjs",
+    "browsers": ["Chromium", "WebKit"],
+    "viewports": ["1280x800", "768x1024", "390x844", "320x640"],
+    "finalResult": "8/8 组通过，176 张截图，最终运行 pageerror=0，外网请求=0，所有截图区域无横向溢出。",
+    "coverage": ["首页首屏速记与首条最近编辑", "普通读稿与目标句", "三稿与修订", "不同稿件的依据及缺失状态", "人物和来源的固定旧版", "Esc/关闭/焦点/选区/滚动恢复", "640/639px 依据布局切换", "手机逐屏导航", "角色及资料返回原稿和原范围", "作者明确采用", "编辑及冲突恢复样例", "刷新还原样例", "两行原文摘要", "实际 CJK 字体"],
+    "manifest": "frontend/.artifacts/prototype-20261128/manifest.json",
+    "detector": "Impeccable detect 对 HTML/CSS/JS 的一次检查输出 []，之后新增变更为对象文案、摘要行数、固定入口和验收记录。",
+    "visualReview": "实现者亲自查看四个尺寸的首页、普通读稿、角色、目标句，以及宋体对照、版本菜单、非空/空依据、旧版人物、WebKit 窄屏滚动、比稿、编辑冲突与恢复截图。",
+    "reviewBoundary": "本文件记录实现者复核。主代理已明确认可 320 普通稿、390 首页、1280 普通稿及 390 旧版人物依据四图，正式实施由主代理继续独立评审。"
+  },
+  "diagnosticHistory": [
+    "首轮发现依据关闭时事件时序及选区恢复问题，以及 320px 角色 toolbar 溢出，修复后重跑通过。",
+    "WebKit 390px 一次在同文档导航尚未完成时读取布局得到 null，保留 intermediate manifest 并等待页面可见后重跑通过。",
+    "Chromium 同一 fragment 的 goto 没有重新加载页面，鲜活页状态与预期的新深链入口不同。验收 helper 对新访问明确 reload，同时保留真实 hash 导航断言，完整重跑通过。",
+    "本任务没有遇到浏览器进程原生退出。初次及中间 manifest 在截图目录中保留，正式交付以 manifest.json 为准。"
+  ],
+  "followupReview": {
+    "baseCommit": "8f2f82a5924f61f0b0c4ade18aa80cc3dddbb841",
+    "scope": "主代理独立评审回派的 P1a、P1b、P2 三项状态缺陷。实际修改 app.js、verify.mjs 和本记录。",
+    "findingsAndFixes": [
+      {
+        "id": "P1a",
+        "before": "桌面保持依据打开并切至修订 2，toolbar 与正文已是修订 2，依据标题仍显示修订 1 和旧的确认记录。新 toolbar 按钮的 aria-expanded 也回到 false。",
+        "after": "读稿重绘时刷新已打开的依据内容，依据改为所选修订对应的内容或缺失状态。同步新按钮的展开状态与关闭后的返回焦点。",
+        "assertions": "面板不关闭，修订 1→2→1 与船长稿件切换后核对标题、正文、依据内容、aria-expanded，关闭后返回当前按钮。"
+      },
+      {
+        "id": "P1b",
+        "before": "修订 1 编辑目标句为独立审查标记并暂存修订 3 后，返回修订 1 仍出现标记。输入与保存均先把文本写入原修订的 edits key。",
+        "after": "未提交的编辑保存在独立 buffers，正文读取已保存的固定修订。暂存时分配当前稿件尚未使用的新修订号，消费对应 buffer，保留旧修订正文与章节采用。",
+        "assertions": "编辑中切换修订保留未提交文字，暂存修订 3 后修订 1 正文及采用保持原值，修订 2 正文不含标记，再从修订 1 暂存得到修订 4 且修订 3 内容可完整读回。"
+      },
+      {
+        "id": "P2",
+        "before": "从目标段进入角色后返回，detailReturn 缺少 target，目标阅读的底部空间被移除，恢复 scroll 被浏览器截短。Chromium 1280 为 465→205，目标段 top 183.84375→443.84375，768 为 589→198。",
+        "after": "返回记录同时保存 target 与既有场景、稿件、修订、范围、scroll。先重建完整阅读布局，再还原滚动与焦点。",
+        "assertions": "Chromium 与 WebKit 在 1280、768 对角色和资料两个往返分别核对正文、修订、target 布局、scroll、目标段 top、scrollHeight 和焦点。Chromium 1280 为 465→465，top 183.84375→183.84375，768 为 589→589。"
+      }
+    ],
+    "red": {
+      "command": "node docs/prototypes/ulysses-workspace-verify.mjs --regressions-only --run=p1-review-red",
+      "result": "修改 app.js 之前新增精准回归，两个引擎共 8 项均在预期断言失败，18 张前后路径截图。",
+      "manifest": "frontend/.artifacts/prototype-20261128/p1-review-red/manifest.json"
+    },
+    "green": {
+      "command": "node docs/prototypes/ulysses-workspace-verify.mjs --regressions-only --run=p1-review-green",
+      "result": "精准回归 8/8 通过。",
+      "manifest": "frontend/.artifacts/prototype-20261128/p1-review-green/manifest.json"
+    },
+    "final": {
+      "command": "node docs/prototypes/ulysses-workspace-verify.mjs --run=p1-review-final",
+      "result": "既定四宽度 Chromium/WebKit 8/8 加精准回归 8/8，共 16/16 通过，208 张截图，页面错误 0，外网请求 0。语法检查与 git diff --check 通过。",
+      "manifest": "frontend/.artifacts/prototype-20261128/p1-review-final/manifest.json",
+      "visualReview": "实现者已亲看修前和修后依据切版、旧修订正文、1280/768 返回位置，以及本轮 390 Chromium 和 320 WebKit 普通读稿截图。",
+      "history": "本轮使用只创建一次的新运行子目录，已有截图、原 manifest 与失败历史均保留。",
+      "reviewBoundary": "等待原 Reviewer 独立复核本轮三个修正。"
+    }
+  },
+  "limits": [
+    "所有保存、采用、编辑和冲突恢复均为本页交互样例。正式 Vue/API/数据库行为未在此任务实施。",
+    "系统字体的可用性取决于设备。当前 CDP 证据来自本机 Chromium，WebKit 图已检查，真实 iOS/WKWebView 设备仍待后续阶段。"
+  ]
+}

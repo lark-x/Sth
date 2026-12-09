@@ -41,12 +41,13 @@ test('diaries retain the character version they were written with across both ki
   const { core, run, invoke } = setup(t);
   const { operations } = core.catalog();
   assert.deepEqual(operations.map(({ id, effect }) => [id, effect]), [
-    ['project.create', 'write'], ['project.list', 'read'], ['character.create', 'write'],
+    ['project.create', 'write'], ['project.list', 'read'], ['project.profile.read', 'read'], ['project.profile.revise', 'write'],
+    ['character.create', 'write'],
     ['character.list', 'read'], ['character.read', 'read'], ['character.revise', 'write'], ['character.adopt-entries', 'write'], ['character.backlinks', 'read'],
     ['diary.create', 'write'], ['diary.read', 'read'], ['diary.list', 'read'], ['diary.revise', 'write'],
   ]);
   assert.deepEqual(operations.find(operation => operation.id === 'diary.create')?.interaction, {
-    localDateField: 'diaryDate', resultLink: { hrefField: 'href', labelField: 'title' },
+    localDateField: 'diaryDate', resultLink: { hrefField: 'href', labelField: 'title', revisionField: 'revision' },
   });
   const project = run<Project>('project.create', { title: ' Harbor ' });
   const { projectId } = project;

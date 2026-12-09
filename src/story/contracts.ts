@@ -1,6 +1,7 @@
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { characterDescription } from '../library/character-contracts.ts';
 import { LinkedSourcePinsSchema, SourcePinsSchema } from '../sources/contracts.ts';
+import { pinnedEntities } from './entity-pin-contracts.ts';
 
 export const strict = { additionalProperties: false };
 export const id = Type.String({ maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' });
@@ -58,6 +59,7 @@ export const scene = Type.Object({
   ...sceneFields,
   characters: Type.Array(pinnedCharacter, { maxItems: 32 }),
   sources: LinkedSourcePinsSchema,
+  entities: Type.Optional(pinnedEntities),
   adopted: Type.Optional(draft),
 }, strict);
 

@@ -19,6 +19,7 @@ const receipt = 'sth_personal_receipt';
 const python = process.env.STH_TEST_HERMES_PYTHON;
 const workspaceOperations = [
   ['source', 'sources', 'source.create', 'source.read'],
+  ['entity', 'entities', 'entity.create', 'entity.read'],
   ['scene', 'scenes', 'scene.create', 'scene.read'],
   ['templates', 'templates', 'templates.create', 'templates.get'],
   ['jobs', 'jobs', 'jobs.create', 'jobs.read'],
@@ -56,7 +57,9 @@ async function mcpOperation(call, operationId, stepId, input) {
   const response = await call(invoke, { operationId, stepId, input });
   assert.ok(response.structuredContent, response.content[0].text);
   assert.equal(response.structuredContent.replayed, false);
-  return response.structuredContent.result;
+  const { portalUrl, ...result } = response.structuredContent.result;
+  if (portalUrl) assert.equal(response.content[1].text.includes(portalUrl), true);
+  return result;
 }
 
 test('SDK stdio pairs independently and round-trips real Sth writes, replay, receipts and revocation', { timeout: 30_000 }, async t => {
@@ -110,7 +113,9 @@ test('SDK stdio pairs independently and round-trips real Sth writes, replay, rec
   assert.equal(saved.result.href, `/diaries/${saved.result.noteId}`);
   assert.equal(saved.result.projectId, undefined);
   assert.equal(saved.result.body, input.body);
-  assert.deepEqual(await f.invoke('diary.read', 'web-read', { noteId: saved.result.noteId }), saved.result);
+  const { portalUrl: savedUrl, ...savedDiary } = saved.result;
+  assert.equal(savedUrl, `${f.origin}${savedDiary.href}?revision=1`);
+  assert.deepEqual(await f.invoke('diary.read', 'web-read', { noteId: saved.result.noteId }), savedDiary);
   assert.deepEqual((await call(invoke, { ...lookup, input })).structuredContent, { ...saved, replayed: true });
   toolError(await call(invoke, { ...lookup, input: { ...input, body: 'Regenerated text' } }), 'operation_step_conflict');
   for (const args of [{ ...lookup, input, stepId: 'x'.repeat(502) }, { ...lookup, input, projectId: 'forced' }]) {
@@ -138,6 +143,107 @@ test('SDK stdio pairs independently and round-trips real Sth writes, replay, rec
   toolError(await restarted(discover), 'connection_unauthorized');
   assert.equal(f.diaryCount(), 1);
   assert.ok(f.calls.every(call => call.method === 'POST' && call.bearer === (call.action !== 'claim')));
+});
+
+test('M1 profiles, entity history and scene pins share web and MCP discovery, links and receipts', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm1'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const file = JSON.parse(paired.stdout).file;
+  const call = await mcp(t, file);
+  const profiles = (await call(discover, { prefix: 'project.profile' })).structuredContent;
+  assert.deepEqual(profiles.operations.map(op => op.id), ['project.profile.read', 'project.profile.revise']);
+  const entities = (await call(discover, { prefix: 'entity' })).structuredContent;
+  assert.equal(entities.operations.length, 8);
+  assert(entities.resourcePaths.includes('entities'));
+  const project = await f.invoke('project.create', 'm1-project', { title: 'Canon' });
+  const initial = await mcpOperation(call, 'project.profile.read', 'm1-profile-read', { projectId: project.projectId });
+  assert.equal(initial.revision, 0);
+  const profile = await mcpOperation(call, 'project.profile.revise', 'm1-profile-save', {
+    projectId: project.projectId, expectedRevision: 0, kind: 'world', slug: 'world', styleBible: { aesthetic: 'Watercolor' },
+  });
+  assert.deepEqual(await f.invoke('project.profile.read', 'm1-profile-web', { projectId: project.projectId }), profile);
+  const lookup = { operationId: 'entity.create', stepId: 'm1-create' };
+  const input = { projectId: project.projectId, kind: 'location', name: 'Harbor', slug: 'harbor' };
+  const created = (await call(invoke, { ...lookup, input })).structuredContent;
+  assert.equal(created.replayed, false);
+  const { portalUrl, ...entity } = created.result;
+  assert.equal(portalUrl, `${f.origin}/entities/${entity.entityId}?revision=1`);
+  assert.deepEqual(await f.invoke('entity.read', 'm1-entity-web', { entityId: entity.entityId }), entity);
+  await f.invoke('entity.revise', 'm1-entity-revise', { entityId: entity.entityId, expectedRevision: 1, name: 'New Harbor' });
+  toolError(await call(invoke, { operationId: 'entity.revise', stepId: 'm1-stale', input: { entityId: entity.entityId, expectedRevision: 1, name: 'Stale' } }), 'entity_revision_conflict');
+  assert.deepEqual(await mcpOperation(call, 'entity.read', 'm1-old', { entityId: entity.entityId, revision: 1 }),
+    { ...entity, href: `${entity.href}?revision=1` });
+  const scene = await mcpOperation(call, 'scene.create', 'm1-scene', { title: 'Pinned', entities: [{ entityId: entity.entityId, revision: 1, role: 'location' }] });
+  assert.equal(scene.entities[0].name, 'Harbor');
+  assert.equal(scene.entities[0].href, `${entity.href}?revision=1`);
+  assert.deepEqual(await f.invoke('scene.read', 'm1-scene-web', { sceneId: scene.sceneId }), scene);
+  assert.deepEqual((await call(invoke, { ...lookup, input })).structuredContent, { ...created, replayed: true });
+  const restarted = await mcp(t, file);
+  assert.deepEqual((await restarted(receipt, lookup)).structuredContent, { ...created, replayed: true });
+});
+
+test('M2 semantic entries and fact history share web and MCP discovery, optimistic writes and replay across sessions', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm2'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const file = JSON.parse(paired.stdout).file;
+  const call = await mcp(t, file);
+  const facts = (await call(discover, { prefix: 'story.fact' })).structuredContent;
+  assert.deepEqual(facts.operations.map(op => op.id), ['story.fact.set', 'story.fact.read', 'story.fact.list', 'story.fact.delete']);
+  const { projectId } = await f.invoke('project.create', 'm2-project', { title: 'M2' });
+  const entry = { entryId: 'coat', label: 'Coat', blocks: [{ type: 'text', text: 'Blue coat' }], role: 'appearance_spec', exportPolicy: 'include' };
+  const character = await mcpOperation(call, 'character.create', 'm2-character', { projectId, entries: [entry] });
+  assert.deepEqual(character.entries, [entry]);
+  assert.deepEqual(await f.invoke('character.read', 'm2-character-web', { characterId: character.characterId }), character);
+  const { role, exportPolicy, ...plain } = entry;
+  const cleared = await f.invoke('character.revise', 'm2-character-clear', {
+    characterId: character.characterId, expectedRevision: 1, entries: [plain],
+  });
+  assert.deepEqual((await mcpOperation(call, 'character.read', 'm2-character-old', { characterId: character.characterId, revision: 1 })).entries, [entry]);
+  assert.deepEqual((await mcpOperation(call, 'character.list', 'm2-character-list', { projectId })).items, [cleared]);
+  const lookup = { operationId: 'story.fact.set', stepId: 'm2-fact' };
+  const input = { projectId, key: 'lin.knows_secret', expectedRevision: 0, scope: 'character', characterId: character.characterId,
+    valueType: 'boolean', value: false };
+  const created = (await call(invoke, { ...lookup, input })).structuredContent;
+  assert.equal(created.replayed, false);
+  const first = created.result;
+  assert.deepEqual(await f.invoke('story.fact.read', 'm2-fact-web', { factId: first.factId }), first);
+  const second = await f.invoke('story.fact.set', 'm2-fact-edit', { ...input, expectedRevision: 1, value: true });
+  toolError(await call(invoke, { operationId: 'story.fact.set', stepId: 'm2-stale', input: { ...input, expectedRevision: 1 } }), 'story_fact_revision_conflict');
+  assert.deepEqual(await mcpOperation(call, 'story.fact.read', 'm2-fact-old', { factId: first.factId, revision: 1 }), first);
+  const deleted = await mcpOperation(call, 'story.fact.delete', 'm2-fact-delete', { factId: first.factId, expectedRevision: second.revision });
+  assert.equal(deleted.status, 'deleted');
+  assert.deepEqual(await f.invoke('story.fact.list', 'm2-fact-list', { projectId }), { items: [] });
+  const restarted = await mcp(t, file);
+  assert.deepEqual((await restarted(receipt, lookup)).structuredContent, { ...created, replayed: true });
+  assert.deepEqual((await restarted(invoke, { ...lookup, input })).structuredContent, { ...created, replayed: true });
+  assert.deepEqual(await mcpOperation(restarted, 'story.fact.list', 'm2-tombstones', { projectId, includeDeleted: true }), { items: [deleted] });
+});
+
+test('M3 export snapshot is discoverable and identical through web and personal MCP without filesystem input', { timeout: 30_000 }, async t => {
+  const f = await setupService(t);
+  const paired = await pair(f.origin, join(f.directory, 'm3'), await f.code());
+  assert.equal(paired.status, 0, paired.stderr);
+  const call = await mcp(t, JSON.parse(paired.stdout).file);
+  const discovery = (await call(discover, { prefix: 'export.pack' })).structuredContent;
+  assert.deepEqual(discovery.operations.map(op => op.id), ['export.pack.snapshot']);
+  const descriptor = discovery.operations[0];
+  assert.equal(descriptor.effect, 'read');
+  assert.equal(descriptor.inputSchema.additionalProperties, false);
+  assert.equal(descriptor.inputSchema.properties.out, undefined);
+  const { projectId } = await f.invoke('project.create', 'm3-project', { title: 'M3' });
+  await f.invoke('project.profile.revise', 'm3-profile', { projectId, expectedRevision: 0, slug: 'm3', styleBible: { aesthetic: 'Watercolor' } });
+  await f.invoke('entity.create', 'm3-entity', { projectId, name: 'Harbor', kind: 'location', slug: 'harbor' });
+  const pack = await mcpOperation(call, 'export.pack.snapshot', 'm3-snapshot', { projectId });
+  assert.equal(pack.schemaVersion, 'sth-story-pack/1');
+  assert.equal(pack.counts.entities, 1);
+  assert.deepEqual(pack.validation.errors, []);
+  assert.deepEqual(await f.invoke('export.pack.snapshot', 'm3-web', { projectId }), pack);
+  const replay = (await call(invoke, { operationId: 'export.pack.snapshot', stepId: 'm3-snapshot', input: { projectId } })).structuredContent;
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(replay.result, pack);
+  toolError(await call(invoke, { operationId: 'export.pack.snapshot', stepId: 'm3-path', input: { projectId, out: 'arbitrary' } }), 'operation_invalid_input');
 });
 
 test('installed Hermes QQ and WeChat continue one source with the web and MCP stdio', {
@@ -233,6 +339,77 @@ test('MCP redacts echoed credentials and refuses redirected authenticated reques
   assert.equal(redirected, 0);
 });
 
+test('MCP keeps the paired API origin while rendering configured portal links and successful receipts', { timeout: 20_000 }, async t => {
+  const f = await setupService(t);
+  const issued = await pair(f.origin, join(f.directory, 'portal-mcp'), await f.code());
+  assert.equal(issued.status, 0, issued.stderr);
+  const call = await mcp(t, JSON.parse(issued.stdout).file, {
+    STH_PERSONAL_OPERATIONS_ORIGIN: 'https://ignored-api.example.test',
+    STH_PERSONAL_OPERATIONS_PORTAL_ORIGIN: 'https://portal.example.test',
+  });
+  const args = { operationId: 'diary.create', stepId: 'portal-diary',
+    input: { title: '普通写作', body: '普通写作保存。', diaryDate: '2024-02-29' } };
+  const response = await call(invoke, args);
+  const saved = response.structuredContent.result;
+  assert.equal(saved.portalUrl, `https://portal.example.test/diaries/${saved.noteId}?revision=1`);
+  assert.equal(response.content[1].text, `[${saved.title}](${saved.portalUrl})`);
+  assert.deepEqual((await call(receipt, { operationId: args.operationId, stepId: args.stepId })).structuredContent,
+    { ...response.structuredContent, replayed: true });
+  assert.equal(f.diaryCount(), 1);
+  assert.ok(f.calls.every(call => call.bearer === (call.action !== 'claim')));
+});
+
+test('MCP preserves a successful saved result when optional link discovery fails', { timeout: 20_000 }, async t => {
+  const token = randomBytes(32).toString('base64url');
+  const origin = await listen(t, createServer(async (req, res) => {
+    if (req.url.endsWith('/catalog')) return res.writeHead(503).end('{}');
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ operationId: body.operationId, stepId: body.stepId, replayed: false,
+      result: { noteId: 'saved-note', revision: 1, href: '/diaries/saved-note', title: '已保存' } }));
+  }));
+  const call = await mcp(t, undefined, { STH_PERSONAL_OPERATIONS_TOKEN: token, STH_PERSONAL_OPERATIONS_ORIGIN: origin });
+  const result = await call(invoke, { operationId: 'diary.create', stepId: 'saved', input: {} });
+  assert.ok(!result.isError);
+  assert.equal(result.structuredContent.result.noteId, 'saved-note');
+  assert.equal(result.structuredContent.result.portalUrl, undefined);
+  assert.equal(result.content.length, 1);
+});
+
+test('installed Hermes terminal returns ordinary manuscript links and exact receipts across turns', {
+  skip: !python && 'Set STH_TEST_HERMES_PYTHON to the installed Hermes interpreter', timeout: 90_000,
+}, async t => {
+  const f = await setupService(t);
+  const { run } = await hermesProfile(f);
+  const source = await f.invoke('source.create', 'native-link-source', {
+    kind: 'excerpt', title: 'Hermes 精确选段', body: '🌙序。同一句。过渡。同一句。结尾。',
+  });
+  const start = source.body.lastIndexOf('同一句');
+  const range = { start, end: start + '同一句'.length };
+  const first = await run('manuscript-first', { code: await f.code(), sourceInput: {
+    sourceId: source.sourceId, revision: source.revision, range, contextChars: 0,
+  } });
+  const [diary, draft, selected] = first.results;
+  assert.equal(diary.result.portalUrl, `${f.origin}/diaries/${diary.result.noteId}?revision=1`);
+  assert.equal(draft.result.portalUrl, `${f.origin}/drafts/${draft.result.draftId}?revision=1`);
+  assert.equal(selected.result.portalUrl, `${f.origin}${source.href}&start=${start}&end=${range.end}`);
+  assert.equal(selected.result.body, '同一句');
+  assert.deepEqual(selected.result.context.range, range);
+  await f.invoke('diary.revise', 'native-web-edit', {
+    noteId: diary.result.noteId, expectedRevision: 1, title: diary.result.title,
+    diaryDate: diary.result.diaryDate, body: '网页保存的日记新版。',
+  });
+  await f.invoke('draft.revise', 'native-web-edit-draft', {
+    draftId: draft.result.draftId, expectedRevision: 1, body: '网页保存的候选稿新版。',
+  });
+  const replay = await run('manuscript-receipt', { originals: first.results });
+  assert.deepEqual(replay.results, first.results.map(result => ({ ...result, replayed: true })));
+  assert.equal(f.diaryCount(), 1);
+  assert.deepEqual((await f.connections()).map(item => item.clientName), ['Sth Hermes Terminal']);
+});
+
 async function hermesProfile(f) {
   const home = join(f.directory, 'profiles', 'sth');
   await mkdir(home, { recursive: true });
@@ -290,7 +467,7 @@ test('installed Hermes admits synthetic QQ and WeChat, persists pairing and date
   assert.equal(files.filter(file => file.endsWith('.date')).length, 1);
   assert.equal(f.calls.filter(call => call.action === 'claim').length, 1);
   const restart = await run('restart', { portal: 'https://portal.example.test' });
-  assert.deepEqual(restart.write, { ...first.write, replayed: true, result: { ...diary, portalUrl: `https://portal.example.test${diary.href}` } });
+  assert.deepEqual(restart.write, { ...first.write, replayed: true, result: { ...diary, portalUrl: `https://portal.example.test${diary.href}?revision=1` } });
   assert.equal(f.diaryCount(), 1);
   const webBody = '在网页修改过的正文。';
   await f.invoke('diary.revise', 'web-edit', { noteId: diary.noteId, title: diary.title, diaryDate: diary.diaryDate,

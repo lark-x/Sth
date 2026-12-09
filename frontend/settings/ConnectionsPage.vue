@@ -1,0 +1,240 @@
+<script setup lang="ts">
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import { ArrowLeft, Check, Copy, Link2, RefreshCw } from '@lucide/vue'
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { toast } from 'vue-sonner'
+import { SETTINGS, askRevoke, cancelRevoke, confirmRevoke, enterSettings, generateCode, loadConnections, loadMedia } from './store'
+
+const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+
+const mine = enterSettings()
+onMounted(() => {
+  void loadConnections(mine)
+  void loadMedia(mine)
+})
+onUnmounted(() => { /* 序号由 enterSettings 管理，在途响应回来会被丢弃 */ })
+
+// ---- 配对码倒计时 ----
+const now = ref(Date.now())
+let tickTimer: ReturnType<typeof setInterval> | null = null
+function ensureTick() {
+  if (tickTimer) return
+  tickTimer = setInterval(() => { now.value = Date.now() }, 1000)
+}
+onUnmounted(() => { if (tickTimer) clearInterval(tickTimer) })
+
+const code = computed(() => SETTINGS.code)
+const codeExpiresIn = computed(() => {
+  if (!code.value) return 0
+  return Math.max(0, new Date(code.value.expiresAt).getTime() - now.value)
+})
+const codeExpired = computed(() => !!code.value && codeExpiresIn.value <= 0)
+const codeStale = computed(() => !!code.value && !!SETTINGS.codeStale[code.value.code])
+const countdown = computed(() => {
+  const s = Math.ceil(codeExpiresIn.value / 1000)
+  const m = Math.floor(s / 60)
+  return `${m}:${String(s % 60).padStart(2, '0')}`
+})
+const command = computed(() => code.value ? `sth personal connect ${code.value.code}` : '')
+
+async function onGenerate() {
+  await generateCode(mine)
+  ensureTick()
+}
+
+// ---- 复制：剪贴板不可用时退成可选文本 ----
+async function copyCommand() {
+  if (!command.value) return
+  try {
+    await navigator.clipboard.writeText(command.value)
+    SETTINGS.copied = 'ok'
+    toast.success('命令已复制')
+  } catch {
+    SETTINGS.copied = 'fallback'
+  }
+}
+function selectFallback(e: Event) {
+  (e.target as HTMLInputElement).select()
+}
+
+// ---- 连接列表分组 ----
+// 有效连接与撤销记录分开两组；同一连接只出现在一组里（服务端 revoked_at 只会从空变成有值）
+const active = computed(() => SETTINGS.connections.filter(c => !c.revokedAt))
+const revoked = computed(() => SETTINGS.connections.filter(c => !!c.revokedAt))
+
+function fmtTime(iso: string) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const mediaLabel = computed(() => {
+  const m = SETTINGS.media
+  if (!m) return ''
+  switch (m.status) {
+    case 'ready': return `已就绪${m.provider ? ` · ${m.provider}` : ''}`
+    case 'unconfigured': return '尚未配置出图供应商'
+    case 'unreachable': return `连不上${m.provider ? ` · ${m.provider}` : ''}`
+    case 'invalid_config': return '配置无效'
+    default: return m.status
+  }
+})
+const mediaTone = computed(() => SETTINGS.media?.status === 'ready' ? 'text-ink-2' : 'text-ink-2')
+
+// ---- 撤销确认框 ----
+const revokeOpen = computed(() => !!SETTINGS.revokeTarget)
+function onRevokeOpen(v: boolean) {
+  if (!v) cancelRevoke()
+}
+</script>
+
+<template>
+  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
+    <header class="flex h-[52px] flex-none items-center gap-2 px-5">
+      <Button variant="ghost" size="icon-sm" aria-label="返回设置" class="-ml-2 flex-none text-ink-2" as="a" href="/settings" @click.prevent="navigate('/settings')"><ArrowLeft class="size-4" /></Button>
+      <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">连接</h1>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button variant="ghost" size="icon-sm" aria-label="刷新连接与供应商状态" class="flex-none text-ink-2" :disabled="SETTINGS.connectionsState === 'loading'" @click="void loadConnections(mine); void loadMedia(mine)"><RefreshCw class="size-4" /></Button>
+        </TooltipTrigger>
+        <TooltipContent>刷新</TooltipContent>
+      </Tooltip>
+    </header>
+
+    <ScrollArea class="min-h-0 flex-1">
+      <div class="mx-auto max-w-[36em] px-5 pb-16 pt-4 sm:px-14">
+        <!-- 配对码 -->
+        <section aria-labelledby="pairing-cap">
+          <h2 id="pairing-cap" class="text-cap font-semibold tracking-wide text-ink-3">配对新助手</h2>
+          <p class="mt-2 text-ui leading-7 text-ink-2">在 Hermes、Codex 或 Antigravity 里运行下面的命令，把这个工作区接到助手里。码 10 分钟内有效，用一次就作废；重新生成会让上一个码失效。</p>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" class="h-11 text-ui sm:h-9" :disabled="SETTINGS.codePending" data-generate @click="onGenerate">
+              <Link2 class="size-4" />{{ code && !codeExpired ? '重新生成连接码' : '生成连接码' }}
+            </Button>
+          </div>
+          <template v-if="code">
+            <div class="mt-3 flex items-center gap-2">
+              <code class="select-all rounded-md bg-chip px-3 py-2 font-mono text-ui tracking-wide" data-pairing-code>{{ code.code }}</code>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <Button variant="ghost" size="icon-sm" :aria-label="SETTINGS.copied === 'ok' ? '已复制' : '复制连接命令'" class="text-ink-2" @click="copyCommand">
+                    <Check v-if="SETTINGS.copied === 'ok'" class="size-4" /><Copy v-else class="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{{ SETTINGS.copied === 'ok' ? '已复制' : '复制命令' }}</TooltipContent>
+              </Tooltip>
+              <span v-if="!codeStale && !codeExpired" class="text-meta text-ink-3" data-countdown>{{ countdown }} 后过期</span>
+            </div>
+            <p v-if="codeStale" role="alert" class="mt-2 text-meta text-brand">这个码已被更新的码取代，不能再用。请复制最新的一条命令。</p>
+            <p v-else-if="codeExpired" role="alert" class="mt-2 text-meta text-brand">这个码已经过期。重新生成一个。</p>
+            <div class="mt-3">
+              <span class="mb-1.5 block text-ui text-ink-2">连接命令</span>
+              <div class="flex items-center gap-2">
+                <input
+                  readonly
+                  :value="command"
+                  aria-label="连接命令"
+                  class="h-11 w-full select-all rounded-md border border-input bg-paper px-3 font-mono text-ui sm:h-9"
+                  @focus="selectFallback"
+                  @click="selectFallback"
+                >
+                <Button variant="outline" size="sm" class="h-11 flex-none text-ui sm:h-9" @click="copyCommand">复制</Button>
+              </div>
+              <p v-if="SETTINGS.copied === 'fallback'" class="mt-1.5 text-meta text-ink-3">剪贴板不可用，请手动全选复制。</p>
+            </div>
+          </template>
+          <p v-if="SETTINGS.codeError" role="alert" class="mt-2 text-meta text-brand">{{ SETTINGS.codeError }}</p>
+        </section>
+
+        <!-- 有效连接 -->
+        <section class="mt-10" aria-labelledby="active-cap">
+          <h2 id="active-cap" class="text-cap font-semibold tracking-wide text-ink-3">有效连接</h2>
+          <p v-if="SETTINGS.connectionsState === 'loading' && !SETTINGS.connections.length" role="status" class="mt-3 text-ui text-ink-3">正在读取…</p>
+          <div v-else-if="SETTINGS.connectionsState === 'error'" class="mt-3 text-ui text-ink-2">
+            <p>连接列表没有读出来。</p>
+            <p class="mt-1 text-meta text-ink-3">{{ SETTINGS.connectionsError }}</p>
+            <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="void loadConnections(mine)">重试</Button>
+          </div>
+          <p v-else-if="!active.length" class="mt-3 text-ui text-ink-3">还没有助手连进来。生成连接码，在助手里运行命令即可。</p>
+          <ul v-else class="mt-3 divide-y divide-line/70" data-connections>
+            <li v-for="c in active" :key="c.connectionId" class="flex items-center gap-3 py-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-ui font-semibold text-ink">{{ c.clientName }}</p>
+                <p class="mt-0.5 text-meta text-ink-3">连接于 {{ fmtTime(c.createdAt) }}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-11 flex-none text-ui text-ink-2 sm:h-8"
+                :disabled="SETTINGS.revoking || !!SETTINGS.revokedOk[c.connectionId]"
+                :aria-label="`撤销 ${c.clientName} 的连接`"
+                @click="askRevoke(c)"
+              >撤销</Button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 撤销记录 -->
+        <section v-if="revoked.length" class="mt-10" aria-labelledby="revoked-cap">
+          <h2 id="revoked-cap" class="text-cap font-semibold tracking-wide text-ink-3">撤销记录</h2>
+          <ul class="mt-3 divide-y divide-line/70">
+            <li v-for="c in revoked" :key="c.connectionId" class="flex items-center gap-3 py-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-ui text-ink-2">{{ c.clientName }}</p>
+                <p class="mt-0.5 text-meta text-ink-3">撤销于 {{ fmtTime(c.revokedAt!) }}</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 出图供应商 -->
+        <section class="mt-10" aria-labelledby="media-cap">
+          <h2 id="media-cap" class="text-cap font-semibold tracking-wide text-ink-3">出图供应商</h2>
+          <p v-if="SETTINGS.mediaState === 'loading' && !SETTINGS.media" role="status" class="mt-3 text-ui text-ink-3">正在读取…</p>
+          <div v-else-if="SETTINGS.mediaState === 'error'" class="mt-3 text-ui text-ink-2">
+            <p>供应商状态没有读出来。</p>
+            <p class="mt-1 text-meta text-ink-3">{{ SETTINGS.mediaError }}</p>
+            <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="void loadMedia(mine)">重试</Button>
+          </div>
+          <p v-else-if="SETTINGS.media" class="mt-3 text-ui" :class="mediaTone" data-media-status>{{ mediaLabel }}</p>
+        </section>
+
+        <!-- 安装与连接帮助 -->
+        <section class="mt-10" aria-labelledby="help-cap">
+          <h2 id="help-cap" class="text-cap font-semibold tracking-wide text-ink-3">安装与连接</h2>
+          <dl class="mt-3 space-y-4 text-ui leading-7 text-ink-2">
+            <div>
+              <dt class="font-semibold text-ink">Hermes</dt>
+              <dd class="mt-0.5 text-ink-2">在 Hermes 私聊里发送 <code class="rounded-sm bg-chip px-1.5 py-0.5 font-mono text-meta">sth personal connect 连接码</code>，或把连接命令交给 Hermes 插件。</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-ink">Codex</dt>
+              <dd class="mt-0.5 text-ink-2">在 Codex 终端里运行 <code class="rounded-sm bg-chip px-1.5 py-0.5 font-mono text-meta">sth personal connect 连接码</code>，连接会保存为 MCP 客户端。</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-ink">Antigravity</dt>
+              <dd class="mt-0.5 text-ink-2">在 Antigravity 的 MCP 配置里加入 Sth，再用上面的连接码完成配对。</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </ScrollArea>
+
+    <AlertDialog :open="revokeOpen" @update:open="onRevokeOpen">
+      <AlertDialogContent v-if="SETTINGS.revokeTarget" class="gap-5 sm:max-w-[420px]">
+        <AlertDialogHeader>
+          <AlertDialogTitle class="text-head">撤销「{{ SETTINGS.revokeTarget.clientName }}」的连接？</AlertDialogTitle>
+          <AlertDialogDescription class="text-meta leading-relaxed">撤销后这个助手立刻连不上本工作区，需要重新生成连接码再配对。撤销记录会保留在列表里。</AlertDialogDescription>
+        </AlertDialogHeader>
+        <p v-if="SETTINGS.revokeError" role="alert" class="text-meta text-brand">{{ SETTINGS.revokeError }}</p>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="SETTINGS.revoking">取消</AlertDialogCancel>
+          <Button class="bg-brand text-brand-foreground hover:bg-brand/90" :disabled="SETTINGS.revoking" data-revoke-ok @click="void confirmRevoke(mine)">{{ SETTINGS.revoking ? '正在撤销' : '撤销连接' }}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </section>
+</template>

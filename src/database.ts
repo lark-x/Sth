@@ -5,6 +5,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { operationsDDL } from './core/index.ts';
 import { workspaceDDL, workspaceSchemaVersion } from './workspace.ts';
 import { connectionsDDL } from './connections.ts';
+import { migrateDecisions } from './story/decision-schema.ts';
+import { migrateProjectProfiles } from './library/project-profile.ts';
+import { migrateEntities } from './entities/schema.ts';
+import { migrateSceneEntityPins } from './story/entity-pins.ts';
+import { migrateCharacterEntryMeta } from './library/character-entry-meta.ts';
+import { migrateStoryFacts } from './story/fact-schema.ts';
+import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
+import { manuscriptDDL } from './manuscripts.ts';
+import { migrateProvenance } from './provenance/schema.ts';
 
 const applicationId = 0x53746831;
 export const dataDir = () => resolve(process.env.STH_DATA_DIR || fileURLToPath(new URL('../.data', import.meta.url)));
@@ -28,6 +37,15 @@ export function openDatabase(directory = dataDir()) {
     } else if (appId !== applicationId || version !== workspaceSchemaVersion) {
       throw new Error(`Unsupported database. Start Sth with a fresh STH_DATA_DIR or restore a v${workspaceSchemaVersion} snapshot.`);
     }
+    migrateDecisions(db);
+    db.exec(manuscriptEvidenceDDL);
+    db.exec(manuscriptDDL);
+    migrateProjectProfiles(db);
+    migrateEntities(db);
+    migrateSceneEntityPins(db);
+    migrateCharacterEntryMeta(db);
+    migrateStoryFacts(db);
+    migrateProvenance(db);
     db.exec('COMMIT; PRAGMA journal_mode=WAL');
     return db;
   } catch (error) {
