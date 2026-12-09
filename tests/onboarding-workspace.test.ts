@@ -9,6 +9,8 @@ import { test, type TestContext } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+// @ts-expect-error JavaScript test helper uses Node's runtime types.
+import { freeLanPort, lanAddress } from './lan-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entry = join(root, 'scripts', 'workspace.mjs');
@@ -38,7 +40,7 @@ async function fixture(t: TestContext) {
       execFile(process.execPath, [options.entry ?? entry, ...args], {
         cwd, windowsHide: true, timeout: 25000, maxBuffer: 1024 * 1024,
         env: { ...process.env, STH_WORKSPACE_HOME: stateHome, STH_DATA_DIR: join(directory, 'unused-data'),
-          STH_PORT: '1', STH_CONTAINER: '1', STH_PUBLIC_ORIGIN: '', STH_WEB_PASSWORD: '', ...options.env },
+          STH_PORT: '1', STH_CONTAINER: '1', STH_PUBLIC_ORIGIN: '', STH_LAN_ORIGIN: '', STH_BIND_ADDRESS: '127.0.0.1', STH_WEB_PASSWORD: '', ...options.env },
       }, (error, stdout, stderr) => {
         let value;
         let failure;
@@ -124,6 +126,31 @@ test('help and invalid flags do not initialize a workspace', async t => {
     assert(result.error?.code, result.stderr);
   }
   await assert.rejects(readdir(f.home), { code: 'ENOENT' });
+});
+
+test('LAN workspace advertises its entry and a second client can connect without owning lifecycle', async t => {
+  const ip = lanAddress();
+  if (!ip) return t.skip('No private IPv4 interface');
+  const f = await fixture(t), port = await freeLanPort(), lanOrigin = `http://${ip}:${port}`;
+  const state = await successful(f.cli(['create', 'shared'], { env: { STH_LAN_ORIGIN: lanOrigin, STH_WEB_PASSWORD: 'fixture' } }));
+  assert.equal(state.lanOrigin, lanOrigin);
+  assert.equal(state.origin, `http://127.0.0.1:${port}`);
+  assert.equal((await fetch(lanOrigin + '/api/health')).status, 200);
+  assert.equal((await fetch(lanOrigin + '/api/web/catalog')).status, 401);
+  const remote = await successful(f.cli(['connect', lanOrigin, '--workspace', 'other-pc'], {}, join(f.directory, 'other-pc')));
+  assert.equal(remote.origin, lanOrigin); assert.equal(remote.healthy, true); assert.equal(remote.owned, false);
+  const registry = new DatabaseSync(join(f.home, 'registry.sqlite'));
+  let runtime;
+  try { runtime = JSON.parse(String(registry.prepare('SELECT runtime FROM workspaces WHERE id=?').get(state.id)?.runtime)); }
+  finally { registry.close(); }
+  // Even with a copied lifecycle token and spoofed loopback Host, LAN cannot stop the daemon.
+  const { request } = await import('node:http');
+  const status = await new Promise((resolve, reject) => {
+    const req = request(lanOrigin + '/.well-known/sth-workspace/stop', { method: 'POST', headers: { host: new URL(state.origin).host, authorization: `Bearer ${runtime.controlToken}` } }, res => { res.resume(); resolve(res.statusCode); });
+    req.on('error', reject).end();
+  });
+  assert.equal(status, 403);
+  assert.equal((await successful(f.cli(['status', '--workspace', 'shared']))).owned, true);
 });
 
 test('first create persists outside the clone and ignores legacy bind/data environment variables', async t => {
@@ -362,7 +389,7 @@ test('bad connections preserve bindings and reject credentials, redirects and in
   const credentials = new URL(current.origin);
   credentials.username = 'fixture';
   credentials.password = 'fixture';
-  for (const origin of ['ftp://localhost', credentials.href, 'http://192.0.2.1:42', current.origin + '/api/health', current.origin + '?token=secret']) {
+  for (const origin of ['ftp://localhost', credentials.href, 'http://192.0.2.1:42', 'http://[fc::1]', 'http://[fd::1]', 'http://[fc0::1]', current.origin + '/api/health', current.origin + '?token=secret']) {
     const failed = await f.cli(['connect', origin, '--workspace', 'bad']);
     assert.equal(failed.code, 1);
     assert(['invalid_uri', 'https_required'].includes(failed.error.code));

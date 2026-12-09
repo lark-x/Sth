@@ -75,7 +75,7 @@ node scripts/workspace.mjs connect https://sth.example.net --workspace remote --
 
 连接前检查 `/api/health` 必须返回 `name="Sth"`、`status="ok"` 和正整数 `schemaVersion`。连接成功后才更新宿主选择。相同名称重复连接相同地址可复用，名称已指向其他对象时返回 `workspace_exists`。
 
-URI 需要完整 origin，回环地址支持 HTTP，其他地址使用 HTTPS。URI 中的用户信息、路径、查询、片段及 HTTP 重定向会被拒绝。
+URI 需要完整 origin，回环地址和明确指定的局域网私有 IP 支持 HTTP，其他地址使用 HTTPS。URI 中的用户信息、路径、查询、片段、端口 0 及 HTTP 重定向会被拒绝。服务端开启方式及另一台电脑的配对步骤见[局域网连接](LAN_ACCESS.md)。
 
 已有 Sth 登记为 `kind="connected"`，`dataDir` 为 `null`。其启停由原服务的管理方式处理，工作区命令提供状态、入口、诊断及宿主选择。
 

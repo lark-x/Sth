@@ -5,6 +5,7 @@ import { access, open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { isIP } from 'node:net';
 import {
   WorkspaceError, bindHost as storeBindHost, clearRuntime, listWorkspaces, readWorkspace,
   registerConnection, registerLocal, validateName, validatePort, withRegistry, workspaceHome,
@@ -26,8 +27,16 @@ export function normalizeOrigin(value) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
     throw new WorkspaceError('invalid_uri', '请输入不含凭据、路径、查询或片段的 Sth 服务地址。');
   }
-  if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
-    throw new WorkspaceError('https_required', '非回环地址需要 HTTPS。', '本机使用 http://127.0.0.1:<端口>，远程使用已配置的 HTTPS 入口。');
+  if (url.port === '0' || !/^https?:\/\/[^/?#\s\\%@\x00-\x1f\x7f]+\/?$/i.test(value)) {
+    throw new WorkspaceError('invalid_uri', '需要不含凭据、路径或片段的完整服务地址。');
+  }
+  // This CLI must still diagnose a missing src/ installation using only Node.
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const [a, b] = host.split('.').map(Number);
+  const lan = isIP(host) === 6 ? (Number.parseInt(host.split(':')[0], 16) & 0xfe00) === 0xfc00
+    : isIP(host) === 4 && (a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168);
+  if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && !lan) {
+    throw new WorkspaceError('https_required', '此地址需要 HTTPS。', 'HTTP 仅支持本机或明确指定的局域网私有 IP。');
   }
   return url.origin;
 }
@@ -79,6 +88,7 @@ function publicWorkspace(workspace) {
   return {
     id: workspace.id, name: workspace.name, kind: workspace.kind,
     workspaceUri: `sth://workspace/${workspace.id}`, origin,
+    ...(workspace.runtime?.lanOrigin ? { lanOrigin: workspace.runtime.lanOrigin } : {}),
     dataDir: workspace.dataDir, hosts: workspace.hosts,
     ...(origin ? {
       connectionsUrl: origin + '/settings/connections',

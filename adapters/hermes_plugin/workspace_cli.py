@@ -1,6 +1,7 @@
 """Use Sth's workspace CLI for lifecycle, then pair only the local terminal."""
 
 import getpass
+import base64
 import json
 import os
 from pathlib import Path
@@ -60,8 +61,10 @@ def _select_or_pair(workspace, *, new_connection=False):
         # require the operator's one-time code, including loopback services.
         if urllib.parse.urlsplit(origin).hostname not in ("127.0.0.1", "::1"):
             raise ValueError("Expected an owned loopback workspace.")
-        request = urllib.request.Request(origin + "/api/web/connections/code", data=b"{}",
-                                         headers={"Content-Type": "application/json", "Accept": "application/json"})
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if os.environ.get("STH_WEB_PASSWORD"):
+            headers["Authorization"] = "Basic " + base64.b64encode(("sth:" + os.environ["STH_WEB_PASSWORD"]).encode()).decode()
+        request = urllib.request.Request(origin + "/api/web/connections/code", data=b"{}", headers=headers)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), operations._NoRedirect)
         with opener.open(request, timeout=8) as response:
             code = json.loads(response.read(32769)).get("code")

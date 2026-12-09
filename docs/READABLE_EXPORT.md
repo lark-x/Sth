@@ -38,7 +38,7 @@ GET /api/web/exports/project/<id>?preset=book-text&format=md&includeMissingList=
 GET /api/web/exports/document/draft/<id>?revision=3&format=html&expected=<fingerprint>
 ```
 
-下载经过既有 Host / Origin 检查及 publicOrigin 的 Basic Auth，返回 `no-store`、`nosniff` 和带 ASCII fallback / UTF-8 `filename*` 的 `Content-Disposition: attachment`。服务端重新采集一致快照，指纹不符时在文件响应头之前返回 409。通过校验后直接渲染该快照；响应上限 32 MiB。发送头后发生错误只中断连接。
+下载经过既有 Host / Origin 检查。配置 HTTPS 或[局域网入口](LAN_ACCESS.md)时，下载与其他网页接口一样要求所有者 Basic Auth。响应带 `no-store`、`nosniff` 和带 ASCII fallback / UTF-8 `filename*` 的 `Content-Disposition: attachment`。服务端重新采集一致快照，指纹不符时在文件响应头之前返回 409。通过校验后直接渲染该快照；响应上限 32 MiB。发送头后发生错误只中断连接。
 
 网页先 fetch 同源附件响应，核对状态、Content-Type、Content-Disposition、文件名和完整长度，再将已验证的 Blob 交给浏览器下载。失败和 409 保留当前页面并提供刷新入口，不会把 JSON 保存成正文，也不会二次导航产生新的版本竞态。
 

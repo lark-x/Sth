@@ -1,5 +1,4 @@
-import { isIP } from 'node:net';
-import { serviceOrigin } from './http.mjs';
+import { isLanAddress, serviceOrigin } from './http.mjs';
 
 const resourcePath = /^\/([a-z][a-z0-9-]*)\/[A-Za-z0-9_-]+(?:\/result|\/prompt)?(?:\?revision=([1-9][0-9]*)(?:&start=(0|[1-9][0-9]*)&end=([1-9][0-9]*))?)?$/;
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -53,11 +52,9 @@ export function portalOrigin(value = process.env.STH_PERSONAL_OPERATIONS_PORTAL_
     const url = new URL(value);
     const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
     if (['127.0.0.1', '::1', 'localhost'].includes(host.replace(/\.$/, '')) || url.port === '0') return;
-    const ipv4 = isIP(host) === 4 && host.split('.').map(Number);
-    const lan = ipv4 && (ipv4[0] === 10 || ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31 || ipv4[0] === 192 && ipv4[1] === 168)
-      || isIP(host) === 6 && /^(fc|fd)/i.test(host) || host.replace(/\.$/, '').endsWith('.local') && host.replace(/\.$/, '') !== 'localhost.local';
+    const lan = isLanAddress(host) || host.replace(/\.$/, '').endsWith('.local') && host.replace(/\.$/, '') !== 'localhost.local';
     if (url.protocol === 'http:' && !lan) return;
-    // Reuse the API origin parser for HTTPS normalization, with LAN HTTP kept display-only.
+    // .local names remain display-only; API HTTP endpoints must use literal private IPs.
     return url.protocol === 'https:' ? serviceOrigin(value) : url.origin;
   } catch { return; }
 }

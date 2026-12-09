@@ -19,6 +19,8 @@ export async function startService(t, environment = {}) {
       STH_PORT: '0',
       STH_DATA_DIR: dataDir,
       STH_PUBLIC_ORIGIN: '',
+      STH_LAN_ORIGIN: '',
+      STH_BIND_ADDRESS: '127.0.0.1',
       STH_WEB_PASSWORD: '',
       ...environment,
     },

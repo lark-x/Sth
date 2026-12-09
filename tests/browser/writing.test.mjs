@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 import { readFile } from 'node:fs/promises';
+import { freeLanPort, lanAddress } from '../lan-fixture.mjs';
 
 test('Readable export: keyboard menu downloads draft and diary and restores editor focus', async t => {
   const origin = await startService(t), f = await seedWriting(origin), browser = await launch(t);
@@ -24,6 +25,57 @@ test('Readable export: keyboard menu downloads draft and diary and restores edit
     await page.waitForFunction(() => document.activeElement?.closest('[data-col="editor"]'));
     assert.equal(new URL(page.url()).pathname, new URL(path, origin).pathname);
   }
+});
+
+test('LAN HTTP: two browser sessions share revisions, keyboard save and selectable copy fallback', async t => {
+  const ip = lanAddress();
+  if (!ip) return t.skip('No private IPv4 interface for the non-loopback browser test');
+  const port = await freeLanPort(), origin = `http://${ip}:${port}`, password = 'lan-browser-fixture';
+  await startService(t, { STH_PORT: String(port), STH_LAN_ORIGIN: origin, STH_WEB_PASSWORD: password });
+  const auth = 'Basic ' + Buffer.from('sth:' + password).toString('base64');
+  async function op(operationId, input) {
+    const response = await fetch(origin + '/api/web/invoke', { method: 'POST', headers: { 'content-type': 'application/json', authorization: auth, origin },
+      body: JSON.stringify({ operationId, input, stepId: crypto.randomUUID() }) });
+    const value = await response.json(); assert.equal(response.status, 200, JSON.stringify(value)); return value.result;
+  }
+  const diary = await op('diary.create', { title: '局域网日记', diaryDate: '2026-12-08', body: '第一台电脑的初稿。' });
+  const project = await op('project.create', { title: '局域网共同作品' });
+  await op('character.create', { projectId: project.projectId, name: '林舟', persona: '守灯人' });
+  const browser = await chromium.launch({ channel: 'msedge', args: ['--no-proxy-server'] });
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 800 }, httpCredentials: { username: 'sth', password } })));
+  t.after(() => browser.close());
+  const pages = await Promise.all(contexts.map(context => context.newPage())), errors = [];
+  for (const page of pages) { page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(10000); }
+  const [a, b] = pages;
+  await Promise.all(pages.map(page => page.goto(`/diaries/${diary.noteId}`)));
+  await Promise.all(pages.map(page => page.locator('.prose-sth').waitFor()));
+  assert.deepEqual(await a.evaluate(() => [isSecureContext, typeof crypto.randomUUID, typeof crypto.getRandomValues, typeof navigator.clipboard]), [false, 'undefined', 'function', 'undefined']);
+  const editor = a.locator('.prose-sth');
+  await editor.locator('p').first().click(); await a.keyboard.press('Control+End');
+  await Promise.all([
+    a.waitForResponse(response => response.url().endsWith('/api/web/invoke') && response.request().postDataJSON()?.operationId === 'diary.revise' && response.status() === 200),
+    a.keyboard.type('局域网键盘续写。'),
+  ]);
+  assert.match((await op('diary.read', { noteId: diary.noteId })).body, /局域网键盘续写/);
+  // B retains revision 1. Its save must keep the draft instead of overwriting A.
+  await b.locator('.prose-sth p').first().click(); await b.keyboard.press('Control+End');
+  await Promise.all([
+    b.waitForResponse(response => response.url().endsWith('/api/web/invoke') && response.status() === 409),
+    b.keyboard.type('另一台电脑尚未刷新的草稿。'),
+  ]);
+  assert.match(await b.locator('.prose-sth').innerText(), /尚未刷新的草稿/);
+  assert.doesNotMatch((await op('diary.read', { noteId: diary.noteId })).body, /尚未刷新的草稿/);
+  await a.goto(`/vault/${project.projectId}`);
+  await a.getByRole('button', { name: /林舟/ }).first().click();
+  const inspector = a.locator('[data-vault-inspector]');
+  await inspector.getByRole('button', { name: '复制给 Harness', exact: true }).focus();
+  await a.keyboard.press('Enter');
+  const fallback = inspector.getByLabel('给 Harness 的提示词');
+  await fallback.waitFor();
+  assert.match(await fallback.inputValue(), /林舟/);
+  assert.equal(await fallback.evaluate(el => document.activeElement === el && el.selectionEnd === el.value.length && el.selectionStart === 0), true);
+  await screenshot(a, '1280', 'lan-http-copy-fallback');
+  assert.deepEqual(errors, []);
 });
 
 test('Wave V3：从旧写作页用键盘返回 Vault，搜索与浮层按键不被旧外壳接管', async t => {

@@ -116,7 +116,7 @@ def connect(origin, code):
 def setup_parser(parser):
     subparsers = parser.add_subparsers(dest="sth_command", required=True)
     pair = subparsers.add_parser("connect", help="连接现有 Sth 工作区，一次性码由隐藏输入或 stdin 读取。")
-    pair.add_argument("--origin", required=True, help="HTTPS 或本机 loopback HTTP 服务地址。")
+    pair.add_argument("--origin", required=True, help="HTTPS、本机 HTTP 或局域网私有 IP 的 HTTP 服务地址。")
     subparsers.add_parser("status", help="核验当前 profile 的终端连接。")
     subparsers.add_parser("disconnect", help="删除本 profile 的终端凭据，在 Sth 连接页撤销服务端连接。")
     from .workspace_cli import setup_parser as workspace_parser

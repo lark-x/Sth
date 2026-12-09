@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "943798b5567d776b1162b6de2ef1fe56900aa68c64c50659790523169303d358",
+  "inputSha256": "e3baaa19071250e363debb8637987e3d4a6e7482601342b94b6314eb59c14f22",
   "inputs": [
     {
       "file": "package.json",
@@ -42,7 +42,7 @@
         "files": 2
       },
       "adapters/source/mjs": {
-        "bytes": 67933,
+        "bytes": 68158,
         "complexity": 12,
         "dependencies": 12,
         "duplicates": 12,
@@ -56,7 +56,7 @@
         "files": 2
       },
       "adapters/source/py": {
-        "bytes": 57186,
+        "bytes": 57623,
         "complexity": 7,
         "dependencies": 7,
         "duplicates": 7,
@@ -70,18 +70,18 @@
         "files": 1
       },
       "adapters/test/mjs": {
-        "bytes": 77415,
-        "complexity": 6,
-        "dependencies": 6,
-        "duplicates": 6,
-        "files": 6
+        "bytes": 82939,
+        "complexity": 7,
+        "dependencies": 7,
+        "duplicates": 7,
+        "files": 7
       },
       "adapters/test/py": {
-        "bytes": 69415,
-        "complexity": 3,
-        "dependencies": 3,
-        "duplicates": 3,
-        "files": 3
+        "bytes": 70940,
+        "complexity": 4,
+        "dependencies": 4,
+        "duplicates": 4,
+        "files": 4
       },
       "frontend/source/css": {
         "bytes": 8043,
@@ -105,21 +105,21 @@
         "files": 2
       },
       "frontend/source/ts": {
-        "bytes": 318890,
-        "complexity": 58,
-        "dependencies": 58,
-        "duplicates": 58,
-        "files": 58
+        "bytes": 319447,
+        "complexity": 59,
+        "dependencies": 59,
+        "duplicates": 59,
+        "files": 59
       },
       "frontend/source/vue": {
-        "bytes": 781047,
+        "bytes": 781821,
         "complexity": 136,
         "dependencies": 136,
         "duplicates": 136,
         "files": 136
       },
       "scripts/source/mjs": {
-        "bytes": 202826,
+        "bytes": 204824,
         "complexity": 11,
         "dependencies": 11,
         "duplicates": 11,
@@ -147,25 +147,25 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 643111,
-        "complexity": 90,
-        "dependencies": 90,
-        "duplicates": 90,
-        "files": 90
+        "bytes": 645710,
+        "complexity": 91,
+        "dependencies": 91,
+        "duplicates": 91,
+        "files": 91
       },
       "tests/test/mjs": {
-        "bytes": 469405,
-        "complexity": 25,
-        "dependencies": 25,
-        "duplicates": 25,
-        "files": 25
+        "bytes": 474014,
+        "complexity": 26,
+        "dependencies": 26,
+        "duplicates": 26,
+        "files": 26
       },
       "tests/test/ts": {
-        "bytes": 549903,
-        "complexity": 33,
-        "dependencies": 33,
-        "duplicates": 33,
-        "files": 33
+        "bytes": 559185,
+        "complexity": 34,
+        "dependencies": 34,
+        "duplicates": 34,
+        "files": 34
       },
       "web/source/html": {
         "bytes": 441,
@@ -209,8 +209,8 @@
       "file": "adapters/hermes_plugin/native.py",
       "kind": "source",
       "format": "py",
-      "bytes": 7596,
-      "sha256": "3f5bfda7b52b3c2aa6243f1cf48bdaf79e2b1f61866853a64d92959ca5bf8ab2",
+      "bytes": 7617,
+      "sha256": "ab1c489b2bab7edee92ea5dc7e019043d9764f2a219f376a5f15499ed99e2ee0",
       "analysis": [
         "complexity",
         "dependencies",
@@ -280,51 +280,51 @@
       "file": "adapters/hermes_plugin/personal_operations.py",
       "kind": "source",
       "format": "py",
-      "bytes": 22388,
-      "sha256": "2c6609738ac7972418730130b041e412f0775b880424f79c42fadf5b5f84a63d",
+      "bytes": 22630,
+      "sha256": "d957deb772d5de06a24253308dd9d38456c739c4e555ad862bf70a5f6815e504",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 28,
-        "total": 195,
+        "functions": 29,
+        "total": 197,
         "max": 43,
         "hotspots": [
           {
             "name": "_normalize_origin",
-            "line": 84,
-            "score": 14
+            "line": 92,
+            "score": 15
           },
           {
             "name": "shield_connect_code",
-            "line": 160,
+            "line": 168,
             "score": 13
           },
           {
             "name": "handle_message",
-            "line": 189,
+            "line": 197,
             "score": 23
           },
           {
             "name": "active_turn",
-            "line": 232,
+            "line": 240,
             "score": 13
           },
           {
             "name": "_add_result_link",
-            "line": 276,
+            "line": 284,
             "score": 15
           },
           {
             "name": "receipt",
-            "line": 353,
+            "line": 361,
             "score": 18
           },
           {
             "name": "invoke",
-            "line": 376,
+            "line": 384,
             "score": 43
           }
         ]
@@ -366,8 +366,8 @@
       "file": "adapters/hermes_plugin/workspace_cli.py",
       "kind": "source",
       "format": "py",
-      "bytes": 6906,
-      "sha256": "8bd1cb57016e0e324941d2104942221da8a78528cb12cb483fd7ac5e2db6e2c6",
+      "bytes": 7080,
+      "sha256": "fb8d3356524f4c49070aabf72a18f8bb69e6f0b2bf2704cf92aed71ad711c240",
       "analysis": [
         "complexity",
         "dependencies",
@@ -375,12 +375,17 @@
       ],
       "complexity": {
         "functions": 5,
-        "total": 44,
+        "total": 46,
         "max": 21,
         "hotspots": [
           {
+            "name": "_select_or_pair",
+            "line": 49,
+            "score": 13
+          },
+          {
             "name": "run_workspace",
-            "line": 74,
+            "line": 77,
             "score": 21
           }
         ]
@@ -539,16 +544,16 @@
       "file": "adapters/mcp/http.mjs",
       "kind": "source",
       "format": "mjs",
-      "bytes": 1621,
-      "sha256": "f99d3937727a49a9352ec9e04659c078715aca51c690bb9576a3eaa8175ce691",
+      "bytes": 2083,
+      "sha256": "53d9d6bd5ca3866b9b5e7391ff77acc4bbcc97be6fbebf377be3b66c70510fcd",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 2,
-        "total": 16,
+        "functions": 3,
+        "total": 24,
         "max": 9,
         "hotspots": []
       }
@@ -557,8 +562,8 @@
       "file": "adapters/mcp/result-links.mjs",
       "kind": "source",
       "format": "mjs",
-      "bytes": 3668,
-      "sha256": "d8d9718caf67e592c6e954b3b17048401af92f3b86405e84c6c627a7df23c355",
+      "bytes": 3431,
+      "sha256": "c1f2686d97aeaea4b7514dbd2e701b2d3d304126448cb713591479e3c4f822a6",
       "analysis": [
         "complexity",
         "dependencies",
@@ -566,18 +571,13 @@
       ],
       "complexity": {
         "functions": 6,
-        "total": 68,
+        "total": 59,
         "max": 36,
         "hotspots": [
           {
             "name": "resultLink",
-            "line": 19,
+            "line": 18,
             "score": 36
-          },
-          {
-            "name": "portalOrigin",
-            "line": 50,
-            "score": 19
           }
         ]
       }
@@ -822,6 +822,42 @@
       }
     },
     {
+      "file": "adapters/tests/lan-hermes.py",
+      "kind": "test",
+      "format": "py",
+      "bytes": 1525,
+      "sha256": "6f8cbc8236e4440c079ce5aeb41164a009bc4f18a71180a51208238307e9d049",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 2,
+        "total": 6,
+        "max": 6,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "adapters/tests/lan.test.mjs",
+      "kind": "test",
+      "format": "mjs",
+      "bytes": 5266,
+      "sha256": "d8e8c7021a290682eebfcae687ae6e51379f8ad6cbc715b46bddc2243fdf60bd",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 12,
+        "total": 6,
+        "max": 2,
+        "hotspots": []
+      }
+    },
+    {
       "file": "adapters/tests/personal-hermes.py",
       "kind": "test",
       "format": "py",
@@ -872,8 +908,8 @@
       "file": "adapters/tests/result-links.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 5861,
-      "sha256": "fb9f48a28c0e76b1c090025604a05d807662fff42ea46b6cba2ab41a6a0daea1",
+      "bytes": 6119,
+      "sha256": "fc05efcf6ba603cf99ea2d8a95d876a43924d9d8a8ea877e76b1273598efc945",
       "analysis": [
         "complexity",
         "dependencies",
@@ -881,7 +917,7 @@
       ],
       "complexity": {
         "functions": 8,
-        "total": 8,
+        "total": 9,
         "max": 4,
         "hotspots": []
       }
@@ -1005,8 +1041,8 @@
       "file": "frontend/api/invoke.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 14112,
-      "sha256": "785f5d58521bb045f8050ed0e7160418f67ad5daeb13b2878bb310230dd46c98",
+      "bytes": 14141,
+      "sha256": "ffa2369364bbeca4bfe4cd8a040382dec7abbf9ff96ccf033f3fda0c69782504",
       "analysis": [
         "complexity",
         "dependencies",
@@ -1019,22 +1055,22 @@
         "hotspots": [
           {
             "name": "post",
-            "line": 21,
+            "line": 23,
             "score": 14
           },
           {
             "name": "pendingWritesReconcile",
-            "line": 78,
+            "line": 80,
             "score": 12
           },
           {
             "name": "invoke",
-            "line": 122,
+            "line": 124,
             "score": 13
           },
           {
             "name": "once",
-            "line": 204,
+            "line": 206,
             "score": 12
           }
         ]
@@ -3477,6 +3513,24 @@
       }
     },
     {
+      "file": "frontend/lib/uuid.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 528,
+      "sha256": "bd2252caff7b32edb9008561c1d3de8d22165f949e9132e9e432487f957fe37e",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 2,
+        "total": 1,
+        "max": 1,
+        "hotspots": []
+      }
+    },
+    {
       "file": "frontend/library/CatalogNav.vue",
       "kind": "source",
       "format": "vue",
@@ -4236,8 +4290,8 @@
       "file": "frontend/vault/AssetInspectorDrawer.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 43442,
-      "sha256": "03cd3c08914dee80408afdbc40f44b121f110e75890748bea7a6bd4ba033d963",
+      "bytes": 44132,
+      "sha256": "69f2e8642de03afa191069a3ec3cc3dbf1b2b12065e4e80fd11430e4dd7805e6",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4245,42 +4299,42 @@
       ],
       "complexity": {
         "functions": 81,
-        "total": 287,
+        "total": 293,
         "max": 78,
         "hotspots": [
           {
             "name": "sectionFor",
-            "line": 114,
+            "line": 115,
             "score": 13
           },
           {
             "name": "beginEditing",
-            "line": 117,
+            "line": 118,
             "score": 16
           },
           {
             "name": "finishWrite",
-            "line": 164,
+            "line": 165,
             "score": 16
           },
           {
             "name": "save",
-            "line": 189,
+            "line": 190,
             "score": 78
           },
           {
             "name": "markReview",
-            "line": 240,
+            "line": 241,
             "score": 16
           },
           {
             "name": "updateInert",
-            "line": 302,
+            "line": 311,
             "score": 14
           },
           {
             "name": "onKeydown",
-            "line": 318,
+            "line": 327,
             "score": 14
           }
         ]
@@ -4332,8 +4386,8 @@
       "file": "frontend/vault/QuickCreateModal.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 23816,
-      "sha256": "44ae13b12dba8f59639b0918b451805091085ce49e0abfdc6b0c894fb9200166",
+      "bytes": 23844,
+      "sha256": "fe85bea28deba402bad6e53387fede6afb269bddca8825de08610a49c1c286f5",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4346,12 +4400,12 @@
         "hotspots": [
           {
             "name": "validate",
-            "line": 134,
+            "line": 135,
             "score": 16
           },
           {
             "name": "submit",
-            "line": 161,
+            "line": 162,
             "score": 76
           }
         ]
@@ -4601,8 +4655,8 @@
       "file": "frontend/workbench/CastStep.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 47731,
-      "sha256": "55e54581dbbe045d8fe1bbe6ae2e445010c8508527fe297d511a9735ae5fdf29",
+      "bytes": 47759,
+      "sha256": "fd5fbd227311a3828c5590174e4c0a170d3c3db65370f00d2118255f573ce81d",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4615,22 +4669,22 @@
         "hotspots": [
           {
             "name": "selectItem",
-            "line": 187,
+            "line": 188,
             "score": 23
           },
           {
             "name": "save",
-            "line": 240,
+            "line": 241,
             "score": 31
           },
           {
             "name": "keepMine",
-            "line": 283,
+            "line": 284,
             "score": 39
           },
           {
             "name": "changeRelation",
-            "line": 370,
+            "line": 371,
             "score": 20
           }
         ]
@@ -4706,8 +4760,8 @@
       "file": "frontend/workbench/StoryStep.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 57665,
-      "sha256": "50b9db4a1e306792393c3b2ad98f7f425e2ea6447815c4d552a24c8fe0a9a6f4",
+      "bytes": 57693,
+      "sha256": "a17f54823c91ade8d5972e0ebfa5ee5eb480dfc325d7aa6d76ee83c866ed09f0",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4720,27 +4774,27 @@
         "hotspots": [
           {
             "name": "loadStoryScene",
-            "line": 161,
+            "line": 162,
             "score": 26
           },
           {
             "name": "<anonymous>",
-            "line": 249,
+            "line": 250,
             "score": 31
           },
           {
             "name": "<anonymous>",
-            "line": 293,
+            "line": 294,
             "score": 24
           },
           {
             "name": "openAdoption",
-            "line": 531,
+            "line": 532,
             "score": 14
           },
           {
             "name": "<anonymous>",
-            "line": 604,
+            "line": 605,
             "score": 16
           }
         ]
@@ -5381,8 +5435,8 @@
       "file": "scripts/workspace-daemon.mjs",
       "kind": "source",
       "format": "mjs",
-      "bytes": 6812,
-      "sha256": "84ddbc85fc885939fcbb5f7ed11a7d17d089a0d63d2be1538af0fe5b373694b1",
+      "bytes": 8135,
+      "sha256": "10ffff7d7b78128dd78de35acfe8583f4bd49fbe7bf48d5e8edde6ea0d9df14f",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5390,17 +5444,17 @@
       ],
       "complexity": {
         "functions": 15,
-        "total": 42,
-        "max": 19,
+        "total": 55,
+        "max": 30,
         "hotspots": [
           {
             "name": "<module>",
             "line": 1,
-            "score": 19
+            "score": 30
           },
           {
             "name": "<anonymous>",
-            "line": 77,
+            "line": 86,
             "score": 12
           }
         ]
@@ -5410,8 +5464,8 @@
       "file": "scripts/workspace-runtime.mjs",
       "kind": "source",
       "format": "mjs",
-      "bytes": 15127,
-      "sha256": "4fac2779794e9560ab34be92994640937ce149f802c3f1364b09da89878c8add",
+      "bytes": 15802,
+      "sha256": "a5023cee30c9972caa6531866a208e05f5f4a6c07dbaa92dbcaa94580e469948",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5419,32 +5473,37 @@
       ],
       "complexity": {
         "functions": 24,
-        "total": 138,
+        "total": 149,
         "max": 32,
         "hotspots": [
           {
+            "name": "normalizeOrigin",
+            "line": 24,
+            "score": 19
+          },
+          {
             "name": "requestJson",
-            "line": 35,
+            "line": 44,
             "score": 13
           },
           {
             "name": "inspect",
-            "line": 103,
+            "line": 113,
             "score": 19
           },
           {
             "name": "startWorkspace",
-            "line": 148,
+            "line": 158,
             "score": 32
           },
           {
             "name": "stopWorkspace",
-            "line": 215,
+            "line": 225,
             "score": 13
           },
           {
             "name": "workspaceDoctor",
-            "line": 245,
+            "line": 255,
             "score": 29
           }
         ]
@@ -6665,8 +6724,8 @@
       "file": "src/main.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 1529,
-      "sha256": "2f380c4726af96d70e0fa4776956cf208cbd4466b618ff61212df416d0346fcb",
+      "bytes": 1785,
+      "sha256": "bd8d801d15efe2b193891b60ab813ff9f96026d3892070175cd1a09e088de45e",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6674,8 +6733,8 @@
       ],
       "complexity": {
         "functions": 5,
-        "total": 9,
-        "max": 7,
+        "total": 12,
+        "max": 9,
         "hotspots": []
       }
     },
@@ -6694,6 +6753,24 @@
         "functions": 3,
         "total": 2,
         "max": 1,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/network.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 2524,
+      "sha256": "3eb0e5d923b22aa6d86be51ff1e2d841f91346200402b8e76776a1c8a523ee26",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 7,
+        "total": 28,
+        "max": 10,
         "hotspots": []
       }
     },
@@ -6807,27 +6884,27 @@
       "file": "src/server.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 11346,
-      "sha256": "2a755cc248b86dfd67cb44517dd5080151a853d1db551c2d726f2c91c397ff0f",
+      "bytes": 11165,
+      "sha256": "18f992b65a36b73a0913a96545d17ee6d331ea19c52a5f4ba460e9b983155cbc",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 9,
-        "total": 129,
-        "max": 80,
+        "functions": 11,
+        "total": 121,
+        "max": 77,
         "hotspots": [
           {
             "name": "serveAsset",
-            "line": 45,
+            "line": 46,
             "score": 17
           },
           {
             "name": "<anonymous>",
-            "line": 110,
-            "score": 80
+            "line": 106,
+            "score": 77
           }
         ]
       }
@@ -7610,8 +7687,8 @@
       "file": "tests/browser/harness.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 3718,
-      "sha256": "9d3ed1f17d596be994cc6a8ee1ca85527d56b97c694285db760148e67c780440",
+      "bytes": 3781,
+      "sha256": "e3cb97524a5a8c1d242a5cac44eed355418824abb68ac528b83799469ebcb742",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7910,16 +7987,16 @@
       "file": "tests/browser/writing.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 66108,
-      "sha256": "e4562b930fbcbc85e06cbe1dd5fa6e685bd37af4862fead693ff96ae56dfc5c2",
+      "bytes": 70045,
+      "sha256": "26f44acd0eacc1a0cc159d97a8c3dc5cea75ce53891eb9f692c6c5448af4075f",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 213,
-        "total": 85,
+        "functions": 225,
+        "total": 92,
         "max": 7,
         "hotspots": []
       }
@@ -8165,6 +8242,24 @@
       }
     },
     {
+      "file": "tests/lan-fixture.mjs",
+      "kind": "test",
+      "format": "mjs",
+      "bytes": 609,
+      "sha256": "c46a20b9e19d81603d39ed221e87605963d1880b8e623eb98f766f6f9fd79699",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 4,
+        "total": 3,
+        "max": 3,
+        "hotspots": []
+      }
+    },
+    {
       "file": "tests/library.test.ts",
       "kind": "test",
       "format": "ts",
@@ -8297,19 +8392,37 @@
       }
     },
     {
-      "file": "tests/onboarding-workspace.test.ts",
+      "file": "tests/network.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 22239,
-      "sha256": "5a3e7115ffd9e617a0beeae180d9e4e6326f741f1871c132b29b183f3e1ea4a9",
+      "bytes": 7285,
+      "sha256": "ce1deca5fd4b06cf93e43230f9c2ba30445eb5153c85e6e125cd7ae4d53d4870",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 47,
-        "total": 31,
+        "functions": 18,
+        "total": 12,
+        "max": 5,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/onboarding-workspace.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 24236,
+      "sha256": "361786ae93dda6d94ed2a986d7834e1588cb0f18249648dd1eeae5741e385fdd",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 50,
+        "total": 32,
         "max": 8,
         "hotspots": []
       }
@@ -8622,14 +8735,14 @@
         "from": "adapters/hermes_plugin/personal_operations.py",
         "to": "adapters/hermes_plugin/native.py",
         "type": "python",
-        "line": 240,
+        "line": 248,
         "column": 9
       },
       {
         "from": "adapters/hermes_plugin/personal_operations.py",
         "to": "adapters/hermes_plugin/native.py",
         "type": "python",
-        "line": 255,
+        "line": 263,
         "column": 5
       },
       {
@@ -8650,21 +8763,21 @@
         "from": "adapters/hermes_plugin/workspace_cli.py",
         "to": "adapters/hermes_plugin/native.py",
         "type": "python",
-        "line": 13,
+        "line": 14,
         "column": 1
       },
       {
         "from": "adapters/hermes_plugin/workspace_cli.py",
         "to": "adapters/hermes_plugin/personal_credentials.py",
         "type": "python",
-        "line": 14,
+        "line": 15,
         "column": 1
       },
       {
         "from": "adapters/hermes_plugin/workspace_cli.py",
         "to": "adapters/hermes_plugin/personal_operations.py",
         "type": "python",
-        "line": 13,
+        "line": 14,
         "column": 1
       },
       {
@@ -8741,7 +8854,7 @@
         "from": "adapters/mcp/result-links.mjs",
         "to": "adapters/mcp/http.mjs",
         "type": "static",
-        "line": 2,
+        "line": 1,
         "column": 1
       },
       {
@@ -8875,6 +8988,27 @@
         "to": "adapters/tests/service-fixture.mjs",
         "type": "static",
         "line": 12,
+        "column": 1
+      },
+      {
+        "from": "adapters/tests/lan.test.mjs",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 11,
+        "column": 1
+      },
+      {
+        "from": "adapters/tests/lan.test.mjs",
+        "to": "src/server.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "adapters/tests/lan.test.mjs",
+        "to": "tests/lan-fixture.mjs",
+        "type": "static",
+        "line": 13,
         "column": 1
       },
       {
@@ -9176,6 +9310,13 @@
         "to": "frontend/api/invoke.ts",
         "type": "static",
         "line": 1,
+        "column": 1
+      },
+      {
+        "from": "frontend/api/invoke.ts",
+        "to": "frontend/lib/uuid.ts",
+        "type": "static",
+        "line": 7,
         "column": 1
       },
       {
@@ -11275,7 +11416,7 @@
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/api/assets.ts",
         "type": "static",
-        "line": 47,
+        "line": 48,
         "column": 1
       },
       {
@@ -11289,7 +11430,7 @@
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/api/invoke.ts",
         "type": "static",
-        "line": 48,
+        "line": 49,
         "column": 1
       },
       {
@@ -11303,49 +11444,49 @@
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/api/types.ts",
         "type": "type",
-        "line": 49,
+        "line": 50,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/characters/types.ts",
         "type": "type",
-        "line": 50,
+        "line": 51,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/components/ui/button/index.ts",
         "type": "static",
-        "line": 43,
+        "line": 44,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/components/ui/dialog/index.ts",
         "type": "static",
-        "line": 46,
+        "line": 47,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/components/ui/input/index.ts",
         "type": "static",
-        "line": 44,
+        "line": 45,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/components/ui/textarea/index.ts",
         "type": "static",
-        "line": 45,
+        "line": 46,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/entities/types.ts",
         "type": "static",
-        "line": 51,
+        "line": 52,
         "column": 1
       },
       {
@@ -11357,30 +11498,37 @@
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
+        "to": "frontend/lib/uuid.ts",
+        "type": "static",
+        "line": 41,
+        "column": 1
+      },
+      {
+        "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/projects/card-mapper.ts",
         "type": "static",
-        "line": 52,
+        "line": 53,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/projects/facts.ts",
         "type": "type",
-        "line": 53,
+        "line": 54,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/settings/project-types.ts",
         "type": "type",
-        "line": 54,
+        "line": 55,
         "column": 1
       },
       {
         "from": "frontend/vault/QuickCreateModal.vue",
         "to": "frontend/vault/store.ts",
         "type": "static",
-        "line": 55,
+        "line": 56,
         "column": 1
       },
       {
@@ -11919,98 +12067,105 @@
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/api/assets.ts",
         "type": "static",
-        "line": 63,
+        "line": 64,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/api/invoke.ts",
         "type": "static",
-        "line": 62,
+        "line": 63,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/api/references.ts",
         "type": "static",
-        "line": 64,
+        "line": 65,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/characters/types.ts",
         "type": "type",
-        "line": 3,
+        "line": 4,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/components/AssetPickerUpload.vue",
         "type": "static",
-        "line": 61,
+        "line": 62,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/components/ui/badge/index.ts",
         "type": "static",
-        "line": 60,
+        "line": 61,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/components/ui/button/index.ts",
         "type": "static",
-        "line": 57,
+        "line": 58,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/components/ui/input/index.ts",
         "type": "static",
-        "line": 58,
+        "line": 59,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/components/ui/textarea/index.ts",
         "type": "static",
-        "line": 59,
+        "line": 60,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/entities/types.ts",
         "type": "static",
-        "line": 65,
+        "line": 66,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/entities/types.ts",
         "type": "type",
-        "line": 4,
+        "line": 5,
         "column": 1
       },
       {
         "from": "frontend/workbench/CastStep.vue",
         "to": "frontend/lib/humanize.ts",
         "type": "static",
+        "line": 68,
+        "column": 1
+      },
+      {
+        "from": "frontend/workbench/CastStep.vue",
+        "to": "frontend/lib/uuid.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "frontend/workbench/CastStep.vue",
+        "to": "frontend/projects/card-mapper.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "frontend/workbench/CastStep.vue",
+        "to": "frontend/projects/card-mapper.ts",
+        "type": "static",
         "line": 67,
-        "column": 1
-      },
-      {
-        "from": "frontend/workbench/CastStep.vue",
-        "to": "frontend/projects/card-mapper.ts",
-        "type": "static",
-        "line": 5,
-        "column": 1
-      },
-      {
-        "from": "frontend/workbench/CastStep.vue",
-        "to": "frontend/projects/card-mapper.ts",
-        "type": "static",
-        "line": 66,
         "column": 1
       },
       {
@@ -12101,70 +12256,77 @@
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/api/invoke.ts",
         "type": "static",
-        "line": 3,
+        "line": 4,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/api/types.ts",
         "type": "type",
-        "line": 4,
+        "line": 5,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/export/DocumentExport.vue",
         "type": "static",
-        "line": 336,
+        "line": 337,
+        "column": 1
+      },
+      {
+        "from": "frontend/workbench/StoryStep.vue",
+        "to": "frontend/lib/uuid.ts",
+        "type": "static",
+        "line": 2,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/library/library.ts",
         "type": "static",
-        "line": 7,
+        "line": 8,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/panel/panel.ts",
         "type": "static",
-        "line": 351,
+        "line": 352,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/workbench/StoryProse.vue",
         "type": "static",
-        "line": 349,
+        "line": 350,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/writing/SceneContextEditor.vue",
         "type": "static",
-        "line": 348,
+        "line": 349,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/writing/docs.ts",
         "type": "static",
-        "line": 6,
+        "line": 7,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "frontend/writing/text.ts",
         "type": "static",
-        "line": 350,
+        "line": 351,
         "column": 1
       },
       {
         "from": "frontend/workbench/StoryStep.vue",
         "to": "src/story/contracts.ts",
         "type": "type",
-        "line": 5,
+        "line": 6,
         "column": 1
       },
       {
@@ -12654,7 +12816,7 @@
         "from": "scripts/workspace-daemon.mjs",
         "to": "frontend/node-runtime.mjs",
         "type": "dynamic",
-        "line": 105,
+        "line": 115,
         "column": 11
       },
       {
@@ -12668,42 +12830,49 @@
         "from": "scripts/workspace-daemon.mjs",
         "to": "src/database.ts",
         "type": "dynamic",
-        "line": 108,
+        "line": 118,
         "column": 5
       },
       {
         "from": "scripts/workspace-daemon.mjs",
         "to": "src/generation/index.ts",
         "type": "dynamic",
-        "line": 109,
+        "line": 119,
         "column": 5
       },
       {
         "from": "scripts/workspace-daemon.mjs",
         "to": "src/jobs/index.ts",
         "type": "dynamic",
-        "line": 108,
+        "line": 118,
         "column": 63
+      },
+      {
+        "from": "scripts/workspace-daemon.mjs",
+        "to": "src/network.ts",
+        "type": "dynamic",
+        "line": 80,
+        "column": 48
       },
       {
         "from": "scripts/workspace-daemon.mjs",
         "to": "src/server.ts",
         "type": "dynamic",
-        "line": 108,
+        "line": 118,
         "column": 35
       },
       {
         "from": "scripts/workspace-daemon.mjs",
         "to": "src/sources/external.ts",
         "type": "dynamic",
-        "line": 109,
+        "line": 119,
         "column": 43
       },
       {
         "from": "scripts/workspace-runtime.mjs",
         "to": "scripts/workspace-store.mjs",
         "type": "static",
-        "line": 8,
+        "line": 9,
         "column": 1
       },
       {
@@ -14381,6 +14550,13 @@
       },
       {
         "from": "src/main.ts",
+        "to": "src/network.ts",
+        "type": "static",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/main.ts",
         "to": "src/server.ts",
         "type": "static",
         "line": 2,
@@ -14552,6 +14728,13 @@
         "to": "src/jobs/index.ts",
         "type": "static",
         "line": 10,
+        "column": 1
+      },
+      {
+        "from": "src/server.ts",
+        "to": "src/network.ts",
+        "type": "static",
+        "line": 15,
         "column": 1
       },
       {
@@ -15913,6 +16096,13 @@
         "column": 1
       },
       {
+        "from": "tests/browser/writing.test.mjs",
+        "to": "tests/lan-fixture.mjs",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
         "from": "tests/card-mapper.test.ts",
         "to": "frontend/characters/types.ts",
         "type": "type",
@@ -16361,6 +16551,13 @@
         "column": 1
       },
       {
+        "from": "tests/lan-fixture.mjs",
+        "to": "src/network.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
         "from": "tests/library.test.ts",
         "to": "src/core/index.ts",
         "type": "static",
@@ -16596,6 +16793,34 @@
         "to": "src/story/storage.ts",
         "type": "static",
         "line": 18,
+        "column": 1
+      },
+      {
+        "from": "tests/network.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "tests/network.test.ts",
+        "to": "src/network.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
+        "from": "tests/network.test.ts",
+        "to": "src/server.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "tests/onboarding-workspace.test.ts",
+        "to": "tests/lan-fixture.mjs",
+        "type": "static",
+        "line": 13,
         "column": 1
       },
       {
@@ -17170,13 +17395,14 @@
     "groups": {
       "adapters -> adapters (python)": 18,
       "adapters -> adapters (static)": 29,
-      "adapters -> src (static)": 2,
-      "frontend -> frontend (static)": 415,
+      "adapters -> src (static)": 4,
+      "adapters -> tests (static)": 1,
+      "frontend -> frontend (static)": 419,
       "frontend -> frontend (type)": 94,
       "frontend -> src/story (type)": 8,
       "scripts -> frontend (dynamic)": 1,
       "scripts -> scripts (static)": 9,
-      "scripts -> src (dynamic)": 3,
+      "scripts -> src (dynamic)": 4,
       "scripts -> src (static)": 4,
       "scripts -> src/assets (static)": 1,
       "scripts -> src/core (static)": 3,
@@ -17185,7 +17411,7 @@
       "scripts -> src/jobs (dynamic)": 1,
       "scripts -> src/sources (dynamic)": 1,
       "scripts -> tests (static)": 1,
-      "src -> src (static)": 8,
+      "src -> src (static)": 10,
       "src -> src/assets (static)": 2,
       "src -> src/core (static)": 5,
       "src -> src/core (type)": 1,
@@ -17259,7 +17485,7 @@
       "tests -> adapters (static)": 1,
       "tests -> frontend (static)": 6,
       "tests -> frontend (type)": 1,
-      "tests -> src (static)": 40,
+      "tests -> src (static)": 44,
       "tests -> src/assets (static)": 3,
       "tests -> src/core (static)": 23,
       "tests -> src/entities (static)": 4,
@@ -17276,7 +17502,7 @@
       "tests -> src/sources (type)": 3,
       "tests -> src/story (static)": 19,
       "tests -> src/story (type)": 20,
-      "tests -> tests (static)": 43,
+      "tests -> tests (static)": 45,
       "web -> frontend (html)": 1,
       "web -> web (html)": 1
     },
@@ -17415,8 +17641,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          146,
-          164
+          198,
+          216
         ]
       ]
     },
@@ -17487,8 +17713,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          146,
-          156
+          198,
+          208
         ]
       ]
     },
@@ -17505,8 +17731,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          146,
-          156
+          198,
+          208
         ]
       ]
     },
@@ -17523,8 +17749,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          118,
-          137
+          170,
+          189
         ]
       ]
     },
@@ -17541,8 +17767,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          118,
-          137
+          170,
+          189
         ]
       ]
     },
@@ -17559,8 +17785,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          118,
-          137
+          170,
+          189
         ]
       ]
     },
@@ -17667,8 +17893,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          118,
-          135
+          170,
+          187
         ]
       ]
     },
@@ -17703,8 +17929,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          118,
-          135
+          170,
+          187
         ]
       ]
     },
@@ -17793,8 +18019,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          975,
-          982
+          1027,
+          1034
         ]
       ]
     },
@@ -17865,8 +18091,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          164,
-          174
+          216,
+          226
         ]
       ]
     },
@@ -17883,8 +18109,8 @@
         ],
         [
           "tests/browser/writing.test.mjs",
-          957,
-          969
+          1009,
+          1021
         ]
       ]
     },
@@ -20109,7 +20335,7 @@
   },
   "build": {
     "source": {
-      "worktree": "F:/Project/Sth-worktrees/readable-export",
+      "worktree": "F:/Project/Sth-worktrees/lan-main-integration",
       "command": "npm run build",
       "extraArgs": [],
       "npmScript": "vue-tsc --noEmit -p frontend/tsconfig.json && vite build",
@@ -20120,22 +20346,22 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 1103086,
+    "bytes": 1103936,
     "files": [
       {
         "file": "index.html",
         "bytes": 533,
-        "sha256": "33f67340b07e39bcee83d70527559dba912823fbd3d2c6e0af906dbb8191cc9f"
+        "sha256": "4b3a84d85178affd508b37215b358da648cfdd01f730b8e7bfd1e56716b5fffe"
       },
       {
-        "file": "vue/TooltipContentHoverable-Ck8lSVGi.js",
+        "file": "vue/TooltipContentHoverable-D-xvX2sX.js",
         "bytes": 3857,
-        "sha256": "2fe87c01860b3fc2de2a05278933ebacd49a015e66e2fc29787f9cc9bcad0146"
+        "sha256": "7d2d995981d2ebbe229a8625f7ca9338c632c32dab75b5991f16a4bc8ae7b321"
       },
       {
-        "file": "vue/TooltipContentImpl-HQpB2kaM.js",
+        "file": "vue/TooltipContentImpl-CUiE9A8m.js",
         "bytes": 3255,
-        "sha256": "2c1422ae99d38f6cf403e921afd63311fa88694c249b19e7320fd4ada9b9e087"
+        "sha256": "f3b27b8ed8ce0112e5dca8282dda638a8bf58669b4a63b3ca5a769e17b9dd154"
       },
       {
         "file": "vue/book-B8oqh9NX.svg",
@@ -20143,14 +20369,14 @@
         "sha256": "ee727ed018202f9f86258425ecc522264e205483b045671409dd400e960f1e9b"
       },
       {
+        "file": "vue/index-BVk9al-l.js",
+        "bytes": 1014842,
+        "sha256": "f03fbe6bfc869ac863bd226f94579463fb2313bb60b8c2558221464c71a22cb1"
+      },
+      {
         "file": "vue/index-CsalazJ1.css",
         "bytes": 81111,
         "sha256": "59809f4466840a2f2288e501623f050be2489d7ee2d56a4b08845dfe6773517e"
-      },
-      {
-        "file": "vue/index-Gewvv5eZ.js",
-        "bytes": 1013992,
-        "sha256": "eefe577dad756c5b5458fafbb9cf58bae394c7088c7accb54ba1184bedcad545"
       }
     ]
   }

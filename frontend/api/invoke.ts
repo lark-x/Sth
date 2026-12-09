@@ -4,6 +4,8 @@
 //  - 写操作超时或网络断开后，先用原 stepId 查 receipt，回执不存在才用完全相同的输入重发一次；
 //  - 领域 409 交给调用方保留草稿并提示冲突。
 
+import { newUuid } from '../lib/uuid'
+
 export type ErrorKind = 'input' | 'auth' | 'forbidden' | 'missing' | 'conflict' | 'too_large' | 'network' | 'server'
 
 export class ApiError extends Error {
@@ -45,7 +47,7 @@ async function post<T>(path: 'invoke' | 'receipt', body: string, timeoutMs: numb
   return value.result as T
 }
 
-export function newStep(): string { return crypto.randomUUID() }
+export function newStep(): string { return newUuid() }
 
 // ---- 结果未确认写请求的最小持久化日志（sessionStorage：只活到这次会话，重启浏览器不复活旧请求）----
 // 刷新/关页时内存里的 unresolved 会丢；这里只留「对账必须」的三元组，不存正文快照：

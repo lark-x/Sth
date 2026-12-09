@@ -50,7 +50,7 @@ Send `sth personal connect <code>` as a standalone message in an admitted QQ or 
 
 | Hermes profile setting | Purpose |
 | --- | --- |
-| `STH_PERSONAL_OPERATIONS_ORIGIN` | HTTPS or loopback HTTP API origin. Defaults to `http://127.0.0.1:9321`. |
+| `STH_PERSONAL_OPERATIONS_ORIGIN` | HTTPS, loopback HTTP, or HTTP with a literal private LAN IP. Defaults to `http://127.0.0.1:9321`. |
 | `STH_PERSONAL_OPERATIONS_STORAGE_DIR` | Optional name such as `sth-personal-operations-qq` within the active Hermes profile. Defaults to `sth-personal-operations`. A new directory starts with an empty set of bindings. |
 | `STH_PERSONAL_OPERATIONS_TIME_ZONE` | Optional IANA zone for relative dates, such as `Asia/Shanghai`. Defaults to the host's local zone. An explicit zone needs zoneinfo data in the Hermes Python environment. |
 | `STH_PERSONAL_OPERATIONS_PORTAL_ORIGIN` | Optional browser-facing HTTPS or private LAN HTTP origin for result links. Private-chat replies otherwise include a relative route. Owner-terminal replies use the paired API origin by default. |
@@ -62,6 +62,8 @@ Hermes saves bindings and relative delivery dates under the profile's `sth-perso
 The Hermes adapter derives a service step ID from the platform, bot account, peer, session, native message ID, operation, and logical step. For operations declaring `interaction.identityFields`, the declared input values replace the caller's logical step. On a semantic-step conflict the adapter requests the original receipt and reports that result in chat. Use a separate `occurrence` when the user explicitly requests multiple entries with the same identity. For a request that uses `interaction.localDateField` and asks for today, Hermes keeps the delivery's local date across restarts. Operations without identity metadata use the caller's stable step ID and exact input for retries.
 
 ## MCP stdio
+
+For another computer on the same network, enable `STH_LAN_ORIGIN` and the web password on the service, then pair each client independently with that private-IP origin. HTTP API addresses accept RFC1918 IPv4 and IPv6 ULA literals; `.local` names remain display-only. See [LAN setup](../docs/LAN_ACCESS.md) for Docker, Hermes, and MCP commands. Web passwords are not MCP tokens.
 
 Use Node.js 20 or newer for the adapter. Run `npm ci` in `adapters/` to install its pinned `@modelcontextprotocol/sdk` `1.30.0` dependency.
 

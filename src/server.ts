@@ -12,6 +12,7 @@ import { authenticate, claim, issueCode, listConnections, revoke } from './conne
 import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/index.ts';
 import { recordProvenanceWrite } from './provenance/recorder.ts';
 import { serveReadable } from './export/readable-http.ts';
+import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -91,9 +92,7 @@ async function page(path: string, res: ServerResponse, head: boolean) {
   res.end(head ? undefined : data);
 }
 
-export interface ServerSettings {
-  publicOrigin?: string;
-  webPassword?: string;
+export interface ServerSettings extends NetworkSettings {
   mediaProvider?: MediaProvider;
   invalidMediaConfig?: boolean;
 }
@@ -102,10 +101,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
   const operations = new Operations(db, workspaceOperations, { onWrite: recordProvenanceWrite });
   const descriptors = operations.catalog().operations;
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
-  const publicUrl = settings.publicOrigin ? new URL(settings.publicOrigin) : undefined;
-  if (publicUrl && (publicUrl.protocol !== 'https:' || publicUrl.origin !== settings.publicOrigin || !settings.webPassword)) {
-    throw new Error('STH_PUBLIC_ORIGIN requires an HTTPS origin and STH_WEB_PASSWORD.');
-  }
+  const remoteOrigins = networkOrigins(settings);
   const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
   return createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -115,11 +111,12 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
     try {
       const host = req.headers.host;
       const port = req.socket.localPort;
-      const local = [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(host || '');
-      const remote = !local && publicUrl && host === publicUrl.host;
-      if (!local && !remote) fail(403, 'untrusted_host', '无法识别此服务地址。');
-      const origin = local ? `http://${host}` : publicUrl!.origin;
-      if (req.headers.origin && req.headers.origin !== origin) fail(403, 'cross_origin', '请求来源不匹配。');
+      const local = loopbackOrigin(host, port);
+      const origins = remoteOrigins.filter(url => host === url.host).map(url => url.origin);
+      if (local) origins.unshift(local);
+      if (!origins.length) fail(403, 'untrusted_host', '无法识别此服务地址。');
+      if (req.headers.origin && !origins.includes(req.headers.origin)) fail(403, 'cross_origin', '请求来源不匹配。');
+      const origin = req.headers.origin ?? origins[0]!;
       const rawPath = req.url || '/';
       if (!rawPath.startsWith('/') || rawPath.startsWith('//')) fail(400, 'invalid_path', '路径无效。');
       const url = new URL(rawPath, origin);
@@ -138,7 +135,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         fail(404, 'missing_endpoint', '接口不存在。');
       }
       // Protect every owner route once remote access is configured, even if a proxy rewrites Host.
-      if (publicUrl) {
+      if (remoteOrigins.length) {
         const credential = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(req.headers.authorization ?? '')?.[1];
         const actual = createHash('sha256').update(Buffer.from(credential ?? '', 'base64')).digest();
         if (!credential || !timingSafeEqual(actual, ownerDigest)) {

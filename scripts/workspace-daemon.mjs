@@ -60,7 +60,8 @@ function controlAuthorized(request) {
   const supplied = Buffer.from(request.headers.authorization ?? '');
   const expected = Buffer.from('Bearer ' + runtime.controlToken);
   const trustedHost = request.headers.host === new URL(runtime.origin).host;
-  return trustedHost && !request.headers.origin && supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress) && trustedHost && !request.headers.origin
+    && supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
 try {
@@ -74,6 +75,14 @@ try {
   }
   ownsLease = true;
   updateRuntime(home, id, runtime);
+  // Keep source imports inside the managed startup so incomplete installs report
+  // a recoverable failure and release their lease instead of crashing at import.
+  const { listenHost, networkFromEnv } = await import('../src/network.ts');
+  const network = networkFromEnv();
+  const lanPort = network.lanOrigin ? Number(new URL(network.lanOrigin).port || 80) : undefined;
+  if (lanPort && Number(requestedPort) && Number(requestedPort) !== lanPort) {
+    throw new WorkspaceError('lan_port_mismatch', '局域网入口与工作区监听端口不一致。', '让 --port 与 STH_LAN_ORIGIN 中的端口一致。');
+  }
   server = createServer((request, response) => {
     if (request.url === '/.well-known/sth-workspace' || request.url === '/.well-known/sth-workspace/stop') {
       if (!controlAuthorized(request)) return json(response, 403, { code: 'forbidden' });
@@ -94,12 +103,13 @@ try {
   server.headersTimeout = 15000;
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(Number(requestedPort), '127.0.0.1', resolve);
+    server.listen(lanPort ?? Number(requestedPort), listenHost(network), resolve);
   }).catch(error => {
     if (error.code === 'EADDRINUSE') throw new WorkspaceError('port_in_use', '该端口已被占用，无法启动工作区。', '使用 start --port 0 分配空闲端口，或明确选择其他端口。');
     throw error;
   });
   runtime.origin = `http://127.0.0.1:${server.address().port}`;
+  if (network.lanOrigin) runtime.lanOrigin = network.lanOrigin;
   updateRuntime(home, id, runtime);
   if (runtime.installationPath.split(sep).includes('node_modules')) {
     await import('../frontend/node-runtime.mjs');
@@ -114,7 +124,7 @@ try {
   try { media = mediaModule.createMediaProviderFromEnv(); }
   catch { invalidMediaConfig = true; console.error('Sth media configuration is invalid. Check local provider settings.'); }
   db = openDatabase(workspace.dataDir);
-  app = createApp(db, { publicOrigin: process.env.STH_PUBLIC_ORIGIN, webPassword: process.env.STH_WEB_PASSWORD,
+  app = createApp(db, { ...network,
     mediaProvider: media, invalidMediaConfig });
   workers.push(generationModule.startGenerationWorker(db), externalModule.startExternalWorker(db));
   if (media) workers.push(mediaModule.startJobsWorker(db, { provider: media }));
@@ -123,6 +133,7 @@ try {
   updateRuntime(home, id, runtime);
   setAttempt(home, attempt, 'ready');
   console.log(`${new Date().toISOString()} Sth workspace ${id} ready at ${runtime.origin}`);
+  if (network.lanOrigin) console.log(`Sth LAN at ${network.lanOrigin} (web user: sth)`);
   process.once('SIGTERM', () => shutdown().catch(() => { process.exitCode = 1; }));
   process.once('SIGINT', () => shutdown().catch(() => { process.exitCode = 1; }));
 } catch (error) {
@@ -132,6 +143,12 @@ try {
   };
   if (error?.message?.startsWith('STH_PUBLIC_ORIGIN requires')) failure = {
     code: 'invalid_public_origin', message: 'STH_PUBLIC_ORIGIN 与网页密码配置不完整。', hint: '使用完整 HTTPS origin 并设置 STH_WEB_PASSWORD，本机使用也可取消这两个变量。',
+  };
+  if (error?.message?.startsWith('STH_LAN_ORIGIN requires')) failure = {
+    code: 'invalid_lan_origin', message: '局域网入口与网页密码配置不完整。', hint: 'STH_LAN_ORIGIN 使用 http://私有IP:端口，并设置 STH_WEB_PASSWORD。',
+  };
+  if (error?.message?.startsWith('STH_BIND_ADDRESS requires')) failure = {
+    code: 'invalid_bind_address', message: '非本机端口发布需要配置入口和网页密码。', hint: '设置 STH_LAN_ORIGIN 或 STH_PUBLIC_ORIGIN，以及 STH_WEB_PASSWORD。',
   };
   console.error(JSON.stringify({ at: new Date().toISOString(), error: failure }));
   await shutdown(ownsLease ? failure : null);

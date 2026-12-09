@@ -1,4 +1,5 @@
 <script lang="ts">
+import { newUuid } from '../lib/uuid'
 import { reactive } from 'vue'
 import type { Character } from '../characters/types'
 import type { Entity, EntityKind, Relation } from '../entities/types'
@@ -164,7 +165,7 @@ function upsert(item: CastDocument) {
 }
 function createEditor(kind: CastKind, document?: CastDocument): CastEditor {
   const base = document ? documentForm(document) : blankForm()
-  const key = JSON.stringify([props.projectId, kind, document ? documentId(document) : crypto.randomUUID()])
+  const key = JSON.stringify([props.projectId, kind, document ? documentId(document) : newUuid()])
   castEditors[key] = { key, projectId: props.projectId, kind, id: document ? documentId(document) : undefined,
     document: document ? copy(document) : undefined, base: copy(base), form: copy(base), saving: false, uncertain: false,
     error: '', conflict: false, conflictLoading: false, relations: [], relationLoading: false, relationBusy: false, relationPending: false, relationError: '' }

@@ -38,6 +38,7 @@ const creationSessions = reactive(new Map<string, CreationSession>())
 </script>
 
 <script setup lang="ts">
+import { newUuid } from '../lib/uuid'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { Upload, X } from '@lucide/vue'
 import { Button } from '../components/ui/button'
@@ -68,7 +69,7 @@ const scope = computed(() => `${props.projectId}:${kind.value}`)
 const state = computed(() => {
   if (!creationSessions.has(scope.value)) creationSessions.set(scope.value, {
     name: '', persona: '', appearance: '', summary: '', entityKind: 'location', chapterId: '', chapterTitle: '', body: '',
-    note: '', key: '', generatedKey: `fact_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
+    note: '', key: '', generatedKey: `fact_${Date.now()}_${newUuid().slice(0, 8)}`,
     valueType: 'boolean', booleanValue: true, textValue: '', fileKind: 'image', master: false,
     busy: false, error: '', progress: '', completed: {},
   })

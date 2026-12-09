@@ -63,7 +63,7 @@ print(json.dumps([module.result_link(item['value'], item.get('fields', fields), 
   assert.deepEqual(JSON.parse(stdout), cases.map(item => item.expected ?? null));
 });
 
-test('portal origins allow explicit HTTPS and private LAN display without expanding API origins', () => {
+test('portal origins allow HTTPS and LAN display, API HTTP requires literal private IPs', () => {
   for (const [origin, expected] of [
     ['https://STH.example.test:443/', 'https://sth.example.test'],
     ['http://192.168.1.20:9321', 'http://192.168.1.20:9321'],
@@ -74,5 +74,6 @@ test('portal origins allow explicit HTTPS and private LAN display without expand
     'http://[::1]:9321', 'http://localhost.local', 'https://user@sth.test', 'https://sth.test/path',
     'https://sth.test?token=secret', 'https://sth.test#fragment', 'https://sth.test:0', 'https://sth.test\\elsewhere',
     'javascript:alert(1)', 'file:///tmp/sth', 'https://sth.test\n']) assert.equal(portalOrigin(origin), undefined, origin);
-  assert.throws(() => serviceOrigin('http://192.168.1.20:9321'));
+  assert.equal(serviceOrigin('http://192.168.1.20:9321'), 'http://192.168.1.20:9321');
+  for (const origin of ['http://sth.local:9321', 'http://172.32.1.2', 'http://example.com', 'http://169.254.1.1', 'http://[fc::1]', 'http://[fd::1]', 'http://[fc0::1]', 'http://[::ffff:192.168.1.1]']) assert.throws(() => serviceOrigin(origin));
 });

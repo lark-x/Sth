@@ -1,4 +1,5 @@
 <script lang="ts">
+import { newUuid } from '../lib/uuid'
 import { reactive } from 'vue'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged } from '../api/invoke'
 import type { Chapter, ChapterSummary, Draft, DraftSummary, PlanSummary, SceneSummary } from '../api/types'
@@ -65,7 +66,7 @@ const localKey = (s: StoryScene) => `sth.story-workbench.local:${s.projectId}:${
 const bodyDirty = (b: StoryBuffer) => b.body !== (b.server?.body ?? '')
 const titleDirty = (s: StoryScene) => s.title !== s.titleBaseline
 const bufferPending = (s: StoryScene, b: StoryBuffer) => !!loggedPending(bodyKey(s, b))
-function newBuffer(body = '', server?: Draft, key: string = crypto.randomUUID()): StoryBuffer {
+function newBuffer(body = '', server?: Draft, key: string = newUuid()): StoryBuffer {
   return reactive({ key, server, body, saving: false, composing: false, conflict: false, readingLatest: false, error: '', uncertain: false })
 }
 function projectFor(projectId: string): StoryProject {

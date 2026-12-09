@@ -57,6 +57,7 @@ const uid = useId()
 const panel = ref<HTMLElement>()
 const fileInput = ref<HTMLInputElement>()
 const copied = ref(false)
+const copyFallback = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 let returnFocus: HTMLElement | null = null
 let unmounted = false
@@ -265,13 +266,21 @@ function toggleDiscussion() {
 
 async function copyPrompt() {
   if (!target.value) return
-  const key = targetKey.value, state = session.value, prompt = buildHarnessPrompt(target.value)
+  const key = targetKey.value, prompt = buildHarnessPrompt(target.value)
   try {
     await navigator.clipboard.writeText(prompt)
     if (unmounted || targetKey.value !== key) return
-    copied.value = true; clearTimeout(copyTimer)
+    copyFallback.value = ''; copied.value = true; clearTimeout(copyTimer)
     copyTimer = setTimeout(() => { copied.value = false }, 2200)
-  } catch { state.error = '未能复制，请允许浏览器访问剪贴板后重试。' }
+  } catch {
+    if (unmounted || targetKey.value !== key) return
+    copyFallback.value = prompt
+    await nextTick()
+    if (!unmounted && targetKey.value === key) {
+      const field = document.getElementById(`${uid}-copy`) as HTMLTextAreaElement | null
+      field?.focus(); field?.select()
+    }
+  }
 }
 
 async function adopt() {
@@ -325,7 +334,7 @@ function onKeydown(event: KeyboardEvent) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
 }
 watch(targetKey, async (key, previous) => {
-  clearTimeout(copyTimer); copied.value = false
+  clearTimeout(copyTimer); copied.value = false; copyFallback.value = ''
   if (key && !previous) returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   await nextTick()
   if (targetKey.value !== key || unmounted) return
@@ -368,6 +377,11 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
+      <div v-if="copyFallback" class="space-y-2">
+        <p role="status" class="text-ui text-ink-2">自动复制不可用，请复制下方已选中的内容。</p>
+        <label :for="`${uid}-copy`" class="text-ui font-medium">给 Harness 的提示词</label>
+        <Textarea :id="`${uid}-copy`" :model-value="copyFallback" readonly rows="5" @focus="($event.target as HTMLTextAreaElement).select()" />
+      </div>
       <p v-if="session.error" role="alert" class="break-words text-ui text-brand">{{ session.error }}</p>
       <p v-if="session.notice" role="status" class="text-ui text-ink-2">{{ session.notice }}</p>
       <Button v-if="session.pending || session.reviewRetry" variant="outline" :disabled="session.busy" @click="retryWrite">{{ session.busy ? '正在核对…' : '核对并重试' }}</Button>

@@ -73,6 +73,14 @@ def _config(suffix):
     return get_env_value(f"STH_PERSONAL_OPERATIONS_{suffix}")
 
 
+def _lan_ip(host):
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(address in network for network in LAN_NETWORKS)
+
+
 def _lan_host(host):
     try:
         address = ipaddress.ip_address(host)
@@ -83,14 +91,14 @@ def _lan_host(host):
 
 def _normalize_origin(value, *, allow_lan=False):
     if not re.fullmatch(r"https?://[^/?#\s\\%@\x00-\x1f\x7f]+/?", value, re.I):
-        raise ValueError("Expected an HTTPS or loopback HTTP origin.")
+        raise ValueError("Expected HTTPS, loopback HTTP, or HTTP with a private LAN IP.")
     parsed = urllib.parse.urlsplit(value)
     host = parsed.hostname
     port = parsed.port
     if (not host or (":" in host and not re.fullmatch(r"\[[0-9a-fA-F:]+\](?::\d+)?", parsed.netloc))
             or port == 0 or (parsed.scheme == "http" and host not in ("127.0.0.1", "::1")
-                                 and not (allow_lan and _lan_host(host)))):
-        raise ValueError("Expected an HTTPS or loopback HTTP origin.")
+                                 and not _lan_ip(host) and not (allow_lan and _lan_host(host)))):
+        raise ValueError("Expected HTTPS, loopback HTTP, or HTTP with a private LAN IP.")
     if port == (443 if parsed.scheme == "https" else 80):
         port = None
     authority = f"[{host}]" if ":" in host else host
