@@ -300,7 +300,7 @@ async function takeTheirs() {
             <template v-if="kind === 'template'">
               <label class="block">
                 <span class="mb-1.5 block text-ui text-ink-2">类型</span>
-                <select v-model="draft.templateKind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="dirtyMark">
+                <select v-model="draft.templateKind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="dirtyMark">
                   <option v-for="[v, l] in TEMPLATE_KINDS" :key="v" :value="v">{{ l }}</option>
                 </select>
               </label>
@@ -313,7 +313,7 @@ async function takeTheirs() {
                   <div class="grid grid-cols-2 gap-2">
                     <Input v-model="field.key" placeholder="key" class="h-11 text-ui sm:h-9" @input="dirtyMark" />
                     <Input v-model="field.label" placeholder="标签" class="h-11 text-ui sm:h-9" @input="dirtyMark" />
-                    <select v-if="field.type !== 'sections'" :value="field.type" class="h-11 rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="fieldTypeChange(field, ($event.target as HTMLSelectElement).value)">
+                    <select v-if="field.type !== 'sections'" :value="field.type" class="h-11 rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="fieldTypeChange(field, ($event.target as HTMLSelectElement).value)">
                       <option v-for="[v, l] in FIELD_TYPES" :key="v" :value="v">{{ l }}</option>
                     </select>
                     <span v-else class="flex h-11 items-center px-3 text-ui text-ink-3 sm:h-9">字段组</span>
@@ -370,7 +370,7 @@ async function takeTheirs() {
               </div>
               <label class="block">
                 <span class="mb-1.5 block text-ui text-ink-2">响应格式</span>
-                <select v-model="draft.responseFormat" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="dirtyMark">
+                <select v-model="draft.responseFormat" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="dirtyMark">
                   <option value="">默认</option>
                   <option v-for="[v, l] in RESPONSE_FORMATS" :key="v" :value="v">{{ l }}</option>
                 </select>

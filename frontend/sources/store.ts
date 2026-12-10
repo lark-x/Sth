@@ -5,6 +5,13 @@ import { ApiError, describe, invoke } from '../api/invoke'
 import { editorWrites } from '../api/editor-writes'
 import { onEditableRoute, replaceCreatedRoute } from '../router'
 import type { ImpactList, List, Source, SourceBacklink, SourceHistoryItem, SourceImpact, SourceKind, SourceSearchItem, SourceSummary } from './types'
+import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '../lib/local-draft'
+
+const localDraftScope = 'source-detail'
+type SourceDraftData = { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }
+function localDraftKey(key: string) {
+  return key === 'new' ? 'new' : key
+}
 
 export const SOURCES = reactive({
   list: [] as SourceSummary[],
@@ -175,6 +182,8 @@ export function cancelEdit(key?: string) {
 export function saveDraft(key: string, draft: { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }) {
   SOURCES.drafts[key] = draft
   writes.edit(key, draft)
+  const base = key === 'new' ? 0 : SOURCES.current?.sourceId === key ? SOURCES.current.revision : 0
+  writeLocalDraft<SourceDraftData>(localDraftScope, localDraftKey(key), base, draft)
 }
 export function draftOf(key: string) {
   return SOURCES.drafts[key]
@@ -183,6 +192,16 @@ export function draftOf(key: string) {
 export function discardDraft(key: string) {
   delete SOURCES.drafts[key]
   SOURCES.dirty[key] = false
+  clearLocalDraft(localDraftScope, localDraftKey(key))
+}
+
+/** 页面加载时恢复 sessionStorage 里未保存的草稿（手机被杀进程后的保护）。 */
+export function restoreLocalDraft(key: string, baseRevision: number): SourceDraftData | null {
+  const draft = readLocalDraft<SourceDraftData>(localDraftScope, localDraftKey(key), baseRevision)
+  if (!draft) return null
+  SOURCES.drafts[key] = draft
+  SOURCES.dirty[key] = true
+  return draft
 }
 
 export function markDirty(key: string) {

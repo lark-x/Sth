@@ -76,7 +76,7 @@ export interface VaultSearchInput {
 }
 export interface VaultSearchResult { items: VaultSearchItem[]; total: number }
 
-export type VaultSection = 'overview' | 'inbox' | 'gallery' | 'characters' | 'entities' | 'story' | 'canon'
+export type VaultSection = 'overview' | 'inbox' | 'inventory' | 'gallery' | 'characters' | 'entities' | 'story' | 'canon'
 export type VaultFilterSource = 'all' | 'unseen_ai' | 'human_draft' | 'discuss' | 'co_authored'
 export interface VaultScene extends Scene {
   time?: string
@@ -100,6 +100,59 @@ export interface VaultGalleryItem {
   provenance: ProvenanceState | null
 }
 export interface VaultInspectorTarget { kind: ResourceKind; id: string }
+
+// project.inventory 契约（与 src/library/project-inventory.ts 对应）
+export interface InventoryCounts {
+  chapters: number; scenes: number; adoptedScenes: number; adoptedWithNewerDraft: number; unadoptedScenes: number
+  emptyScenes: number; multiCandidateScenes: number
+  charactersOwned: number; charactersInherited: number; charactersReferenced: number
+  entitiesOwned: number; entitiesInherited: number; entitiesReferenced: number; relations: number
+  sources: number; judgments: number; diaries: number
+  branches: number; events: number; narratives: number
+  pendingDecisions: number; confirmedDecisions: number; openQuestions: number; facts: number
+  projectAssets: number; workspaceAssets: number
+}
+export type InventorySceneStatus = 'adopted' | 'adopted_newer_draft' | 'unadopted' | 'empty'
+export interface InventoryScene {
+  sceneId: string; revision: number; title: string; status: InventorySceneStatus
+  candidateCount: number; href: string; adoptedRevision?: number; latestDraftRevision?: number; branchId?: string
+}
+export interface InventoryChapter {
+  chapterId: string; title: string; position: number; revision: number; href: string; scenes: InventoryScene[]
+}
+export type InventoryOwnership = 'owned' | 'inherited' | 'referenced'
+export interface InventoryCharacter {
+  characterId: string; name: string; revision: number; ownership: InventoryOwnership; href: string; projectId?: string
+}
+export interface InventoryEntity {
+  entityId: string; name: string; kind: string; revision: number; ownership: InventoryOwnership; href: string; projectId?: string
+}
+export interface InventorySource { sourceId: string; revision: number; kind: string; title: string; href: string; origin?: string }
+export interface InventoryJudgment { judgmentId: string; revision: number; title: string; href: string; scope?: string }
+export interface InventoryDiary { noteId: string; revision: number; title: string; diaryDate: string; href: string; characterId?: string; characterName?: string }
+export interface InventoryBranch { branchId: string; name: string; divergence: string; href: string }
+export interface InventoryGap {
+  code: 'scene_unadopted' | 'scene_newer_draft' | 'open_question' | 'pending_decision'
+  kind: 'scene' | 'question' | 'decision'; id: string; title: string; detail: string; href: string
+}
+export interface InventoryAsset {
+  assetId: string; kind: string; name?: string; contentType: string; href: string
+  owners: { kind: string; id?: string; label: string }[]
+}
+export interface ProjectInventory {
+  project: { projectId: string; title: string }
+  parentChain: { projectId: string; title: string }[]
+  counts: InventoryCounts
+  chapters: InventoryChapter[]
+  characters: InventoryCharacter[]
+  entities: InventoryEntity[]
+  sources: InventorySource[]
+  judgments: InventoryJudgment[]
+  diaries: InventoryDiary[]
+  branches: InventoryBranch[]
+  gaps: InventoryGap[]
+  assets: InventoryAsset[]
+}
 export interface VaultSnapshot {
   projectId: string
   profile: ProjectProfile | null

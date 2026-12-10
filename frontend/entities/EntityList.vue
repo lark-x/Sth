@@ -34,10 +34,10 @@ function filter(field: 'projectId' | 'kind' | 'q', event: Event) {
       <Button variant="ghost" class="w-full justify-between text-ink-2" :aria-expanded="filtersOpen" aria-controls="entity-filters" @click="filtersOpen = !filtersOpen">筛选与搜索<ChevronDown class="size-4" /></Button>
       <search v-if="filtersOpen" id="entity-filters" class="grid gap-2 py-2 sm:grid-cols-3">
         <label class="text-meta text-ink-2">类型
-          <select aria-label="类型" :value="kind ?? ''" class="mt-1 h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="filter('kind', $event)"><option value="">全部</option><option v-for="(label, value) in KIND_LABEL" :key="value" :value="value">{{ label }}</option></select>
+          <select aria-label="类型" :value="kind ?? ''" class="mt-1 h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="filter('kind', $event)"><option value="">全部</option><option v-for="(label, value) in KIND_LABEL" :key="value" :value="value">{{ label }}</option></select>
         </label>
         <label class="min-w-0 text-meta text-ink-2">作品
-          <select aria-label="作品" :value="projectId ?? ''" class="mt-1 h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="filter('projectId', $event)"><option value="">全部作品</option><option v-for="p in LIBRARY.projects" :key="p.projectId" :value="p.projectId">{{ p.title }}</option></select>
+          <select aria-label="作品" :value="projectId ?? ''" class="mt-1 h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="filter('projectId', $event)"><option value="">全部作品</option><option v-for="p in LIBRARY.projects" :key="p.projectId" :value="p.projectId">{{ p.title }}</option></select>
         </label>
         <label class="text-meta text-ink-2">搜索名称<Input :model-value="q" class="mt-1 h-11 sm:h-9 coarse:h-11" @change="filter('q', $event)" /></label>
       </search>

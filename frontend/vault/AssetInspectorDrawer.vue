@@ -32,6 +32,7 @@ interface InspectorSession {
   base?: { profile?: ProjectProfile; character?: Character; entity?: Entity; scene?: VaultScene; draft?: Draft; fact?: StoryFact }
   pending?: PendingOp & { section: Section; editing: boolean }
   reviewRetry?: { status: 'reviewed' | 'discuss'; note?: string }
+  restoredDraft?: boolean
 }
 // Keep each item's local work when the drawer closes or switches to another item.
 const inspectorSessions = reactive(new Map<string, InspectorSession>())
@@ -52,6 +53,29 @@ import { BIBLE_FIELDS, type StyleBible } from '../settings/project-types'
 import { VAULT, buildGalleryItems, buildHarnessPrompt, closeInspector, formatRelativeTime, getProvenance, openInspector, refreshVaultSection, setReviewStatus } from './store'
 import type { ResourceKind, VaultInspectorTarget } from './types'
 import ProvenanceBadge from './ProvenanceBadge.vue'
+import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '../lib/local-draft'
+
+type InspectorDraftData = {
+  name: string; summary: string; persona: string; body: string
+  factNote: string; factValue: string; factBoolean: boolean
+  model: CardMediaModel; styleValues: Record<string, string>; masterAssetIds: string[]
+}
+const draftScope = 'vault-inspector'
+function draftIdentity(target: VaultInspectorTarget | null, projectId: string) {
+  return target ? `${projectId}:${target.kind}:${target.id}` : ''
+}
+function baseRevisionOf(target: VaultInspectorTarget | null): number {
+  if (!target) return 0
+  const snapshot = VAULT.snapshot
+  switch (target.kind) {
+    case 'project': return snapshot.profile?.revision ?? 0
+    case 'character': return snapshot.characters.find(item => item.characterId === target.id)?.revision ?? 0
+    case 'entity': return snapshot.entities.find(item => item.entityId === target.id)?.revision ?? 0
+    case 'scene': return snapshot.scenes.find(item => item.sceneId === target.id)?.revision ?? 0
+    case 'fact': return snapshot.facts.find(item => item.factId === target.id)?.revision ?? 0
+    default: return 0
+  }
+}
 
 const uid = useId()
 const panel = ref<HTMLElement>()
@@ -119,19 +143,31 @@ function beginEditing() {
   const state = session.value
   if (locked.value) return
   if (state.editing) { state.editing = false; state.notice = '本地输入已保留，再次编辑可继续。'; return }
+  state.restoredDraft = false
   // Resume the retained form; only an explicit reset adopts the latest server version.
   if (!state.base) {
     state.base = clone({ profile: profile.value ?? undefined, character: character.value, entity: entity.value, scene: scene.value, draft: activeDraft.value ?? undefined, fact: fact.value })
-    state.name = character.value?.name ?? entity.value?.name ?? ''
-    state.persona = character.value?.persona ?? ''
-    state.summary = entity.value?.summary ?? profile.value?.summary ?? ''
-    state.model = entriesToCardModel(character.value?.entries ?? entity.value?.entries ?? [])
-    state.body = activeDraft.value?.body ?? ''
-    state.factNote = fact.value?.note ?? ''
-    state.factValue = String(fact.value?.value ?? '')
-    state.factBoolean = fact.value?.value === true
-    state.styleValues = Object.fromEntries(bibleFields.map(field => [field.key, textValue(profile.value?.styleBible?.[field.key])]))
-    state.masterAssetIds = [...(bible.value.masterAssetIds ?? [])]
+    const identity = draftIdentity(target.value, VAULT.activeProjectId)
+    const restored = identity ? readLocalDraft<InspectorDraftData>(draftScope, identity, baseRevisionOf(target.value)) : null
+    if (restored) {
+      state.name = restored.name; state.summary = restored.summary; state.persona = restored.persona
+      state.body = restored.body; state.factNote = restored.factNote; state.factValue = restored.factValue
+      state.factBoolean = restored.factBoolean; state.model = restored.model
+      state.styleValues = restored.styleValues; state.masterAssetIds = restored.masterAssetIds
+      state.restoredDraft = true
+      state.notice = '已恢复上次未保存的草稿。'
+    } else {
+      state.name = character.value?.name ?? entity.value?.name ?? ''
+      state.persona = character.value?.persona ?? ''
+      state.summary = entity.value?.summary ?? profile.value?.summary ?? ''
+      state.model = entriesToCardModel(character.value?.entries ?? entity.value?.entries ?? [])
+      state.body = activeDraft.value?.body ?? ''
+      state.factNote = fact.value?.note ?? ''
+      state.factValue = String(fact.value?.value ?? '')
+      state.factBoolean = fact.value?.value === true
+      state.styleValues = Object.fromEntries(bibleFields.map(field => [field.key, textValue(profile.value?.styleBible?.[field.key])]))
+      state.masterAssetIds = [...(bible.value.masterAssetIds ?? [])]
+    }
   }
   state.editing = true; state.notice = ''; state.error = ''
   void nextTick(() => panel.value?.querySelector<HTMLElement>('[data-inspector-editor] input, [data-inspector-editor] textarea')?.focus())
@@ -140,7 +176,10 @@ function beginEditing() {
 function resetEditing() {
   if (locked.value) return
   session.value.base = undefined; session.value.editing = false
+  session.value.restoredDraft = false
   session.value.error = ''; session.value.notice = '已放弃本地修改，当前显示最新内容。'
+  const identity = draftIdentity(target.value, VAULT.activeProjectId)
+  if (identity) clearLocalDraft(draftScope, identity)
 }
 
 async function refresh(owner: VaultInspectorTarget, projectId: string, section: Section) {
@@ -170,7 +209,12 @@ async function finishWrite(owner: VaultInspectorTarget, projectId: string, state
     const landed = retry ? await receipt<Record<string, unknown>>(pending.operationId, pending.stepId) : null
     const result = landed ?? await invoke<Record<string, unknown>>(pending.operationId, pending.input, { write: true, stepId: pending.stepId })
     state.pending = undefined
-    if (pending.editing) { state.editing = false; state.base = undefined }
+    if (pending.editing) {
+      state.editing = false; state.base = undefined
+      state.restoredDraft = false
+      const identity = draftIdentity(owner, projectId)
+      if (identity) clearLocalDraft(draftScope, identity)
+    }
     if (typeof result.draftId === 'string') state.selectedDraft = `${result.draftId}:${result.revision}`
     state.notice = pending.editing ? '修改已保存。' : '操作已完成。'
     await refresh(owner, projectId, pending.section)
@@ -342,6 +386,28 @@ watch(targetKey, async (key, previous) => {
   if (key) panel.value?.focus({ preventScroll: true })
   else if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
 }, { immediate: true })
+
+// Persist the in-progress form so a killed mobile tab can restore it.
+let draftTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => {
+  const state = session.value
+  if (!state.editing || !state.base) return ''
+  return JSON.stringify([state.name, state.summary, state.persona, state.body, state.factNote, state.factValue, state.factBoolean, state.model, state.styleValues, state.masterAssetIds])
+}, snapshot => {
+  if (!snapshot) { clearTimeout(draftTimer); return }
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(() => {
+    const state = session.value, owner = target.value
+    if (!state.editing || !state.base || !owner) return
+    const identity = draftIdentity(owner, VAULT.activeProjectId)
+    if (!identity) return
+    writeLocalDraft<InspectorDraftData>(draftScope, identity, baseRevisionOf(owner), {
+      name: state.name, summary: state.summary, persona: state.persona, body: state.body,
+      factNote: state.factNote, factValue: state.factValue, factBoolean: state.factBoolean,
+      model: state.model, styleValues: state.styleValues, masterAssetIds: state.masterAssetIds,
+    })
+  }, 600)
+})
 onMounted(() => {
   media = window.matchMedia('(max-width: 63.999rem)'); onViewportChange()
   media.addEventListener('change', onViewportChange)
@@ -384,6 +450,10 @@ onBeforeUnmount(() => {
       </div>
       <p v-if="session.error" role="alert" class="break-words text-ui text-brand">{{ session.error }}</p>
       <p v-if="session.notice" role="status" class="text-ui text-ink-2">{{ session.notice }}</p>
+      <div v-if="session.editing && session.restoredDraft" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-3 py-2">
+        <span class="text-ui text-ink-2">已恢复上次未保存的草稿</span>
+        <Button variant="ghost" size="sm" class="min-h-11 text-ui md:min-h-8" @click="resetEditing">丢弃本地草稿</Button>
+      </div>
       <Button v-if="session.pending || session.reviewRetry" variant="outline" :disabled="session.busy" @click="retryWrite">{{ session.busy ? '正在核对…' : '核对并重试' }}</Button>
       <form v-if="session.discussOpen" :id="`${uid}-discussion-form`" class="space-y-3 rounded-lg bg-side p-4" @submit.prevent="markReview('discuss')">
         <label :for="`${uid}-discussion`" class="text-ui font-medium">想与 Harness 讨论什么？</label>

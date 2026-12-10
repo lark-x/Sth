@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LIBRARY } from '../library/library'
-import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, restorePendingWrites, saveDraft, saveSource, takeTheirs } from './store'
+import { KIND_LABEL, SOURCES, beginEdit, cancelEdit, discardDraft, draftOf, keepMine, loadBacklinks, loadConflict, loadHistory, loadImpact, loadSource, markDirty, restoreLocalDraft, restorePendingWrites, saveDraft, saveSource, takeTheirs } from './store'
 import type { SourceKind } from './types'
 import DocumentExport from '../export/DocumentExport.vue'
 
@@ -29,6 +29,7 @@ const draft = reactive({
   origin: '',
   projectIds: [] as string[],
 })
+const restoredLocal = ref(false)
 
 const draftKey = () => (isNew.value ? 'new' : props.sourceId ?? 'new')
 
@@ -43,6 +44,19 @@ function resetDraft() {
     draft.projectIds = [...stored.projectIds]
     return
   }
+  // sessionStorage 里的手机本地草稿（被杀进程后恢复）
+  const baseRevision = isNew.value ? 0 : current.value?.revision ?? 0
+  const local = restoreLocalDraft(draftKey(), baseRevision)
+  if (local) {
+    draft.kind = local.kind
+    draft.title = local.title
+    draft.body = local.body
+    draft.origin = local.origin
+    draft.projectIds = [...local.projectIds]
+    restoredLocal.value = true
+    return
+  }
+  restoredLocal.value = false
   if (isNew.value) {
     draft.kind = 'setting'
     draft.title = ''
@@ -135,6 +149,7 @@ async function save() {
   try {
     const result = await saveSource(key, input, isNew.value ? undefined : current.value?.revision)
     if (!result) return
+    restoredLocal.value = false
     if (JSON.stringify(draftInput()) !== sent) {
       saveDraft(result.sourceId, { kind: draft.kind, title: draft.title, body: draft.body, origin: draft.origin, projectIds: [...draft.projectIds] })
       // 迟到结果只推进服务器版本，不覆盖请求期间形成的新草稿
@@ -181,23 +196,27 @@ function backHref() {
 
         <template v-else-if="editing">
           <div class="mx-auto max-w-[36em] space-y-5">
+            <div v-if="restoredLocal" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-3 py-2">
+              <span class="text-ui text-ink-2">已恢复上次未保存的草稿</span>
+              <Button variant="ghost" size="sm" class="min-h-11 text-ui sm:min-h-8" @click="discardDraft(draftKey()); restoredLocal = false; resetDraft()">丢弃本地草稿</Button>
+            </div>
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">类型</span>
-              <select v-model="draft.kind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" @change="markDirty(props.sourceId ?? 'new')">
+              <select v-model="draft.kind" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" @change="markDirty(props.sourceId ?? 'new')">
                 <option v-for="(label, k) in KIND_LABEL" :key="k" :value="k">{{ label }}</option>
               </select>
             </label>
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">标题</span>
-              <Input v-model="draft.title" class="h-11 text-ui sm:h-9" @input="markDirty(props.sourceId ?? 'new')" />
+              <Input v-model="draft.title" class="h-11 text-base sm:h-9 sm:text-ui" @input="markDirty(props.sourceId ?? 'new')" />
             </label>
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">正文</span>
-              <Textarea v-model="draft.body" rows="10" class="text-ui leading-relaxed" @input="markDirty(props.sourceId ?? 'new')" />
+              <Textarea v-model="draft.body" rows="10" class="text-base leading-relaxed sm:text-ui" @input="markDirty(props.sourceId ?? 'new')" />
             </label>
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">来源（可选）</span>
-              <Input v-model="draft.origin" class="h-11 text-ui sm:h-9" @input="markDirty(props.sourceId ?? 'new')" />
+              <Input v-model="draft.origin" class="h-11 text-base sm:h-9 sm:text-ui" @input="markDirty(props.sourceId ?? 'new')" />
             </label>
             <fieldset>
               <legend class="mb-1.5 text-ui text-ink-2">所属作品</legend>

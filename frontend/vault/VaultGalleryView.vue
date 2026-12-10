@@ -6,7 +6,7 @@ import type { AssetKind } from '../api/assets'
 import { Button } from '../components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import ProvenanceBadge from './ProvenanceBadge.vue'
-import { buildGalleryItems, matchesSourceFilter, openInspector, refreshVaultSection, VAULT } from './store'
+import { buildGalleryItems, buildProjectAssetIds, matchesSourceFilter, openInspector, refreshVaultSection, VAULT } from './store'
 
 type MediaFilter = 'all' | 'image' | 'audio' | 'master'
 const filters: { key: MediaFilter; label: string }[] = [
@@ -16,6 +16,9 @@ const filters: { key: MediaFilter; label: string }[] = [
 const mediaFilter = ref<MediaFilter>('all')
 const items = computed(() => buildGalleryItems().filter(item => matchesSourceFilter(item.provenance, VAULT.sourceFilter)
   && (mediaFilter.value === 'all' || (mediaFilter.value === 'master' ? item.isMaster : item.kind === mediaFilter.value))))
+const projectAssetIds = computed(() => buildProjectAssetIds())
+const projectItemCount = computed(() => items.value.filter(item => projectAssetIds.value.has(item.assetId)).length)
+const poolItemCount = computed(() => items.value.length - projectItemCount.value)
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
 const uploadMessage = ref('')
@@ -104,7 +107,7 @@ function dropFiles(event: DragEvent) {
           <span class="text-meta font-normal text-ink-2">{{ VAULT.activeProjectId ? '可一次选择多个文件 · 每个不超过 8 MiB' : '请先选择作品' }}</span>
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger as-child><Button variant="ghost" size="sm" class="min-h-11 w-full justify-between text-meta font-normal text-ink-2" aria-label="筛选媒体类型">{{ filters.find(filter => filter.key === mediaFilter)?.label }} · {{ items.length }} 项<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger as-child><Button variant="ghost" size="sm" class="min-h-11 w-full justify-between text-meta font-normal text-ink-2" aria-label="筛选媒体类型">{{ filters.find(filter => filter.key === mediaFilter)?.label }} · 本作品 {{ projectItemCount }} / 公共池 {{ poolItemCount }}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="start" class="bg-paper">
             <DropdownMenuRadioGroup v-model="mediaFilter"><DropdownMenuRadioItem v-for="filter in filters" :key="filter.key" :value="filter.key" class="min-h-11 text-ui">{{ filter.label }}</DropdownMenuRadioItem></DropdownMenuRadioGroup>
           </DropdownMenuContent>

@@ -42,6 +42,7 @@ test('diaries retain the character version they were written with across both ki
   const { operations } = core.catalog();
   assert.deepEqual(operations.map(({ id, effect }) => [id, effect]), [
     ['project.create', 'write'], ['project.list', 'read'], ['project.profile.read', 'read'], ['project.profile.revise', 'write'],
+    ['project.inventory', 'read'],
     ['character.create', 'write'],
     ['character.list', 'read'], ['character.read', 'read'], ['character.revise', 'write'], ['character.adopt-entries', 'write'], ['character.backlinks', 'read'],
     ['diary.create', 'write'], ['diary.read', 'read'], ['diary.list', 'read'], ['diary.revise', 'write'],

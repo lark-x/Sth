@@ -23,6 +23,7 @@ const tags = computed(() => [...new Set([bible.value?.aesthetic, ...(bible.value
 const gallery = computed(() => buildGalleryItems())
 const metrics = computed(() => [
   { label: '待我过目', count: VAULT.counts.unseenAi + VAULT.counts.discuss, section: 'inbox' },
+  { label: '作品清单', count: VAULT.snapshot.scenes.length, section: 'inventory' },
   { label: '视觉画廊', count: gallery.value.length, section: 'gallery' },
   { label: '人物与设定', count: VAULT.snapshot.characters.length + VAULT.snapshot.entities.length, section: 'characters' },
   { label: '章节正文', count: VAULT.snapshot.scenes.length, section: 'story' },

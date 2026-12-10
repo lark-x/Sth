@@ -230,11 +230,11 @@ function backHref() {
           <div class="mx-auto max-w-[36em] space-y-5">
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">名称</span>
-              <Input v-model="draft.name" placeholder="未命名角色" class="h-11 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
+              <Input v-model="draft.name" placeholder="未命名角色" class="h-11 text-base sm:h-9 sm:text-ui" @input="markDirty(props.characterId ?? 'new')" />
             </label>
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">人物简介</span>
-              <Textarea v-model="draft.persona" rows="4" class="text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
+              <Textarea v-model="draft.persona" rows="4" class="text-base leading-relaxed sm:text-ui" @input="markDirty(props.characterId ?? 'new')" />
             </label>
 
             <div>
@@ -244,13 +244,13 @@ function backHref() {
               </div>
               <div v-for="(entry, ei) in draft.entries" :key="editorKey(entry)" class="mb-6" data-entry>
                 <div class="mb-2 flex items-center gap-2">
-                  <Input v-model="entry.label" placeholder="条目标签" class="h-11 flex-1 text-ui sm:h-9" @input="markDirty(props.characterId ?? 'new')" />
+                  <Input v-model="entry.label" placeholder="条目标签" class="h-11 flex-1 text-base sm:h-9 sm:text-ui" @input="markDirty(props.characterId ?? 'new')" />
                   <Button variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" @click="removeEntry(ei)">移除</Button>
                 </div>
                 <EntrySemantics :entry="entry" editing @change="value => { Object.assign(entry, value); markDirty(props.characterId ?? 'new') }" />
                 <div v-for="(block, bi) in entry.blocks" :key="editorKey(block)" class="mb-3 flex items-start gap-2">
                   <template v-if="block.type === 'text'">
-                    <Textarea v-model="block.text" rows="2" class="min-w-0 flex-1 text-ui leading-relaxed" @input="markDirty(props.characterId ?? 'new')" />
+                    <Textarea v-model="block.text" rows="2" class="min-w-0 flex-1 text-base leading-relaxed sm:text-ui" @input="markDirty(props.characterId ?? 'new')" />
                   </template>
                   <template v-else-if="block.type === 'image' || block.type === 'audio'">
                     <AssetPickerUpload v-model="block.assetId" mode="single" :kind="block.type" class="min-w-0 flex-1" @update:model-value="markBlockDirty" />

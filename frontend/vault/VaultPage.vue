@@ -18,6 +18,7 @@ import VaultGalleryView from './VaultGalleryView.vue'
 import VaultCardsView from './VaultCardsView.vue'
 import VaultStoryView from './VaultStoryView.vue'
 import VaultCanonView from './VaultCanonView.vue'
+import VaultInventoryView from './VaultInventoryView.vue'
 import { VAULT, closeInspector, loadVault, loadVaultConnections, openInspector, runVaultSearch } from './store'
 import type { ResourceKind, VaultFilterSource, VaultInspectorTarget, VaultSection } from './types'
 
@@ -33,7 +34,7 @@ const canvas = ref<HTMLElement>()
 const ready = ref(false)
 let disposed = false
 let desktop: MediaQueryList | undefined
-const sectionTitles: Record<VaultSection, string> = { overview: '总览与动态', inbox: '待我过目', gallery: '视觉画廊', characters: '人物', entities: '地点与设定', story: '章节与正文', canon: '拍板与事实' }
+const sectionTitles: Record<VaultSection, string> = { overview: '总览与动态', inbox: '待我过目', inventory: '作品清单', gallery: '视觉画廊', characters: '人物', entities: '地点与设定', story: '章节与正文', canon: '拍板与事实' }
 const kindLabels: Record<ResourceKind, string> = { project: '作品', character: '人物', entity: '地点与设定', chapter: '章节', scene: '场景', draft: '正文', decision: '拍板', question: '待决问题', fact: '事实', asset: '素材', source: '参考资料', diary: '日记' }
 const filters: { value: VaultFilterSource; label: string }[] = [
   { value: 'all', label: '全部' }, { value: 'unseen_ai', label: 'AI 新写' }, { value: 'human_draft', label: '我改过' }, { value: 'co_authored', label: '共同修订' }, { value: 'discuss', label: '待讨论' },
@@ -150,7 +151,7 @@ onBeforeUnmount(() => {
         <div class="flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
           <div class="relative min-w-0 flex-1 md:w-52 md:flex-none">
             <Search aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
-            <Input ref="search" type="search" data-vault-search aria-label="搜索全部资产" placeholder="搜索角色、画面、正文或设定… (/)" class="min-h-11 w-full pl-9 text-ui md:min-h-8" :model-value="VAULT.searchQuery" @update:model-value="runVaultSearch(String($event))" />
+            <Input ref="search" type="search" data-vault-search aria-label="搜索全部资产" placeholder="搜索角色、画面、正文或设定… (/)" class="min-h-11 w-full pl-9 md:min-h-8" :model-value="VAULT.searchQuery" @update:model-value="runVaultSearch(String($event))" />
           </div>
           <Button variant="default" size="sm" class="min-h-11 text-ui md:min-h-8" :disabled="!VAULT.activeProjectId && !noProjects" @click="noProjects ? openCreation('project') : openQuickCreate()"><Plus aria-hidden="true" />{{ noProjects ? '新建作品' : '新增' }}</Button>
         </div>
@@ -179,6 +180,7 @@ onBeforeUnmount(() => {
           </section>
           <p v-else-if="!ready" role="status" class="py-16 text-ui text-ink-2">正在整理作品…</p>
           <VaultOverviewView v-else-if="VAULT.activeSection === 'overview' || VAULT.activeSection === 'inbox'" :mode="VAULT.activeSection" @open-create="openQuickCreate" @jump-section="setSection" />
+          <VaultInventoryView v-else-if="VAULT.activeSection === 'inventory'" />
           <VaultGalleryView v-else-if="VAULT.activeSection === 'gallery'" />
           <VaultCardsView v-else-if="VAULT.activeSection === 'characters' || VAULT.activeSection === 'entities'" :kind="VAULT.activeSection" @open-create="openQuickCreate" />
           <VaultStoryView v-else-if="VAULT.activeSection === 'story'" @open-create="openQuickCreate" />
