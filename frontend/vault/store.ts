@@ -88,7 +88,8 @@ export function buildGalleryItems(): VaultGalleryItem[] {
     }
   }
   for (const asset of snapshot.assets) add(asset.assetId, asset.kind, 'library', '素材库')
-  return [...items.values()]
+  const projectIds = buildProjectAssetIds()
+  return [...items.values()].filter(item => projectIds.has(item.assetId) || item.ownerKind !== 'library')
 }
 
 /** Assets actually referenced by this project: master images + character/entity visual/audio refs. */
@@ -104,6 +105,19 @@ export function buildProjectAssetIds(): Set<string> {
     }
   }
   return ids
+}
+
+let inspectorContentTicket = 0
+export async function loadInspectorContent(target: VaultInspectorTarget, projectId: string): Promise<void> {
+  const ticket = ++inspectorContentTicket
+  if (!['character', 'entity'].includes(target.kind)) return
+  if (target.kind === 'character' ? VAULT.snapshot.characters.some(item => item.characterId === target.id)
+    : VAULT.snapshot.entities.some(item => item.entityId === target.id)) return
+  const result = await invoke<Character | Entity>(`${target.kind}.read`, { [`${target.kind}Id`]: target.id })
+  if (ticket !== inspectorContentTicket || VAULT.activeProjectId !== projectId) return
+  if (target.kind === 'character') VAULT.snapshot.characters.push(result as Character)
+  else VAULT.snapshot.entities.push(result as Entity)
+  VAULT.inventory = VAULT.inventory
 }
 
 let projectEpoch = 0, inspectorTicket = 0, searchTicket = 0, connectionTicket = 0
@@ -341,6 +355,7 @@ export async function openInspector(target: VaultInspectorTarget): Promise<void>
 }
 export function closeInspector() {
   inspectorTicket++
+  inspectorContentTicket++
   VAULT.inspectorTarget = null; VAULT.inspectorEvents = []; VAULT.inspectorLoading = false; VAULT.inspectorError = ''
 }
 

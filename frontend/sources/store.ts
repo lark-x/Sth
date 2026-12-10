@@ -180,6 +180,7 @@ export function cancelEdit(key?: string) {
 
 /** 草稿写 store：切换条目、换页、刷新前都还能找到 */
 export function saveDraft(key: string, draft: { kind: SourceKind, title: string, body: string, origin: string, projectIds: string[] }) {
+  if (key === 'new') sessionStorage.removeItem('sth:source-new-discarded')
   SOURCES.drafts[key] = draft
   writes.edit(key, draft)
   const base = key === 'new' ? 0 : SOURCES.current?.sourceId === key ? SOURCES.current.revision : 0
@@ -193,10 +194,12 @@ export function discardDraft(key: string) {
   delete SOURCES.drafts[key]
   SOURCES.dirty[key] = false
   clearLocalDraft(localDraftScope, localDraftKey(key))
+  if (key === 'new') sessionStorage.setItem('sth:source-new-discarded', '1')
 }
 
 /** 页面加载时恢复 sessionStorage 里未保存的草稿（手机被杀进程后的保护）。 */
 export function restoreLocalDraft(key: string, baseRevision: number): SourceDraftData | null {
+  if (key === 'new' && sessionStorage.getItem('sth:source-new-discarded')) return null
   const draft = readLocalDraft<SourceDraftData>(localDraftScope, localDraftKey(key), baseRevision)
   if (!draft) return null
   SOURCES.drafts[key] = draft
@@ -222,14 +225,14 @@ export function restorePendingWrites() {
     const input = JSON.parse(entry.input)
     const id = saved?.sourceId ?? input.sourceId ?? key
     if (saved) applySaved(key, saved)
-    if (!saved || entry.edited) {
+    if ((!saved || entry.edited) && !(key === 'new' && sessionStorage.getItem('sth:source-new-discarded'))) {
       const draft = entry.payload ? JSON.parse(entry.payload) : { ...input, origin: input.origin ?? '', projectIds: input.projectIds ?? [] }
       SOURCES.drafts[id] ??= SOURCES.drafts[key] ?? draft
       SOURCES.dirty[id] = true
       if (onEditableRoute('sources', key) || onEditableRoute('sources', id)) SOURCES.editing = id
       if (!saved && entry.confirmedRevision === undefined) SOURCES.save[id] = 'uncertain'
     }
-    if (key === 'new' && id !== key) replaceCreatedRoute('sources', id)
+    if (key === 'new' && id !== key && !sessionStorage.getItem('sth:source-new-discarded')) replaceCreatedRoute('sources', id)
     return id
   })
   return restoringWrites
@@ -239,6 +242,7 @@ function moveCreatedDraft(id: string) {
   const draft = SOURCES.drafts.new
   if (draft) {
     SOURCES.drafts[id] = draft
+    clearLocalDraft(localDraftScope, 'new')
     SOURCES.dirty[id] = SOURCES.dirty.new ?? false
     if (onEditableRoute('sources', 'new')) SOURCES.editing = id
   }
@@ -246,13 +250,14 @@ function moveCreatedDraft(id: string) {
   delete SOURCES.dirty.new
   delete SOURCES.save.new
   delete SOURCES.conflict.new
+  clearLocalDraft(localDraftScope, 'new')
   replaceCreatedRoute('sources', id)
 }
 
 /** 离页弹窗选「丢弃草稿」：明确丢弃这个领域的全部草稿与未保存标记，不动未确认写请求（结果仍需对账） */
 export function discardAllDrafts() {
   writes.discardAllDrafts()
-  for (const key of Object.keys(SOURCES.drafts)) delete SOURCES.drafts[key]
+  for (const key of Object.keys(SOURCES.drafts)) discardDraft(key)
   for (const key of Object.keys(SOURCES.dirty)) SOURCES.dirty[key] = false
   for (const key of Object.keys(SOURCES.save)) SOURCES.save[key] = undefined
   for (const key of Object.keys(SOURCES.conflict)) SOURCES.conflict[key] = undefined
@@ -281,6 +286,7 @@ export async function saveSource(
     SOURCES.dirty[key] = false
     // 已发出的内容进了服务器：对应的本地草稿快照清掉（保存期间的新输入由组件重新存成新草稿）
     delete SOURCES.drafts[key]
+    clearLocalDraft(localDraftScope, localDraftKey(key))
     SOURCES.save[key] = undefined
     // 若作者在请求途中继续输入，组件会立即恢复编辑并保留新草稿
     SOURCES.editing = null

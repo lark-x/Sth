@@ -145,7 +145,7 @@ test('scene adoption states: adopted, adopted with newer draft, unadopted with c
   assert.equal(byTitle.get('空场景')?.candidateCount, 0);
 
   const gapCodes = result.gaps.map(gap => gap.code).sort();
-  assert.deepEqual(gapCodes, ['scene_newer_draft', 'scene_unadopted']);
+  assert.deepEqual(gapCodes, ['scene_empty', 'scene_newer_draft', 'scene_unadopted']);
 });
 
 test('characters and entities are split into owned, inherited and referenced buckets', t => {
@@ -276,10 +276,10 @@ test('decisions, questions, facts, branches, events and narratives aggregate int
   run<StoryFact>('story.fact.delete', { factId: deleted.factId, expectedRevision: deleted.revision });
 
   const fork = run<Scene>('scene.branch', { sceneId: scene.sceneId, revision: 2, divergence: '她没有上船。', branchName: '渡口 IF' });
-  run('event.save', { title: '主线事件', summary: '摘要。' });
+  const mainEvent = run<{ eventId: string; revision: number }>('event.save', { title: '主线事件', summary: '摘要。' });
   run('event.save', { branchId: fork.sceneId, title: '分支事件', summary: '摘要。' });
   run('narrative.save', { sceneId: scene.sceneId, sceneRevision: 2, title: '叙事一', eventOrder: [],
-    viewpoint: { kind: 'omniscient' }, knownEvents: [] });
+    viewpoint: { kind: 'omniscient' }, knownEvents: [{ eventId: mainEvent.eventId, revision: mainEvent.revision }] });
 
   const result = inventory(projectId);
   assert.equal(result.counts.pendingDecisions, 1);
@@ -296,6 +296,47 @@ test('decisions, questions, facts, branches, events and narratives aggregate int
   assert.deepEqual(gapCodes, ['open_question', 'pending_decision']);
   const pendingGap = result.gaps.find(gap => gap.code === 'pending_decision');
   assert.equal(pendingGap?.id, proposed.decisionId);
+  assert.match(pendingGap?.href ?? '', /proposal=/);
+});
+
+test('adoption status follows only the adopted draft, not a higher revision of another candidate', t => {
+  const { run, inventory } = setup(t);
+  const { projectId } = run<Project>('project.create', { title: '作品' });
+  const chapter = run<Chapter>('chapter.create', { projectId, title: '章' });
+  const scene = run<Scene>('chapter.scene.create', { chapterId: chapter.chapterId, title: '场景' });
+  const first = run<Draft>('draft.create', { sceneId: scene.sceneId, sceneRevision: scene.revision, title: 'A', body: 'A' });
+  run('scene.adopt', { sceneId: scene.sceneId, expectedRevision: scene.revision, draftId: first.draftId, draftRevision: 1 });
+  const second = run<Draft>('draft.create', { sceneId: scene.sceneId, sceneRevision: 2, title: 'B', body: 'B' });
+  run('draft.revise', { draftId: second.draftId, expectedRevision: 1, title: 'B', body: 'B2' });
+  assert.equal(inventory(projectId).chapters[0]?.scenes[0]?.status, 'adopted');
+  run('draft.revise', { draftId: first.draftId, expectedRevision: 1, title: 'A', body: 'A2' });
+  assert.equal(inventory(projectId).chapters[0]?.scenes[0]?.status, 'adopted_newer_draft');
+});
+
+test('nested IF tellings include their viewpoint and shared events without counting unrelated projects', t => {
+  const { run, inventory } = setup(t);
+  const { projectId } = run<Project>('project.create', { title: '本作品' });
+  const other = run<Project>('project.create', { title: '别作品' });
+  const chapter = run<Chapter>('chapter.create', { projectId, title: '章' });
+  const scene = run<Scene>('chapter.scene.create', { chapterId: chapter.chapterId, title: '起点' });
+  const character = run<Character>('character.create', { name: '视点角色' });
+  const event = run<{ eventId: string; revision: number }>('event.save', { title: '共享事件', summary: '事件' });
+  const narrative = run<{ narrativeId: string; revision: number }>('narrative.save', {
+    sceneId: scene.sceneId, sceneRevision: scene.revision, title: '讲述', eventOrder: [{ eventId: event.eventId, revision: event.revision }],
+    viewpoint: { kind: 'character', characterId: character.characterId, revision: character.revision }, knownEvents: [{ eventId: event.eventId, revision: event.revision }],
+  });
+  const fork = run<Scene>('scene.branch', { sceneId: scene.sceneId, revision: scene.revision, divergence: 'IF', narrative: { narrativeId: narrative.narrativeId, revision: narrative.revision },
+    sharedEvents: [{ eventId: event.eventId, revision: event.revision }] });
+  run<Scene>('scene.branch', { sceneId: fork.sceneId, revision: fork.revision, divergence: '嵌套 IF' });
+  const otherChapter = run<Chapter>('chapter.create', { projectId: other.projectId, title: '别章' });
+  run<Scene>('chapter.scene.create', { chapterId: otherChapter.chapterId, title: '别场景' });
+  run('event.save', { title: '无关事件', summary: '不应计入' });
+  const result = inventory(projectId);
+  assert.equal(result.counts.branches, 2);
+  assert.equal(result.counts.events, 1, JSON.stringify(result.counts));
+  assert.equal(result.counts.narratives, 1);
+  assert.equal(result.counts.charactersReferenced, 1);
+  assert.equal(inventory(other.projectId).counts.events, 0);
 });
 
 test('project assets count only master images and blocks referenced by this project; workspace pool stays separate', t => {

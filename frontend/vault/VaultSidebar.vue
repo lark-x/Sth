@@ -18,7 +18,7 @@ const emit = defineEmits<{
 }>()
 
 const pendingCount = computed(() => VAULT.counts.unseenAi + VAULT.counts.discuss)
-const galleryCount = computed(() => buildProjectAssetIds().size)
+const galleryCount = computed(() => VAULT.inventory?.counts.projectAssets ?? buildProjectAssetIds().size)
 const sections = computed(() => [
   { key: 'overview', label: '总览与动态', icon: LayoutGrid },
   { key: 'inbox', label: '待我过目', icon: Inbox, count: pendingCount.value },
@@ -94,7 +94,7 @@ function navigateLegacy(path: string) {
       </Button>
     </nav>
 
-    <div class="shrink-0 space-y-1 border-t border-line px-3 py-3">
+    <div class="shrink-0 space-y-1 border-t border-line px-3 py-3 pb-safe">
       <Button type="button" variant="ghost" class="w-full justify-start rounded-full px-2 text-ui font-normal text-ink-2" @click="emit('openConnect'); emit('closeMobile')">
         <span class="size-1.5 shrink-0 rounded-full" :class="VAULT.connectionsCount > 0 && !VAULT.connectionsError ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
         <span class="truncate">{{ connectionLabel }}</span>

@@ -32,6 +32,10 @@ const filteredScenes = computed(() => {
       scenes: chapter.scenes.filter(scene => gapIds.has(scene.sceneId)),
     })).filter(chapter => chapter.scenes.length)
   }
+  if (filterMode.value === 'withInherited') {
+    const linked = inv.characters.some(item => item.ownership !== 'owned') || inv.entities.some(item => item.ownership !== 'owned')
+    return linked ? inv.chapters : []
+  }
   return inv.chapters
 })
 
@@ -39,12 +43,16 @@ const filteredCharacters = computed(() => {
   const inv = inventory.value
   if (!inv) return []
   if (filterMode.value === 'owned') return inv.characters.filter(item => item.ownership === 'owned')
+  if (filterMode.value === 'gaps') return []
+  if (filterMode.value === 'withInherited') return inv.characters.filter(item => item.ownership !== 'owned')
   return inv.characters
 })
 const filteredEntities = computed(() => {
   const inv = inventory.value
   if (!inv) return []
   if (filterMode.value === 'owned') return inv.entities.filter(item => item.ownership === 'owned')
+  if (filterMode.value === 'gaps') return []
+  if (filterMode.value === 'withInherited') return inv.entities.filter(item => item.ownership !== 'owned')
   return inv.entities
 })
 
@@ -118,7 +126,7 @@ const filters: { value: FilterMode; label: string }[] = [
       </div>
 
       <!-- 缺漏与待处理 -->
-      <section v-if="inventory.gaps.length && filterMode !== 'owned'" class="space-y-2" aria-label="缺漏与待处理">
+      <section v-if="inventory.gaps.length && filterMode !== 'owned' && filterMode !== 'withInherited'" class="space-y-2" aria-label="缺漏与待处理">
         <h3 class="text-cap font-semibold tracking-wide text-ink-3">缺漏与待处理（{{ inventory.gaps.length }}）</h3>
         <ul role="list" class="divide-y divide-line rounded-lg border border-line bg-paper">
           <li v-for="gap in inventory.gaps" :key="`${gap.kind}:${gap.id}`">
@@ -211,7 +219,7 @@ const filters: { value: FilterMode; label: string }[] = [
       </section>
 
       <!-- 参考资料与研究判断 -->
-      <section v-if="(inventory.sources.length || inventory.judgments.length) && filterMode !== 'owned'" class="space-y-2" aria-label="参考资料与研究判断">
+      <section v-if="(inventory.sources.length || inventory.judgments.length) && ['all', 'owned'].includes(filterMode)" class="space-y-2" aria-label="参考资料与研究判断">
         <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('sources')" @click="toggleSection('sources')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">参考资料与研究判断（资料 {{ inventory.sources.length }} · 判断 {{ inventory.judgments.length }}）</h3>
           <ChevronDown aria-hidden="true" class="size-4 text-ink-3 transition-transform" :class="isOpen('sources') ? '' : '-rotate-90'" />
@@ -239,7 +247,7 @@ const filters: { value: FilterMode; label: string }[] = [
       </section>
 
       <!-- 作品日记与 IF 分支 -->
-      <section v-if="(inventory.diaries.length || inventory.branches.length) && filterMode !== 'owned'" class="space-y-2" aria-label="作品日记与 IF 分支">
+      <section v-if="(inventory.diaries.length || inventory.branches.length) && ['all', 'owned'].includes(filterMode)" class="space-y-2" aria-label="作品日记与 IF 分支">
         <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('diaries')" @click="toggleSection('diaries')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">作品日记与 IF 分支（日记 {{ inventory.diaries.length }} · 分支 {{ inventory.branches.length }}）</h3>
           <ChevronDown aria-hidden="true" class="size-4 text-ink-3 transition-transform" :class="isOpen('diaries') ? '' : '-rotate-90'" />

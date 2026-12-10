@@ -132,7 +132,7 @@ export interface InventoryJudgment { judgmentId: string; revision: number; title
 export interface InventoryDiary { noteId: string; revision: number; title: string; diaryDate: string; href: string; characterId?: string; characterName?: string }
 export interface InventoryBranch { branchId: string; name: string; divergence: string; href: string }
 export interface InventoryGap {
-  code: 'scene_unadopted' | 'scene_newer_draft' | 'open_question' | 'pending_decision'
+  code: 'scene_unadopted' | 'scene_newer_draft' | 'scene_empty' | 'open_question' | 'pending_decision'
   kind: 'scene' | 'question' | 'decision'; id: string; title: string; detail: string; href: string
 }
 export interface InventoryAsset {

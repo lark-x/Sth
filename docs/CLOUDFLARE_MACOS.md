@@ -56,15 +56,20 @@ ingress:
 
 确保 ingress 保留访客请求的公网 `Host: sth.example.com`。不要将 Host 改写成 `127.0.0.1:9321`：Sth 只信任 `STH_PUBLIC_ORIGIN` 和 Loopback Host，Host 改写会被拒绝。Tunnel 内部到本机的连接是 HTTP，公网侧仍由 Cloudflare 提供 HTTPS。
 
-创建密码环境文件 `~/.config/sth/workspace.env`：
+创建密码环境文件 `~/.config/sth/workspace.env`（目录和私有权限需先设置）：
 
 ```sh
+mkdir -p "$HOME/.config/sth"
+touch "$HOME/.config/sth/workspace.env"
+chmod 600 "$HOME/.config/sth/workspace.env"
+cat > "$HOME/.config/sth/workspace.env" <<'EOF'
 STH_DATA_DIR="/Users/USERNAME/Library/Application Support/Sth"
 STH_PORT="9321"
 STH_PUBLIC_ORIGIN="https://sth.example.com"
 STH_WEB_PASSWORD="替换为独立且高熵的网页密码"
-# 可选：同时开放可信局域网 HTTP
-STH_LAN_ORIGIN="http://192.168.1.20:9321"
+# Tunnel-only 默认不开放局域网；确需同时开放时取消注释。
+# STH_LAN_ORIGIN="http://192.168.1.20:9321"
+EOF
 ```
 
 密码环境文件必须限制为当前用户读写：

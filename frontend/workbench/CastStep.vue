@@ -11,7 +11,7 @@ type CastForm = { name: string, intro: string, kind: EntityKind, slug: string, p
 type CastEditor = {
   key: string, projectId: string, kind: CastKind, id?: string, document?: CastDocument,
   base: CastForm, form: CastForm, saving: boolean, uncertain: boolean, error: string,
-  conflict: boolean, latest?: CastDocument, conflictLoading: boolean,
+  conflict: boolean, latest?: CastDocument, conflictLoading: boolean, restored?: boolean,
   relations: Relation[], relationLoading: boolean, relationBusy: boolean, relationPending: boolean, relationError: string,
 }
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
@@ -35,7 +35,7 @@ function storedEditors(): Record<string, CastEditor> {
     const result: Record<string, CastEditor> = {}
     for (const [key, editor] of Object.entries(stored)) {
       if (!editor?.form?.media || !editor.base?.media || !editor.projectId || !['character', 'entity'].includes(editor.kind)) continue
-      result[key] = { ...editor, key, saving: false, uncertain: editor.uncertain || editor.saving,
+      result[key] = { ...editor, key, saving: false, uncertain: editor.uncertain || editor.saving, restored: true,
         conflictLoading: false, relationLoading: false, relationBusy: false, relationPending: editor.relationPending || editor.relationBusy }
     }
     return result
@@ -508,6 +508,10 @@ onBeforeUnmount(() => {
               {{ editor.form.name || (editor.kind === 'character' ? '新建角色' : '新建设定') }}
             </h2>
             <p role="status" class="mt-1 text-meta" :class="dirty || editor.uncertain || editor.conflict ? 'text-brand' : 'text-ink-2'">{{ status }}</p>
+            <div v-if="editor.restored" role="status" class="flex flex-wrap items-center gap-2 text-ui text-ink-2">
+              <span>{{ editor.conflict ? '已恢复未保存草稿，基础修订已过期。你的输入仍保留。' : '已恢复上次未保存的草稿。' }}</span>
+              <Button type="button" variant="ghost" size="sm" @click="revert">丢弃本地草稿</Button>
+            </div>
             <p v-if="editor.document && !editor.document.projectId" class="mt-1 text-meta text-ink-2">跨作品内容 · 修改会用于所有引用它的作品</p>
           </div>
           <div class="flex flex-wrap gap-2">

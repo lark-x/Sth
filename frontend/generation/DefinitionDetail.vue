@@ -294,7 +294,7 @@ async function takeTheirs() {
           <div class="mx-auto max-w-[36em] space-y-5">
             <label class="block">
               <span class="mb-1.5 block text-ui text-ink-2">标题</span>
-              <Input v-model="draft.title" placeholder="未命名" class="h-11 text-ui sm:h-9" @input="dirtyMark" />
+<Input v-model="draft.title" placeholder="未命名" class="h-11 text-base sm:h-9 sm:text-ui" @input="dirtyMark" />
             </label>
 
             <template v-if="kind === 'template'">
@@ -331,7 +331,7 @@ async function takeTheirs() {
             <template v-else-if="kind === 'requirement'">
               <label class="block">
                 <span class="mb-1.5 block text-ui text-ink-2">视角</span>
-                <Textarea v-model="draft.viewpoint" rows="3" class="text-ui leading-relaxed" @input="dirtyMark" />
+<Textarea v-model="draft.viewpoint" rows="3" class="text-base leading-relaxed sm:text-ui" @input="dirtyMark" />
               </label>
               <label class="block">
                 <span class="mb-1.5 block text-ui text-ink-2">语气</span>

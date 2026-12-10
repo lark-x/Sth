@@ -55,7 +55,7 @@ const workspaceMounted = ref(false)
 let workspaceStarted = false
 
 watch(() => AUTH.authenticated, authenticated => {
-  if (!authenticated) return
+  if (!authenticated) { workspaceMounted.value = false; return }
   workspaceMounted.value = true
   if (workspaceStarted) return
   workspaceStarted = true
@@ -623,7 +623,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
 
 <template>
   <TooltipProvider :delay-duration="500">
-    <div v-if="workspaceMounted" v-show="AUTH.authenticated" class="contents">
+    <div v-if="workspaceMounted && AUTH.authenticated" class="contents">
     <VaultPage v-if="route.page === 'vault'" :project-id="route.projectId" />
     <div v-else-if="route.page === 'home'" class="flex h-dvh min-w-0 flex-col overflow-hidden bg-paper">
       <WorkbenchHeader ref="homeHeader" @status-change="activeConnections = $event" />

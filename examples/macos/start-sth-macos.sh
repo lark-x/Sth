@@ -11,6 +11,8 @@ if [[ ! -r "$ENV_FILE" ]]; then
 fi
 
 # Keep the file outside the repository and mode 600; it contains the web password.
+# Create it once with: mkdir -p "$(dirname "$ENV_FILE")" && touch "$ENV_FILE" && chmod 600 "$ENV_FILE"
+# Tunnel-only configurations should leave STH_LAN_ORIGIN unset or commented out.
 set -a
 source "$ENV_FILE"
 set +a

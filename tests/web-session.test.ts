@@ -11,8 +11,10 @@ import { createApp } from '../src/server.ts';
 const password = ['session', 'test', 'password'].join('-');
 const basic = 'Basic ' + Buffer.from('sth:' + password).toString('base64');
 
-async function serverFor(t: TestContext, lan = false) {
-  const directory = await mkdtemp(join(tmpdir(), 'sth-web-session-'));
+async function serverFor(t: TestContext, options: boolean | { lan?: boolean; password?: string; directory?: string } = false) {
+  const lan = typeof options === 'boolean' ? options : options.lan ?? false;
+  const webPassword = typeof options === 'object' && options.password ? options.password : password;
+  const directory = typeof options === 'object' && options.directory ? options.directory : await mkdtemp(join(tmpdir(), 'sth-web-session-'));
   const db = openDatabase(directory);
   let app: ReturnType<typeof createApp>;
   const server = createServer((req, res) => app.emit('request', req, res));
@@ -21,13 +23,13 @@ async function serverFor(t: TestContext, lan = false) {
   const port = (server.address() as { port: number }).port;
   const publicOrigin = 'https://sth.example.test';
   const lanOrigin = `http://192.168.1.20:${port}`;
-  app = createApp(db, { publicOrigin, ...(lan ? { lanOrigin } : {}), webPassword: password });
+  app = createApp(db, { publicOrigin, ...(lan ? { lanOrigin } : {}), webPassword });
   t.after(async () => {
     await new Promise<void>(resolve => { server.close(() => resolve()); server.closeAllConnections(); });
-    db.close();
-    await rm(directory, { recursive: true, force: true });
+    if (db.isOpen) db.close();
+    if (!(typeof options === 'object' && options.directory)) await rm(directory, { recursive: true, force: true });
   });
-  const call = (path: string, options: { method?: string; host?: string; origin?: string; cookie?: string; authorization?: string; data?: unknown } = {}) => {
+  const call = (path: string, options: { method?: string; host?: string; origin?: string; cookie?: string; authorization?: string; cfIp?: string; data?: unknown } = {}) => {
     const host = options.host ?? 'sth.example.test';
     const origin = options.origin ?? 'https://sth.example.test';
     const data = options.data === undefined ? undefined : JSON.stringify(options.data);
@@ -35,6 +37,7 @@ async function serverFor(t: TestContext, lan = false) {
       const req = request(`http://127.0.0.1:${port}${path}`, { method: options.method ?? (data ? 'POST' : 'GET'), headers: {
         host, ...(origin ? { origin } : {}), ...(data ? { 'content-type': 'application/json' } : {}),
         ...(options.cookie ? { cookie: options.cookie } : {}), ...(options.authorization ? { authorization: options.authorization } : {}),
+        ...(options.cfIp ? { 'cf-connecting-ip': options.cfIp } : {}),
       } }, res => {
         const chunks: Buffer[] = [];
         res.on('data', chunk => chunks.push(Buffer.from(chunk)));
@@ -78,6 +81,78 @@ test('HTTPS login issues an HttpOnly Secure session, logout revokes it, and Basi
   const denied = await f.call('/api/web/catalog');
   assert.equal(denied.status, 401);
   assert.match(String(denied.headers['www-authenticate']), /^Basic/);
+});
+
+test('Cloudflare visitors have separate buckets and forged headers on direct requests are ignored', async t => {
+  const f = await serverFor(t);
+  for (const cfIp of ['203.0.113.10', '203.0.113.11']) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const denied = await f.call('/api/web/session/login', { method: 'POST', data: { password: 'wrong' }, cfIp });
+      assert.equal(denied.status, 401);
+    }
+  }
+  assert.equal((await f.call('/api/web/session/login', { method: 'POST', data: { password }, cfIp: '203.0.113.10' })).status, 429);
+  assert.equal((await f.call('/api/web/session/login', { method: 'POST', data: { password }, cfIp: '203.0.113.11' })).status, 429);
+  const direct = await serverFor(t, true);
+  const lan = { host: new URL(direct.lanOrigin).host, origin: direct.lanOrigin };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await direct.call('/api/web/session/login', { ...lan, method: 'POST', data: { password: 'wrong' }, cfIp: `198.51.100.${attempt}` });
+  }
+  assert.equal((await direct.call('/api/web/session/login', { ...lan, method: 'POST', data: { password: 'wrong' }, cfIp: '198.51.100.99' })).status, 429);
+});
+
+test('Basic failures join the same limiter while valid Basic and rotated sessions retain their respective semantics', async t => {
+  const f = await serverFor(t);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await f.call('/api/web/catalog', { authorization: 'Basic ' + Buffer.from('sth:wrong').toString('base64') })).status, 401);
+  }
+  assert.equal((await f.call('/api/web/catalog', { authorization: basic })).status, 200);
+
+  const directory = await mkdtemp(join(tmpdir(), 'sth-web-session-restart-'));
+  const first = await serverFor(t, { directory });
+  const login = await first.call('/api/web/session/login', { method: 'POST', data: { password } });
+  const cookie = String(login.headers['set-cookie']?.[0]).split(';', 1)[0];
+  const sameApp = createApp(first.db, { publicOrigin: first.publicOrigin, webPassword: password });
+  // GET /api/web/session always answers 200 with an authenticated flag, so assert the flag.
+  const requestWith = (app: ReturnType<typeof createApp>) => new Promise<boolean>(resolve => {
+    const server = createServer((req, res) => app.emit('request', req, res));
+    server.listen(0, '127.0.0.1', async () => {
+      const port = (server.address() as { port: number }).port;
+      const req = request(`http://127.0.0.1:${port}/api/web/session`, { headers: { host: 'sth.example.test', origin: 'https://sth.example.test', cookie } }, res => {
+        const chunks: Buffer[] = [];
+        res.on('data', chunk => chunks.push(Buffer.from(chunk)));
+        res.on('end', () => {
+          const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          server.close(); server.closeAllConnections(); resolve(value.authenticated === true);
+        });
+      });
+      req.end();
+    });
+  });
+  assert.equal(await requestWith(sameApp), true);
+  first.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  if (first.db.isOpen) first.db.close();
+  const rotatedDb = openDatabase(directory);
+  const rotated = createApp(rotatedDb, { publicOrigin: first.publicOrigin, webPassword: password + '-rotated' });
+  assert.equal(await requestWith(rotated), false);
+  assert.equal(rotatedDb.prepare('PRAGMA user_version').get()?.user_version, 4);
+  rotatedDb.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  if (rotatedDb.isOpen) rotatedDb.close();
+});
+
+test('runtime cleanup removes expired and revoked rows without touching valid sessions', async t => {
+  const f = await serverFor(t);
+  const login = await f.call('/api/web/session/login', { method: 'POST', data: { password } });
+  const cookie = String(login.headers['set-cookie']?.[0]).split(';', 1)[0];
+  f.db.prepare("UPDATE web_sessions SET expires_at = ?").run('2000-01-01T00:00:00.000Z');
+  const cleanup = (await import('../src/web-session.ts')).cleanupWebSessions;
+  cleanup(f.db);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM web_sessions').get()?.n, 0);
+  const valid = await f.call('/api/web/session/login', { method: 'POST', data: { password } });
+  assert.equal(valid.status, 200);
+  cleanup(f.db);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM web_sessions').get()?.n, 1);
+  assert.equal((await f.call('/api/web/session', { cookie: String(valid.headers['set-cookie']?.[0]).split(';', 1)[0] })).status, 200);
 });
 
 test('LAN HTTP sessions omit Secure and password failures are rate limited', async t => {

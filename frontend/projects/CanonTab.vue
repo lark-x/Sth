@@ -30,6 +30,16 @@ watch(() => props.projectId, id => {
   void loadCanon(id).catch(() => {})
 }, { immediate: true })
 onBeforeUnmount(() => { view++ })
+async function revealDeepLink() {
+  const params = new URLSearchParams(location.search)
+  const id = params.get('proposal') ?? params.get('question')
+  if (!id) return
+  await nextTick()
+  const target = document.querySelector<HTMLElement>(`[data-canon-target="${CSS.escape(id)}"]`)
+  target?.scrollIntoView({ block: 'center' })
+  target?.focus({ preventScroll: true })
+}
+watch(() => state.value.loaded, loaded => { if (loaded) void revealDeepLink() })
 
 async function focus(suffix: string, ticket = view) {
   await nextTick()
@@ -135,7 +145,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </form>
       <p v-if="state.loaded && !state.pendingDecisions.length" class="mt-5 text-ui leading-relaxed text-ink-2">暂无待确认提案。你在对话中让 AI 整理的设定提案会出现在这里，点确认后正式写入正史。</p>
       <ul v-if="state.pendingDecisions.length" class="mt-4 divide-y divide-line">
-        <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" class="min-w-0 space-y-3 py-4">
+        <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" :data-canon-target="decision.decisionId" tabindex="-1" class="min-w-0 space-y-3 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ decision.body }}</p>
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -176,7 +186,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </form>
       <p v-if="state.loaded && !state.openQuestions.length" class="mt-5 text-ui leading-relaxed text-ink-2">暂无待决问题。有还没想清楚的设定，可以先记下来，等决定确认后再关联解决。</p>
       <ul v-if="state.openQuestions.length" class="mt-4 divide-y divide-line">
-        <li v-for="question in state.openQuestions" :key="question.questionId" class="min-w-0 space-y-3 py-4">
+        <li v-for="question in state.openQuestions" :key="question.questionId" :data-canon-target="question.questionId" tabindex="-1" class="min-w-0 space-y-3 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed">{{ question.body }}</p>
           <p class="text-meta text-ink-2">问题修订 {{ question.revision }}</p>

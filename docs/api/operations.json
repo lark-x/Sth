@@ -1371,6 +1371,768 @@
       }
     },
     {
+      "id": "project.inventory",
+      "description": "Inventory every resource of one project in a single consistent read: chapter and scene adoption progress with actionable gaps, characters and entities split by ownership (owned / inherited from ancestors / referenced shared), linked sources, judgments, diaries, IF branches, and assets actually referenced by this project counted apart from the whole workspace asset pool.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "projectId"
+        ],
+        "properties": {
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "parentChain",
+          "counts",
+          "chapters",
+          "characters",
+          "entities",
+          "sources",
+          "judgments",
+          "diaries",
+          "branches",
+          "gaps",
+          "assets"
+        ],
+        "properties": {
+          "project": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "projectId",
+              "title"
+            ],
+            "properties": {
+              "projectId": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 300,
+                "type": "string"
+              }
+            }
+          },
+          "parentChain": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "projectId",
+                "title"
+              ],
+              "properties": {
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "counts": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "chapters",
+              "scenes",
+              "adoptedScenes",
+              "adoptedWithNewerDraft",
+              "unadoptedScenes",
+              "emptyScenes",
+              "multiCandidateScenes",
+              "charactersOwned",
+              "charactersInherited",
+              "charactersReferenced",
+              "entitiesOwned",
+              "entitiesInherited",
+              "entitiesReferenced",
+              "relations",
+              "sources",
+              "judgments",
+              "diaries",
+              "branches",
+              "events",
+              "narratives",
+              "pendingDecisions",
+              "confirmedDecisions",
+              "openQuestions",
+              "facts",
+              "projectAssets",
+              "workspaceAssets"
+            ],
+            "properties": {
+              "chapters": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "scenes": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "adoptedScenes": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "adoptedWithNewerDraft": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "unadoptedScenes": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "emptyScenes": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "multiCandidateScenes": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "charactersOwned": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "charactersInherited": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "charactersReferenced": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "entitiesOwned": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "entitiesInherited": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "entitiesReferenced": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "relations": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "sources": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "judgments": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "diaries": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "branches": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "events": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "narratives": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "pendingDecisions": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "confirmedDecisions": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "openQuestions": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "facts": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "projectAssets": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "workspaceAssets": {
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            }
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "chapterId",
+                "title",
+                "position",
+                "revision",
+                "href",
+                "scenes"
+              ],
+              "properties": {
+                "chapterId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "position": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "scenes": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sceneId",
+                      "revision",
+                      "title",
+                      "status",
+                      "candidateCount",
+                      "href"
+                    ],
+                    "properties": {
+                      "sceneId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      "revision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "title": {
+                        "maxLength": 300,
+                        "type": "string"
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "const": "adopted",
+                            "type": "string"
+                          },
+                          {
+                            "const": "adopted_newer_draft",
+                            "type": "string"
+                          },
+                          {
+                            "const": "unadopted",
+                            "type": "string"
+                          },
+                          {
+                            "const": "empty",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "candidateCount": {
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "href": {
+                        "maxLength": 2048,
+                        "type": "string"
+                      },
+                      "adoptedRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "latestDraftRevision": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "branchId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "characterId",
+                "name",
+                "revision",
+                "ownership",
+                "href"
+              ],
+              "properties": {
+                "characterId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "ownership": {
+                  "anyOf": [
+                    {
+                      "const": "owned",
+                      "type": "string"
+                    },
+                    {
+                      "const": "inherited",
+                      "type": "string"
+                    },
+                    {
+                      "const": "referenced",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "entityId",
+                "name",
+                "kind",
+                "revision",
+                "ownership",
+                "href"
+              ],
+              "properties": {
+                "entityId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "ownership": {
+                  "anyOf": [
+                    {
+                      "const": "owned",
+                      "type": "string"
+                    },
+                    {
+                      "const": "inherited",
+                      "type": "string"
+                    },
+                    {
+                      "const": "referenced",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sourceId",
+                "revision",
+                "kind",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "sourceId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "origin": {
+                  "maxLength": 100000,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "judgments": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "judgmentId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "judgmentId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "scope": {
+                  "maxLength": 100000,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "diaries": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "diaryDate",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "characterId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "characterName": {
+                  "maxLength": 300,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "branchId",
+                "name",
+                "divergence",
+                "href"
+              ],
+              "properties": {
+                "branchId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "divergence": {
+                  "maxLength": 100000,
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "code",
+                "kind",
+                "id",
+                "title",
+                "detail",
+                "href"
+              ],
+              "properties": {
+                "code": {
+                  "anyOf": [
+                    {
+                      "const": "scene_unadopted",
+                      "type": "string"
+                    },
+                    {
+                      "const": "scene_newer_draft",
+                      "type": "string"
+                    },
+                    {
+                      "const": "scene_empty",
+                      "type": "string"
+                    },
+                    {
+                      "const": "open_question",
+                      "type": "string"
+                    },
+                    {
+                      "const": "pending_decision",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "const": "scene",
+                      "type": "string"
+                    },
+                    {
+                      "const": "question",
+                      "type": "string"
+                    },
+                    {
+                      "const": "decision",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "id": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "detail": {
+                  "maxLength": 100000,
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "assetId",
+                "kind",
+                "contentType",
+                "href",
+                "owners"
+              ],
+              "properties": {
+                "assetId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "contentType": {
+                  "type": "string"
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                "owners": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "label"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "id": "character.create",
       "description": "Create a character with an optional name, description (also accepted as persona), project, and ordered entries. Entry IDs can be omitted and will be assigned. A personal character can be reused across projects.",
       "effect": "write",

@@ -5,7 +5,7 @@ import { assetContentHref } from '../api/assets'
 import { Button } from '../components/ui/button'
 import { projectTitle } from '../library/library'
 import ProvenanceBadge from './ProvenanceBadge.vue'
-import { buildGalleryItems, formatRelativeTime, getProvenance, matchesSourceFilter, openInspector, provenanceKey, setReviewStatus, VAULT } from './store'
+import { buildGalleryItems, buildProjectAssetIds, formatRelativeTime, getProvenance, matchesSourceFilter, openInspector, provenanceKey, setReviewStatus, VAULT } from './store'
 import type { ProvenanceState, ResourceKind, VaultSection } from './types'
 
 defineProps<{ mode: 'overview' | 'inbox' }>()
@@ -24,7 +24,7 @@ const gallery = computed(() => buildGalleryItems())
 const metrics = computed(() => [
   { label: '待我过目', count: VAULT.counts.unseenAi + VAULT.counts.discuss, section: 'inbox' },
   { label: '作品清单', count: VAULT.snapshot.scenes.length, section: 'inventory' },
-  { label: '视觉画廊', count: gallery.value.length, section: 'gallery' },
+  { label: '本作品素材', count: VAULT.inventory?.counts.projectAssets ?? buildProjectAssetIds().size, section: 'gallery' },
   { label: '人物与设定', count: VAULT.snapshot.characters.length + VAULT.snapshot.entities.length, section: 'characters' },
   { label: '章节正文', count: VAULT.snapshot.scenes.length, section: 'story' },
 ] satisfies { label: string; count: number; section: VaultSection }[])

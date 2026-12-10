@@ -8,6 +8,9 @@ import { judgmentHref } from '../sources/judgments.ts';
 import { branchHref } from '../story/branches.ts';
 import { sceneHref } from '../story/storage.ts';
 import { entityHref } from '../entities/storage.ts';
+import { readBranch } from '../story/branches.ts';
+import { readEvent, readNarrative } from '../story/narrative-storage.ts';
+import { readScene, readSceneSummary } from '../story/storage.ts';
 
 const strict = { additionalProperties: false };
 const id = Type.String({ minLength: 1, maxLength: 128 });
@@ -59,7 +62,7 @@ const inventoryDiary = Type.Object({
 const inventoryBranch = Type.Object({ branchId: id, name: title, divergence: text, href }, strict);
 const gap = Type.Object({
   code: Type.Union([
-    Type.Literal('scene_unadopted'), Type.Literal('scene_newer_draft'),
+    Type.Literal('scene_unadopted'), Type.Literal('scene_newer_draft'), Type.Literal('scene_empty'),
     Type.Literal('open_question'), Type.Literal('pending_decision'),
   ]),
   kind: Type.Union([Type.Literal('scene'), Type.Literal('question'), Type.Literal('decision')]),
@@ -113,9 +116,19 @@ type SceneItem = {
   adoptedRevision?: number; latestDraftRevision?: number;
 };
 type GapItem = {
-  code: 'scene_unadopted' | 'scene_newer_draft' | 'open_question' | 'pending_decision';
+  code: 'scene_unadopted' | 'scene_newer_draft' | 'scene_empty' | 'open_question' | 'pending_decision';
   kind: 'scene' | 'question' | 'decision'; id: string; title: string; detail: string; href: string;
 };
+
+function chunked<T>(values: T[], size = 400): T[][] {
+  const chunks: T[][] = [];
+  for (let offset = 0; offset < values.length; offset += size) chunks.push(values.slice(offset, offset + size));
+  return chunks;
+}
+
+function inChunks<T>(db: DatabaseSync, ids: string[], query: (placeholders: string) => string): T[] {
+  return chunked(ids).flatMap(chunk => db.prepare(query(chunk.map(() => '?').join(','))).all(...chunk) as T[]);
+}
 
 /** One consistent read of every resource owned by, inherited by, or referenced from a project. */
 export const projectInventoryOperations = [
@@ -151,14 +164,15 @@ export const projectInventoryOperations = [
       const candidateCounts = new Map<string, number>();
       const latestDraftRevisions = new Map<string, number>();
       if (sceneIds.length) {
-        const placeholders = sceneIds.map(() => '?').join(',');
-        for (const row of db.prepare(`SELECT d.scene_id, COUNT(*) AS n FROM story_drafts d
-          WHERE d.scene_id IN (${placeholders}) GROUP BY d.scene_id`).all(...sceneIds) as { scene_id: string; n: number }[]) {
+        for (const row of inChunks<{ scene_id: string; n: number }>(db, sceneIds, placeholders => `SELECT d.scene_id, COUNT(*) AS n FROM story_drafts d
+          WHERE d.scene_id IN (${placeholders}) GROUP BY d.scene_id`)) {
           candidateCounts.set(row.scene_id, row.n);
         }
-        for (const row of db.prepare(`SELECT scene_id, MAX(revision) AS latest FROM story_draft_revisions
-          WHERE scene_id IN (${placeholders}) GROUP BY scene_id`).all(...sceneIds) as { scene_id: string; latest: number }[]) {
-          latestDraftRevisions.set(row.scene_id, row.latest);
+        for (const row of inChunks<{ scene_id: string; draft_id: string; latest: number }>(db, sceneIds, placeholders =>
+          `SELECT d.scene_id, d.draft_id, MAX(r.revision) AS latest FROM story_drafts d
+          JOIN story_draft_revisions r ON r.draft_id = d.draft_id
+          WHERE d.scene_id IN (${placeholders}) GROUP BY d.draft_id`)) {
+          latestDraftRevisions.set(row.draft_id, row.latest);
         }
       }
 
@@ -191,6 +205,8 @@ export const projectInventoryOperations = [
         if (row.adopted_draft_id === null) {
           if (candidateCount === 0) {
             countsAcc.emptyScenes++;
+            gaps.push({ code: 'scene_empty', kind: 'scene', id: row.scene_id, title: row.title,
+              detail: '还没有候选稿，可以开始写第一稿', href: sceneHref(row.scene_id) });
           } else {
             item.status = 'unadopted';
             countsAcc.unadoptedScenes++;
@@ -200,6 +216,7 @@ export const projectInventoryOperations = [
         } else {
           const adoptedRevision = row.adopted_draft_revision!;
           item.adoptedRevision = adoptedRevision;
+          const latest = latestDraftRevisions.get(row.adopted_draft_id);
           if (latest !== undefined && latest > adoptedRevision) {
             item.status = 'adopted_newer_draft';
             countsAcc.adoptedScenes++;
@@ -218,11 +235,9 @@ export const projectInventoryOperations = [
       // ---- Characters ----------------------------------------------------------
       const referencedCharacterIds = new Set<string>();
       if (sceneIds.length) {
-        const placeholders = sceneIds.map(() => '?').join(',');
-        for (const row of db.prepare(`SELECT DISTINCT p.character_id FROM story_scene_characters p
+        for (const row of inChunks<{ character_id: string }>(db, sceneIds, placeholders => `SELECT DISTINCT p.character_id FROM story_scene_characters p
           WHERE (p.scene_id, p.scene_revision) IN (
-            SELECT scene_id, MAX(revision) FROM story_scene_revisions WHERE scene_id IN (${placeholders}) GROUP BY scene_id)`)
-          .all(...sceneIds) as { character_id: string }[]) {
+            SELECT scene_id, MAX(revision) FROM story_scene_revisions WHERE scene_id IN (${placeholders}) GROUP BY scene_id)`)) {
           referencedCharacterIds.add(row.character_id);
         }
       }
@@ -238,20 +253,13 @@ export const projectInventoryOperations = [
         .all() as { character_id: string; project_id: string | null; name: string; revision: number }[];
       const characters = allCharacters.filter(row =>
         row.project_id === projectId || (row.project_id !== null && ancestorSet.has(row.project_id)) || referencedCharacterIds.has(row.character_id));
-      for (const row of characters) {
-        if (row.project_id === projectId) countsAcc.charactersOwned++;
-        else if (row.project_id !== null && ancestorSet.has(row.project_id)) countsAcc.charactersInherited++;
-        else countsAcc.charactersReferenced++;
-      }
-
+      const characterIds = new Set(referencedCharacterIds);
       // ---- Entities -------------------------------------------------------------
       const referencedEntityIds = new Set<string>();
       if (sceneIds.length) {
-        const placeholders = sceneIds.map(() => '?').join(',');
-        for (const row of db.prepare(`SELECT DISTINCT p.entity_id FROM story_scene_entity_pins p
+        for (const row of inChunks<{ entity_id: string }>(db, sceneIds, placeholders => `SELECT DISTINCT p.entity_id FROM story_scene_entity_pins p
           WHERE (p.scene_id, p.scene_revision) IN (
-            SELECT scene_id, MAX(revision) FROM story_scene_revisions WHERE scene_id IN (${placeholders}) GROUP BY scene_id)`)
-          .all(...sceneIds) as { entity_id: string }[]) {
+            SELECT scene_id, MAX(revision) FROM story_scene_revisions WHERE scene_id IN (${placeholders}) GROUP BY scene_id)`)) {
           referencedEntityIds.add(row.entity_id);
         }
       }
@@ -265,16 +273,11 @@ export const projectInventoryOperations = [
         FROM entities e JOIN entity_revisions r ON r.entity_id = e.entity_id
           AND r.revision = (SELECT MAX(v.revision) FROM entity_revisions v WHERE v.entity_id = e.entity_id)`)
         .all() as { entity_id: string; project_id: string | null; name: string; kind: string; revision: number }[];
+      const entityIds = new Set(referencedEntityIds);
       const entities = allEntities.filter(row =>
         row.project_id === projectId || (row.project_id !== null && ancestorSet.has(row.project_id)) || referencedEntityIds.has(row.entity_id));
-      const entityIdSet = new Set(entities.map(row => row.entity_id));
-      for (const row of entities) {
-        if (row.project_id === projectId) countsAcc.entitiesOwned++;
-        else if (row.project_id !== null && ancestorSet.has(row.project_id)) countsAcc.entitiesInherited++;
-        else countsAcc.entitiesReferenced++;
-      }
-      countsAcc.relations = entityIdSet.size ? (db.prepare(`SELECT COUNT(*) AS n FROM entity_relations
-        WHERE from_entity_id IN (${[...entityIdSet].map(() => '?').join(',')})`).get(...entityIdSet) as { n: number }).n : 0;
+      let entityIdSet = new Set(entities.map(row => row.entity_id));
+      // Final relation count includes personal entities discovered through IF tellings.
 
       // ---- Sources, judgments, diaries ------------------------------------------
       const sourceRows = db.prepare(`${currentSources}
@@ -314,31 +317,89 @@ export const projectInventoryOperations = [
       countsAcc.diaries = diaries.length;
 
       // ---- Branches, events, narratives ------------------------------------------
-      const branchRows = db.prepare(`SELECT s.scene_id AS branch_id, s.divergence,
-          COALESCE(d.name, r.title) AS name, COALESCE(p.revision, 1) AS revision
-        FROM story_scenes s
-        JOIN story_scene_revisions r ON r.scene_id = s.scene_id AND r.revision = 1
-        LEFT JOIN story_branch_details d ON d.branch_id = s.scene_id
-        LEFT JOIN story_branch_checkpoints p ON p.branch_id = s.scene_id
-          AND p.revision = (SELECT MAX(v.revision) FROM story_branch_checkpoints v WHERE v.branch_id = s.scene_id)
-        WHERE s.origin_scene_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM story_chapter_scenes m JOIN story_chapters c ON c.chapter_id = m.chapter_id
-          WHERE m.scene_id = s.origin_scene_id AND c.project_id = ?)
-        ORDER BY s.rowid`).all(projectId) as
-        { branch_id: string; divergence: string; name: string; revision: number }[];
-      const branches = branchRows.map(row => ({
-        branchId: row.branch_id, name: row.name, divergence: row.divergence, href: branchHref(row.branch_id, row.revision),
+      const branchDetails = db.prepare('SELECT scene_id FROM story_scenes WHERE origin_scene_id IS NOT NULL ORDER BY scene_id').all()
+        .map(row => readBranch(db, String(row.scene_id))).filter(branch => {
+          const owner = db.prepare('SELECT project_id FROM story_context_scopes WHERE branch_id = ?').get(branch.branchId);
+          if (owner) return owner.project_id === projectId;
+          let origin = readSceneSummary(db, branch.branchId);
+          const seen = new Set<string>();
+          while (true) {
+            if (seen.has(origin.sceneId)) throw new Error('Cyclic branch origin.');
+            seen.add(origin.sceneId);
+            if (origin.placement?.projectId === projectId) return true;
+            if (!origin.branchFrom) return false;
+            origin = readSceneSummary(db, origin.branchFrom.sceneId, origin.branchFrom.revision);
+          }
+        });
+      const branches = branchDetails.map(branch => ({
+        branchId: branch.branchId, name: branch.name, divergence: branch.divergence, href: branchHref(branch.branchId, branch.revision),
       }));
       countsAcc.branches = branches.length;
 
-      const branchIds = branchRows.map(row => row.branch_id);
-      countsAcc.events = branchIds.length
-        ? (db.prepare(`SELECT COUNT(*) AS n FROM story_events WHERE branch_id IS NULL OR branch_id IN (${branchIds.map(() => '?').join(',')})`)
-          .get(...branchIds) as { n: number }).n
-        : (db.prepare(`SELECT COUNT(*) AS n FROM story_events WHERE branch_id IS NULL`).get() as { n: number }).n;
-      countsAcc.narratives = (db.prepare(`SELECT COUNT(*) AS n FROM story_narratives n
-        WHERE EXISTS (SELECT 1 FROM story_chapter_scenes m JOIN story_chapters c ON c.chapter_id = m.chapter_id
-          WHERE m.scene_id = n.scene_id AND c.project_id = ?)`).get(projectId) as { n: number }).n;
+      const contextSceneIds = new Set(sceneIds);
+      for (const branch of branchDetails) {
+        for (const state of branch.checkpoint.characterStates) referencedCharacterIds.add(state.characterId);
+        for (const [id, revision] of [[branch.originSceneId, branch.originSceneRevision], [branch.latestSceneId, branch.latestSceneRevision]] as const) {
+          const scene = readScene(db, id, revision);
+          for (const pin of scene.characters) referencedCharacterIds.add(pin.characterId);
+          for (const pin of scene.entities ?? []) referencedEntityIds.add(pin.entityId);
+        }
+        contextSceneIds.add(branch.branchId);
+        for (const row of db.prepare('SELECT scene_id FROM story_branch_scenes WHERE branch_id = ?').all(branch.branchId)) {
+          contextSceneIds.add(String(row.scene_id));
+        }
+      }
+      const narrativeIds = new Set<string>();
+      const narrativePins: { narrativeId: string; revision?: number }[] = [];
+      for (const row of db.prepare('SELECT narrative_id, scene_id FROM story_narratives ORDER BY narrative_id').all()) {
+        if (contextSceneIds.has(String(row.scene_id))) narrativePins.push({ narrativeId: String(row.narrative_id) });
+      }
+      for (const branch of branchDetails) {
+        for (const pin of [branch.originNarrative, branch.checkpoint.narrative]) if (pin) narrativePins.push(pin);
+      }
+      const eventIds = new Set<string>();
+      for (const pin of narrativePins) {
+        const telling = readNarrative(db, pin.narrativeId, pin.revision);
+        narrativeIds.add(telling.narrativeId);
+        if (telling.viewpoint.kind === 'character') characterIds.add(telling.viewpoint.characterId);
+        for (const event of [...telling.eventOrder, ...telling.knownEvents]) eventIds.add(event.eventId);
+      }
+      for (const branch of branchDetails) for (const event of branch.sharedEvents) eventIds.add(event.eventId);
+      for (const row of db.prepare('SELECT event_id, branch_id FROM story_events ORDER BY event_id').all()) {
+        if (row.branch_id !== null && branchDetails.some(branch => branch.branchId === String(row.branch_id))) eventIds.add(String(row.event_id));
+        if (row.branch_id === null) {
+          const evidence = db.prepare(`SELECT evidence_json FROM story_event_revisions WHERE event_id = ?
+            ORDER BY revision DESC LIMIT 1`).get(String(row.event_id)) as { evidence_json: string } | undefined;
+          for (const pin of JSON.parse(evidence?.evidence_json ?? '[]') as { kind?: string; draftId?: string }[]) {
+            if (pin.kind === 'draft' && pin.draftId) {
+              const owner = db.prepare('SELECT scene_id FROM story_drafts WHERE draft_id = ?').get(pin.draftId);
+              if (owner && contextSceneIds.has(String(owner.scene_id))) eventIds.add(String(row.event_id));
+            }
+          }
+        }
+      }
+      for (const row of allCharacters) {
+        const included = row.project_id === projectId || (row.project_id !== null && ancestorSet.has(row.project_id)) || characterIds.has(row.character_id);
+        if (!included) continue;
+        if (!characters.some(item => item.character_id === row.character_id)) characters.push(row);
+        if (row.project_id === projectId) countsAcc.charactersOwned++;
+        else if (row.project_id !== null && ancestorSet.has(row.project_id)) countsAcc.charactersInherited++;
+        else countsAcc.charactersReferenced++;
+      }
+      for (const row of allEntities) {
+        const included = row.project_id === projectId || (row.project_id !== null && ancestorSet.has(row.project_id)) || entityIds.has(row.entity_id);
+        if (!included) continue;
+        if (!entities.some(item => item.entity_id === row.entity_id)) entities.push(row);
+        if (row.project_id === projectId) countsAcc.entitiesOwned++;
+        else if (row.project_id !== null && ancestorSet.has(row.project_id)) countsAcc.entitiesInherited++;
+        else countsAcc.entitiesReferenced++;
+      }
+      entityIdSet = new Set([...entityIdSet, ...entityIds]);
+      countsAcc.relations = inChunks<{ relation_id: string }>(db, [...entityIdSet], placeholders =>
+        `SELECT DISTINCT relation_id FROM entity_relations WHERE from_entity_id IN (${placeholders})
+          OR to_entity_id IN (${placeholders})`).length;
+      countsAcc.events = eventIds.size;
+      countsAcc.narratives = narrativeIds.size;
 
       // ---- Decisions, questions, facts -------------------------------------------
       const decisionRows = db.prepare(`SELECT d.decision_id, r.revision, r.title, r.status FROM story_decisions d
@@ -350,7 +411,7 @@ export const projectInventoryOperations = [
         if (row.status === 'proposed') {
           countsAcc.pendingDecisions++;
           gaps.push({ code: 'pending_decision', kind: 'decision', id: row.decision_id, title: row.title,
-            detail: 'AI 提案待作者确认生效', href: `/projects/${encodeURIComponent(projectId)}?step=canon` });
+            detail: 'AI 提案待作者确认生效', href: `/projects/${encodeURIComponent(projectId)}?step=canon&proposal=${encodeURIComponent(row.decision_id)}` });
         } else countsAcc.confirmedDecisions++;
       }
       const questionRows = db.prepare(`SELECT q.question_id, r.revision, r.title, r.status FROM story_questions q
@@ -362,7 +423,7 @@ export const projectInventoryOperations = [
         if (row.status === 'open') {
           countsAcc.openQuestions++;
           gaps.push({ code: 'open_question', kind: 'question', id: row.question_id, title: row.title,
-            detail: '待解决的开放问题', href: `/projects/${encodeURIComponent(projectId)}?step=canon` });
+            detail: '待解决的开放问题', href: `/projects/${encodeURIComponent(projectId)}?step=canon&question=${encodeURIComponent(row.question_id)}` });
         }
       }
       countsAcc.facts = (db.prepare(`SELECT COUNT(*) AS n FROM story_facts f
@@ -378,24 +439,26 @@ export const projectInventoryOperations = [
         if (!owners.some(existing => existing.kind === owner.kind && existing.id === owner.id)) owners.push(owner);
         assetOwners.set(assetId, owners);
       };
-      for (const assetId of profile.styleBible?.masterAssetIds ?? []) {
+      for (const assetId of profile.resolvedStyleBible?.masterAssetIds ?? profile.styleBible?.masterAssetIds ?? []) {
         addAssetOwner(assetId, { kind: 'world', id: projectId, label: '本作品画风母图' });
       }
-      const assetOwnerSources = [
-        ...characters.map(row => ({ table: 'library_character_entry_blocks', idColumn: 'character_id', revisionColumn: 'character_revision',
-          id: row.character_id, revision: row.revision, label: row.name, kind: 'character' })),
-        ...entities.map(row => ({ table: 'entity_entry_blocks', idColumn: 'entity_id', revisionColumn: 'entity_revision',
-          id: row.entity_id, revision: row.revision, label: row.name, kind: 'entity' })),
+      const assetBlocks = [
+        ...inChunks<{ owner_id: string; owner_revision: number; asset_id: string }>(db, characters.map(row => row.character_id), placeholders =>
+          `SELECT character_id AS owner_id, character_revision AS owner_revision, json_extract(block_json, '$.assetId') AS asset_id
+            FROM library_character_entry_blocks WHERE character_id IN (${placeholders}) AND json_extract(block_json, '$.assetId') IS NOT NULL`),
+        ...inChunks<{ owner_id: string; owner_revision: number; asset_id: string }>(db, entities.map(row => row.entity_id), placeholders =>
+          `SELECT entity_id AS owner_id, entity_revision AS owner_revision, json_extract(block_json, '$.assetId') AS asset_id
+            FROM entity_entry_blocks WHERE entity_id IN (${placeholders}) AND json_extract(block_json, '$.assetId') IS NOT NULL`),
       ];
-      for (const owner of assetOwnerSources) {
-        const rows = db.prepare(`SELECT DISTINCT json_extract(block_json, '$.assetId') AS asset_id FROM ${owner.table}
-          WHERE ${owner.idColumn} = ? AND ${owner.revisionColumn} = ? AND json_extract(block_json, '$.assetId') IS NOT NULL`)
-          .all(owner.id, owner.revision) as { asset_id: string }[];
-        for (const row of rows) addAssetOwner(row.asset_id, { kind: owner.kind, id: owner.id, label: owner.label });
+      for (const row of assetBlocks) {
+        const owner = [...characters, ...entities].find(item =>
+          ('character_id' in item ? item.character_id : item.entity_id) === row.owner_id && item.revision === row.owner_revision);
+        if (owner) addAssetOwner(row.asset_id, { kind: 'character_id' in owner ? 'character' : 'entity', id: row.owner_id, label: owner.name });
       }
-      const assetMeta = db.prepare('SELECT asset_id, kind, name, content_type FROM workspace_assets WHERE asset_id = ?');
+      const assetMetadata = new Map(inChunks<{ asset_id: string; kind: string; name: string | null; content_type: string }>(db, [...assetOwners.keys()], placeholders =>
+        `SELECT asset_id, kind, name, content_type FROM workspace_assets WHERE asset_id IN (${placeholders})`).map(row => [row.asset_id, row]));
       const assets = [...assetOwners.keys()].sort().flatMap(assetId => {
-        const row = assetMeta.get(assetId) as { asset_id: string; kind: string; name: string | null; content_type: string } | undefined;
+        const row = assetMetadata.get(assetId);
         if (!row) return [];
         return [{
           assetId, kind: row.kind, contentType: row.content_type,

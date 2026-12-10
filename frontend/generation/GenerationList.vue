@@ -56,7 +56,7 @@ function applySearch(e: Event) {
     <div v-if="filtersOpen" class="flex-none border-b border-line/70 px-5 py-2">
       <div class="relative">
         <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-        <Input :value="props.q" placeholder="搜索标题" class="h-11 pl-9 text-ui sm:h-9 coarse:h-11" @change="applySearch" />
+        <Input :value="props.q" placeholder="搜索标题" class="h-11 pl-9 text-base sm:h-9 sm:text-ui coarse:h-11" @change="applySearch" />
       </div>
     </div>
 

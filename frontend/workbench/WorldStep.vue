@@ -23,6 +23,8 @@ const dirty = computed(() => !!PROJECTS.drafts[props.projectId])
 const saveState = computed(() => PROJECTS.save[props.projectId])
 const ready = ref(false)
 const loadError = ref('')
+const restored = ref(false)
+const stale = ref(false)
 const baseline = ref('')
 const failedImages = ref<string[]>([])
 const form = ref<HTMLFormElement>()
@@ -60,6 +62,8 @@ function reset() {
   const initial = fromProfile(profile.value)
   baseline.value = JSON.stringify(initial)
   Object.assign(draft, JSON.parse(JSON.stringify(PROJECTS.drafts[props.projectId]?.value ?? initial)))
+  restored.value = !!PROJECTS.drafts[props.projectId]
+  stale.value = !!PROJECTS.drafts[props.projectId] && PROJECTS.drafts[props.projectId]!.revision !== profile.value.revision
   for (const field of BIBLE_FIELDS) bibleText[field.key] = display(draft.styleBible[field.key])
   hydrating = false
 }
@@ -179,6 +183,10 @@ function revealInvalidField(event: Event) {
       <Button type="button" variant="outline" class="text-ui" @click="refreshProfile">重新读取设定</Button>
     </div>
     <template v-else>
+      <div v-if="restored" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-4 py-3 text-ui text-ink-2">
+        <span>{{ stale ? '已恢复未保存草稿，但服务器修订已推进。你的输入仍保留，请核对后处理。' : '已恢复上次未保存的草稿。' }}</span>
+        <Button v-if="saveState !== 'conflict'" variant="ghost" size="sm" @click="restore">丢弃本地草稿</Button>
+      </div>
       <div v-if="PROJECTS.state[projectId] === 'error'" class="space-y-2">
         <p role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }} 当前仍保留已读内容和本地改动。</p>
         <Button type="button" variant="outline" class="text-ui" @click="refreshProfile">重新读取设定</Button>

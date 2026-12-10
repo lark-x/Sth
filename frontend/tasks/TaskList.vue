@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { ArrowLeft, Filter } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -14,9 +14,13 @@ const props = defineProps<{ presetKind?: TaskItem['kind'] }>()
 
 const state = computed(() => TASKS.state)
 const list = computed(() => filteredTasks())
+const filtersVisible = ref(false)
 const filtersOpen = computed({
-  get: () => TASKS.kind !== undefined,
-  set: open => { if (!open) setTaskKind(undefined) },
+  get: () => filtersVisible.value || TASKS.kind !== undefined,
+  set: open => {
+    filtersVisible.value = open
+    if (!open && TASKS.kind !== undefined) navigate('/jobs')
+  },
 })
 
 // 地址里的 ?kind= 是集合筛选的唯一来源：路由变化（含前进后退）直接驱动列表筛选
@@ -61,7 +65,7 @@ function loadMore() {
     </header>
 
     <div v-if="filtersOpen" class="flex-none border-b border-line/70 px-5 py-2">
-      <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-ui sm:h-9 coarse:h-11" aria-label="类型" @change="setKind">
+      <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" aria-label="类型" @change="setKind">
         <option value="">全部类型</option>
         <option value="media">媒体</option>
         <option value="batch">文本批次</option>

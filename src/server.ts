@@ -13,7 +13,7 @@ import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/inde
 import { recordProvenanceWrite } from './provenance/recorder.ts';
 import { serveReadable } from './export/readable-http.ts';
 import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.ts';
-import { createWebSessionHandlers, sessionMode, shouldChallengeBasic } from './web-session.ts';
+import { createWebSessionHandlers, sessionMode, shouldChallengeBasic, validBasicAuth } from './web-session.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -103,9 +103,9 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
   const descriptors = operations.catalog().operations;
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
   const remoteOrigins = networkOrigins(settings);
-  const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
   const passwordDigest = createHash('sha256').update(settings.webPassword ?? '').digest();
-  const sessions = createWebSessionHandlers(db, passwordDigest);
+  const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
+  const sessions = createWebSessionHandlers(db, passwordDigest, settings.publicOrigin);
   return createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     // WebKit needs the same-origin referrer policy to send Origin on owner API posts.
@@ -138,7 +138,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         fail(404, 'missing_endpoint', '接口不存在。');
       }
       if (req.method === 'GET' && path === '/api/web/session') {
-        return json(res, sessionMode(db, req, remoteOrigins.length > 0, ownerDigest));
+        return json(res, sessionMode(db, req, remoteOrigins.length > 0, passwordDigest, ownerDigest));
       }
       if (req.method === 'POST' && path === '/api/web/session/login') {
         if (!remoteOrigins.length) fail(400, 'authentication_not_required', '此工作区不需要登录。');
@@ -165,10 +165,19 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
       }
       // Protect every owner route once remote access is configured, even if a proxy rewrites Host.
       if (remoteOrigins.length && path.startsWith('/api/web/')) {
-        if (!sessionMode(db, req, true, ownerDigest).authenticated) {
+        const now = Date.now();
+        const authenticated = sessionMode(db, req, true, passwordDigest, ownerDigest).authenticated;
+        if (!authenticated && req.headers.authorization && !sessions.canAttempt(req, now)) fail(429, 'login_rate_limited', '尝试次数过多，请稍后再试。');
+        if (!authenticated) {
+          // A request without credentials is an ordinary unauthenticated browser visit,
+          // not a failed password attempt. Only an explicitly supplied bad credential counts.
+          if (req.headers.authorization && !validBasicAuth(req.headers.authorization, ownerDigest)) sessions.failed(req, now);
+          sessions.cleanup(now);
           if (shouldChallengeBasic(req)) res.setHeader('WWW-Authenticate', 'Basic realm="Sth", charset="UTF-8"');
           fail(401, 'owner_required', '请登录个人工作区。');
         }
+        if (req.headers.authorization && validBasicAuth(req.headers.authorization, ownerDigest)) sessions.succeeded(req, now);
+        sessions.cleanup(now);
       }
       if (path.startsWith('/api/')) {
         if (req.method === 'GET' && path.startsWith('/api/web/exports/')) return serveReadable(db, url, res);

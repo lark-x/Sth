@@ -1,4 +1,6 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+import { loopbackOrigin } from './network.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -13,13 +15,17 @@ CREATE TABLE IF NOT EXISTS web_sessions (
   token_digest TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
-  revoked_at TEXT
+  revoked_at TEXT,
+  credential_fingerprint TEXT
 ) STRICT;
 `;
 
 export function migrateWebSessions(db: DatabaseSync) {
   if (!db.isTransaction) throw new Error('Web session migration requires the database startup transaction.');
   db.exec(webSessionsDDL);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('web_sessions') WHERE name = 'credential_fingerprint'").get()) {
+    db.exec('ALTER TABLE web_sessions ADD COLUMN credential_fingerprint TEXT');
+  }
   db.prepare('DELETE FROM web_sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL').run(new Date().toISOString());
 }
 
@@ -32,11 +38,17 @@ function cookieToken(req: IncomingMessage): string | undefined {
   }
 }
 
-export function validWebSession(db: DatabaseSync, req: IncomingMessage, now = new Date()): boolean {
+export function cleanupWebSessions(db: DatabaseSync, now = new Date()): void {
+  db.prepare('DELETE FROM web_sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL').run(now.toISOString());
+}
+
+export function validWebSession(db: DatabaseSync, req: IncomingMessage, credentialDigest: Buffer, now = new Date()): boolean {
   const token = cookieToken(req);
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
-  return Boolean(db.prepare(`SELECT 1 FROM web_sessions
-    WHERE token_digest = ? AND revoked_at IS NULL AND expires_at > ?`).get(digest(token), now.toISOString()));
+  const fingerprint = createHmac('sha256', credentialDigest).update('sth:web-session:v1').digest('hex');
+  const row = db.prepare('SELECT credential_fingerprint FROM web_sessions WHERE token_digest = ? AND revoked_at IS NULL AND expires_at > ?')
+    .get(digest(token), now.toISOString()) as { credential_fingerprint: string | null } | undefined;
+  return !!row?.credential_fingerprint && timingSafeEqual(Buffer.from(row.credential_fingerprint), Buffer.from(fingerprint));
 }
 
 export function validBasicAuth(header: string | undefined, passwordDigest: Buffer): boolean {
@@ -45,19 +57,42 @@ export function validBasicAuth(header: string | undefined, passwordDigest: Buffe
   return Boolean(credential) && timingSafeEqual(actual, passwordDigest);
 }
 
-export function sessionMode(db: DatabaseSync, req: IncomingMessage, authRequired: boolean, passwordDigest: Buffer) {
+export function sessionMode(db: DatabaseSync, req: IncomingMessage, authRequired: boolean, sessionDigest: Buffer, basicDigest: Buffer) {
   if (!authRequired) return { authRequired: false, authenticated: true, mode: 'local' as const };
-  if (validWebSession(db, req)) return { authRequired: true, authenticated: true, mode: 'session' as const };
-  if (validBasicAuth(req.headers.authorization, passwordDigest)) return { authRequired: true, authenticated: true, mode: 'basic' as const };
+  if (validWebSession(db, req, sessionDigest)) return { authRequired: true, authenticated: true, mode: 'session' as const };
+  if (validBasicAuth(req.headers.authorization, basicDigest)) return { authRequired: true, authenticated: true, mode: 'basic' as const };
   return { authRequired: true, authenticated: false, mode: 'none' as const };
 }
 
 type Attempt = { count: number; startedAt: number; blockedUntil: number };
+const credentialFingerprint = (passwordDigest: Buffer) => createHmac('sha256', passwordDigest).update('sth:web-session:v1').digest('hex');
 
-export function createWebSessionHandlers(db: DatabaseSync, passwordDigest: Buffer) {
+export function createWebSessionHandlers(db: DatabaseSync, passwordDigest: Buffer, publicOrigin?: string, sessionDigest = passwordDigest) {
   const attempts = new Map<string, Attempt>();
+  const fingerprint = credentialFingerprint(sessionDigest);
+  let lastCleanup = 0;
 
-  function clientKey(req: IncomingMessage) { return req.socket.remoteAddress ?? 'unknown'; }
+  function clientKey(req: IncomingMessage) {
+    const address = req.socket.remoteAddress ?? '';
+    const loopback = isIP(address.replace(/^\[|\]$/g, '')) === 4
+      ? address === '127.0.0.1' : address === '::1';
+    const host = req.headers.host;
+    const publicHost = publicOrigin ? new URL(publicOrigin).host : undefined;
+    // A public Host is already accepted by the server only for a configured origin.
+    // Trust Cloudflare's visitor header only at the local tunnel boundary.
+    if (publicHost && loopback && host === publicHost && !loopbackOrigin(host, req.socket.localPort)) {
+      const forwarded = req.headers['cf-connecting-ip'];
+      const value = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.trim();
+      if (value && isIP(value)) return `cloudflare:${value}`;
+    }
+    return address || 'unknown';
+  }
+
+  function cleanExpired(now: number, force = false) {
+    if (!force && now - lastCleanup < 60_000) return;
+    lastCleanup = now;
+    cleanupWebSessions(db, new Date(now));
+  }
 
   function canAttempt(req: IncomingMessage, now: number) {
     const key = clientKey(req), attempt = attempts.get(key);
@@ -80,12 +115,17 @@ export function createWebSessionHandlers(db: DatabaseSync, passwordDigest: Buffe
     attempts.set(key, current);
   }
 
-  function succeeded(req: IncomingMessage) { attempts.delete(clientKey(req)); }
+  function succeeded(req: IncomingMessage, now = Date.now()) {
+    const key = clientKey(req), attempt = attempts.get(key);
+    if (attempt?.blockedUntil && attempt.blockedUntil > now) return;
+    attempts.delete(key);
+  }
 
   function issue(req: IncomingMessage, res: ServerResponse, secure: boolean) {
     const now = new Date(), token = randomBytes(32).toString('base64url');
-    db.prepare('INSERT INTO web_sessions (session_id, token_digest, created_at, expires_at) VALUES (?, ?, ?, ?)')
-      .run(randomUUID(), digest(token), now.toISOString(), new Date(now.getTime() + lifetimeMs).toISOString());
+    cleanExpired(now.getTime(), true);
+    db.prepare('INSERT INTO web_sessions (session_id, token_digest, created_at, expires_at, credential_fingerprint) VALUES (?, ?, ?, ?, ?)')
+      .run(randomUUID(), digest(token), now.toISOString(), new Date(now.getTime() + lifetimeMs).toISOString(), fingerprint);
     const flags = `sth_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${lifetimeSeconds}${secure ? '; Secure' : ''}`;
     res.setHeader('Set-Cookie', flags);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -110,7 +150,7 @@ export function createWebSessionHandlers(db: DatabaseSync, passwordDigest: Buffe
     return typeof supplied === 'string' && supplied.length <= 1024 && timingSafeEqual(actual, passwordDigest);
   }
 
-  return { canAttempt, failed, issue, logout, checkPassword };
+  return { canAttempt, failed, succeeded, issue, logout, checkPassword, cleanup: cleanExpired };
 }
 
 export function shouldChallengeBasic(req: IncomingMessage): boolean {

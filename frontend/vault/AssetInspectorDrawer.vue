@@ -51,6 +51,7 @@ import { KIND_LABEL, RELATION_LABEL } from '../entities/types'
 import { addSimpleNote, cardModelToEntries, entriesToCardModel } from '../projects/card-mapper'
 import { BIBLE_FIELDS, type StyleBible } from '../settings/project-types'
 import { VAULT, buildGalleryItems, buildHarnessPrompt, closeInspector, formatRelativeTime, getProvenance, openInspector, refreshVaultSection, setReviewStatus } from './store'
+import { loadInventory, loadInspectorContent } from './store'
 import type { ResourceKind, VaultInspectorTarget } from './types'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '../lib/local-draft'
@@ -61,8 +62,10 @@ type InspectorDraftData = {
   model: CardMediaModel; styleValues: Record<string, string>; masterAssetIds: string[]
 }
 const draftScope = 'vault-inspector'
-function draftIdentity(target: VaultInspectorTarget | null, projectId: string) {
-  return target ? `${projectId}:${target.kind}:${target.id}` : ''
+function draftIdentity(target: VaultInspectorTarget | null, projectId: string, draft?: Draft | null) {
+  if (!target) return ''
+  const candidate = target.kind === 'scene' ? `:${draft?.draftId ?? 'first-draft'}` : ''
+  return `${projectId}:${target.kind}:${target.id}${candidate}`
 }
 function baseRevisionOf(target: VaultInspectorTarget | null): number {
   if (!target) return 0
@@ -99,6 +102,8 @@ const session = computed(() => {
   })
   return inspectorSessions.get(key)!
 })
+// reactive：模板经 editingSession 依赖 sceneSession；普通 Map 的新键插入不会触发重渲染。
+const sceneSessions = reactive(new Map<string, InspectorSession>())
 const profile = computed(() => VAULT.snapshot.profile)
 const character = computed(() => target.value?.kind === 'character' ? VAULT.snapshot.characters.find(item => item.characterId === target.value!.id) : undefined)
 const entity = computed(() => target.value?.kind === 'entity' ? VAULT.snapshot.entities.find(item => item.entityId === target.value!.id) : undefined)
@@ -110,10 +115,10 @@ const asset = computed(() => target.value?.kind === 'asset' ? buildGalleryItems(
 const assetMetadata = computed(() => VAULT.snapshot.assets.find(item => item.assetId === asset.value?.assetId))
 const currentProvenance = computed(() => target.value ? getProvenance(target.value.kind, target.value.id) : null)
 const readModel = computed(() => entriesToCardModel(character.value?.entries ?? entity.value?.entries ?? []))
-const shownModel = computed(() => session.value.editing ? session.value.model : readModel.value)
+const shownModel = computed(() => editingSession.value.editing ? editingSession.value.model : readModel.value)
 const bible = computed(() => profile.value?.resolvedStyleBible ?? profile.value?.styleBible ?? {})
 const bibleFields = BIBLE_FIELDS.map(field => ({ ...field, label: field.key === 'framingRules' ? '镜头与构图' : field.key === 'notes' ? '比例与补充约束' : field.label }))
-const masterIds = computed(() => session.value.editing ? session.value.masterAssetIds : bible.value.masterAssetIds ?? [])
+const masterIds = computed(() => editingSession.value.editing ? editingSession.value.masterAssetIds : bible.value.masterAssetIds ?? [])
 const chapter = computed(() => VAULT.snapshot.chapters.find(item => item.scenes.some(value => value.sceneId === scene.value?.sceneId)))
 const draftKey = (draft: Draft) => `${draft.draftId}:${draft.revision}`
 const versions = computed(() => {
@@ -125,12 +130,27 @@ const versions = computed(() => {
 })
 const activeDraft = computed(() => versions.value.find(item => draftKey(item) === session.value.selectedDraft) ?? scene.value?.adopted ?? scene.value?.latestDraft)
 const isAdopted = computed(() => !!activeDraft.value && !!scene.value?.adopted && draftKey(activeDraft.value) === draftKey(scene.value.adopted))
+const sceneSessionKey = computed(() => {
+  if (target.value?.kind !== 'scene' || !scene.value) return ''
+  const selected = versions.value.find(item => draftKey(item) === session.value.selectedDraft)?.draftId
+  return `${targetKey.value}:${selected ?? scene.value.adopted?.draftId ?? scene.value.latestDraft?.draftId ?? 'first-draft'}`
+})
+const sceneSession = computed(() => {
+  const key = sceneSessionKey.value
+  if (key && !sceneSessions.has(key)) sceneSessions.set(key, {
+    editing: false, busy: false, uploading: false, error: '', notice: '', discussOpen: false, discussNote: '',
+    selectedDraft: '', name: '', summary: '', persona: '', body: '', factNote: '', factValue: '', factBoolean: true,
+    model: entriesToCardModel([]), styleValues: {}, masterAssetIds: [],
+  })
+  return key ? sceneSessions.get(key)! : undefined
+})
+const editingSession = computed(() => sceneSession.value ?? session.value)
 const relations = computed(() => entity.value ? VAULT.snapshot.relations.filter(item => item.fromEntityId === entity.value!.entityId || item.toEntityId === entity.value!.entityId) : [])
 const kindLabels: Record<ResourceKind, string> = { project: '世界设定', character: '角色', entity: '设定实体', scene: '场景正文', asset: '视觉素材', decision: '拍板决定', question: '待决问题', fact: '世界事实', chapter: '章节', draft: '稿件', source: '资料', diary: '日记' }
 const fallback = computed(() => VAULT.searchResults.find(item => item.resourceKind === target.value?.kind && item.resourceId === target.value?.id))
 const title = computed(() => character.value?.name ?? entity.value?.name ?? scene.value?.title ?? decision.value?.title ?? question.value?.title ?? fact.value?.key ?? asset.value?.name ?? (target.value?.kind === 'project' ? profile.value?.title : undefined) ?? currentProvenance.value?.title ?? fallback.value?.title ?? '资产详情')
 const editable = computed(() => !!(character.value || entity.value || scene.value || fact.value || (target.value?.kind === 'project' && profile.value?.projectId === target.value.id)))
-const locked = computed(() => session.value.busy || session.value.uploading || !!session.value.pending || !!session.value.reviewRetry)
+const locked = computed(() => editingSession.value.busy || editingSession.value.uploading || !!editingSession.value.pending || !!editingSession.value.reviewRetry)
 const events = computed(() => [...VAULT.inspectorEvents].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.eventId.localeCompare(b.eventId)))
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 const textValue = (value: unknown) => Array.isArray(value) ? value.join('\n') : typeof value === 'string' ? value : ''
@@ -140,15 +160,16 @@ const sectionFor = (kind: ResourceKind): Section => kind === 'project' ? 'world'
 const sameTarget = (owner: VaultInspectorTarget, projectId: string) => VAULT.activeProjectId === projectId && target.value?.kind === owner.kind && target.value.id === owner.id
 
 function beginEditing() {
-  const state = session.value
+  const state = editingSession.value
   if (locked.value) return
   if (state.editing) { state.editing = false; state.notice = '本地输入已保留，再次编辑可继续。'; return }
   state.restoredDraft = false
   // Resume the retained form; only an explicit reset adopts the latest server version.
   if (!state.base) {
     state.base = clone({ profile: profile.value ?? undefined, character: character.value, entity: entity.value, scene: scene.value, draft: activeDraft.value ?? undefined, fact: fact.value })
-    const identity = draftIdentity(target.value, VAULT.activeProjectId)
-    const restored = identity ? readLocalDraft<InspectorDraftData>(draftScope, identity, baseRevisionOf(target.value)) : null
+    const identity = draftIdentity(target.value, VAULT.activeProjectId, activeDraft.value)
+    const baseRevision = target.value?.kind === 'scene' ? activeDraft.value?.revision ?? scene.value?.revision ?? 0 : baseRevisionOf(target.value)
+    const restored = identity ? readLocalDraft<InspectorDraftData>(draftScope, identity, baseRevision) : null
     if (restored) {
       state.name = restored.name; state.summary = restored.summary; state.persona = restored.persona
       state.body = restored.body; state.factNote = restored.factNote; state.factValue = restored.factValue
@@ -169,16 +190,20 @@ function beginEditing() {
       state.masterAssetIds = [...(bible.value.masterAssetIds ?? [])]
     }
   }
-  state.editing = true; state.notice = ''; state.error = ''
+  const baseDraft = state.base.draft as Draft | undefined
+  if (target.value?.kind === 'scene' && activeDraft.value && baseDraft && activeDraft.value.revision !== baseDraft.revision) {
+    state.error = `这份候选稿已在别处更新到修订 ${activeDraft.value.revision}。你的输入仍保留；请放弃本地修改后查看最新内容。`
+  }
+  state.editing = true; if (!state.error) state.notice = ''
   void nextTick(() => panel.value?.querySelector<HTMLElement>('[data-inspector-editor] input, [data-inspector-editor] textarea')?.focus())
 }
 
 function resetEditing() {
   if (locked.value) return
-  session.value.base = undefined; session.value.editing = false
-  session.value.restoredDraft = false
-  session.value.error = ''; session.value.notice = '已放弃本地修改，当前显示最新内容。'
-  const identity = draftIdentity(target.value, VAULT.activeProjectId)
+  editingSession.value.base = undefined; editingSession.value.editing = false
+  editingSession.value.restoredDraft = false
+  editingSession.value.error = ''; editingSession.value.notice = '已放弃本地修改，当前显示最新内容。'
+  const identity = draftIdentity(target.value, VAULT.activeProjectId, activeDraft.value)
   if (identity) clearLocalDraft(draftScope, identity)
 }
 
@@ -186,6 +211,7 @@ async function refresh(owner: VaultInspectorTarget, projectId: string, section: 
   // The store refreshes provenance and the current timeline along with the domain.
   await refreshVaultSection(projectId, section)
   if (sameTarget(owner, projectId)) await openInspector(owner)
+  if (VAULT.activeProjectId === projectId) await loadInventory(projectId)
 }
 
 function errorCopy(error: unknown) {
@@ -195,7 +221,7 @@ function errorCopy(error: unknown) {
 }
 
 async function commit(operationId: string, input: object, section: Section, editing = false) {
-  const owner = target.value && { ...target.value }, projectId = VAULT.activeProjectId, state = session.value
+  const owner = target.value && { ...target.value }, projectId = VAULT.activeProjectId, state = editingSession.value
   if (!owner || state.busy || state.uploading || state.pending) return
   state.pending = { operationId, input: clone(input), stepId: newStep(), section, editing }
   await finishWrite(owner, projectId, state, false)
@@ -208,11 +234,12 @@ async function finishWrite(owner: VaultInspectorTarget, projectId: string, state
   try {
     const landed = retry ? await receipt<Record<string, unknown>>(pending.operationId, pending.stepId) : null
     const result = landed ?? await invoke<Record<string, unknown>>(pending.operationId, pending.input, { write: true, stepId: pending.stepId })
+    const baseDraft = state.base?.draft
     state.pending = undefined
     if (pending.editing) {
       state.editing = false; state.base = undefined
       state.restoredDraft = false
-      const identity = draftIdentity(owner, projectId)
+      const identity = draftIdentity(owner, projectId, baseDraft)
       if (identity) clearLocalDraft(draftScope, identity)
     }
     if (typeof result.draftId === 'string') state.selectedDraft = `${result.draftId}:${result.revision}`
@@ -227,12 +254,12 @@ async function finishWrite(owner: VaultInspectorTarget, projectId: string, state
 }
 
 async function retryWrite() {
-  if (session.value.reviewRetry) await markReview(session.value.reviewRetry.status, true)
-  else if (target.value) await finishWrite({ ...target.value }, VAULT.activeProjectId, session.value, true)
+  if (editingSession.value.reviewRetry) await markReview(editingSession.value.reviewRetry.status, true)
+  else if (target.value) await finishWrite({ ...target.value }, VAULT.activeProjectId, editingSession.value, true)
 }
 
 async function save() {
-  const state = session.value, base = state.base
+  const state = editingSession.value, base = state.base
   if (!base || locked.value) return
   state.error = ''
   if (target.value?.kind === 'project' && base.profile) {
@@ -339,6 +366,21 @@ function selectDraft(draft: Draft) {
   }
   session.value.selectedDraft = draftKey(draft)
 }
+watch(() => [scene.value?.sceneId, scene.value?.revision, scene.value?.adopted?.draftId] as const, () => {
+  if (scene.value && !session.value.selectedDraft) {
+    const selected = scene.value.adopted ?? scene.value.latestDraft
+    session.value.selectedDraft = selected ? draftKey(selected) : ''
+  }
+}, { immediate: true })
+watch(sceneSessionKey, (key, previous) => {
+  if (previous && sceneSessions.has(previous)) flushLocalDraft()
+  if (key && sceneSessionKey.value !== previous) {
+    const state = sceneSession.value
+    if (state?.base?.draft && activeDraft.value && state.base.draft.revision !== activeDraft.value.revision) {
+      state.error = `这份候选稿已在别处更新到修订 ${activeDraft.value.revision}。你的输入仍保留；请放弃本地修改后查看最新内容。`
+    }
+  }
+})
 async function confirmDecision() {
   if (!decision.value || decision.value.status !== 'proposed') return
   await commit('decision.confirm', { decisionId: decision.value.decisionId, expectedRevision: decision.value.revision, proposalRevision: decision.value.revision, authorConfirmed: true, confirmedBy: '我' }, 'canon')
@@ -370,14 +412,19 @@ function updateInert() {
 function onViewportChange() { mobile.value = media?.matches ?? false; updateInert() }
 function onKeydown(event: KeyboardEvent) {
   if (!target.value || event.defaultPrevented || event.isComposing || document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"]')) return
-  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeInspector(); return }
+  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return }
   if (event.key !== 'Tab' || !mobile.value || !panel.value) return
   const controls = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], audio[controls], [tabindex="0"]')].filter(item => item.getClientRects().length && !item.closest('[inert]'))
   const first = controls[0], last = controls.at(-1)
   if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.value)) { event.preventDefault(); last?.focus() }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
 }
+// 目标切换的 immediate watch 会同步调用 flushLocalDraft，后者访问 draftTimer：
+// draftTimer 必须先于它声明，否则首次执行落在暂时性死区。
+let draftTimer: ReturnType<typeof setTimeout> | undefined
 watch(targetKey, async (key, previous) => {
+  flushLocalDraft()
+  if (key) void loadInspectorContent(target.value!, VAULT.activeProjectId)
   clearTimeout(copyTimer); copied.value = false; copyFallback.value = ''
   if (key && !previous) returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   await nextTick()
@@ -388,54 +435,61 @@ watch(targetKey, async (key, previous) => {
 }, { immediate: true })
 
 // Persist the in-progress form so a killed mobile tab can restore it.
-let draftTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => {
-  const state = session.value
+  const state = editingSession.value
   if (!state.editing || !state.base) return ''
   return JSON.stringify([state.name, state.summary, state.persona, state.body, state.factNote, state.factValue, state.factBoolean, state.model, state.styleValues, state.masterAssetIds])
 }, snapshot => {
   if (!snapshot) { clearTimeout(draftTimer); return }
   clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => {
-    const state = session.value, owner = target.value
-    if (!state.editing || !state.base || !owner) return
-    const identity = draftIdentity(owner, VAULT.activeProjectId)
-    if (!identity) return
-    writeLocalDraft<InspectorDraftData>(draftScope, identity, baseRevisionOf(owner), {
-      name: state.name, summary: state.summary, persona: state.persona, body: state.body,
-      factNote: state.factNote, factValue: state.factValue, factBoolean: state.factBoolean,
-      model: state.model, styleValues: state.styleValues, masterAssetIds: state.masterAssetIds,
-    })
-  }, 600)
+  flushLocalDraft()
 })
+function flushLocalDraft() {
+  clearTimeout(draftTimer)
+  const state = editingSession.value, owner = target.value
+  if (!state.editing || !state.base || !owner) return
+  const identity = draftIdentity(owner, VAULT.activeProjectId, state.base.draft)
+  if (!identity) return
+  const revision = owner.kind === 'scene' ? state.base.draft?.revision ?? state.base.scene?.revision ?? 0 : baseRevisionOf(owner)
+  writeLocalDraft<InspectorDraftData>(draftScope, identity, revision, {
+    name: state.name, summary: state.summary, persona: state.persona, body: state.body,
+    factNote: state.factNote, factValue: state.factValue, factBoolean: state.factBoolean,
+    model: state.model, styleValues: state.styleValues, masterAssetIds: state.masterAssetIds,
+  })
+}
+function close() { flushLocalDraft(); closeInspector() }
 onMounted(() => {
   media = window.matchMedia('(max-width: 63.999rem)'); onViewportChange()
   media.addEventListener('change', onViewportChange)
   document.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('beforeunload', flushLocalDraft)
+  window.addEventListener('pagehide', flushLocalDraft)
 })
 onBeforeUnmount(() => {
-  unmounted = true; clearTimeout(copyTimer); releaseInert()
+  unmounted = true; clearTimeout(copyTimer); flushLocalDraft(); releaseInert()
   media?.removeEventListener('change', onViewportChange)
   document.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('beforeunload', flushLocalDraft)
+  window.removeEventListener('pagehide', flushLocalDraft)
   if (returnFocus?.isConnected && panel.value?.contains(document.activeElement)) returnFocus.focus({ preventScroll: true })
 })
 </script>
 
 <template>
-  <aside v-if="target" ref="panel" role="complementary" aria-label="资产详情与协作" tabindex="-1" data-vault-inspector class="fixed inset-0 z-40 flex h-dvh min-h-0 w-full shrink-0 flex-col overflow-hidden border-l border-line bg-paper text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:relative md:inset-auto md:z-auto md:h-full md:w-104 lg:w-120">
+  <aside v-if="target" ref="panel" role="complementary" aria-label="资产详情与协作" tabindex="-1" data-vault-inspector class="fixed inset-0 z-40 flex h-dvh min-h-0 w-full shrink-0 flex-col overflow-hidden border-l border-line bg-paper pb-safe text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:relative md:inset-auto md:z-auto md:h-full md:w-104 lg:w-120">
     <header class="shrink-0 space-y-3 border-b border-line px-5 py-4">
-      <Button variant="ghost" size="sm" class="min-h-11 md:hidden" @click="closeInspector"><ArrowLeft aria-hidden="true" />返回列表</Button>
+      <Button variant="ghost" size="sm" class="min-h-11 md:hidden" @click="close"><ArrowLeft aria-hidden="true" />返回列表</Button>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 space-y-2">
           <h2 class="line-clamp-3 break-words text-head font-semibold text-ink" :title="title">{{ title }}</h2>
           <span class="text-meta text-ink-2">{{ target.kind === 'asset' && asset?.kind === 'audio' ? '声音素材' : kindLabels[target.kind] }}</span>
         </div>
-        <TooltipProvider><Tooltip><TooltipTrigger as-child><Button variant="ghost" size="icon" class="min-h-11 min-w-11" aria-label="关闭详情" @click="closeInspector"><X aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>关闭详情</TooltipContent></Tooltip></TooltipProvider>
+        <TooltipProvider><Tooltip><TooltipTrigger as-child><Button variant="ghost" size="icon" class="min-h-11 min-w-11" aria-label="关闭详情" @click="close"><X aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>关闭详情</TooltipContent></Tooltip></TooltipProvider>
       </div>
       <ProvenanceBadge :state="currentProvenance" :compact="false" />
       <p v-if="currentProvenance" class="text-meta text-ink-2">{{ currentProvenance.createdByLabel }} 创建 · {{ currentProvenance.lastEditedByLabel }} 最近修改</p>
       <div class="flex flex-wrap items-center gap-2">
-        <Button v-if="editable" variant="outline" size="sm" :disabled="locked" :aria-pressed="session.editing" @click="beginEditing">{{ session.editing ? '取消编辑' : session.base ? '继续编辑' : '编辑' }}</Button>
+        <Button v-if="editable" variant="outline" size="sm" :disabled="locked" :aria-pressed="editingSession.editing" @click="beginEditing">{{ editingSession.editing ? '取消编辑' : editingSession.base ? '继续编辑' : '编辑' }}</Button>
         <Button v-if="currentProvenance?.reviewStatus !== 'reviewed'" variant="outline" size="sm" :disabled="locked" @click="markReview('reviewed')"><Check aria-hidden="true" />标记已阅</Button>
         <Button :variant="session.discussOpen || currentProvenance?.reviewStatus === 'discuss' ? 'default' : 'outline'" size="sm" :disabled="locked" :aria-expanded="session.discussOpen" :aria-controls="`${uid}-discussion-form`" @click="toggleDiscussion"><MessageCircle aria-hidden="true" />待讨论</Button>
         <Button variant="ghost" size="sm" @click="copyPrompt"><Copy aria-hidden="true" />{{ copied ? '已复制' : '复制给 Harness' }}</Button>
@@ -448,13 +502,13 @@ onBeforeUnmount(() => {
         <label :for="`${uid}-copy`" class="text-ui font-medium">给 Harness 的提示词</label>
         <Textarea :id="`${uid}-copy`" :model-value="copyFallback" readonly rows="5" @focus="($event.target as HTMLTextAreaElement).select()" />
       </div>
-      <p v-if="session.error" role="alert" class="break-words text-ui text-brand">{{ session.error }}</p>
-      <p v-if="session.notice" role="status" class="text-ui text-ink-2">{{ session.notice }}</p>
-      <div v-if="session.editing && session.restoredDraft" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-3 py-2">
+      <p v-if="editingSession.error" role="alert" class="break-words text-ui text-brand">{{ editingSession.error }}</p>
+      <p v-if="editingSession.notice" role="status" class="text-ui text-ink-2">{{ editingSession.notice }}</p>
+      <div v-if="editingSession.editing && editingSession.restoredDraft" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-3 py-2">
         <span class="text-ui text-ink-2">已恢复上次未保存的草稿</span>
         <Button variant="ghost" size="sm" class="min-h-11 text-ui md:min-h-8" @click="resetEditing">丢弃本地草稿</Button>
       </div>
-      <Button v-if="session.pending || session.reviewRetry" variant="outline" :disabled="session.busy" @click="retryWrite">{{ session.busy ? '正在核对…' : '核对并重试' }}</Button>
+      <Button v-if="editingSession.pending || editingSession.reviewRetry" variant="outline" :disabled="editingSession.busy" @click="retryWrite">{{ editingSession.busy ? '正在核对…' : '核对并重试' }}</Button>
       <form v-if="session.discussOpen" :id="`${uid}-discussion-form`" class="space-y-3 rounded-lg bg-side p-4" @submit.prevent="markReview('discuss')">
         <label :for="`${uid}-discussion`" class="text-ui font-medium">想与 Harness 讨论什么？</label>
         <Textarea :id="`${uid}-discussion`" v-model="session.discussNote" :disabled="locked" :maxlength="4000" rows="3" placeholder="例如：外观太现代了，想改成粗麻布。" />
@@ -465,7 +519,7 @@ onBeforeUnmount(() => {
         <p class="whitespace-pre-wrap break-words text-ui">{{ currentProvenance.reviewNote }}</p>
       </div>
 
-      <form v-if="session.editing" data-inspector-editor class="space-y-5" @submit.prevent="save">
+      <form v-if="editingSession.editing" data-inspector-editor class="space-y-5" @submit.prevent="save">
         <fieldset :disabled="locked" class="min-w-0 space-y-5">
           <template v-if="target.kind === 'project'">
             <div class="space-y-2"><label :for="`${uid}-summary`" class="text-ui font-medium">世界概要</label><Textarea :id="`${uid}-summary`" v-model="session.summary" :maxlength="100000" rows="5" /></div>
@@ -490,7 +544,7 @@ onBeforeUnmount(() => {
             </div>
             <Button type="button" variant="outline" size="sm" @click="session.model.notes.push(addSimpleNote(session.model))">添加笔记</Button>
           </template>
-          <div v-else-if="target.kind === 'scene'" class="space-y-2"><label :for="`${uid}-body`" class="text-ui font-medium">场景正文</label><Textarea :id="`${uid}-body`" v-model="session.body" required :maxlength="100000" rows="18" class="min-h-80 text-body" /><p class="text-meta text-ink-2">保存产生新修订；定稿采用始终指向你确认的具体版本。</p></div>
+            <div v-else-if="target.kind === 'scene'" class="space-y-2"><label :for="`${uid}-body`" class="text-ui font-medium">场景正文</label><Textarea :id="`${uid}-body`" v-model="editingSession.body" required :maxlength="100000" rows="18" class="min-h-80 text-body" /><p class="text-meta text-ink-2">保存产生新修订；定稿采用始终指向你确认的具体版本。</p></div>
           <template v-else-if="target.kind === 'fact' && session.base?.fact">
             <p class="break-words text-meta text-ink-2">{{ session.base.fact.key }}</p>
             <div class="space-y-2"><label :for="`${uid}-fact-note`" class="text-ui font-medium">事实描述</label><Textarea :id="`${uid}-fact-note`" v-model="session.factNote" :maxlength="4000" rows="4" /></div>
@@ -498,8 +552,8 @@ onBeforeUnmount(() => {
             <div v-else class="space-y-2"><label :for="`${uid}-fact-value`" class="text-ui font-medium">事实值</label><Input :id="`${uid}-fact-value`" v-model="session.factValue" :inputmode="session.base.fact.valueType === 'integer' ? 'numeric' : 'text'" :maxlength="4000" /></div>
           </template>
         </fieldset>
-        <p v-if="session.uploading" role="status" class="text-meta text-ink-2">正在上传图片…</p>
-        <div class="flex flex-wrap items-center gap-2"><Button type="submit" :disabled="locked">{{ session.busy ? '正在保存…' : '保存修改' }}</Button><Button type="button" variant="ghost" :disabled="locked" @click="resetEditing">放弃本地修改，使用最新内容</Button></div>
+        <p v-if="editingSession.uploading" role="status" class="text-meta text-ink-2">正在上传图片…</p>
+        <div class="flex flex-wrap items-center gap-2"><Button type="submit" :disabled="locked">{{ editingSession.busy ? '正在保存…' : '保存修改' }}</Button><Button type="button" variant="ghost" :disabled="locked" @click="resetEditing">放弃本地修改，使用最新内容</Button></div>
       </form>
 
       <template v-else-if="target.kind === 'project' && profile?.projectId === target.id">
@@ -522,7 +576,7 @@ onBeforeUnmount(() => {
       <template v-else-if="scene">
         <div class="space-y-3"><p class="text-meta text-ink-2">{{ chapter?.title || '未编入章节' }}</p><div class="flex flex-wrap items-center gap-2"><span class="rounded-md bg-side px-2 py-1 text-meta text-ink-2">{{ isAdopted ? '已定稿' : '草稿中' }}</span><span v-if="scene.time || scene.place" class="text-ui text-ink-2">{{ [scene.time, scene.place].filter(Boolean).join(' · ') }}</span></div></div>
         <div v-if="versions.length >= 2" role="group" aria-label="场景版本" class="flex flex-wrap gap-2"><Button v-for="(draft, index) in versions" :key="draftKey(draft)" :variant="activeDraft && draftKey(activeDraft) === draftKey(draft) ? 'default' : 'outline'" size="sm" class="h-auto min-h-11 max-w-full whitespace-normal text-left" :disabled="locked" :aria-pressed="!!activeDraft && draftKey(activeDraft) === draftKey(draft)" @click="selectDraft(draft)">{{ draft.title || `候选 ${index + 1}` }} · 第 {{ draft.revision }} 版</Button></div>
-        <Button v-if="activeDraft && !isAdopted" :disabled="locked" @click="adopt">{{ session.busy ? '正在采用…' : '定稿采用' }}</Button>
+        <Button v-if="activeDraft && !isAdopted" :disabled="locked" @click="adopt">{{ editingSession.busy ? '正在采用…' : '定稿采用' }}</Button>
         <p class="whitespace-pre-wrap break-words text-body">{{ activeDraft?.body || '还没有正文，点击编辑开始写第一稿。' }}</p>
       </template>
 
@@ -530,10 +584,10 @@ onBeforeUnmount(() => {
         <a v-if="asset.kind === 'image'" :href="assetContentHref(asset.assetId)" target="_blank" rel="noopener noreferrer" class="block rounded-lg focus-visible:outline-2 focus-visible:outline-ring"><img :src="assetContentHref(asset.assetId)" :alt="asset.name" class="max-h-160 w-full rounded-lg bg-side object-contain" /></a>
         <audio v-else controls preload="none" :src="assetContentHref(asset.assetId)" :aria-label="asset.name" class="w-full min-w-0" />
         <dl class="space-y-3 text-ui"><div class="space-y-1"><dt class="text-meta text-ink-2">文件名</dt><dd class="break-words">{{ asset.name }}</dd></div><div class="space-y-1"><dt class="text-meta text-ink-2">格式与大小</dt><dd>{{ asset.contentType || '格式未载入' }}<template v-if="assetMetadata"> · {{ (assetMetadata.byteLength / 1024).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) }} KiB</template></dd></div><div class="space-y-1"><dt class="text-meta text-ink-2">归属</dt><dd>{{ asset.ownerKind === 'character' ? '角色 · ' : asset.ownerKind === 'entity' ? '实体 · ' : '' }}{{ asset.ownerLabel }}</dd></div></dl>
-        <Button v-if="asset.kind === 'image' && !asset.isMaster && profile" :disabled="locked" @click="makeMaster">{{ session.busy ? '正在设置…' : '设为主视觉母图' }}</Button>
+        <Button v-if="asset.kind === 'image' && !asset.isMaster && profile" :disabled="locked" @click="makeMaster">{{ editingSession.busy ? '正在设置…' : '设为主视觉母图' }}</Button>
       </template>
 
-      <template v-else-if="decision || question"><p class="text-meta text-ink-2">{{ decision ? decision.status === 'confirmed' ? '已确认生效' : '等待作者拍板' : question?.status === 'resolved' ? '已解决' : '待讨论' }}</p><p class="whitespace-pre-wrap break-words text-body">{{ decision?.body ?? question?.body }}</p><Button v-if="decision?.status === 'proposed'" :disabled="locked" @click="confirmDecision">{{ session.busy ? '正在确认…' : '确认生效' }}</Button></template>
+      <template v-else-if="decision || question"><p class="text-meta text-ink-2">{{ decision ? decision.status === 'confirmed' ? '已确认生效' : '等待作者拍板' : question?.status === 'resolved' ? '已解决' : '待讨论' }}</p><p class="whitespace-pre-wrap break-words text-body">{{ decision?.body ?? question?.body }}</p><Button v-if="decision?.status === 'proposed'" :disabled="locked" @click="confirmDecision">{{ editingSession.busy ? '正在确认…' : '确认生效' }}</Button></template>
       <template v-else-if="fact"><p class="break-words text-meta text-ink-2">{{ fact.key }}</p><p v-if="fact.note" class="whitespace-pre-wrap break-words text-body">{{ fact.note }}</p><dl class="space-y-1"><dt class="text-meta text-ink-2">事实值</dt><dd class="whitespace-pre-wrap break-words text-ui">{{ typeof fact.value === 'boolean' ? fact.value ? '是' : '否' : fact.value }}</dd></dl></template>
       <p v-else class="whitespace-pre-wrap break-words text-ui text-ink-2">{{ fallback?.excerpt || (VAULT.loading ? '正在载入内容…' : '当前内容尚未载入，请刷新后重试。') }}</p>
 
