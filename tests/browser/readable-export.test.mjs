@@ -3,6 +3,8 @@ import test from 'node:test';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { createServer, request as httpRequest } from 'node:http';
 import { chromium } from 'playwright';
 import { startService, assertFitsViewport } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
@@ -11,14 +13,18 @@ const artifacts = join(import.meta.dirname, '.artifacts');
 async function open(t, origin, viewport = { width: 1280, height: 800 }, expectedConflict = false) {
   const browser = await chromium.launch({ channel: 'msedge' });
   const context = await browser.newContext({ baseURL: origin, viewport, hasTouch: viewport.width < 640, acceptDownloads: true });
-  const page = await context.newPage(), errors = [], violations = [];
-  page.setDefaultTimeout(12_000);
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => {
-    if (message.type() === 'error' && !(expectedConflict && /^Failed to load resource: the server responded with a status of 409\b/.test(message.text()))) errors.push(message.text());
-  });
-  await page.exposeFunction('__readableCsp', value => violations.push(value));
-  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', event => void window.__readableCsp(event.violatedDirective)));
+  const errors = [], violations = [];
+  await context.exposeFunction('__readableCsp', value => violations.push(value));
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', event => void window.__readableCsp(event.violatedDirective)));
+  const track = page => {
+    page.setDefaultTimeout(12_000);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && !(expectedConflict && /^Failed to load resource: the server responded with a status of 409\b/.test(message.text()))) errors.push(message.text());
+    });
+  };
+  context.on('page', track);
+  const page = await context.newPage();
   t.after(async () => {
     try { assert.deepEqual({ errors, violations }, { errors: [], violations: [] }); }
     finally { await context.close(); await browser.close(); }
@@ -120,6 +126,113 @@ test('Download failures remain in the workbench, never save JSON, and refresh re
   await panel.getByRole('button', { name: '刷新导出预览', exact: true }).click();
   const result = await download(page, () => panel.getByRole('button', { name: '下载 Markdown', exact: true }).click());
   assert.match(result.body, /第三声以后/);
+});
+
+test('Cloudflare-style missing and compressed lengths download, while a changed digest is rejected', async t => {
+  const origin = await startService(t), f = await seedWriting(origin), { page } = await open(t, origin);
+  await page.goto(`/projects/${f.projectId}?step=export`);
+  const panel = page.locator('[data-readable-export]');
+  await panel.getByText(/3 章 · 3 场已采用正文/).waitFor();
+
+  await page.route('**/api/web/exports/**', async route => {
+    const response = await route.fetch();
+    const headers = { ...response.headers() };
+    delete headers['content-length'];
+    await route.fulfill({ response, headers, body: await response.body() });
+  });
+  const noLength = await download(page, () => panel.getByRole('button', { name: '下载 Markdown', exact: true }).click());
+  assert.match(noLength.body, /第三声以后/);
+  await page.unroute('**/api/web/exports/**');
+
+  await panel.getByRole('button', { name: '阅读打印版 (.html)', exact: true }).click();
+  const proxy = createServer((req, res) => {
+    const target = new URL(req.url ?? '/', origin);
+    const upstream = httpRequest(target, { method: req.method, headers: { ...req.headers, host: new URL(origin).host, origin } }, upstreamResponse => {
+      const parts = [];
+      upstreamResponse.on('data', part => parts.push(Buffer.from(part)));
+      upstreamResponse.on('end', () => {
+        const body = Buffer.concat(parts), headers = { ...upstreamResponse.headers };
+        delete headers['content-length']; delete headers['transfer-encoding']; delete headers['content-encoding'];
+        if (target.pathname.startsWith('/api/web/exports/') && upstreamResponse.statusCode === 200) {
+          const compressed = gzipSync(body);
+          headers['content-encoding'] = 'gzip';
+          headers['content-length'] = String(compressed.byteLength);
+          res.writeHead(upstreamResponse.statusCode, headers);
+          res.end(compressed);
+        } else { res.writeHead(upstreamResponse.statusCode, headers); res.end(body); }
+      });
+    });
+    upstream.on('error', error => { res.destroy(error); });
+    req.pipe(upstream);
+  });
+  proxy.listen(0, '127.0.0.1');
+  await new Promise(resolve => proxy.once('listening', resolve));
+  t.after(() => new Promise(resolve => { proxy.close(() => resolve()); proxy.closeAllConnections(); }));
+  const proxyOrigin = `http://127.0.0.1:${proxy.address().port}`;
+  await page.route('**/api/web/exports/**', route => {
+    const requested = new URL(route.request().url());
+    return route.continue({ url: proxyOrigin + requested.pathname + requested.search });
+  });
+  const compressed = await download(page, () => panel.getByRole('button', { name: '下载阅读打印版 HTML', exact: true }).click());
+  assert.match(compressed.body, /@media print/);
+  await page.unroute('**/api/web/exports/**');
+
+  await panel.getByRole('button', { name: 'Markdown (.md)', exact: true }).click();
+  let downloads = 0; page.on('download', () => downloads++);
+  await page.route('**/api/web/exports/**', async route => {
+    const response = await route.fetch(), bytes = Buffer.from(await response.body());
+    bytes[0] ^= 1;
+    await route.fulfill({ response, body: bytes });
+  });
+  await panel.getByRole('button', { name: '下载 Markdown', exact: true }).click();
+  await panel.getByRole('alert').waitFor();
+  assert.equal(downloads, 0, 'modified bytes are not saved');
+  assert.match(await panel.getByRole('alert').textContent(), /下载未完成/);
+});
+
+test('Session login preserves read/write, exports and opens inline HTML before logout', async t => {
+  const password = 'browser-session-test-password';
+  const origin = await startService(t, { STH_PUBLIC_ORIGIN: 'https://sth.example.test', STH_WEB_PASSWORD: password });
+  const authorization = 'Basic ' + Buffer.from('sth:' + password).toString('base64');
+  const f = await seedWriting(origin, { authorization });
+  const { page, context } = await open(t, origin);
+  await page.goto(`/projects/${f.projectId}?step=export`);
+  await page.getByLabel('工作区密码').fill(password);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  const panel = page.locator('[data-readable-export]');
+  await panel.getByText(/3 章 · 3 场已采用正文/).waitFor();
+
+  const diaries = (await f.invoke('diary.list', {})).items;
+  await page.goto(`/diaries/${diaries[0].noteId}`);
+  const editor = page.locator('.prose-sth');
+  await editor.locator('p').first().click();
+  await page.keyboard.press('Control+End');
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/api/web/invoke')
+      && response.request().postDataJSON()?.operationId === 'diary.revise' && response.status() === 200),
+    page.keyboard.type('登录会话下保存的修改。'),
+  ]);
+  assert.match((await f.invoke('diary.read', { noteId: diaries[0].noteId })).body, /登录会话下保存的修改/);
+
+  await page.goto(`/projects/${f.projectId}?step=export`);
+  const exportPanel = page.locator('[data-readable-export]');
+  await exportPanel.getByText(/3 章 · 3 场已采用正文/).waitFor();
+  await exportPanel.getByRole('button', { name: '阅读打印版 (.html)', exact: true }).click();
+  const result = await download(page, () => exportPanel.getByRole('button', { name: '下载阅读打印版 HTML', exact: true }).click());
+  assert.match(result.body, /@media print/);
+  const inlineResponse = context.waitForEvent('response', response => response.url().includes('disposition=inline'));
+  const popupEvent = context.waitForEvent('page');
+  await exportPanel.getByRole('link', { name: '在新标签页打开阅读 / 打印', exact: true }).click();
+  const [popup, response] = await Promise.all([popupEvent, inlineResponse]);
+  await popup.getByRole('heading', { name: '第三声以后', exact: true }).waitFor();
+  assert.equal(response.headers()['content-security-policy'], "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  assert.equal(await popup.evaluate(() => window.opener), null);
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: '退出登录', exact: true }).click();
+  await page.getByLabel('工作区密码').waitFor();
+  assert.deepEqual(await page.evaluate(async () => fetch('/api/web/session').then(response => response.json())),
+    { authRequired: true, authenticated: false, mode: 'none' });
 });
 
 test('Real fingerprint conflict shows refresh and never starts a broken download', async t => {

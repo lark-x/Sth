@@ -25,7 +25,7 @@ async function post<T>(path: 'invoke' | 'receipt', body: string, timeoutMs: numb
   try {
     response = await fetch(`/api/web/${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Sth-Web-Client': 'browser' },
       body,
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -40,6 +40,9 @@ async function post<T>(path: 'invoke' | 'receipt', body: string, timeoutMs: numb
     if (response.ok) throw new ApiError('network', 0, 'truncated', '网络没有响应')
   }
   if (!response.ok) {
+    if (value?.code === 'owner_required' || value?.error === 'owner_required') {
+      window.dispatchEvent(new CustomEvent('sth:auth-required'))
+    }
     const kind = KIND[response.status] ?? 'server'
     throw new ApiError(kind, response.status, value?.code ?? value?.error ?? 'unknown', value?.message ?? `请求失败（${response.status}）`)
   }

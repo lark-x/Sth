@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { request } from 'node:http';
@@ -235,11 +236,24 @@ test('HTTP downloads enforce auth, Origin, Host, fingerprint, attachment disposi
   assert.equal(stale.status, 409); assert.equal(stale.headers.get('content-disposition'), null);
   const snapshot = buildReadable(f.db, { target: 'project', projectId: f.projectId, preset: 'manuscript' });
   const response = await get('&expected=' + snapshot.prepared.fingerprint);
-  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('x-sth-export-sha256'), createHash('sha256').update(renderReadable(snapshot)).digest('hex'));
   assert.match(response.headers.get('content-disposition')!, /^attachment; filename="sth-[a-f0-9]+\.md"; filename\*=UTF-8''/);
   assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), renderReadable(snapshot));
+  const htmlSnapshot = buildReadable(f.db, { target: 'project', projectId: f.projectId, preset: 'manuscript', format: 'html' });
+  const inlinePath = `/api/web/exports/project/${f.projectId}?preset=manuscript&format=html&expected=${htmlSnapshot.prepared.fingerprint}&disposition=inline`;
+  const inline = await fetch(`${origin}${inlinePath}`, { headers: { authorization, Origin: origin } });
+  assert.equal(inline.status, 200);
+  assert.match(inline.headers.get('content-disposition')!, /^inline;/);
+  assert.equal(inline.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  const inlineBytes = Buffer.from(await inline.arrayBuffer());
+  assert.equal(inline.headers.get('x-sth-export-sha256'), createHash('sha256').update(inlineBytes).digest('hex'));
+  assert.doesNotMatch(inlineBytes.toString('utf8'), /<script\b/i);
+  for (const suffix of ['&disposition=inline', '&format=md&disposition=inline']) {
+    assert.equal((await fetch(`${origin}/api/web/exports/project/${f.projectId}?preset=manuscript${suffix}`, { headers: { authorization } })).status, 400);
+  }
   f.run('project.profile.revise', { projectId: f.projectId, expectedRevision: 0, summary: '准备后发生的真实修改' });
   assert.equal((await get('&expected=' + snapshot.prepared.fingerprint)).status, 409);
   for (const suffix of ['&format=html', '&revision=1', '&includeMissingList=2', '&expected=x']) assert.equal((await get(suffix)).status, 400);

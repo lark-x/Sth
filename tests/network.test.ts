@@ -47,6 +47,14 @@ test('LAN host allowlist, owner auth, pairing and revision conflicts share one w
   const app = createApp(db, { lanOrigin, webPassword: 'fixture', publicOrigin });
   t.after(async () => { await new Promise<void>(resolve => { server.close(() => resolve()); server.closeAllConnections(); }); db.close(); });
   const owner = 'Basic ' + Buffer.from('sth:fixture').toString('base64');
+  const landing = await fetch(`http://127.0.0.1:${port}/`);
+  assert.notEqual(landing.status, 401, 'browser navigation does not receive a Basic challenge');
+  assert.equal(landing.headers.get('www-authenticate'), null);
+  assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/api/web/session`)).json(),
+    { authRequired: true, authenticated: false, mode: 'none' });
+  const browserDenied = await fetch(`http://127.0.0.1:${port}/api/web/catalog`, { headers: { 'X-Sth-Web-Client': 'browser' } });
+  assert.equal(browserDenied.status, 401);
+  assert.equal(browserDenied.headers.get('www-authenticate'), null);
   async function call(path: string, payload?: object, authorization?: string, host = new URL(lanOrigin).host, origin?: string) {
     return new Promise<{ status: number; value: any; contentType: string; disposition?: string }>((resolve, reject) => {
       const req = request(`http://127.0.0.1:${port}${path}`, { method: payload ? 'POST' : 'GET', headers: {

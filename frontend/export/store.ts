@@ -19,9 +19,10 @@ function message(error: unknown): string {
   }
   return '下载未完成，请检查工作区连接后刷新重试。'
 }
-export function downloadUrl(prepared: PreparedReadable): string {
+export function downloadUrl(prepared: PreparedReadable, disposition: 'attachment' | 'inline' = 'attachment'): string {
   const options = prepared.options
   const params = new URLSearchParams({ format: options.format ?? 'md', expected: prepared.fingerprint })
+  if (disposition !== 'attachment') params.set('disposition', disposition)
   if (options.target === 'project') {
     params.set('preset', options.preset ?? 'book-text'); params.set('includeMissingList', options.includeMissingList ? '1' : '0')
     return `/api/web/exports/project/${encodeURIComponent(options.projectId)}?${params}`
@@ -30,8 +31,8 @@ export function downloadUrl(prepared: PreparedReadable): string {
   return `/api/web/exports/document/${options.kind}/${encodeURIComponent(options.id)}?${params}`
 }
 export async function downloadPrepared(prepared: PreparedReadable, signal?: AbortSignal) {
-  const response = await fetch(downloadUrl(prepared), { credentials: 'same-origin', cache: 'no-store', signal: signal ?? AbortSignal.timeout(30_000) })
-  if (!response.ok) {
+  const response = await fetch(downloadUrl(prepared), { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Sth-Web-Client': 'browser' }, signal: signal ?? AbortSignal.timeout(30_000) })
+  if (response.status !== 200) {
     // Consume the small JSON error response so the connection is released immediately.
     const failure = await response.json().catch(() => undefined) as { code?: string } | undefined
     throw new ApiError('server', response.status, failure?.code ?? 'download_failed', '下载失败')
@@ -39,18 +40,26 @@ export async function downloadPrepared(prepared: PreparedReadable, signal?: Abor
   const disposition = response.headers.get('content-disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   const expectedType = prepared.options.format === 'html' ? 'text/html' : 'text/markdown'
-  if (!disposition.startsWith('attachment;') || !encoded || response.headers.get('content-type')?.split(';')[0] !== expectedType) {
+  if (!/^attachment\s*;/i.test(disposition) || !encoded || response.headers.get('content-type')?.split(';')[0] !== expectedType) {
     await response.body?.cancel()
     throw new Error('Invalid download response')
   }
-  const filename = decodeURIComponent(encoded)
+  let filename: string
+  try { filename = decodeURIComponent(encoded) } catch { throw new Error('Invalid download filename') }
   if (filename !== prepared.filename) throw new Error('Unexpected download filename')
   // Validate status, disposition and the COMPLETE response before asking the browser to save it.
   // This prevents an error JSON or truncated response from being saved as a manuscript.
   const blob = await response.blob()
   if (signal?.aborted) return
-  const length = Number(response.headers.get('content-length'))
-  if (!length || blob.size !== length || blob.size > 32 * 1024 * 1024) throw new Error('Incomplete download')
+  if (blob.size === 0 || blob.size > 32 * 1024 * 1024) throw new Error('Invalid download size')
+  const expectedHash = response.headers.get('x-sth-export-sha256')
+  if (expectedHash && globalThis.crypto?.subtle) {
+    if (!/^[a-f0-9]{64}$/i.test(expectedHash)) throw new Error('Invalid download digest')
+    const bytes = await blob.arrayBuffer()
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+    const actualHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    if (actualHash !== expectedHash.toLowerCase()) throw new Error('Download digest mismatch')
+  }
   const url = URL.createObjectURL(blob), link = document.createElement('a')
   link.href = url; link.download = filename; link.hidden = true
   document.body.append(link); link.click(); link.remove()

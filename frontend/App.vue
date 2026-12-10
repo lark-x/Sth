@@ -45,10 +45,30 @@ import LegacyPage from './legacy/LegacyPage.vue'
 import { LEGACY, legacyHref } from './legacy/store'
 import type { SourceKind } from './sources/types'
 import { parsePath, workbenchHref, workbenchStep } from './router'
+import LoginScreen from './auth/LoginScreen.vue'
+import { AUTH, expireAuth, initializeAuth } from './auth/store'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 const homeHeader = ref<InstanceType<typeof WorkbenchHeader>>()
 const activeConnections = ref(0)
+const workspaceMounted = ref(false)
+let workspaceStarted = false
+
+watch(() => AUTH.authenticated, authenticated => {
+  if (!authenticated) return
+  workspaceMounted.value = true
+  if (workspaceStarted) return
+  workspaceStarted = true
+  void start()
+  void restoreCharacterWrites()
+  void restoreSourceWrites()
+  void restoreGenerationWrites()
+  void restoreEntityWrites()
+  void restoreProfileWrites()
+  void restorePanelWrites()
+}, { flush: 'post' })
+
+function onAuthRequired() { expireAuth() }
 
 /** 完整地址（含查询）驱动正文区路由；popstate 与 pushState 都从这里进 */
 const routePath = ref(location.pathname + location.search)
@@ -472,15 +492,8 @@ onMounted(() => {
   window.addEventListener('popstate', onPopState)
   window.addEventListener('sth:navigate', onInternalNavigate)
   window.addEventListener('beforeunload', onBeforeUnload)
-  // 唯一启动恢复协调器：按领域分发 landed/null/查询失败（P1-2）。
-  // 各领域只读自己命名空间的日志项，互不覆盖。
-  void start()
-  void restoreCharacterWrites()
-  void restoreSourceWrites()
-  void restoreGenerationWrites()
-  void restoreEntityWrites()
-  void restoreProfileWrites()
-  void restorePanelWrites()
+  window.addEventListener('sth:auth-required', onAuthRequired)
+  void initializeAuth()
 })
 onUnmounted(() => {
   mq.xs?.removeEventListener('change', syncTier)
@@ -492,6 +505,7 @@ onUnmounted(() => {
   window.removeEventListener('popstate', onPopState)
   window.removeEventListener('sth:navigate', onInternalNavigate)
   window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('sth:auth-required', onAuthRequired)
 })
 
 // 逻辑焦点 → 实际焦点：把浏览器焦点移到该栏的当前项，读屏器和 Tab 顺序与界面一致。
@@ -609,6 +623,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
 
 <template>
   <TooltipProvider :delay-duration="500">
+    <div v-if="workspaceMounted" v-show="AUTH.authenticated" class="contents">
     <VaultPage v-if="route.page === 'vault'" :project-id="route.projectId" />
     <div v-else-if="route.page === 'home'" class="flex h-dvh min-w-0 flex-col overflow-hidden bg-paper">
       <WorkbenchHeader ref="homeHeader" @status-change="activeConnections = $event" />
@@ -721,5 +736,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
     </AlertDialog>
 
     <Toaster position="bottom-right" />
+    </div>
+    <LoginScreen v-if="!AUTH.authenticated" />
   </TooltipProvider>
 </template>

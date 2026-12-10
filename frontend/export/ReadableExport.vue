@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Button } from '../components/ui/button'
 import { Check, Download } from '@lucide/vue'
-import { preferences, useProjectExport } from './store'
+import { computed } from 'vue'
+import { downloadUrl, preferences, useProjectExport } from './store'
 
 const props = defineProps<{ projectId: string }>()
 const { prepared, busy, downloading, error, status, refresh, download } = useProjectExport(() => props.projectId)
+const inlineUrl = computed(() => prepared.value && preferences.format === 'html' ? downloadUrl(prepared.value, 'inline') : undefined)
 </script>
 
 <template>
@@ -45,6 +47,7 @@ const { prepared, busy, downloading, error, status, refresh, download } = usePro
     </div>
     <div class="flex flex-wrap gap-2">
       <Button class="h-auto min-h-11 whitespace-normal text-ui" :disabled="busy || downloading || !prepared" @click="download"><Download class="size-4" aria-hidden="true" />{{ downloading ? '正在下载…' : preferences.format === 'md' ? '下载 Markdown' : '下载阅读打印版 HTML' }}</Button>
+      <a v-if="inlineUrl" :href="inlineUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-paper px-4 py-2 text-ui font-medium text-ink outline-none hover:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45">在新标签页打开阅读 / 打印</a>
       <Button variant="ghost" class="min-h-11 text-ui" :disabled="busy || downloading" @click="refresh">刷新导出预览</Button>
     </div>
   </section>

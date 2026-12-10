@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-export function webInvoke(origin) {
+export function webInvoke(origin, extraHeaders = {}) {
   return async function invoke(operationId, input) {
     const response = await fetch(`${origin}/api/web/invoke`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...extraHeaders },
       body: JSON.stringify({ operationId, stepId: `fixture:${randomUUID()}`, input }),
     });
     const value = await response.json();
@@ -17,8 +17,8 @@ export function webInvoke(origin) {
 
 const P = (...lines) => lines.join('\n\n');
 
-export async function seedWriting(origin) {
-  const invoke = webInvoke(origin);
+export async function seedWriting(origin, extraHeaders = {}) {
+  const invoke = webInvoke(origin, extraHeaders);
   const project = await invoke('project.create', { title: '第三声以后' });
   const projectId = project.projectId;
   const ferry = await invoke('source.create', { kind: 'setting', title: '北港渡船', projectIds: [projectId],

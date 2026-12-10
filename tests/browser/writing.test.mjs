@@ -42,13 +42,17 @@ test('LAN HTTP: two browser sessions share revisions, keyboard save and selectab
   const project = await op('project.create', { title: '局域网共同作品' });
   await op('character.create', { projectId: project.projectId, name: '林舟', persona: '守灯人' });
   const browser = await chromium.launch({ channel: 'msedge', args: ['--no-proxy-server'] });
-  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 800 }, httpCredentials: { username: 'sth', password } })));
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 800 } })));
   t.after(() => browser.close());
   const pages = await Promise.all(contexts.map(context => context.newPage())), errors = [];
   for (const page of pages) { page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(10000); }
   const [a, b] = pages;
-  await Promise.all(pages.map(page => page.goto(`/diaries/${diary.noteId}`)));
-  await Promise.all(pages.map(page => page.locator('.prose-sth').waitFor()));
+  await Promise.all(pages.map(async page => {
+    await page.goto(`/diaries/${diary.noteId}`);
+    await page.getByLabel('工作区密码').fill(password);
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+    await page.locator('.prose-sth').waitFor();
+  }));
   assert.deepEqual(await a.evaluate(() => [isSecureContext, typeof crypto.randomUUID, typeof crypto.getRandomValues, typeof navigator.clipboard]), [false, 'undefined', 'function', 'undefined']);
   const editor = a.locator('.prose-sth');
   await editor.locator('p').first().click(); await a.keyboard.press('Control+End');

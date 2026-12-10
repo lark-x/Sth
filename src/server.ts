@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/inde
 import { recordProvenanceWrite } from './provenance/recorder.ts';
 import { serveReadable } from './export/readable-http.ts';
 import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.ts';
+import { createWebSessionHandlers, sessionMode, shouldChallengeBasic } from './web-session.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -103,6 +104,8 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
   const remoteOrigins = networkOrigins(settings);
   const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
+  const passwordDigest = createHash('sha256').update(settings.webPassword ?? '').digest();
+  const sessions = createWebSessionHandlers(db, passwordDigest);
   return createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     // WebKit needs the same-origin referrer policy to send Origin on owner API posts.
@@ -134,12 +137,36 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         if (action === 'receipt') return json(res, operations.receipt(namespace, input));
         fail(404, 'missing_endpoint', '接口不存在。');
       }
+      if (req.method === 'GET' && path === '/api/web/session') {
+        return json(res, sessionMode(db, req, remoteOrigins.length > 0, ownerDigest));
+      }
+      if (req.method === 'POST' && path === '/api/web/session/login') {
+        if (!remoteOrigins.length) fail(400, 'authentication_not_required', '此工作区不需要登录。');
+        const input = await body(req);
+        if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'password')) fail(400, 'invalid_login', '请输入工作区密码。');
+        const now = Date.now();
+        if (!sessions.canAttempt(req, now)) fail(429, 'login_rate_limited', '尝试次数过多，请稍后再试。');
+        if (!sessions.checkPassword(input.password)) {
+          sessions.failed(req, now);
+          fail(401, 'login_failed', '密码不正确，请重试。');
+        }
+        const publicHost = settings.publicOrigin ? new URL(settings.publicOrigin).host : undefined;
+        const lanHost = settings.lanOrigin ? new URL(settings.lanOrigin).host : undefined;
+        const secure = Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted)
+          || (req.headers.origin ? req.headers.origin === settings.publicOrigin : host === publicHost && host !== lanHost);
+        return sessions.issue(req, res, secure);
+      }
+      if (req.method === 'POST' && path === '/api/web/session/logout') {
+        const publicHost = settings.publicOrigin ? new URL(settings.publicOrigin).host : undefined;
+        const lanHost = settings.lanOrigin ? new URL(settings.lanOrigin).host : undefined;
+        const secure = Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted)
+          || (req.headers.origin ? req.headers.origin === settings.publicOrigin : host === publicHost && host !== lanHost);
+        return sessions.logout(req, res, secure);
+      }
       // Protect every owner route once remote access is configured, even if a proxy rewrites Host.
-      if (remoteOrigins.length) {
-        const credential = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(req.headers.authorization ?? '')?.[1];
-        const actual = createHash('sha256').update(Buffer.from(credential ?? '', 'base64')).digest();
-        if (!credential || !timingSafeEqual(actual, ownerDigest)) {
-          res.setHeader('WWW-Authenticate', 'Basic realm="Sth", charset="UTF-8"');
+      if (remoteOrigins.length && path.startsWith('/api/web/')) {
+        if (!sessionMode(db, req, true, ownerDigest).authenticated) {
+          if (shouldChallengeBasic(req)) res.setHeader('WWW-Authenticate', 'Basic realm="Sth", charset="UTF-8"');
           fail(401, 'owner_required', '请登录个人工作区。');
         }
       }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.sth.workspace</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/USERNAME/Applications/sth/examples/macos/start-sth-macos.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>STH_APP_ROOT</key>
+    <string>/Users/USERNAME/Applications/sth</string>
+    <key>STH_ENV_FILE</key>
+    <string>/Users/USERNAME/.config/sth/workspace.env</string>
+  </dict>
+  <key>WorkingDirectory</key>
+  <string>/Users/USERNAME/Applications/sth</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/USERNAME/Library/Logs/Sth/workspace.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/USERNAME/Library/Logs/Sth/workspace-error.log</string>
+</dict>
+</plist>

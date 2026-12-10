@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SETTINGS, enterSettings, loadMedia } from './store'
+import { AUTH, logout } from '../auth/store'
 
 const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
 const returnToLibrary = inject<() => void>('domainEscape', () => {})
@@ -60,6 +61,11 @@ const mediaLabel = computed(() => {
         <section class="mt-8" aria-labelledby="media-cap">
           <h2 id="media-cap" class="text-cap font-semibold tracking-wide text-ink-3">出图供应商</h2>
           <p class="mt-2 text-ui text-ink-2" data-media-status>{{ mediaLabel }}</p>
+        </section>
+
+        <section v-if="AUTH.mode === 'session'" class="mt-8 border-t border-line pt-5">
+          <Button variant="outline" class="min-h-11 text-ui" :disabled="AUTH.busy" @click="logout">{{ AUTH.busy ? '正在退出…' : '退出登录' }}</Button>
+          <p v-if="AUTH.error" role="alert" class="mt-2 text-ui text-brand">{{ AUTH.error }}</p>
         </section>
 
         <section class="mt-8" aria-labelledby="about-cap">

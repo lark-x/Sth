@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { OperationError } from '../core/index.ts';
@@ -9,9 +10,13 @@ export function serveReadable(db: DatabaseSync, url: URL, res: ServerResponse) {
   const single = /^\/api\/web\/exports\/document\/(draft|diary|source|judgment)\/([^/]+)$/.exec(url.pathname);
   const invalid = () => { throw new OperationError(400, 'readable_invalid_options', '导出地址或选项无效。'); };
   if (!project && !single) return invalid();
-  const allowed = new Set(project ? ['preset', 'format', 'includeMissingList', 'expected'] : ['revision', 'format', 'expected']);
+  const allowed = new Set(project ? ['preset', 'format', 'includeMissingList', 'expected', 'disposition'] : ['revision', 'format', 'expected', 'disposition']);
   for (const name of url.searchParams.keys()) if (!allowed.has(name) || url.searchParams.getAll(name).length !== 1) invalid();
   const param = (name: string) => url.searchParams.get(name) ?? undefined;
+  const rawDisposition = param('disposition') ?? 'attachment';
+  if (rawDisposition !== 'attachment' && rawDisposition !== 'inline') invalid();
+  const disposition = rawDisposition as 'attachment' | 'inline';
+  if (disposition === 'inline' && param('format') !== 'html') invalid();
   const expected = param('expected');
   if (expected !== undefined && !/^[a-f0-9]{64}$/.test(expected)) invalid();
   const revision = param('revision'), missing = param('includeMissingList');
@@ -26,7 +31,15 @@ export function serveReadable(db: DatabaseSync, url: URL, res: ServerResponse) {
       ...(param('format') !== undefined ? { format: param('format') } : {}) });
   // Fully render and size-check before headers; no JSON can be appended to a partial download.
   const bytes = renderReadable(snapshot, expected);
-  res.writeHead(200, { 'Content-Type': snapshot.options.format === 'md' ? 'text/markdown; charset=utf-8' : 'text/html; charset=utf-8',
-    'Content-Disposition': attachmentDisposition(snapshot.prepared.filename), 'Content-Length': bytes.byteLength });
+  const attachment = attachmentDisposition(snapshot.prepared.filename);
+  const headers: Record<string, string | number> = {
+    'Content-Type': snapshot.options.format === 'md' ? 'text/markdown; charset=utf-8' : 'text/html; charset=utf-8',
+    'Content-Disposition': disposition === 'inline' ? attachment.replace(/^attachment;/, 'inline;') : attachment,
+    'Content-Length': bytes.byteLength,
+    'Cache-Control': 'no-store, no-transform',
+    'X-Sth-Export-Sha256': createHash('sha256').update(bytes).digest('hex'),
+  };
+  if (disposition === 'inline') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  res.writeHead(200, headers);
   res.end(bytes);
 }

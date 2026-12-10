@@ -14,6 +14,7 @@ import { migrateStoryFacts } from './story/fact-schema.ts';
 import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
 import { manuscriptDDL } from './manuscripts.ts';
 import { migrateProvenance } from './provenance/schema.ts';
+import { migrateWebSessions } from './web-session.ts';
 
 const applicationId = 0x53746831;
 export const dataDir = () => resolve(process.env.STH_DATA_DIR || fileURLToPath(new URL('../.data', import.meta.url)));
@@ -46,6 +47,7 @@ export function openDatabase(directory = dataDir()) {
     migrateCharacterEntryMeta(db);
     migrateStoryFacts(db);
     migrateProvenance(db);
+    migrateWebSessions(db);
     db.exec('COMMIT; PRAGMA journal_mode=WAL');
     return db;
   } catch (error) {
