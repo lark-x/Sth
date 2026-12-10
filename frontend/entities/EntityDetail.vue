@@ -28,7 +28,7 @@ const baseline = ref('')
 const dirty = computed(() => !!ENTITIES.drafts[key])
 const saveState = computed(() => ENTITIES.save[key])
 const relation = reactive({ to: '', kind: 'related_to' as RelationKind, note: '' })
-const selectClass = 'h-11 w-full min-w-0 rounded-md border border-input bg-paper px-3 text-ui outline-none focus-visible:ring-2 focus-visible:ring-ring/45 sm:h-9 coarse:h-11'
+const selectClass = 'h-11 w-full min-w-0 rounded-md border border-input bg-paper px-3 text-base sm:text-ui outline-none focus-visible:ring-2 focus-visible:ring-ring/45 sm:h-9 coarse:h-11'
 function reset() {
   const initial = current.value ? fromEntity(current.value) : emptyDraft(props.projectId, props.kind)
   baseline.value = JSON.stringify(initial)

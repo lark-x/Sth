@@ -16,6 +16,7 @@ import type {
   ProvenanceActivityResult, ProvenanceCounts, ProvenanceEvent, ProvenanceState, ResourceKind, ReviewStatus,
   VaultFilterSource, VaultGalleryItem, VaultInspectorTarget, VaultScene, VaultSearchInput, VaultSearchItem,
   VaultSearchResult, VaultSection, VaultSnapshot,
+  ProjectInventory,
 } from './types'
 
 type RefreshSection = 'world' | 'cast' | 'story' | 'canon' | 'assets' | 'provenance'
@@ -34,6 +35,7 @@ export const VAULT = reactive({
   recentStates: [] as ProvenanceState[], recentEvents: [] as ProvenanceEvent[], counts: emptyCounts(),
   inspectorTarget: null as VaultInspectorTarget | null, inspectorEvents: [] as ProvenanceEvent[], inspectorLoading: false, inspectorError: '',
   connectionsCount: 0, connections: [] as Connection[], connectionsLoading: false, connectionsError: '',
+  inventory: null as ProjectInventory | null, inventoryLoading: false, inventoryError: '',
 })
 
 export function provenanceKey(kind: ResourceKind, id: string): string { return `${kind}:${id}` }
@@ -87,6 +89,21 @@ export function buildGalleryItems(): VaultGalleryItem[] {
   }
   for (const asset of snapshot.assets) add(asset.assetId, asset.kind, 'library', '素材库')
   return [...items.values()]
+}
+
+/** Assets actually referenced by this project: master images + character/entity visual/audio refs. */
+export function buildProjectAssetIds(): Set<string> {
+  const snapshot = VAULT.snapshot
+  const ids = new Set<string>()
+  for (const id of snapshot.profile?.resolvedStyleBible?.masterAssetIds ?? snapshot.profile?.styleBible?.masterAssetIds ?? []) ids.add(id)
+  for (const owner of [...snapshot.characters, ...snapshot.entities]) {
+    for (const entry of owner.entries) {
+      for (const block of entry.blocks) {
+        if (block.assetId && (entry.role === 'visual_ref' || entry.role === 'voice_ref')) ids.add(block.assetId)
+      }
+    }
+  }
+  return ids
 }
 
 let projectEpoch = 0, inspectorTicket = 0, searchTicket = 0, connectionTicket = 0
@@ -231,10 +248,27 @@ export async function loadVault(projectId: string): Promise<void> {
     VAULT.activeProjectId = projectId; VAULT.snapshot = emptySnapshot(projectId)
     VAULT.searchQuery = ''; VAULT.searchResults = []; VAULT.searchTotal = 0; VAULT.searchError = ''
     VAULT.provenanceByKey = Object.create(null); VAULT.recentStates = []; VAULT.recentEvents = []; VAULT.counts = emptyCounts()
+    VAULT.inventory = null; VAULT.inventoryError = ''
     updateLoadState()
   }
   if (!projectId) return
   await Promise.all([...sections.map(section => loadSection(projectId, section)), loadVaultConnections()])
+}
+
+let inventoryTicket = 0
+export async function loadInventory(projectId: string): Promise<void> {
+  const ticket = ++inventoryTicket
+  if (!projectId) { VAULT.inventory = null; VAULT.inventoryError = ''; return }
+  VAULT.inventoryLoading = true; VAULT.inventoryError = ''
+  try {
+    const result = await invoke<ProjectInventory>('project.inventory', { projectId })
+    if (ticket !== inventoryTicket || VAULT.activeProjectId !== projectId) return
+    VAULT.inventory = result
+  } catch (error) {
+    if (ticket === inventoryTicket) { VAULT.inventory = null; VAULT.inventoryError = describe(error) }
+  } finally {
+    if (ticket === inventoryTicket) VAULT.inventoryLoading = false
+  }
 }
 
 export async function refreshVaultSection(projectId: string, section: RefreshSection): Promise<void> {
@@ -345,7 +379,7 @@ export function setReviewStatus(kind: ResourceKind, id: string, status: ReviewSt
   return task
 }
 
-const kindLabel: Record<ResourceKind, string> = { project: '作品', character: '角色', entity: '设定实体', chapter: '章节', scene: '场景', draft: '稿件', decision: '决定', question: '待决问题', fact: '事实', asset: '素材', source: '资料', diary: '日记' }
+export const kindLabel: Record<ResourceKind, string> = { project: '作品', character: '角色', entity: '设定实体', chapter: '章节', scene: '场景', draft: '稿件', decision: '决定', question: '待决问题', fact: '事实', asset: '素材', source: '资料', diary: '日记' }
 const reviewLabel: Record<ReviewStatus, string> = { unseen_ai: 'AI 更新待阅', human_draft: '作者草稿', discuss: '待讨论', reviewed: '已阅' }
 function targetContent(target: VaultInspectorTarget): { title?: string; revision?: number; excerpt?: string } {
   const snapshot = VAULT.snapshot, id = target.id

@@ -615,7 +615,7 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
       <HomeDashboard class="min-h-0 flex-1" :active-connections="activeConnections" @open-project="(id, step) => navigate(workbenchHref(id, step))" @open-ai-connect="homeHeader?.openAi()" @create-project="openCreation('project')" @open-diary="navigate('/diaries')" />
     </div>
     <WorkbenchShell v-else-if="route.page === 'projects'" :project-id="route.id" :initial-step="route.step" />
-    <div v-else class="flex h-screen w-full overflow-hidden">
+    <div v-else class="flex h-dvh w-full overflow-hidden">
       <div data-pane="lib" :class="libCls" :inert="hideLib" @mousedown="claim('lib', $event)">
         <div class="h-full w-full"><LibraryPane /></div>
       </div>

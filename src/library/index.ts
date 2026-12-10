@@ -8,6 +8,7 @@ import {
 } from './character-contracts.ts';
 import { adoptCharacterEntries, prepareCharacterEntries, readCharacterBacklinks } from './character-entries.ts';
 import { projectProfileOperations } from './project-profile.ts';
+import { projectInventoryOperations } from './project-inventory.ts';
 import {
   assertStorableText, currentCharacters, diaryDetails, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
@@ -83,6 +84,7 @@ export const libraryOperations = [
     },
   }),
   ...projectProfileOperations,
+  ...projectInventoryOperations,
   defineOperation({
     id: 'character.create', effect: 'write',
     description: 'Create a character with an optional name, description (also accepted as persona), project, and ordered entries. Entry IDs can be omitted and will be assigned. A personal character can be reused across projects.',

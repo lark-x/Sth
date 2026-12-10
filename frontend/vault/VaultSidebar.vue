@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BookOpen, Check, ChevronDown, Compass, Download, Image, Inbox, LayoutGrid, MoreHorizontal, Plus, Scale, Users } from '@lucide/vue'
+import { BookOpen, Check, ChevronDown, ClipboardList, Compass, Download, Image, Inbox, LayoutGrid, MoreHorizontal, Plus, Scale, Users } from '@lucide/vue'
 import { Button } from '../components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { LIBRARY } from '../library/library'
-import { buildGalleryItems, runVaultSearch, VAULT } from './store'
+import { buildProjectAssetIds, runVaultSearch, VAULT } from './store'
 import type { VaultSection } from './types'
 
 defineProps<{ activeProjectTitle?: string; mobileOpen?: boolean }>()
@@ -18,10 +18,11 @@ const emit = defineEmits<{
 }>()
 
 const pendingCount = computed(() => VAULT.counts.unseenAi + VAULT.counts.discuss)
-const galleryCount = computed(() => buildGalleryItems().length)
+const galleryCount = computed(() => buildProjectAssetIds().size)
 const sections = computed(() => [
   { key: 'overview', label: '总览与动态', icon: LayoutGrid },
   { key: 'inbox', label: '待我过目', icon: Inbox, count: pendingCount.value },
+  { key: 'inventory', label: '作品清单', icon: ClipboardList },
   { key: 'gallery', label: '视觉画廊', icon: Image, count: galleryCount.value },
   { key: 'characters', label: '人物', icon: Users, count: VAULT.snapshot.characters.length },
   { key: 'entities', label: '地点与设定', icon: Compass, count: VAULT.snapshot.entities.length },

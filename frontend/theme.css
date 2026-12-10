@@ -220,3 +220,8 @@
 @keyframes flash { 0%, 40% { background: var(--flash); } }
 .row-new { animation: rownew 1.6s cubic-bezier(.2,.7,.2,1); }
 @keyframes rownew { 0% { background: var(--sel-paper-strong); } }
+
+/* iOS / Android 安全区：导航抽屉、Inspector、写作底栏的底部留白。 */
+@utility pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px));
+}
