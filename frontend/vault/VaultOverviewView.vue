@@ -23,11 +23,11 @@ const tags = computed(() => [...new Set([bible.value?.aesthetic, ...(bible.value
 const gallery = computed(() => buildGalleryItems())
 const metrics = computed(() => [
   { label: '待我过目', count: VAULT.counts.unseenAi + VAULT.counts.discuss, section: 'inbox' },
-  { label: '作品清单', count: VAULT.snapshot.scenes.length, section: 'inventory' },
+  { label: '作品清单', count: VAULT.inventory ? `${VAULT.inventory.counts.adoptedScenes}/${VAULT.inventory.counts.scenes}` : VAULT.snapshot.scenes.length, section: 'inventory' },
   { label: '本作品素材', count: VAULT.inventory?.counts.projectAssets ?? buildProjectAssetIds().size, section: 'gallery' },
   { label: '人物与设定', count: VAULT.snapshot.characters.length + VAULT.snapshot.entities.length, section: 'characters' },
   { label: '章节正文', count: VAULT.snapshot.scenes.length, section: 'story' },
-] satisfies { label: string; count: number; section: VaultSection }[])
+] satisfies { label: string; count: number | string; section: VaultSection }[])
 const recent = computed(() => VAULT.recentStates.filter(state => matchesSourceFilter(state, VAULT.sourceFilter)).slice(0, 10))
 // The recent feed is capped; the review inbox must also include older pending items.
 const states = computed(() => Object.values(VAULT.provenanceByKey)
@@ -131,8 +131,8 @@ async function markReviewed(state: ProvenanceState, event: MouseEvent) {
         </div>
       </section>
 
-      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Button v-for="metric in metrics" :key="metric.section" type="button" variant="ghost" class="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-lg px-3 py-4 text-left sm:h-auto coarse:h-auto" @click="emit('jumpSection', metric.section)">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <Button v-for="metric in metrics" :key="metric.section" type="button" variant="ghost" class="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-lg border border-line/70 bg-paper px-3 py-4 text-left hover:bg-sel-paper/70 sm:h-auto coarse:h-auto" @click="emit('jumpSection', metric.section)">
           <span class="text-head font-semibold tabular-nums text-ink">{{ metric.count }}</span>
           <span class="text-ui font-normal text-ink-2">{{ metric.label }}</span>
         </Button>

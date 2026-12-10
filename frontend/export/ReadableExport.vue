@@ -30,8 +30,11 @@ const inlineUrl = computed(() => prepared.value && preferences.format === 'html'
         <Button variant="outline" class="min-h-11 text-ui" :class="{ 'bg-sel-paper-strong': preferences.format === 'html' }" :aria-pressed="preferences.format === 'html'" @click="preferences.format = 'html'">阅读打印版 (.html)</Button>
       </div>
     </div>
-    <Button variant="ghost" class="h-auto min-h-11 max-w-full justify-start whitespace-normal text-left text-ui" :aria-pressed="preferences.includeMissingList" @click="preferences.includeMissingList = !preferences.includeMissingList">
-      <Check v-if="preferences.includeMissingList" class="size-4 shrink-0" aria-hidden="true" />在文末附带未采用场景清单<span class="text-meta text-ink-2">{{ preferences.includeMissingList ? '已开启' : '未开启' }}</span>
+    <Button variant="ghost" class="h-auto min-h-11 max-w-full justify-start gap-2.5 whitespace-normal rounded-md border border-line px-3 text-left text-ui hover:bg-sel-paper" :aria-pressed="preferences.includeMissingList" @click="preferences.includeMissingList = !preferences.includeMissingList">
+      <span aria-hidden="true" class="flex size-4 shrink-0 items-center justify-center rounded-sm border"
+        :class="preferences.includeMissingList ? 'border-ink bg-ink text-paper' : 'border-input bg-paper'">
+        <Check v-if="preferences.includeMissingList" class="size-3" stroke-width="3" aria-hidden="true" />
+      </span>在文末附带未采用场景清单<span class="text-meta text-ink-2">{{ preferences.includeMissingList ? '已开启' : '未开启' }}</span>
     </Button>
     <div class="space-y-2 border-t border-line pt-4" aria-live="polite">
       <p v-if="busy" role="status" class="text-ui text-ink-2">正在准备本次收录内容…</p>
@@ -45,9 +48,9 @@ const inlineUrl = computed(() => prepared.value && preferences.format === 'html'
       <p v-if="error" role="alert" class="text-ui text-brand">{{ error }}</p>
       <p v-if="status" role="status" class="text-meta text-ink-2">{{ status }}</p>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <Button class="h-auto min-h-11 whitespace-normal text-ui" :disabled="busy || downloading || !prepared" @click="download"><Download class="size-4" aria-hidden="true" />{{ downloading ? '正在下载…' : preferences.format === 'md' ? '下载 Markdown' : '下载阅读打印版 HTML' }}</Button>
-      <a v-if="inlineUrl" :href="inlineUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-paper px-4 py-2 text-ui font-medium text-ink outline-none hover:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45">在新标签页打开阅读 / 打印</a>
+    <div class="flex flex-wrap items-center gap-2">
+      <Button class="h-auto min-h-11 w-full whitespace-normal text-ui sm:w-auto" :disabled="busy || downloading || !prepared" @click="download"><Download class="size-4" aria-hidden="true" />{{ downloading ? '正在下载…' : preferences.format === 'md' ? '下载 Markdown' : '下载阅读打印版 HTML' }}</Button>
+      <a v-if="inlineUrl" :href="inlineUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input bg-paper px-4 py-2 text-ui font-medium text-ink outline-none hover:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45 sm:w-auto">在新标签页打开阅读 / 打印</a>
       <Button variant="ghost" class="min-h-11 text-ui" :disabled="busy || downloading" @click="refresh">刷新导出预览</Button>
     </div>
   </section>

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "259131bc53ea16e2ddc197e10c58ca597d8cbdd8821fc2678347b3cc7fde32b8",
+  "inputSha256": "0402d112ffabe12321bfe2f187f6c6398ec8e29a076004f9c89ea24ab72c39a2",
   "inputs": [
     {
       "file": "package.json",
@@ -112,7 +112,7 @@
         "files": 61
       },
       "frontend/source/vue": {
-        "bytes": 816320,
+        "bytes": 818853,
         "complexity": 138,
         "dependencies": 138,
         "duplicates": 138,
@@ -154,7 +154,7 @@
         "files": 93
       },
       "tests/test/mjs": {
-        "bytes": 501840,
+        "bytes": 501951,
         "complexity": 28,
         "dependencies": 28,
         "duplicates": 28,
@@ -1116,8 +1116,8 @@
       "file": "frontend/auth/LoginScreen.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 1961,
-      "sha256": "3505ebc9f92df6345d124c248bac172ee92202de889ef2f53a1fcc85968a3e9a",
+      "bytes": 2013,
+      "sha256": "fa90621522c7077b2da86491aefe7cac21abd265b6ae1a8d1ab0dea50fc7bd73",
       "analysis": [
         "complexity",
         "dependencies",
@@ -3115,8 +3115,8 @@
       "file": "frontend/export/ReadableExport.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 5374,
-      "sha256": "65c0f8cb15e2936db56297fb4524e72acbf64f04418bb4b22d2fdf607d5c1a92",
+      "bytes": 5721,
+      "sha256": "450673f87eeb94058179e6506f61786c54d5f32ff3b37d967eea3279f9ad7edb",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4344,8 +4344,8 @@
       "file": "frontend/vault/AssetInspectorDrawer.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 51635,
-      "sha256": "5435e9b9554a709e238003c598ef6fe5137024fb401ac600b1a2770e0616ca08",
+      "bytes": 51713,
+      "sha256": "4fcc4920d21dfa7f8c8c9680c605dd15cc8797d938c2fa692e87869314b3a80b",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4398,8 +4398,8 @@
       "file": "frontend/vault/ExportModal.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 9820,
-      "sha256": "60eb7b98c62ee0597965ff864489b0396037f8441aa204e98a479688218537e0",
+      "bytes": 10331,
+      "sha256": "51f1b0775e3a30ef3d268da2ee11bcb90d4c8980e9bd6fc0b782dd643d191e01",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4529,8 +4529,8 @@
       "file": "frontend/vault/VaultInventoryView.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 19513,
-      "sha256": "22e8fdffdc0fabc26b3a3993de39433b42ab332695e971745cfbd07400334b40",
+      "bytes": 20829,
+      "sha256": "54636f9ffb0378f2cb3986cd66e86717e987120d8103ceb4ca05ea1a118b7b5e",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4547,8 +4547,8 @@
       "file": "frontend/vault/VaultOverviewView.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 15203,
-      "sha256": "45c9a314f14dcc76fd3f81a70b067e850be40ac3286215c0de83ef3d1fc8945b",
+      "bytes": 15375,
+      "sha256": "daad8459e7bb7496499aa351cfccaffbd9744090e19c851d28421bb77c15fbff",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4556,7 +4556,7 @@
       ],
       "complexity": {
         "functions": 30,
-        "total": 55,
+        "total": 56,
         "max": 17,
         "hotspots": [
           {
@@ -4581,8 +4581,8 @@
       "file": "frontend/vault/VaultPage.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 15803,
-      "sha256": "3a385212d34d2ed9c6fa17979bbbfe30a909ddddc0ce1e5981b93149ed6e7b54",
+      "bytes": 15860,
+      "sha256": "f1a5c7a695179f50f2d173c1ba55bd0d3db3de9f3a588e7008cd4ed30e232746",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7715,8 +7715,8 @@
       "file": "tests/browser/asset-vault.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 21050,
-      "sha256": "a546d4ef054ca98133c6407dbf1847e0165174b090d7c7d775289d4657dcc1fd",
+      "bytes": 21161,
+      "sha256": "7fb716a7f5781e90d7ffc34752eabe25cfda5a2685be632fdcf187d2100bf0a2",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7724,7 +7724,7 @@
       ],
       "complexity": {
         "functions": 46,
-        "total": 29,
+        "total": 32,
         "max": 8,
         "hotspots": []
       }
@@ -9567,7 +9567,7 @@
         "from": "frontend/auth/LoginScreen.vue",
         "to": "frontend/auth/store.ts",
         "type": "static",
-        "line": 4,
+        "line": 5,
         "column": 1
       },
       {
@@ -9575,6 +9575,13 @@
         "to": "frontend/components/ui/button/index.ts",
         "type": "static",
         "line": 3,
+        "column": 1
+      },
+      {
+        "from": "frontend/auth/LoginScreen.vue",
+        "to": "frontend/components/ui/input/index.ts",
+        "type": "static",
+        "line": 4,
         "column": 1
       },
       {
@@ -17907,7 +17914,7 @@
       "adapters -> adapters (static)": 29,
       "adapters -> src (static)": 4,
       "adapters -> tests (static)": 1,
-      "frontend -> frontend (static)": 430,
+      "frontend -> frontend (static)": 431,
       "frontend -> frontend (type)": 95,
       "frontend -> src/story (type)": 8,
       "scripts -> frontend (dynamic)": 1,
@@ -20971,22 +20978,22 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 1135416,
+    "bytes": 1138551,
     "files": [
       {
         "file": "index.html",
         "bytes": 553,
-        "sha256": "757d09134d6dc6cd2fbd54429dca15396a6a44e2aa2bd833efe17ea33aa76bf4"
+        "sha256": "f9e072ad10056905bdeecfa44d10490b16c0ddf23e9292dca35336254675bf94"
       },
       {
-        "file": "vue/TooltipContentHoverable-BdHEjkGb.js",
+        "file": "vue/TooltipContentHoverable-CbIB0zLO.js",
         "bytes": 3857,
-        "sha256": "178dd2cd314cbd17bd8abc3b01f7e9d3472265454518160995843dbc745db212"
+        "sha256": "51fbf47bd2c43a7747de85ba832659ebdb81262b668893d39dd62a1d899fdd48"
       },
       {
-        "file": "vue/TooltipContentImpl-DeRWqOzq.js",
+        "file": "vue/TooltipContentImpl-CkxEcVed.js",
         "bytes": 3255,
-        "sha256": "ce38679d3f693afd8558d88cee29a5550cd205947eb2e79a873ab9934656e22c"
+        "sha256": "6f09ef9a54e3217da87e156b128fbc538a6d8758a447be92fe1b7b907b2c3520"
       },
       {
         "file": "vue/book-B8oqh9NX.svg",
@@ -20994,14 +21001,14 @@
         "sha256": "ee727ed018202f9f86258425ecc522264e205483b045671409dd400e960f1e9b"
       },
       {
-        "file": "vue/index-D4Kha5i9.css",
-        "bytes": 81385,
-        "sha256": "c5bbb7dc3b3e55891c5572405cf975f8a8f29472166e26d8b2c4746e72e38cde"
+        "file": "vue/index-CMAFgwM4.js",
+        "bytes": 1048312,
+        "sha256": "d279aadd873ec7bc727d273e9a91fb4ca0ab45ebbb61d0209ce28fcc6a6e464d"
       },
       {
-        "file": "vue/index-MaK4qpO1.js",
-        "bytes": 1046028,
-        "sha256": "1a578441ca3b40f5cc547d4e6469c6344f1944430e0cede058827b45ed8f0dc3"
+        "file": "vue/index-DwMLJwT8.css",
+        "bytes": 82236,
+        "sha256": "b8abadf1a07c6258bb24fc27fcccaac4dd985e5e90f9dfb4837d2fa9a063bf37"
       }
     ]
   }

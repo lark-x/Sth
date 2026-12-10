@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
           <h2 class="line-clamp-3 break-words text-head font-semibold text-ink" :title="title">{{ title }}</h2>
           <span class="text-meta text-ink-2">{{ target.kind === 'asset' && asset?.kind === 'audio' ? '声音素材' : kindLabels[target.kind] }}</span>
         </div>
-        <TooltipProvider><Tooltip><TooltipTrigger as-child><Button variant="ghost" size="icon" class="min-h-11 min-w-11" aria-label="关闭详情" @click="close"><X aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>关闭详情</TooltipContent></Tooltip></TooltipProvider>
+        <TooltipProvider><Tooltip><TooltipTrigger as-child><Button variant="ghost" size="icon" class="hidden min-h-11 min-w-11 md:inline-flex" aria-label="关闭详情" @click="close"><X aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>关闭详情</TooltipContent></Tooltip></TooltipProvider>
       </div>
       <ProvenanceBadge :state="currentProvenance" :compact="false" />
       <p v-if="currentProvenance" class="text-meta text-ink-2">{{ currentProvenance.createdByLabel }} 创建 · {{ currentProvenance.lastEditedByLabel }} 最近修改</p>
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
 
       <template v-else-if="scene">
         <div class="space-y-3"><p class="text-meta text-ink-2">{{ chapter?.title || '未编入章节' }}</p><div class="flex flex-wrap items-center gap-2"><span class="rounded-md bg-side px-2 py-1 text-meta text-ink-2">{{ isAdopted ? '已定稿' : '草稿中' }}</span><span v-if="scene.time || scene.place" class="text-ui text-ink-2">{{ [scene.time, scene.place].filter(Boolean).join(' · ') }}</span></div></div>
-        <div v-if="versions.length >= 2" role="group" aria-label="场景版本" class="flex flex-wrap gap-2"><Button v-for="(draft, index) in versions" :key="draftKey(draft)" :variant="activeDraft && draftKey(activeDraft) === draftKey(draft) ? 'default' : 'outline'" size="sm" class="h-auto min-h-11 max-w-full whitespace-normal text-left" :disabled="locked" :aria-pressed="!!activeDraft && draftKey(activeDraft) === draftKey(draft)" @click="selectDraft(draft)">{{ draft.title || `候选 ${index + 1}` }} · 第 {{ draft.revision }} 版</Button></div>
+        <div v-if="versions.length >= 2" role="group" aria-label="场景版本" class="flex flex-wrap gap-2"><Button v-for="(draft, index) in versions" :key="draftKey(draft)" variant="outline" size="sm" class="h-auto min-h-11 max-w-full whitespace-normal text-left" :class="activeDraft && draftKey(activeDraft) === draftKey(draft) ? 'bg-sel-paper-strong border-ink/25 font-medium text-ink' : ''" :disabled="locked" :aria-pressed="!!activeDraft && draftKey(activeDraft) === draftKey(draft)" @click="selectDraft(draft)">{{ draft.title || `候选 ${index + 1}` }} · 第 {{ draft.revision }} 版</Button></div>
         <Button v-if="activeDraft && !isAdopted" :disabled="locked" @click="adopt">{{ editingSession.busy ? '正在采用…' : '定稿采用' }}</Button>
         <p class="whitespace-pre-wrap break-words text-body">{{ activeDraft?.body || '还没有正文，点击编辑开始写第一稿。' }}</p>
       </template>

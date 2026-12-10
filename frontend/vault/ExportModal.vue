@@ -2,7 +2,7 @@
 import ReadableExport from '../export/ReadableExport.vue'
 import { usePackCommand } from '../export/pack-command'
 import { computed, useId, watch } from 'vue'
-import { ArrowRight, Check, Copy, RefreshCw } from '@lucide/vue'
+import { ArrowRight, Check, Copy, RefreshCw, X } from '@lucide/vue'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog'
@@ -66,11 +66,15 @@ function closeAutoFocus(event: Event) { if (jumping) event.preventDefault() }
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent class="max-w-2xl max-h-[85vh] overflow-y-auto overscroll-contain bg-paper border-line sm:max-w-2xl" :show-close-button="false" data-vault-export-modal @close-auto-focus="closeAutoFocus">
-      <DialogHeader class="min-w-0 text-left">
-        <DialogTitle class="break-words text-head text-ink">检查与导出</DialogTitle>
-        <DialogDescription class="break-words text-ui text-ink-2">{{ projectTitle || '当前作品' }} · 检查已保存的故事与素材，准备导出。</DialogDescription>
+    <DialogContent class="flex max-h-[85dvh] max-w-2xl flex-col gap-0 overflow-hidden bg-paper border-line p-0 sm:max-w-2xl" :show-close-button="false" data-vault-export-modal @close-auto-focus="closeAutoFocus">
+      <DialogHeader class="min-w-0 shrink-0 flex-row items-start justify-between gap-3 border-b border-line px-5 py-4 text-left">
+        <div class="min-w-0 space-y-1">
+          <DialogTitle class="break-words text-head text-ink">检查与导出</DialogTitle>
+          <DialogDescription class="break-words text-ui text-ink-2">{{ projectTitle || '当前作品' }} · 检查已保存的故事与素材，准备导出。</DialogDescription>
+        </div>
+        <Button type="button" variant="ghost" size="icon" class="min-h-11 min-w-11 shrink-0 md:min-h-9 md:min-w-9" aria-label="关闭检查与导出" @click="emit('update:open', false)"><X class="size-4" aria-hidden="true" /></Button>
       </DialogHeader>
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
       <ReadableExport v-if="open" :project-id="projectId" />
       <details open class="space-y-5" data-machine-export>
         <summary class="cursor-pointer rounded-md py-3 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
@@ -132,7 +136,8 @@ function closeAutoFocus(event: Event) { if (jumping) event.preventDefault() }
         </div>
       </section>
       </details>
-      <div class="flex justify-end border-t border-line pt-4">
+      </div>
+      <div class="shrink-0 flex justify-end border-t border-line px-5 py-3 pb-safe">
         <Button type="button" variant="ghost" class="min-h-11 text-ui" @click="emit('update:open', false)">关闭</Button>
       </div>
     </DialogContent>

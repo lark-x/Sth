@@ -144,8 +144,8 @@ onBeforeUnmount(() => {
             <Button ref="menuButton" variant="ghost" size="sm" class="min-h-11 md:hidden" aria-label="打开导航菜单" :aria-expanded="mobileNavOpen" :aria-controls="`${uid}-navigation`" @click="mobileNavOpen = true"><Menu aria-hidden="true" />菜单</Button>
             <h1 class="text-head font-semibold tracking-tight text-ink">{{ title }}</h1>
           </div>
-          <div role="group" aria-label="按修改来源筛选" class="flex flex-wrap gap-1">
-            <Button v-for="filter in filters" :key="filter.value" variant="ghost" size="sm" class="min-h-11 rounded-full px-2.5 text-meta font-normal md:min-h-8" :class="VAULT.sourceFilter === filter.value ? 'bg-sel-paper text-ink' : 'text-ink-2'" :aria-pressed="VAULT.sourceFilter === filter.value" @click="VAULT.sourceFilter = filter.value">{{ filter.label }}</Button>
+          <div v-if="!(VAULT.activeSection === 'inventory' && !searching)" role="group" aria-label="按修改来源筛选" class="flex flex-wrap gap-1">
+            <Button v-for="filter in filters" :key="filter.value" variant="ghost" size="sm" class="min-h-11 rounded-md px-3 text-meta font-normal md:min-h-8" :class="VAULT.sourceFilter === filter.value ? 'bg-sel-paper text-ink' : 'text-ink-2'" :aria-pressed="VAULT.sourceFilter === filter.value" @click="VAULT.sourceFilter = filter.value">{{ filter.label }}</Button>
           </div>
         </div>
         <div class="flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
           <Button variant="default" size="sm" class="min-h-11 text-ui md:min-h-8" :disabled="!VAULT.activeProjectId && !noProjects" @click="noProjects ? openCreation('project') : openQuickCreate()"><Plus aria-hidden="true" />{{ noProjects ? '新建作品' : '新增' }}</Button>
         </div>
       </header>
-      <main ref="canvas" tabindex="-1" aria-label="资产展区" class="min-h-0 flex-1 overflow-y-auto px-4 py-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6 lg:px-8">
+      <main ref="canvas" :tabindex="-1" aria-label="资产展区" class="min-h-0 flex-1 overflow-y-auto px-4 py-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6 lg:px-8">
         <div class="mx-auto max-w-6xl space-y-6">
           <div v-if="LIBRARY.state === 'error'" role="alert" class="space-y-2 text-ui text-brand"><p>作品列表暂未加载，请重新读取。</p><Button variant="ghost" @click="initialize">重新读取作品</Button></div>
           <div v-if="VAULT.error" role="alert" class="space-y-2 text-ui text-brand"><p>{{ VAULT.error }}</p><Button variant="ghost" @click="loadVault(VAULT.activeProjectId)">重新加载</Button></div>

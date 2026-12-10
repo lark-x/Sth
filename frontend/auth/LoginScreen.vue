@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
 import { AUTH, login } from './store'
 
 const password = ref('')
@@ -18,10 +19,10 @@ async function submit() {
       <form v-if="AUTH.ready" class="mt-6 space-y-4" action="/api/web/session/login" method="post" @submit.prevent="submit">
         <div class="space-y-2">
           <label for="workspace-password" class="text-ui font-medium text-ink">工作区密码</label>
-          <input
+          <Input
             id="workspace-password"
             v-model="password"
-            class="min-h-12 w-full rounded-md border border-input bg-paper px-3 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/45"
+            class="min-h-12 w-full bg-paper px-3 text-body text-ink focus-visible:ring-2 focus-visible:ring-ring/45"
             type="password"
             name="password"
             autocomplete="current-password"
@@ -29,8 +30,9 @@ async function submit() {
             autocapitalize="off"
             spellcheck="false"
             required
+            placeholder="输入工作区密码"
             :disabled="AUTH.busy"
-          >
+          />
         </div>
         <p v-if="AUTH.error" role="alert" class="text-ui text-brand">{{ AUTH.error }}</p>
         <Button class="min-h-11 w-full text-ui" type="submit" :disabled="AUTH.busy || !password">

@@ -172,7 +172,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const discussion = await f.api.invoke('provenance.activity.list', { projectId: f.project.projectId, reviewStatus: 'discuss' });
     assert.deepEqual(discussion.states.map(s => [s.title, s.resourceId, s.reviewNote]), [['林舟', f.character.characterId, note]]);
     await assertFitsViewport(page);
-    await activate(inspector.getByRole('button', { name: '关闭详情', exact: true }));
+    await activate(inspector.getByRole('button', { name: size === 'mobile' ? '返回列表' : '关闭详情', exact: true }));
     await inspector.waitFor({ state: 'detached' });
 
     // Source filters apply both to exhibitions and instant global search.
@@ -207,7 +207,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await inspector.getByRole('heading', { name: '雾港码头', exact: true }).waitFor();
     await inspector.getByText('我创建', { exact: true }).waitFor();
     assert.equal((await f.api.invoke('provenance.activity.list', { resourceKind: 'entity', resourceId: human.entityId })).states[0].createdByKind, 'human');
-    await activate(inspector.getByRole('button', { name: '关闭详情', exact: true }));
+    await activate(inspector.getByRole('button', { name: size === 'mobile' ? '返回列表' : '关闭详情', exact: true }));
     await inspector.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: '查看设定：雾港码头', exact: true }).getByText('我创建', { exact: true }).waitFor();
     await assertFitsViewport(page);
@@ -237,7 +237,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await activate(exportModal.getByRole('button', { name: '去补充：场景还没有采用稿', exact: true }));
     await exportModal.waitFor({ state: 'detached' });
     await inspector.getByRole('heading', { name: '第一幕 · 雾中来信', exact: true }).waitFor();
-    await activate(inspector.getByRole('button', { name: '关闭详情', exact: true }));
+    await activate(inspector.getByRole('button', { name: size === 'mobile' ? '返回列表' : '关闭详情', exact: true }));
     await inspector.waitFor({ state: 'detached' });
 
     if (size === 'mobile') {

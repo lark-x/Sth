@@ -60,10 +60,10 @@ const summaryCards = computed(() => {
   const c = counts.value
   if (!c) return []
   return [
-    { label: '已定稿场景', value: `${c.adoptedScenes}/${c.scenes}`, detail: c.adoptedWithNewerDraft ? `${c.adoptedWithNewerDraft} 有新改` : '' },
-    { label: '缺漏与待处理', value: String((inventory.value?.gaps.length ?? 0)), detail: `${c.unadoptedScenes} 未定稿 · ${c.emptyScenes} 空场景` },
-    { label: '人物与设定', value: String(c.charactersOwned + c.charactersInherited + c.charactersReferenced), detail: `本作品 ${c.charactersOwned} · 继承 ${c.charactersInherited} · 引用 ${c.charactersReferenced}` },
-    { label: '资料·日记·分支', value: String(c.sources + c.diaries + c.branches), detail: `资料 ${c.sources} · 日记 ${c.diaries} · IF ${c.branches}` },
+    { label: '已定稿场景', value: `${c.adoptedScenes}/${c.scenes}`, detail: c.adoptedWithNewerDraft ? [`${c.adoptedWithNewerDraft} 有新改`] : [] },
+    { label: '缺漏与待处理', value: String((inventory.value?.gaps.length ?? 0)), detail: [`${c.unadoptedScenes} 未定稿`, `${c.emptyScenes} 空场景`] },
+    { label: '人物与设定', value: String(c.charactersOwned + c.charactersInherited + c.charactersReferenced + c.entitiesOwned + c.entitiesInherited + c.entitiesReferenced), detail: [`人物 ${c.charactersOwned + c.charactersInherited + c.charactersReferenced}`, `设定 ${c.entitiesOwned + c.entitiesInherited + c.entitiesReferenced}`] },
+    { label: '资料与分支', value: String(c.sources + c.judgments + c.diaries + c.branches), detail: [`资料 ${c.sources}`, `判断 ${c.judgments}`, `日记 ${c.diaries}`, `IF ${c.branches}`] },
   ]
 })
 
@@ -97,11 +97,11 @@ const filters: { value: FilterMode; label: string }[] = [
 </script>
 
 <template>
-  <section aria-label="作品内容清单" class="min-w-0 space-y-6" data-inventory-view>
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <section aria-label="作品内容清单" class="@container min-w-0" data-inventory-view>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div class="flex flex-wrap gap-1" role="group" aria-label="清单筛选">
         <Button v-for="filter in filters" :key="filter.value" variant="ghost" size="sm"
-          class="min-h-11 rounded-full px-2.5 text-meta font-normal md:min-h-8"
+          class="min-h-11 rounded-md px-3 text-meta font-normal md:min-h-8"
           :class="filterMode === filter.value ? 'bg-sel-paper text-ink' : 'text-ink-2'"
           :aria-pressed="filterMode === filter.value" @click="filterMode = filter.value">{{ filter.label }}</Button>
       </div>
@@ -114,14 +114,16 @@ const filters: { value: FilterMode; label: string }[] = [
     <p v-if="VAULT.inventoryError" role="alert" class="text-ui text-brand">{{ VAULT.inventoryError }}</p>
     <p v-else-if="VAULT.inventoryLoading && !inventory" role="status" class="text-ui text-ink-2">正在盘点作品内容…</p>
 
-    <template v-else-if="inventory">
+    <div v-else-if="inventory" class="mt-4 space-y-6">
       <!-- 顶部 4 格统计摘要 -->
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" role="list" aria-label="作品统计摘要">
+      <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4" role="list" aria-label="作品统计摘要">
         <div v-for="card in summaryCards" :key="card.label" role="listitem"
           class="rounded-lg border border-line bg-paper px-4 py-3">
           <p class="text-cap text-ink-3">{{ card.label }}</p>
           <p class="mt-1 text-head font-semibold tabular-nums text-ink">{{ card.value }}</p>
-          <p v-if="card.detail" class="mt-0.5 text-meta text-ink-2">{{ card.detail }}</p>
+          <p v-if="card.detail.length" class="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-meta text-ink-2">
+            <span v-for="part in card.detail" :key="part" class="whitespace-nowrap">{{ part }}</span>
+          </p>
         </div>
       </div>
 
@@ -135,8 +137,12 @@ const filters: { value: FilterMode; label: string }[] = [
                 <span class="block break-words text-ui font-medium text-ink">{{ gap.title }}</span>
                 <span class="block text-meta text-ink-2">{{ gap.detail }}</span>
               </span>
-              <span class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap text-ink-2">
-                {{ gap.code === 'scene_unadopted' ? '未定稿' : gap.code === 'scene_newer_draft' ? '有新改' : gap.code === 'open_question' ? '开放问题' : '待确认提案' }}
+              <span class="shrink-0 rounded-full px-2 py-0.5 text-cap"
+                :class="gap.code === 'scene_empty' ? 'bg-chip text-ink-3'
+                  : gap.code === 'scene_unadopted' ? 'bg-prov-human-soft text-prov-human'
+                  : gap.code === 'scene_newer_draft' ? 'bg-prov-discuss-soft text-prov-discuss'
+                  : 'bg-chip text-ink-2'">
+                {{ gap.code === 'scene_empty' ? '空场景' : gap.code === 'scene_unadopted' ? '未定稿' : gap.code === 'scene_newer_draft' ? '有新改' : gap.code === 'open_question' ? '开放问题' : '待确认提案' }}
               </span>
             </Button>
           </li>
@@ -145,7 +151,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
       <!-- 章节与场景定稿进度 -->
       <section class="space-y-2" aria-label="章节与场景定稿进度">
-        <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('chapters')" @click="toggleSection('chapters')">
+        <button type="button" class="flex min-h-11 w-full items-center justify-between rounded-md px-1 text-left transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45" :aria-expanded="isOpen('chapters')" @click="toggleSection('chapters')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">章节与场景定稿进度（{{ counts?.scenes ?? 0 }} 幕）</h3>
           <ChevronDown aria-hidden="true" class="size-4 text-ink-3 transition-transform" :class="isOpen('chapters') ? '' : '-rotate-90'" />
         </button>
@@ -160,13 +166,13 @@ const filters: { value: FilterMode; label: string }[] = [
                 <Button variant="ghost" class="h-auto min-h-11 w-full min-w-0 justify-start gap-3 whitespace-normal px-4 py-3 text-left sm:h-auto coarse:h-auto" @click="openScene(scene.sceneId)">
                   <span class="min-w-0 flex-1 break-words text-ui text-ink">{{ scene.title }}</span>
                   <span class="flex shrink-0 flex-wrap items-center gap-1.5">
-                    <span v-if="scene.candidateCount > 1" class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-2">{{ scene.candidateCount }} 候选</span>
+                    <span v-if="scene.status !== 'unadopted' && scene.candidateCount > 1" class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-2">{{ scene.candidateCount }} 候选</span>
                     <span class="rounded-full px-2 py-0.5 text-cap"
                       :class="scene.status === 'adopted' ? 'bg-prov-ai-soft text-prov-ai'
                         : scene.status === 'adopted_newer_draft' ? 'bg-prov-discuss-soft text-prov-discuss'
                         : scene.status === 'unadopted' ? 'bg-prov-human-soft text-prov-human'
                         : 'bg-chip text-ink-3'">
-                      {{ statusLabel[scene.status] }}<template v-if="scene.status === 'unadopted'"> · {{ scene.candidateCount }} 候选</template>
+                      {{ statusLabel[scene.status] }}<template v-if="scene.status === 'unadopted' && scene.candidateCount > 0"> · {{ scene.candidateCount }} 候选</template>
                     </span>
                   </span>
                 </Button>
@@ -179,7 +185,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
       <!-- 人物与设定实体 -->
       <section class="space-y-2" aria-label="人物与设定实体">
-        <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('cast')" @click="toggleSection('cast')">
+        <button type="button" class="flex min-h-11 w-full items-center justify-between rounded-md px-1 text-left transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45" :aria-expanded="isOpen('cast')" @click="toggleSection('cast')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">
             人物与设定实体（人物 {{ filteredCharacters.length }} · 实体 {{ filteredEntities.length }}）
           </h3>
@@ -220,7 +226,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
       <!-- 参考资料与研究判断 -->
       <section v-if="(inventory.sources.length || inventory.judgments.length) && ['all', 'owned'].includes(filterMode)" class="space-y-2" aria-label="参考资料与研究判断">
-        <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('sources')" @click="toggleSection('sources')">
+        <button type="button" class="flex min-h-11 w-full items-center justify-between rounded-md px-1 text-left transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45" :aria-expanded="isOpen('sources')" @click="toggleSection('sources')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">参考资料与研究判断（资料 {{ inventory.sources.length }} · 判断 {{ inventory.judgments.length }}）</h3>
           <ChevronDown aria-hidden="true" class="size-4 text-ink-3 transition-transform" :class="isOpen('sources') ? '' : '-rotate-90'" />
         </button>
@@ -248,7 +254,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
       <!-- 作品日记与 IF 分支 -->
       <section v-if="(inventory.diaries.length || inventory.branches.length) && ['all', 'owned'].includes(filterMode)" class="space-y-2" aria-label="作品日记与 IF 分支">
-        <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('diaries')" @click="toggleSection('diaries')">
+        <button type="button" class="flex min-h-11 w-full items-center justify-between rounded-md px-1 text-left transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45" :aria-expanded="isOpen('diaries')" @click="toggleSection('diaries')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">作品日记与 IF 分支（日记 {{ inventory.diaries.length }} · 分支 {{ inventory.branches.length }}）</h3>
           <ChevronDown aria-hidden="true" class="size-4 text-ink-3 transition-transform" :class="isOpen('diaries') ? '' : '-rotate-90'" />
         </button>
@@ -281,7 +287,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
       <!-- 本作品引用的素材 -->
       <section class="space-y-2" aria-label="本作品引用的素材">
-        <button type="button" class="flex min-h-11 w-full items-center justify-between text-left" :aria-expanded="isOpen('assets')" @click="toggleSection('assets')">
+        <button type="button" class="flex min-h-11 w-full items-center justify-between rounded-md px-1 text-left transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45" :aria-expanded="isOpen('assets')" @click="toggleSection('assets')">
           <h3 class="text-cap font-semibold tracking-wide text-ink-3">
             本作品引用的素材（{{ counts?.projectAssets ?? 0 }}）
             <span class="ml-2 font-normal text-ink-3">工作区公共素材池 {{ counts?.workspaceAssets ?? 0 }} 项</span>
@@ -301,6 +307,6 @@ const filters: { value: FilterMode; label: string }[] = [
         </ul>
         <p v-else-if="isOpen('assets')" class="px-1 text-ui text-ink-2">本作品还没有引用素材。</p>
       </section>
-    </template>
+    </div>
   </section>
 </template>
