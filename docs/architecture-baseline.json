@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "4a43cb98155639ef03fcb9ff73423ea8d21619913dce987d024e0586038a7259",
+  "inputSha256": "9fcc9230963bc966f88cd814ab67a678eef1de3685425d3b00ec39cacb56f020",
   "inputs": [
     {
       "file": "package.json",
@@ -56,7 +56,7 @@
         "files": 2
       },
       "adapters/source/py": {
-        "bytes": 57623,
+        "bytes": 58301,
         "complexity": 7,
         "dependencies": 7,
         "duplicates": 7,
@@ -77,7 +77,7 @@
         "files": 7
       },
       "adapters/test/py": {
-        "bytes": 70940,
+        "bytes": 72436,
         "complexity": 4,
         "dependencies": 4,
         "duplicates": 4,
@@ -161,7 +161,7 @@
         "files": 28
       },
       "tests/test/ts": {
-        "bytes": 602351,
+        "bytes": 603132,
         "complexity": 36,
         "dependencies": 36,
         "duplicates": 36,
@@ -366,26 +366,26 @@
       "file": "adapters/hermes_plugin/workspace_cli.py",
       "kind": "source",
       "format": "py",
-      "bytes": 7080,
-      "sha256": "fb8d3356524f4c49070aabf72a18f8bb69e6f0b2bf2704cf92aed71ad711c240",
+      "bytes": 7758,
+      "sha256": "a18ff54dfb25475db1c31aa9eddfc322716806be96217bbc38b70b3c6b2663be",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 5,
-        "total": 46,
+        "functions": 6,
+        "total": 52,
         "max": 21,
         "hotspots": [
           {
             "name": "_select_or_pair",
-            "line": 49,
+            "line": 66,
             "score": 13
           },
           {
             "name": "run_workspace",
-            "line": 77,
+            "line": 94,
             "score": 21
           }
         ]
@@ -707,21 +707,21 @@
       "file": "adapters/tests/hermes_distribution.py",
       "kind": "test",
       "format": "py",
-      "bytes": 14244,
-      "sha256": "89d1d27b2c6e377d3fdc14a2f80aaba984101f3fb012e18af1a766878598642f",
+      "bytes": 15740,
+      "sha256": "6d1696f56105f380726fb4ec2796b6e199ad6ef367d49ed2e96aaf3eda815afa",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 18,
-        "total": 46,
+        "functions": 23,
+        "total": 47,
         "max": 21,
         "hotspots": [
           {
             "name": "test_production_lock_and_installed_versions_are_checked_even_with_matching_hashes",
-            "line": 216,
+            "line": 249,
             "score": 21
           }
         ]
@@ -8590,16 +8590,16 @@
       "file": "tests/onboarding-workspace.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 24236,
-      "sha256": "361786ae93dda6d94ed2a986d7834e1588cb0f18249648dd1eeae5741e385fdd",
+      "bytes": 25017,
+      "sha256": "9e9b4ae3d3ae80a7c931cf37af874ccbceb497b7d441eb76afe13975e704cd3f",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 50,
-        "total": 32,
+        "functions": 52,
+        "total": 36,
         "max": 8,
         "hotspots": []
       }

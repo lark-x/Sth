@@ -93,6 +93,39 @@ class DistributionTests(unittest.TestCase):
                 exporter.package(Path(temporary))
 
 
+class WorkspaceCliRetryTests(unittest.TestCase):
+    """Windows 上 workspace CLI 偶发静默崩溃（0xC0000409、无输出）时只重试一次。"""
+
+    @staticmethod
+    def _completed(code, stdout=b"", stderr=b""):
+        return subprocess.CompletedProcess(["node"], code, stdout, stderr)
+
+    def _run(self, *results):
+        with patch.object(workspace_cli.os, "name", "nt"), \
+                patch.object(workspace_cli.subprocess, "run", side_effect=list(results)) as run:
+            completed = workspace_cli._run_cli(["node"], ROOT, {})
+        return completed, run.call_count
+
+    def test_silent_native_crash_is_retried_once(self):
+        ok = self._completed(0, b'{"ok": true}\n')
+        completed, calls = self._run(self._completed(workspace_cli._SILENT_NATIVE_CRASH), ok)
+        self.assertIs(completed, ok)
+        self.assertEqual(calls, 2)
+
+    def test_repeated_silent_crash_stops_after_one_retry(self):
+        crash = self._completed(workspace_cli._SILENT_NATIVE_CRASH)
+        completed, calls = self._run(crash, crash)
+        self.assertIs(completed, crash)
+        self.assertEqual(calls, 2)
+
+    def test_crash_with_output_and_ordinary_failures_are_not_retried(self):
+        for first in (self._completed(workspace_cli._SILENT_NATIVE_CRASH, stderr=b"fatal"),
+                      self._completed(1, stderr=b'{"ok":false}')):
+            completed, calls = self._run(first)
+            self.assertIs(completed, first)
+            self.assertEqual(calls, 1)
+
+
 class OnboardingEvidenceTests(unittest.TestCase):
     def test_native_source_payload_validates_only_the_exact_presentation_url(self):
         origin = "http://127.0.0.1:12345"

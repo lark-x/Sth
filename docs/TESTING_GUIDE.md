@@ -257,6 +257,16 @@ db.close();
 结论     通过 / 失败 / 跳过及原因 / 待真实设备或宿主验证
 ```
 
+### 已知问题：Windows 上工作区 create 偶发静默崩溃
+
+2026-12-11 定位到的现象：`node scripts/workspace.mjs create` 在 Windows（Node 24.15.0）上约有 0.4% 的概率以 `3221226505`（`0xC0000409`）退出，stdout 和 stderr 都为空，Windows 事件日志和 CrashDumps 也没有记录。`status` 和 `stop` 各压测 2000 多次，一次都没出现。在 `main` 上同样能复现，跟业务改动无关。
+
+已经排除的原因：用 `fs/promises` 打开 `service.log`（改成同步打开后照样崩）、把日志句柄传给子进程（改成 `stdio: 'ignore'` 后照样崩），以及 Node 拉起 detached 子进程本身（不含 Sth 代码的最小脚本跑了 2400 次，没有崩）。给 SQLite 调用加同步打点后不再崩，所以怀疑跟时序有关。目前最可疑的是：守护进程启动时，CLI 每 75ms 用 `BEGIN IMMEDIATE` 开关一次 `registry.sqlite`，和守护进程并发写同一个库。这一点还没有验证。
+
+临时处理：进程崩溃后无法在内部重试，所以由调用方重试一次。`tests/onboarding-workspace.test.ts` 的 `cli()` 和 `adapters/hermes_plugin/workspace_cli.py` 的 `_run_cli()` 只在退出码为 `0xC0000409` 且没有任何输出时重试；测试会用 `t.diagnostic` 记一条 `retrying once`。重复执行 create 是安全的：同名工作区复用原来的登记，已在运行的守护进程直接认领，主机绑定用的是 upsert。
+
+继续排查可以选下面两条路：一是开启 WER LocalDumps（需要管理员权限），复现后从 `.dmp` 读调用栈；二是用两个进程并发 `BEGIN IMMEDIATE` 开关同一个 SQLite 库，做最小复现。确认根因后去掉两处重试。如果全量测试的诊断输出里 `retrying once` 变得常见，要优先处理。
+
 ### 三个练习
 
 1. **手工查数。** 用测试作品做一次候选稿修订。提交前预测当前和历史的 ID、正文与修订，再拿网页、读 API 和写回执逐项对上。

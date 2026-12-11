@@ -35,6 +35,23 @@ def _repository(explicit):
     raise ValueError("插件运行时缺失，请重新安装完整分发包，或使用 --repository 指定外部 Sth 运行时。")
 
 
+# Windows 上 workspace CLI 偶发原生崩溃：退出码 0xC0000409，没有任何输出（根因尚未定位，见 docs/TESTING_GUIDE.md）。
+# 进程已经不在，CLI 内部无法重试，所以这里重试一次。重复执行工作区命令不会产生重复登记。
+_SILENT_NATIVE_CRASH = 0xC0000409
+
+
+def _run_cli(command, repository, env):
+    completed = None
+    for _attempt in range(2):
+        completed = subprocess.run(command, cwd=repository, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
+        silent = (os.name == "nt" and completed.returncode == _SILENT_NATIVE_CRASH
+                  and not completed.stdout and not completed.stderr)
+        if not silent:
+            break
+    return completed
+
+
 def _node(repository):
     name = "node.exe" if os.name == "nt" else "node"
     for runtime in (repository, Path(__file__).resolve().parent / "runtime"):
@@ -96,8 +113,7 @@ def run_workspace(args):
     # password, data directory or provider configuration from the launch shell.
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith(("STH_", "VITE_", "NPM_CONFIG_"))
            and key.upper() not in ("NODE_OPTIONS", "NODE_PATH")}
-    completed = subprocess.run(command, cwd=repository, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
+    completed = _run_cli(command, repository, env)
     if len(completed.stdout) > 1024 * 1024:
         raise RuntimeError("Sth workspace CLI failed.")
     if completed.returncode != 0 and not (completed.returncode == 1 and args.action in ("status", "doctor")):

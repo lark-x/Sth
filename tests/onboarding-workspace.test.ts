@@ -14,6 +14,12 @@ import { freeLanPort, lanAddress } from './lan-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entry = join(root, 'scripts', 'workspace.mjs');
+// Windows 上 create 偶发原生崩溃：退出码 0xC0000409，stdout 与 stderr 都为空，约 0.4%。
+// 根因尚未定位（见 docs/TESTING_GUIDE.md）。进程已经不在，只能由调用方重试一次。
+const silentNativeCrash = 0xC0000409;
+function isSilentNativeCrash(result: CliResult) {
+  return process.platform === 'win32' && result.code === silentNativeCrash && !result.stdout && !result.stderr;
+}
 
 interface RunOptions {
   env?: NodeJS.ProcessEnv;
@@ -36,6 +42,12 @@ async function fixture(t: TestContext) {
   await mkdir(cwd);
   async function cli(args: string[], options: RunOptions = {}, stateHome = home): Promise<CliResult> {
     homes.add(stateHome);
+    const first = await runCli(args, options, stateHome);
+    if (!isSilentNativeCrash(first)) return first;
+    t.diagnostic(`workspace CLI "${args.join(' ')}" exited with 0xC0000409 and no output; retrying once`);
+    return runCli(args, options, stateHome);
+  }
+  function runCli(args: string[], options: RunOptions, stateHome: string): Promise<CliResult> {
     return new Promise(resolve => {
       execFile(process.execPath, [options.entry ?? entry, ...args], {
         cwd, windowsHide: true, timeout: 25000, maxBuffer: 1024 * 1024,
