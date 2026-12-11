@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
       </DialogContent>
     </Dialog>
     <div class="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-paper">
-      <header role="banner" aria-label="资产馆顶栏" class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6 lg:px-8">
+      <header role="banner" aria-label="资产馆顶栏" class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 pt-safe safe-top-base-3 sm:px-6 lg:px-8">
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <div class="flex min-w-0 items-center gap-2">
             <Button ref="menuButton" variant="ghost" size="sm" class="min-h-11 md:hidden" aria-label="打开导航菜单" :aria-expanded="mobileNavOpen" :aria-controls="`${uid}-navigation`" @click="mobileNavOpen = true"><Menu aria-hidden="true" />菜单</Button>

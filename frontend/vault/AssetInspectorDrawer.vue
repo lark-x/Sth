@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
 
 <template>
   <aside v-if="target" ref="panel" role="complementary" aria-label="资产详情与协作" tabindex="-1" data-vault-inspector class="fixed inset-0 z-40 flex h-dvh min-h-0 w-full shrink-0 flex-col overflow-hidden border-l border-line bg-paper pb-safe text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:relative md:inset-auto md:z-auto md:h-full md:w-104 lg:w-120">
-    <header class="shrink-0 space-y-3 border-b border-line px-5 py-4">
+    <header class="shrink-0 space-y-3 border-b border-line px-5 py-4 pt-safe safe-top-base-4">
       <Button variant="ghost" size="sm" class="min-h-11 md:hidden" @click="close"><ArrowLeft aria-hidden="true" />返回列表</Button>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 space-y-2">
@@ -489,10 +489,10 @@ onBeforeUnmount(() => {
       <ProvenanceBadge :state="currentProvenance" :compact="false" />
       <p v-if="currentProvenance" class="text-meta text-ink-2">{{ currentProvenance.createdByLabel }} 创建 · {{ currentProvenance.lastEditedByLabel }} 最近修改</p>
       <div class="flex flex-wrap items-center gap-2">
-        <Button v-if="editable" variant="outline" size="sm" :disabled="locked" :aria-pressed="editingSession.editing" @click="beginEditing">{{ editingSession.editing ? '取消编辑' : editingSession.base ? '继续编辑' : '编辑' }}</Button>
-        <Button v-if="currentProvenance?.reviewStatus !== 'reviewed'" variant="outline" size="sm" :disabled="locked" @click="markReview('reviewed')"><Check aria-hidden="true" />标记已阅</Button>
-        <Button :variant="session.discussOpen || currentProvenance?.reviewStatus === 'discuss' ? 'default' : 'outline'" size="sm" :disabled="locked" :aria-expanded="session.discussOpen" :aria-controls="`${uid}-discussion-form`" @click="toggleDiscussion"><MessageCircle aria-hidden="true" />待讨论</Button>
-        <Button variant="ghost" size="sm" @click="copyPrompt"><Copy aria-hidden="true" />{{ copied ? '已复制' : '复制给 Harness' }}</Button>
+        <Button v-if="editable" variant="outline" size="sm" class="min-h-11 md:min-h-9" :disabled="locked" :aria-pressed="editingSession.editing" @click="beginEditing">{{ editingSession.editing ? '取消编辑' : editingSession.base ? '继续编辑' : '编辑' }}</Button>
+        <Button v-if="currentProvenance?.reviewStatus !== 'reviewed'" variant="outline" size="sm" class="min-h-11 md:min-h-9" :disabled="locked" @click="markReview('reviewed')"><Check aria-hidden="true" />标记已阅</Button>
+        <Button :variant="session.discussOpen || currentProvenance?.reviewStatus === 'discuss' ? 'default' : 'outline'" size="sm" class="min-h-11 md:min-h-9" :disabled="locked" :aria-expanded="session.discussOpen" :aria-controls="`${uid}-discussion-form`" @click="toggleDiscussion"><MessageCircle aria-hidden="true" />待讨论</Button>
+        <Button variant="ghost" size="sm" class="min-h-11 md:min-h-9" @click="copyPrompt"><Copy aria-hidden="true" />{{ copied ? '已复制' : '复制给 Harness' }}</Button>
       </div>
     </header>
 

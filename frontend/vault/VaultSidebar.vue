@@ -54,15 +54,15 @@ function navigateLegacy(path: string) {
 
 <template>
   <aside class="flex h-full w-full select-none flex-col bg-side text-ink">
-    <div class="space-y-2 px-3 pt-4 pb-3">
+    <div class="space-y-2 px-3 pt-4 pt-safe safe-top-base-4 pb-3">
       <div class="flex min-h-8 items-center gap-2 px-1">
         <span class="text-ui font-semibold tracking-tight text-ink">Sth</span>
         <span class="text-meta text-ink-2">资产馆</span>
-        <Button v-if="mobileOpen" type="button" variant="ghost" size="sm" class="ml-auto text-meta text-ink-2" @click="emit('closeMobile')">收起</Button>
+        <Button v-if="mobileOpen" type="button" variant="ghost" size="sm" class="ml-auto min-h-11 text-meta text-ink-2" @click="emit('closeMobile')">收起</Button>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="outline" class="w-full justify-between border-line bg-paper text-ui font-medium" aria-label="切换作品">
+          <Button type="button" variant="outline" class="min-h-11 w-full justify-between border-line bg-paper text-ui font-medium md:min-h-10" aria-label="切换作品">
             <span class="min-w-0 truncate">{{ activeProjectTitle || '选择作品' }}</span>
             <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
           </Button>
@@ -84,7 +84,7 @@ function navigateLegacy(path: string) {
 
     <nav aria-label="资产馆分类" class="scroll-sth min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
       <Button v-for="section in sections" :key="section.key" type="button" variant="ghost"
-        class="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-ui transition-colors motion-reduce:transition-none"
+        class="flex min-h-11 w-full items-center justify-between rounded-md px-2.5 py-2 text-ui transition-colors motion-reduce:transition-none md:min-h-10"
         :class="VAULT.activeSection === section.key ? 'bg-sel-side font-medium text-ink hover:bg-sel-side' : 'font-normal text-ink-2 hover:bg-sel-side/60 hover:text-ink'"
         :aria-current="VAULT.activeSection === section.key ? 'page' : undefined" @click="selectSection(section.key)">
         <span class="flex min-w-0 items-center gap-2.5"><component :is="section.icon" class="size-4 shrink-0" aria-hidden="true" />{{ section.label }}</span>
@@ -95,16 +95,16 @@ function navigateLegacy(path: string) {
     </nav>
 
     <div class="shrink-0 space-y-1 border-t border-line px-3 py-3 pb-safe">
-      <Button type="button" variant="ghost" class="w-full justify-start rounded-full px-2 text-ui font-normal text-ink-2" @click="emit('openConnect'); emit('closeMobile')">
+      <Button type="button" variant="ghost" class="min-h-11 w-full justify-start rounded-full px-2 text-ui font-normal text-ink-2 md:min-h-10" @click="emit('openConnect'); emit('closeMobile')">
         <span class="size-1.5 shrink-0 rounded-full" :class="VAULT.connectionsCount > 0 && !VAULT.connectionsError ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
         <span class="truncate">{{ connectionLabel }}</span>
       </Button>
-      <Button type="button" variant="ghost" class="w-full justify-start px-2 text-ui font-normal text-ink-2" :disabled="!VAULT.activeProjectId" @click="emit('openExport'); emit('closeMobile')">
+      <Button type="button" variant="ghost" class="min-h-11 w-full justify-start px-2 text-ui font-normal text-ink-2 md:min-h-10" :disabled="!VAULT.activeProjectId" @click="emit('openExport'); emit('closeMobile')">
         <Download class="size-4" aria-hidden="true" />导出故事包
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" class="w-full justify-start px-2 text-ui font-normal text-ink-2"><MoreHorizontal class="size-4" aria-hidden="true" />更多工具</Button>
+          <Button type="button" variant="ghost" class="min-h-11 w-full justify-start px-2 text-ui font-normal text-ink-2 md:min-h-10"><MoreHorizontal class="size-4" aria-hidden="true" />更多工具</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" class="w-52 bg-paper">
           <DropdownMenuItem class="min-h-11 text-ui sm:min-h-9 coarse:min-h-11" @select="navigateLegacy('/home')">作品总览</DropdownMenuItem>

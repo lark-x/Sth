@@ -12,7 +12,7 @@ async function submit() {
 </script>
 
 <template>
-  <main class="grid min-h-dvh place-items-center bg-side px-4 py-8 pb-safe">
+  <main class="grid min-h-dvh place-items-center bg-side px-4 py-8 pt-safe safe-top-base-8 pb-safe">
     <section class="w-full max-w-sm rounded-lg border border-line bg-paper p-6 sm:p-8" aria-labelledby="login-title">
       <h1 id="login-title" class="text-head font-semibold text-ink">Sth 工作区</h1>
       <p class="mt-2 text-ui text-ink-2">{{ AUTH.ready ? (AUTH.expired ? '登录状态已失效，请重新登录。' : '请输入工作区密码。') : '正在检查登录状态…' }}</p>

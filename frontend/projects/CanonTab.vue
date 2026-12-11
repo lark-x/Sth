@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Ref } from 'vue'
 import { ChevronDown, ChevronUp, Plus } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,31 +15,58 @@ import {
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ changed: [] }>()
+const routePath = inject<Ref<string>>('routePath', ref(location.pathname + location.search))
 const uid = useId()
 const state = computed(() => canonFor(props.projectId))
+const deepLink = computed(() => {
+  const params = new URLSearchParams(new URL(routePath.value, location.origin).search)
+  const proposal = params.get('proposal')
+  if (proposal) return { kind: 'proposal' as const, id: proposal }
+  const question = params.get('question')
+  return question ? { kind: 'question' as const, id: question } : undefined
+})
 const locked = computed(() => state.value.busy || state.value.uncertain)
 const showResolved = ref(false)
 const showAllConfirmed = ref(false)
 const confirmed = computed(() => showAllConfirmed.value ? state.value.confirmedDecisions : state.value.confirmedDecisions.slice(0, 5))
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 let view = 0
+let revealSequence = 0
+let lastRevealedTarget = ''
+let mounted = false
 
 watch(() => props.projectId, id => {
   view++
   showResolved.value = false; showAllConfirmed.value = false
   void loadCanon(id).catch(() => {})
 }, { immediate: true })
-onBeforeUnmount(() => { view++ })
 async function revealDeepLink() {
-  const params = new URLSearchParams(location.search)
-  const id = params.get('proposal') ?? params.get('question')
-  if (!id) return
+  const target = deepLink.value
+  const targetKey = target ? `${props.projectId}:${target.kind}:${target.id}` : ''
+  if (!mounted || !state.value.loaded || !target || targetKey === lastRevealedTarget) return
+  const sequence = ++revealSequence
+  const ticket = view
   await nextTick()
-  const target = document.querySelector<HTMLElement>(`[data-canon-target="${CSS.escape(id)}"]`)
-  target?.scrollIntoView({ block: 'center' })
-  target?.focus({ preventScroll: true })
+  if (!mounted || ticket !== view || sequence !== revealSequence || !state.value.loaded
+    || targetKey !== `${props.projectId}:${deepLink.value?.kind}:${deepLink.value?.id}`) return
+  const element = document.querySelector<HTMLElement>(`[data-canon-target="${CSS.escape(target.id)}"]`)
+  if (!element?.isConnected) return
+  element.scrollIntoView({ block: 'center' })
+  if (document.activeElement !== element) element.focus({ preventScroll: true })
+  lastRevealedTarget = targetKey
 }
-watch(() => state.value.loaded, loaded => { if (loaded) void revealDeepLink() })
+watch(() => [props.projectId, state.value.loaded, deepLink.value?.kind, deepLink.value?.id] as const,
+  ([projectId, loaded, kind, id], [previousProjectId, , previousKind, previousId]) => {
+    const key = kind && id ? `${projectId}:${kind}:${id}` : ''
+    const previousKey = previousKind && previousId ? `${previousProjectId}:${previousKind}:${previousId}` : ''
+    if (key !== previousKey) {
+      revealSequence++
+      lastRevealedTarget = ''
+    }
+    if (loaded && key) void revealDeepLink()
+  })
+onMounted(() => { mounted = true; void revealDeepLink() })
+onBeforeUnmount(() => { mounted = false; revealSequence++; view++ })
 
 async function focus(suffix: string, ticket = view) {
   await nextTick()

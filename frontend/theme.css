@@ -225,4 +225,7 @@
 @utility pb-safe {
   padding-bottom: calc(var(--spacing) * 4 + env(safe-area-inset-bottom, 0px));
 }
-@utility pt-safe { padding-top: calc(var(--spacing) * 4 + env(safe-area-inset-top, 0px)); }
+@utility pt-safe { padding-top: calc(var(--pt-safe-base, 0px) + env(safe-area-inset-top, 0px)); }
+@utility safe-top-base-3 { --pt-safe-base: calc(var(--spacing) * 3); }
+@utility safe-top-base-4 { --pt-safe-base: calc(var(--spacing) * 4); }
+@utility safe-top-base-8 { --pt-safe-base: calc(var(--spacing) * 8); }

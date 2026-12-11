@@ -200,6 +200,31 @@ test('characters and entities are split into owned, inherited and referenced buc
   assert.deepEqual(result.parentChain, [{ projectId: parent.projectId, title: '父宇宙' }]);
 });
 
+test('relation counts include outgoing, incoming and reciprocal edges once across entity chunks', t => {
+  const { db, run, inventory } = setup(t);
+  const { projectId } = run<Project>('project.create', { title: '关系作品' });
+  const projectEntities = Array.from({ length: 401 }, (_, index) =>
+    run<Entity>('entity.create', { projectId, name: `作品实体 ${index}`, kind: 'concept' }));
+  const external = run<Entity>('entity.create', { name: '外部实体', kind: 'concept' });
+
+  const relations = [
+    ['outgoing', projectEntities[0]!.entityId, external.entityId],
+    ['incoming', external.entityId, projectEntities[1]!.entityId],
+    ['reciprocal-forward', projectEntities[2]!.entityId, projectEntities[3]!.entityId],
+    ['reciprocal-reverse', projectEntities[3]!.entityId, projectEntities[2]!.entityId],
+    // Both endpoints belong to the same 400-ID chunk, so the row matches twice there.
+    ['same-chunk', projectEntities[4]!.entityId, projectEntities[5]!.entityId],
+    // The last endpoint falls in the next chunk, so this row is returned by two queries.
+    ['cross-chunk', projectEntities[0]!.entityId, projectEntities[400]!.entityId],
+  ] as const;
+  const insert = db.prepare(`INSERT INTO entity_relations
+    (relation_id, from_entity_id, to_entity_id, relation, note, created_at)
+    VALUES (?, ?, ?, 'related_to', NULL, '2026-12-11T00:00:00.000Z')`);
+  for (const [id, from, to] of relations) insert.run(id, from, to);
+
+  assert.equal(inventory(projectId).counts.relations, relations.length);
+});
+
 test('fact references to personal characters and entities mark them as referenced', t => {
   const { run, inventory } = setup(t);
   const { projectId } = run<Project>('project.create', { title: '作品' });

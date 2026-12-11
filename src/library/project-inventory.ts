@@ -395,9 +395,14 @@ export const projectInventoryOperations = [
         else countsAcc.entitiesReferenced++;
       }
       entityIdSet = new Set([...entityIdSet, ...entityIds]);
-      countsAcc.relations = inChunks<{ relation_id: string }>(db, [...entityIdSet], placeholders =>
-        `SELECT DISTINCT relation_id FROM entity_relations WHERE from_entity_id IN (${placeholders})
-          OR to_entity_id IN (${placeholders})`).length;
+      const relationIds = new Set<string>();
+      for (const chunk of chunked([...entityIdSet])) {
+        const placeholders = chunk.map(() => '?').join(',');
+        const rows = db.prepare(`SELECT DISTINCT relation_id FROM entity_relations WHERE from_entity_id IN (${placeholders})
+          OR to_entity_id IN (${placeholders})`).all(...chunk, ...chunk) as { relation_id: string }[];
+        for (const row of rows) relationIds.add(row.relation_id);
+      }
+      countsAcc.relations = relationIds.size;
       countsAcc.events = eventIds.size;
       countsAcc.narratives = narrativeIds.size;
 
