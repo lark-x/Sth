@@ -32,7 +32,9 @@ const validation = Type.Object({ errors: Type.Array(diagnostic), warnings: Type.
 export type Diagnostic = Static<typeof diagnostic>;
 const count = Type.Integer({ minimum: 0 });
 const counts = Type.Object({ chapters: count, scenes: count, adoptedScenes: count, branches: count,
-  entities: count, relations: count, characters: count, confirmedDecisions: count, facts: count, assets: count }, strict);
+  entities: count, relations: count, characters: count, confirmedDecisions: count, facts: count, assets: count,
+  // 只在包里有记录时出现，没有记录的包与旧版逐字相同
+  records: Type.Optional(count) }, strict);
 const sha256 = Type.String({ pattern: '^[a-f0-9]{64}$' });
 export const packAsset = Type.Object({ assetId: id, kind: Type.Union([Type.Literal('image'), Type.Literal('audio')]),
   name: Type.Optional(Type.String()), contentType: Type.String(), byteLength: Type.Integer({ minimum: 1 }),
@@ -41,9 +43,14 @@ export const assetExtensions: Readonly<Record<string, string>> = {
   'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp',
   'audio/wav': '.wav', 'audio/mpeg': '.mp3', 'audio/ogg': '.ogg', 'audio/flac': '.flac',
 };
-const packedDraft = Type.Pick(draft, ['draftId', 'revision', 'title', 'body']);
+const packedDraft = Type.Pick(draft, ['draftId', 'revision', 'title', 'body', 'records']);
+/** 编入作品的记录（日记与随手记）的确切修订。untitled 表示 title 由正文第一行推导。 */
+export const packRecord = Type.Object({
+  noteId: id, revision: Type.Integer({ minimum: 1 }), title: Type.String(), untitled: Type.Optional(Type.Literal(true)),
+  body: Type.String(), diaryDate: Type.Optional(Type.String()), projectId: Type.Optional(id),
+}, strict);
 const packedScene = Type.Object({
-  ...Type.Pick(scene, ['sceneId', 'revision', 'title', 'time', 'place', 'characters', 'entities', 'sources']).properties,
+  ...Type.Pick(scene, ['sceneId', 'revision', 'title', 'time', 'place', 'characters', 'entities', 'sources', 'records']).properties,
   adoptedDraft: Type.Optional(packedDraft), unadoptedDrafts: Type.Optional(Type.Array(packedDraft)),
 }, strict);
 export const packContent = Type.Object({
@@ -63,6 +70,7 @@ export const packContent = Type.Object({
       'originSceneRevision', 'latestSceneId', 'latestSceneRevision', 'checkpoint']).properties,
       confirmedDecisions: Type.Array(confirmed) }, strict)),
     facts: Type.Array(Type.Object({ ...fact.properties, status: Type.Literal('active') }, strict)),
+    records: Type.Optional(Type.Array(packRecord)),
   }, strict),
   assets: Type.Array(packAsset),
 }, strict);

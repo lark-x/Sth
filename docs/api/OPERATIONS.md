@@ -3159,10 +3159,10 @@ Build a deterministic sth-story-pack/1 snapshot without file I/O. Includes curre
 | `world` | 是 | object { project, parentChain, styleBible, styleBibleSources, confirmedDecisions, openQuestionsCount } | 不接受额外属性 |
 | `entities` | 是 | object { items, relations } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, name, revision, href, projectId, authorName, description, persona, entries }&gt; | 元素约束：不接受额外属性 |
-| `story` | 是 | object { chapters, events, eventOrder, narratives, branches, facts } | 不接受额外属性 |
+| `story` | 是 | object { chapters, events, eventOrder, narratives, branches, facts, records } | 不接受额外属性 |
 | `assets` | 是 | array&lt;object { assetId, kind, name, contentType, byteLength, sha256, filePath, href }&gt; | 元素约束：不接受额外属性 |
 | `contentSha256` | 是 | string | 正则 "^[a-f0-9]{64}$" |
-| `counts` | 是 | object { chapters, scenes, adoptedScenes, branches, entities, relations, characters, confirmedDecisions, facts, assets } | 不接受额外属性 |
+| `counts` | 是 | object { chapters, scenes, adoptedScenes, branches, entities, relations, characters, confirmedDecisions, facts, assets, records } | 不接受额外属性 |
 | `validation` | 是 | object { errors, warnings } | 不接受额外属性 |
 
 <a id="export-readable-prepare"></a>

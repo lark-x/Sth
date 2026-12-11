@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "76ab73f81ede47202b07cfe35a55c94f56e8b41da3dcf9d099838606166ddef9",
+  "inputSha256": "12319f6e167b20ee8eb47a0d61ccabd20a93fa19a9d8cb756affda7bc655b516",
   "inputs": [
     {
       "file": "package.json",
@@ -147,7 +147,7 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 704847,
+        "bytes": 707742,
         "complexity": 95,
         "dependencies": 95,
         "duplicates": 95,
@@ -161,11 +161,11 @@
         "files": 28
       },
       "tests/test/ts": {
-        "bytes": 610237,
-        "complexity": 37,
-        "dependencies": 37,
-        "duplicates": 37,
-        "files": 37
+        "bytes": 613785,
+        "complexity": 38,
+        "dependencies": 38,
+        "duplicates": 38,
+        "files": 38
       },
       "web/source/html": {
         "bytes": 461,
@@ -5930,8 +5930,8 @@
       "file": "src/export/contracts.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 5371,
-      "sha256": "30eddc1e67c3aae73775a5adeb2fe61a04dae4b3975e629c515792adc474abb0",
+      "bytes": 5943,
+      "sha256": "51d8c947de1c696a5460650c9265d66b6081b60a0a8821f4d8c3845449081c88",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5966,27 +5966,27 @@
       "file": "src/export/pack-builder.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 17052,
-      "sha256": "eb058f760788bb9b3c6862d17b8a11cacba134f2a7373cc4b75f9b756dd6a7f4",
+      "bytes": 19375,
+      "sha256": "c5c7ddce69c482ccffcc2a59d5244b81f5d66ea614bd437d8f43e3cb9e29d4dc",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 53,
-        "total": 151,
-        "max": 72,
+        "functions": 58,
+        "total": 192,
+        "max": 105,
         "hotspots": [
           {
             "name": "storyContext",
-            "line": 62,
+            "line": 63,
             "score": 25
           },
           {
             "name": "buildStoryPack",
-            "line": 104,
-            "score": 72
+            "line": 105,
+            "score": 105
           }
         ]
       }
@@ -8342,6 +8342,24 @@
         "functions": 31,
         "total": 16,
         "max": 6,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/export-records.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 3548,
+      "sha256": "4b07b6cafc435c8753aae49ea65f2eb39c38355e2bd21a82fe601b8792bac040",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 9,
+        "total": 1,
+        "max": 1,
         "hotspots": []
       }
     },
@@ -16977,6 +16995,27 @@
         "column": 1
       },
       {
+        "from": "tests/export-records.test.ts",
+        "to": "src/export/contracts.ts",
+        "type": "type",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "tests/export-records.test.ts",
+        "to": "src/export/pack-builder.ts",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "tests/export-records.test.ts",
+        "to": "tests/m2-fixture.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
         "from": "tests/external-research.test.ts",
         "to": "src/core/index.ts",
         "type": "static",
@@ -18200,8 +18239,8 @@
       "tests -> src/core (static)": 25,
       "tests -> src/entities (static)": 5,
       "tests -> src/entities (type)": 2,
-      "tests -> src/export (static)": 6,
-      "tests -> src/export (type)": 1,
+      "tests -> src/export (static)": 7,
+      "tests -> src/export (type)": 2,
       "tests -> src/generation (static)": 6,
       "tests -> src/generation (type)": 5,
       "tests -> src/jobs (static)": 3,
@@ -18212,7 +18251,7 @@
       "tests -> src/sources (type)": 3,
       "tests -> src/story (static)": 22,
       "tests -> src/story (type)": 20,
-      "tests -> tests (static)": 48,
+      "tests -> tests (static)": 49,
       "web -> frontend (html)": 1,
       "web -> web (html)": 1
     },
@@ -18472,8 +18511,8 @@
       "spans": [
         [
           "src/export/pack-builder.ts",
-          46,
-          59
+          47,
+          60
         ],
         [
           "src/library/project-inventory.ts",
@@ -19191,7 +19230,7 @@
       "media",
       "compositions"
     ],
-    "sha256": "ef815e4451bd6f6e5f0dc7bb389463167a20ab0829dfb1f44fd2974fc143062a",
+    "sha256": "829873616ba88692bfa4bfc2688e29ee781f909bff2b9946e1387d6e90ee14f7",
     "operations": [
       {
         "id": "asset.import",
@@ -19451,7 +19490,7 @@
       {
         "id": "export.pack.snapshot",
         "effect": "read",
-        "sha256": "b368bccbb47439646ab1ce71124e71575069086fb7fa47aa4546e1082d260bf5"
+        "sha256": "06b47223eabdabe921be584e18069a8f5f89158f86a777763e55c2a50442d56d"
       },
       {
         "id": "export.readable.prepare",

@@ -5,7 +5,7 @@ import { OperationError } from '../core/index.ts';
 import { serializeJson } from '../core/json.ts';
 import { readEntity, toRelation, type RelationRow } from '../entities/storage.ts';
 import { readProjectProfile, resolveProfile, type ProjectProfile } from '../library/project-profile.ts';
-import { readCharacter } from '../library/storage.ts';
+import { readCharacter, readDiary } from '../library/storage.ts';
 import { readBranch } from '../story/branches.ts';
 import { listDecisions, listQuestions, readContextRevision, readDecision } from '../story/decision-storage.ts';
 import { readStoryFact } from '../story/facts.ts';
@@ -28,7 +28,8 @@ export function contentCounts(content: PackContent): StoryPack['counts'] {
     adoptedScenes: scenes.filter(scene => scene.adoptedDraft !== undefined).length, branches: content.story.branches.length,
     entities: content.entities.items.length, relations: content.entities.relations.length, characters: content.characters.length,
     confirmedDecisions: content.world.confirmedDecisions.length + content.story.branches.reduce((n, branch) => n + branch.confirmedDecisions.length, 0),
-    facts: content.story.facts.length, assets: content.assets.length };
+    facts: content.story.facts.length, assets: content.assets.length,
+    ...(content.story.records?.length ? { records: content.story.records.length } : {}) };
 }
 function projectSummary({ projectId, title, revision, kind, slug, parentProjectId, summary }: ProjectProfile) {
   return { projectId, title, revision, kind, summary, ...(slug === undefined ? {} : { slug }),
@@ -137,18 +138,21 @@ export function buildStoryPack(db: DatabaseSync, input: PackOptions): StoryPack 
     for (const pin of scene.characters) characterIds.add(pin.characterId);
     for (const pin of scene.entities ?? []) entityIds.add(pin.entityId);
   };
-  const draftContent = ({ draftId, revision, title, body }: ReturnType<typeof readDraft>) => ({ draftId, revision, title, body });
+  const draftContent = ({ draftId, revision, title, body, records }: ReturnType<typeof readDraft>) => ({
+    draftId, revision, title, body, ...(records === undefined ? {} : { records }),
+  });
   const chapters = db.prepare('SELECT * FROM story_chapters WHERE project_id = ? ORDER BY position, chapter_id').all(projectId).map(row => ({
     chapterId: String(row.chapter_id), projectId, title: String(row.title), position: Number(row.position), revision: Number(row.revision),
     scenes: db.prepare('SELECT scene_id FROM story_chapter_scenes WHERE chapter_id = ? ORDER BY position, scene_id').all(row.chapter_id).map(pin => {
       const scene = readScene(db, String(pin.scene_id));
       sceneIds.add(scene.sceneId);
       collectScene(scene);
-      const { sceneId, revision, title, time, place, characters, entities, sources, adopted } = scene;
+      const { sceneId, revision, title, time, place, characters, entities, sources, records, adopted } = scene;
       if (!adopted) warn('scene_missing_adopted_draft', 'The chapter scene has no adopted draft.', 'scene', sceneId);
       return { sceneId, revision, title, characters, sources,
         ...(time === undefined ? {} : { time }), ...(place === undefined ? {} : { place }),
         ...(entities === undefined ? {} : { entities }),
+        ...(records === undefined ? {} : { records }),
         ...(adopted ? { adoptedDraft: draftContent(adopted) } : includeUnadoptedScenes ? {
           unadoptedDrafts: db.prepare(`SELECT draft_id FROM story_drafts WHERE scene_id = ? ORDER BY draft_id`).all(sceneId)
             .map(row => draftContent(readDraft(db, String(row.draft_id)))),
@@ -231,11 +235,37 @@ export function buildStoryPack(db: DatabaseSync, input: PackOptions): StoryPack 
       errors.push({ code: 'missing_asset', message: 'A referenced asset does not exist.', resourceKind: 'asset', resourceId: assetId });
     }
   }
+  // 编入作品的记录：包内场景、候选稿和设定卡片引用的确切修订，加上归属本作品（含上级设定）的记录的当前修订。
+  const recordRefs = new Map<string, { noteId: string; revision?: number }>();
+  const cite = (noteId: string, revision?: number) => recordRefs.set(`${noteId}:${revision ?? 'current'}`, { noteId, revision });
+  for (const chapter of chapters) for (const scene of chapter.scenes) {
+    type Citing = { records?: { noteId: string; revision: number }[] };
+    const packed = scene as Citing & { adoptedDraft?: Citing; unadoptedDrafts?: Citing[] };
+    const owners: Citing[] = [packed, ...(packed.adoptedDraft ? [packed.adoptedDraft] : []), ...(packed.unadoptedDrafts ?? [])];
+    for (const owner of owners) for (const pin of owner.records ?? []) cite(pin.noteId, pin.revision);
+  }
+  for (const card of [...items, ...characters]) for (const entry of card.entries) {
+    for (const block of entry.blocks as unknown as { type: string; kind?: string; id?: string; revision?: number }[]) {
+      if (block.type === 'reference' && block.kind === 'diary' && block.id && block.revision) cite(block.id, block.revision);
+    }
+  }
+  for (const row of db.prepare('SELECT note_id, project_id FROM library_diaries ORDER BY note_id').all()) {
+    if (row.project_id !== null && projects.has(String(row.project_id))) cite(String(row.note_id));
+  }
+  const seenRecords = new Set<string>();
+  const records = [...recordRefs.values()].map(({ noteId, revision }) => readDiary(db, noteId, revision))
+    .filter(item => { const key = `${item.noteId}:${item.revision}`; if (seenRecords.has(key)) return false; seenRecords.add(key); return true; })
+    .map(({ noteId, revision, title, untitled, body, diaryDate, projectId: owner }) => ({
+      noteId, revision, title, ...(untitled ? { untitled } : {}), body,
+      ...(diaryDate === undefined ? {} : { diaryDate }), ...(owner === undefined ? {} : { projectId: owner }),
+    }))
+    .sort((a, b) => compareKeys([a.noteId, a.revision], [b.noteId, b.revision]));
   const story: PackContent['story'] = { chapters, ...context, facts,
     branches: branches.map(({ branchId, revision, name, divergence, originSceneId, originSceneRevision, latestSceneId, latestSceneRevision, checkpoint }) => ({
       branchId, revision, name, divergence, originSceneId, originSceneRevision, latestSceneId, latestSceneRevision, checkpoint,
       confirmedDecisions: confirmedDecisions(db, projectId, branchId),
     })),
+    ...(records.length ? { records } : {}),
   };
   const content: PackContent = { schemaVersion, world, entities: { items, relations }, characters, story, assets };
   const diagnostics = (a: Diagnostic, b: Diagnostic) => compareKeys([a.code, a.resourceKind ?? '', a.resourceId ?? '', a.message], [b.code, b.resourceKind ?? '', b.resourceId ?? '', b.message]);
