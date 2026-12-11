@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { openCreation } from '../library/creation'
 import { LIBRARY } from '../library/library'
 import WelcomeGuide from './WelcomeGuide.vue'
+import DiaryBacklinks from './DiaryBacklinks.vue'
 import { useDocumentExport } from '../export/store'
 import { DOCS, isReadonly } from './docs'
 import { fromDom, lines, toHtml } from './text'
@@ -299,6 +300,7 @@ function onMenuClose(e: Event) {
             <Button variant="ghost" size="sm" class="-ml-3 mt-3 text-ink-2 hover:bg-sel-paper" @keydown.enter.stop @click.stop="beginEdit()">开始写第一稿</Button>
           </div>
           <div v-else :key="S.row!" ref="prose" class="prose-sth outline-none caret-ink" :data-editing="S.editing" v-html="shown" @beforeinput="onBeforeInput" @input="onInput" @keyup="markCur" @paste="onPaste" @copy="onCopy" />
+          <DiaryBacklinks v-if="doc.kind === 'diary' && doc.id" :note-id="doc.id" :revision="doc.rev" />
         </template>
       </div>
     </article>

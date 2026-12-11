@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "e70d64a7f65e42b373bd27332d1559a92dade03df5f0eb2456746b14e77d78b0",
+  "inputSha256": "81ddcca41ffda56be6b5986833d0fb39504e2b922a37a09804e13183e9762722",
   "inputs": [
     {
       "file": "package.json",
@@ -112,11 +112,11 @@
         "files": 61
       },
       "frontend/source/vue": {
-        "bytes": 836759,
-        "complexity": 139,
-        "dependencies": 139,
-        "duplicates": 139,
-        "files": 139
+        "bytes": 840262,
+        "complexity": 140,
+        "dependencies": 140,
+        "duplicates": 140,
+        "files": 140
       },
       "scripts/source/mjs": {
         "bytes": 204824,
@@ -154,11 +154,11 @@
         "files": 95
       },
       "tests/test/mjs": {
-        "bytes": 514287,
-        "complexity": 29,
-        "dependencies": 29,
-        "duplicates": 29,
-        "files": 29
+        "bytes": 516166,
+        "complexity": 30,
+        "dependencies": 30,
+        "duplicates": 30,
+        "files": 30
       },
       "tests/test/ts": {
         "bytes": 613785,
@@ -4968,11 +4968,29 @@
       }
     },
     {
+      "file": "frontend/writing/DiaryBacklinks.vue",
+      "kind": "source",
+      "format": "vue",
+      "bytes": 3348,
+      "sha256": "2ef464090b690785ef084b62272a245ed028d846116e72c51259e82f6a4e8306",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 7,
+        "total": 9,
+        "max": 6,
+        "hotspots": []
+      }
+    },
+    {
       "file": "frontend/writing/EditorPane.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 17733,
-      "sha256": "15756d40dcbdcd10ff27dfbb9d9b967aa8662fe211b05f2474c8e6342799827f",
+      "bytes": 17888,
+      "sha256": "189ba208a79abe981e50b5c3adc61d1c5f97fed06a332af406e0e1828c988058",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4985,7 +5003,7 @@
         "hotspots": [
           {
             "name": "onCopy",
-            "line": 79,
+            "line": 80,
             "score": 14
           }
         ]
@@ -8018,6 +8036,24 @@
         "functions": 58,
         "total": 14,
         "max": 3,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/browser/records.test.mjs",
+      "kind": "test",
+      "format": "mjs",
+      "bytes": 1879,
+      "sha256": "f2a6caae59cac874b3f0ad74578fe9b99c4b41d62ae8a7d65bd76fa6aa32797b",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 2,
+        "total": 0,
+        "max": 0,
         "hotspots": []
       }
     },
@@ -12956,10 +12992,17 @@
         "column": 1
       },
       {
+        "from": "frontend/writing/DiaryBacklinks.vue",
+        "to": "frontend/api/invoke.ts",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
         "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/export/store.ts",
         "type": "static",
-        "line": 12,
+        "line": 13,
         "column": 1
       },
       {
@@ -12978,6 +13021,13 @@
       },
       {
         "from": "frontend/writing/EditorPane.vue",
+        "to": "frontend/writing/DiaryBacklinks.vue",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/writing/WelcomeGuide.vue",
         "type": "static",
         "line": 11,
@@ -12987,28 +13037,28 @@
         "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/writing/docs.ts",
         "type": "static",
-        "line": 13,
+        "line": 14,
         "column": 1
       },
       {
         "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/writing/plain-text-input.ts",
         "type": "static",
-        "line": 15,
+        "line": 16,
         "column": 1
       },
       {
         "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/writing/store.ts",
         "type": "static",
-        "line": 16,
+        "line": 17,
         "column": 1
       },
       {
         "from": "frontend/writing/EditorPane.vue",
         "to": "frontend/writing/text.ts",
         "type": "static",
-        "line": 14,
+        "line": 15,
         "column": 1
       },
       {
@@ -16638,6 +16688,20 @@
         "column": 1
       },
       {
+        "from": "tests/browser/records.test.mjs",
+        "to": "tests/browser/harness.mjs",
+        "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "tests/browser/records.test.mjs",
+        "to": "tests/browser/writing-fixture.mjs",
+        "type": "static",
+        "line": 5,
+        "column": 1
+      },
+      {
         "from": "tests/browser/recovered-editor-draft.test.mjs",
         "to": "tests/browser/harness.mjs",
         "type": "static",
@@ -18254,7 +18318,7 @@
       "adapters -> adapters (static)": 29,
       "adapters -> src (static)": 4,
       "adapters -> tests (static)": 1,
-      "frontend -> frontend (static)": 437,
+      "frontend -> frontend (static)": 439,
       "frontend -> frontend (type)": 97,
       "frontend -> src/story (type)": 8,
       "scripts -> frontend (dynamic)": 1,
@@ -18363,7 +18427,7 @@
       "tests -> src/sources (type)": 3,
       "tests -> src/story (static)": 22,
       "tests -> src/story (type)": 20,
-      "tests -> tests (static)": 51,
+      "tests -> tests (static)": 53,
       "web -> frontend (html)": 1,
       "web -> web (html)": 1
     },
@@ -21343,22 +21407,22 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 1151894,
+    "bytes": 1154528,
     "files": [
       {
         "file": "index.html",
         "bytes": 553,
-        "sha256": "5b4cbcd75b85d6f9d1ccbbd45e95162839fa254c92de14b05ffdaa7f16546d56"
+        "sha256": "01f68ebbd6f17777520cfc538e7e9bc089c8463e749e13b02c60a32265cc66d8"
       },
       {
-        "file": "vue/TooltipContentHoverable-CBYcEPOE.js",
+        "file": "vue/TooltipContentHoverable-cm-DxIVy.js",
         "bytes": 3857,
-        "sha256": "83a26f6e8329aad22f6a83dacfdc4f4f2a23c1dac465e4f5359cf0311d6711c5"
+        "sha256": "7e6f943aaca5e3a37032142f0f994d0eb540d1ef22a793b43723b7ba019af525"
       },
       {
-        "file": "vue/TooltipContentImpl-BkODvGec.js",
+        "file": "vue/TooltipContentImpl-B8uPJvNv.js",
         "bytes": 3255,
-        "sha256": "1980f5907ee906986ac009e7227860435becff2485c613afbe7d9a15b2a469d7"
+        "sha256": "31940f7d29bb142cc3b383aa431b1df4854126ca41cfdb9ee323a6d593417987"
       },
       {
         "file": "vue/book-B8oqh9NX.svg",
@@ -21366,14 +21430,14 @@
         "sha256": "ee727ed018202f9f86258425ecc522264e205483b045671409dd400e960f1e9b"
       },
       {
-        "file": "vue/index-CqinKT1v.js",
-        "bytes": 1061187,
-        "sha256": "2aa6a5e05cefc1d59e5855dbbb1567a74fd1894b583928b8984d80f3e22caba6"
+        "file": "vue/index-B2CHkP6T.js",
+        "bytes": 1063777,
+        "sha256": "bac6b2c870e4f72dad36280e03abdb433fb313e1b05df3834eb181d9d6a211a0"
       },
       {
-        "file": "vue/index-b1fi_zuc.css",
-        "bytes": 82704,
-        "sha256": "6283607b555d95621f6e24e75557cdcfbce3841df7e5cb384ba6ff76055f755c"
+        "file": "vue/index-BPM4hKoQ.css",
+        "bytes": 82748,
+        "sha256": "d9a96a3cfee3591c23509ed1958259ccfdcad4dd9246982828ee855fb2eae959"
       }
     ]
   }
