@@ -94,7 +94,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const project = await operation(page, 'project.create', () => dialog.getByLabel('作品名称').press('Enter'));
     const projectPath = `/projects/${project.projectId}`;
     await page.waitForURL(`**${projectPath}?step=world`);
-    assert.equal(await nav.getByRole('button').count(), 5);
+    assert.equal(await nav.getByRole('button').count(), 6);
     await page.getByLabel('作品简介', { exact: true }).fill('雾港的守灯人，在潮汐里寻找一封迟到的信。');
     await page.getByLabel('审美基调', { exact: true }).fill('温润纸感，克制的海港水彩。');
     await page.getByLabel('色板关键词', { exact: true }).fill('雾蓝\n暖纸白');
@@ -106,7 +106,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.deepEqual(profile.styleBible.masterAssetIds, [master.assetId]);
     assert.deepEqual(profile.styleBible.paletteKeywords, ['雾蓝', '暖纸白']);
     await topShot('v2-world');
-    await activate(page.getByRole('button', { name: '下一步：审阅角色与地点' }));
+    await activate(page.getByRole('button', { name: '下一步：审阅人物与地点' }));
     await page.waitForURL(`**${projectPath}?step=cast`);
 
     await activate(page.getByRole('complementary', { name: '作品角色与设定名单' }).getByRole('button', { name: '新建角色', exact: true }));
@@ -139,7 +139,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     // Preserve explicit unsaved card edits across steps, without silently publishing them.
     await page.getByLabel('人物简介', { exact: true }).fill('未保存的守灯人简介');
     await step('world', '世界与画风');
-    await step('cast', '角色与地点');
+    await step('cast', '人物与地点');
     await activate(page.getByRole('list', { name: '可审阅条目' }).getByRole('button', { name: /林舟/ }));
     assert.equal(await page.getByLabel('人物简介', { exact: true }).inputValue(), '未保存的守灯人简介');
     assert.equal((await invoke('character.read', { characterId: hero.characterId })).persona, hero.persona);
@@ -159,7 +159,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await operation(page, 'entity.relation.add', () => activate(page.getByRole('button', { name: '添加关系' })));
     assert.equal((await invoke('entity.relation.list', { entityId: entities[1].entityId })).items.length, 1);
 
-    await step('story', '章节与故事');
+    await step('story', '章节与正文');
     await activate(page.getByRole('button', { name: '新建第一章' }));
     await page.getByLabel('章节标题').fill('第一章 · 抵达');
     const chapter = await operation(page, 'chapter.create', () => page.getByLabel('章节标题').press('Enter'));
@@ -195,7 +195,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.equal(adopted.adopted.draftId, draft.draftId);
     assert.equal(adopted.characters[0].characterId, hero.characterId);
     assert.equal(adopted.entities[0].entityId, entities[1].entityId);
-    await page.getByRole('region', { name: '章节与故事编辑器' }).getByText('已定稿', { exact: true }).waitFor();
+    await page.getByRole('region', { name: '章节与正文编辑器' }).getByText('已定稿', { exact: true }).waitFor();
     await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: adopted.revision, title: 'AI 对照稿', body: '潮水退去时，灯塔先收到了回信。' });
     await activate(page.getByRole('button', { name: '刷新版本', exact: true }));
     await page.getByRole('group', { name: '正文版本' }).getByRole('button', { name: '版本 2', exact: true }).waitFor();
@@ -226,7 +226,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const visitor = await invoke('character.create', { projectId: project.projectId, name: '待补画面的访客', persona: 'AI 新增的人物，等待作者补充参考图。' });
     const latestScene = await invoke('scene.read', { sceneId: scene.sceneId });
     await invoke('scene.revise', { sceneId: scene.sceneId, expectedRevision: latestScene.revision, characters: [...latestScene.characters.map(({ characterId, revision }) => ({ characterId, revision })), { characterId: visitor.characterId, revision: visitor.revision }] });
-    await step('export', '检查与导出');
+    await step('export', '导出');
     await page.locator('[data-content-sha]').waitFor();
     assert.equal(await page.getByRole('list', { name: '发布就绪清单' }).locator('li').count(), 5);
     await topShot('v2-export');
@@ -249,7 +249,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.locator('[data-export-step]').waitFor();
     await page.goForward();
     await page.getByLabel('名称（必填）').waitFor();
-    for (const [tab, label] of [['overview', '世界与画风'], ['bible', '世界与画风'], ['facts', '拍板与事实'], ['export', '检查与导出']]) {
+    for (const [tab, label] of [['overview', '世界与画风'], ['bible', '世界与画风'], ['facts', '拍板与事实'], ['export', '导出']]) {
       await page.goto(`${projectPath}?tab=${tab}`);
       await nav.locator('[aria-current="step"]').filter({ hasText: label }).waitFor();
     }
@@ -281,7 +281,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.equal(await page.getByLabel('作品简介', { exact: true }).inputValue(), '尚未保存的世界简介');
     await activate(page.getByRole('button', { name: '还原', exact: true }));
     if (size === 'mobile') {
-      await step('cast', '角色与地点');
+      await step('cast', '人物与地点');
       await activate(page.getByRole('list', { name: '可审阅条目' }).getByRole('button', { name: /林舟/ }));
       await topShot('v2-workbench');
       const small = await page.locator('[data-workbench] button, [data-workbench] select, [data-workbench] a').evaluateAll(elements => elements.flatMap(el => {

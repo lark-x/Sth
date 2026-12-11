@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
     <aside aria-label="作品角色与设定名单" class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="detailShown ? 'hidden lg:block' : 'block'">
-      <h2 class="mb-4 text-head font-semibold text-ink">角色与地点</h2>
+      <h2 class="mb-4 text-head font-semibold text-ink">人物与地点</h2>
       <div role="group" aria-label="名单类型" class="flex rounded-md border border-line bg-side p-1">
         <Button v-for="kind in (['character', 'entity'] as const)" :key="kind" type="button" variant="ghost"
           class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2 text-ui" :class="{ 'bg-sel-paper-strong': tab === kind }"
@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
         {{ query ? '没有匹配内容，试试其他关键词。' : tab === 'character' ? '这个作品还没有角色，从新建角色开始。' : '这个作品还没有地点或物品，从新建设定开始。' }}
       </p>
       <Button type="button" variant="outline" class="mt-4 h-auto min-h-11 w-full whitespace-normal text-ui" @click="emit('nextStep')">
-        下一步：章节与故事<ArrowRight class="size-4" aria-hidden="true" />
+        下一步：章节与正文<ArrowRight class="size-4" aria-hidden="true" />
       </Button>
     </aside>
 
@@ -518,7 +518,7 @@ onBeforeUnmount(() => {
             <Button type="submit" variant="default" class="text-ui" :disabled="saveDisabled">{{ editor.saving ? '正在保存…' : '保存修改' }}</Button>
             <Button type="button" variant="outline" class="text-ui" :disabled="!dirty || blocked || editor.uncertain || editor.relationPending" @click="revert">还原</Button>
             <Button type="button" variant="outline" class="h-auto min-h-11 whitespace-normal text-ui sm:min-h-9" @click="emit('nextStep')">
-              下一步：章节与故事<ArrowRight class="size-4" aria-hidden="true" />
+              下一步：章节与正文<ArrowRight class="size-4" aria-hidden="true" />
             </Button>
           </div>
           <p v-if="editor.error" role="alert" class="text-ui text-brand">{{ editor.error }}</p>

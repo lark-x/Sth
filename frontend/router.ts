@@ -14,9 +14,9 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
 
 /** 旧版读写页地址头；首页由工作台接管。 */
 export const WRITING_HEADS = new Set(['recent', 'diaries', 'chapters', 'drafts', 'scenes'])
-export type WorkbenchStep = 'world' | 'cast' | 'story' | 'canon' | 'export'
+export type WorkbenchStep = 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
 export function workbenchStep(value?: string | null, legacyTab?: string | null): WorkbenchStep {
-  if (value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'export') return value
+  if (value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'gallery' || value === 'export') return value
   return legacyTab === 'facts' ? 'canon' : legacyTab === 'export' ? 'export' : 'world'
 }
 export function workbenchHref(projectId: string, step: WorkbenchStep = 'world', target?: { resourceKind?: string, resourceId?: string }) {

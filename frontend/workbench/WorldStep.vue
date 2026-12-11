@@ -173,7 +173,7 @@ function revealInvalidField(event: Event) {
       <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <Button type="submit" variant="default" class="text-ui" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
         <Button type="button" variant="ghost" class="text-ui" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
-        <Button type="button" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal text-ui sm:min-h-9 coarse:min-h-11" @click="emit('nextStep')">下一步：审阅角色与地点<ArrowRight class="size-4" aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal text-ui sm:min-h-9 coarse:min-h-11" @click="emit('nextStep')">下一步：审阅人物与地点<ArrowRight class="size-4" aria-hidden="true" /></Button>
       </div>
     </header>
 

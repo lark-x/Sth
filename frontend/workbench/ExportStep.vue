@@ -75,7 +75,7 @@ function readinessLabel(complete: boolean | undefined) {
       <summary class="cursor-pointer rounded-md py-3 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
     <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">⑤ 检查与导出</h2>
+        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">⑥ 导出</h2>
         <Button type="button" variant="default" class="text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)">{{ checking ? '正在体检…' : '重新体检' }}</Button>
       </header>
       <div class="space-y-2">

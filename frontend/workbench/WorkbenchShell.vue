@@ -13,14 +13,17 @@ import WorldStep from './WorldStep.vue'
 import CastStep from './CastStep.vue'
 import StoryStep from './StoryStep.vue'
 import ExportStep from './ExportStep.vue'
+import GalleryStep from './GalleryStep.vue'
 
 const props = defineProps<{ projectId: string, initialStep?: string }>()
 const navigate = inject<(path: string) => void>('navigate')!
 const routePath = inject<Ref<string>>('routePath')!
 const step = computed(() => workbenchStep(props.initialStep))
+// 作品页标签按创作顺序排列（PRODUCT.md 网页结构）。
 const steps = [
-  { id: 'world', label: '① 世界与画风' }, { id: 'cast', label: '② 角色与地点' },
-  { id: 'story', label: '③ 章节与故事' }, { id: 'canon', label: '④ 拍板与事实' }, { id: 'export', label: '⑤ 检查与导出' },
+  { id: 'world', label: '① 世界与画风' }, { id: 'cast', label: '② 人物与地点' },
+  { id: 'story', label: '③ 章节与正文' }, { id: 'canon', label: '④ 拍板与事实' },
+  { id: 'gallery', label: '⑤ 素材画廊' }, { id: 'export', label: '⑥ 导出' },
 ] as const
 const pipeline = ref<HTMLElement>()
 const body = ref<InstanceType<typeof ScrollArea>>()
@@ -95,6 +98,7 @@ onBeforeUnmount(() => {
           <CastStep v-else-if="step === 'cast'" :key="projectId" :project-id="projectId" :focus-kind="focus.kind" :focus-id="focus.id" @next-step="selectStep('story')" />
           <StoryStep v-else-if="step === 'story'" :key="projectId" :project-id="projectId" :focus-scene-id="focus.sceneId" @next-step="selectStep('canon')" />
           <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
+          <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
           <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
         </template>
       </main>

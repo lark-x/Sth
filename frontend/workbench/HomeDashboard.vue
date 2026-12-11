@@ -101,10 +101,10 @@ const cards = computed(() => LIBRARY.projects.map(project => {
     ? undefined : !!(world && cast && story && canonDone && check.validation.errors.length === 0)
   const steps = [
     { id: 'world', label: '世界与画风', ready: world },
-    { id: 'cast', label: '角色与地点', ready: cast },
-    { id: 'story', label: '章节与故事', ready: story },
+    { id: 'cast', label: '人物与地点', ready: cast },
+    { id: 'story', label: '章节与正文', ready: story },
     { id: 'canon', label: '拍板与事实', ready: canonDone },
-    { id: 'export', label: '检查与导出', ready: exportReady },
+    { id: 'export', label: '导出', ready: exportReady },
   ]
   const errors = [PROJECTS.state[id] === 'error' ? PROJECTS.error[id] : '', PROJECTS.checkError[id], canon?.state === 'error' ? canon.error : ''].filter(Boolean)
   return {

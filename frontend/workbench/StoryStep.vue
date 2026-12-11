@@ -680,7 +680,7 @@ onBeforeUnmount(() => {
       </nav>
 
       <div class="grid min-w-0 grid-cols-1 items-start gap-4" :class="[{ hidden: !showingWorkspace }, drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_320px]' : '']" :inert="!showingWorkspace">
-        <section class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与故事编辑器" :aria-busy="active?.loading">
+        <section class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与正文编辑器" :aria-busy="active?.loading">
           <Button variant="ghost" class="mb-3 lg:hidden" :disabled="locked" @click="returnToTree"><ArrowLeft aria-hidden="true" />返回目录</Button>
           <div v-if="!active" class="space-y-4 py-10">
             <h2 class="text-head font-semibold">选择一幕，继续故事</h2>
