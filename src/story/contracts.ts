@@ -1,3 +1,4 @@
+import { LinkedRecordPinsSchema, RecordPinsSchema } from '../library/record-pin-contracts.ts';
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { characterDescription } from '../library/character-contracts.ts';
 import { LinkedSourcePinsSchema, SourcePinsSchema } from '../sources/contracts.ts';
@@ -26,6 +27,7 @@ export const characterPin = Type.Object(characterIdentity, strict);
 const pinnedCharacter = Type.Object({ ...characterIdentity, name: title, persona: characterDescription }, strict);
 export const characterPins = Type.Array(characterPin, { maxItems: 32 });
 export const sourcePins = SourcePinsSchema;
+export const recordPins = RecordPinsSchema;
 export const draftRef = Type.Object({ draftId: id, revision }, strict);
 
 const draftFields = {
@@ -37,7 +39,7 @@ const draftFields = {
   sceneHref: Type.String(),
 };
 export const draftSummary = Type.Object(draftFields, strict);
-export const draft = Type.Object({ ...draftFields, body }, strict);
+export const draft = Type.Object({ ...draftFields, body, records: Type.Optional(LinkedRecordPinsSchema) }, strict);
 
 export const branchOrigin = Type.Object({
   sceneId: id, revision, draft: Type.Optional(draftRef), divergence: sceneDetail,
@@ -59,6 +61,7 @@ export const scene = Type.Object({
   ...sceneFields,
   characters: Type.Array(pinnedCharacter, { maxItems: 32 }),
   sources: LinkedSourcePinsSchema,
+  records: Type.Optional(LinkedRecordPinsSchema),
   entities: Type.Optional(pinnedEntities),
   adopted: Type.Optional(draft),
 }, strict);

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "9fcc9230963bc966f88cd814ab67a678eef1de3685425d3b00ec39cacb56f020",
+  "inputSha256": "76ab73f81ede47202b07cfe35a55c94f56e8b41da3dcf9d099838606166ddef9",
   "inputs": [
     {
       "file": "package.json",
@@ -147,11 +147,11 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 692800,
-        "complexity": 93,
-        "dependencies": 93,
-        "duplicates": 93,
-        "files": 93
+        "bytes": 704847,
+        "complexity": 95,
+        "dependencies": 95,
+        "duplicates": 95,
+        "files": 95
       },
       "tests/test/mjs": {
         "bytes": 510430,
@@ -161,11 +161,11 @@
         "files": 28
       },
       "tests/test/ts": {
-        "bytes": 603132,
-        "complexity": 36,
-        "dependencies": 36,
-        "duplicates": 36,
-        "files": 36
+        "bytes": 610237,
+        "complexity": 37,
+        "dependencies": 37,
+        "duplicates": 37,
+        "files": 37
       },
       "web/source/html": {
         "bytes": 461,
@@ -5786,8 +5786,8 @@
       "file": "src/database.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 2805,
-      "sha256": "958204a0656d85c8b515d4c499c6aae67561a2167dc3fddfb1662c4385bec465",
+      "bytes": 2887,
+      "sha256": "57d8b1e8ec883b06abf87eb55cb15cb0a0665ab859e8bb3fb6d6b78b71bb61b0",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5800,7 +5800,7 @@
         "hotspots": [
           {
             "name": "openDatabase",
-            "line": 22,
+            "line": 23,
             "score": 14
           }
         ]
@@ -6717,26 +6717,26 @@
       "file": "src/library/index.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 16611,
-      "sha256": "1a4f36a75735db331612ee66f85e317fa9cf5fb06f272d2553fe33ed6449bffb",
+      "bytes": 17811,
+      "sha256": "86d7592697f1faa0dd13f993ab6694ed07c8c4051f705be7d85ed2937b2c7fd5",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 19,
+        "functions": 20,
         "total": 60,
         "max": 18,
         "hotspots": [
           {
             "name": "run",
-            "line": 188,
+            "line": 189,
             "score": 18
           },
           {
             "name": "run",
-            "line": 243,
+            "line": 244,
             "score": 12
           }
         ]
@@ -6791,6 +6791,42 @@
       }
     },
     {
+      "file": "src/library/record-pin-contracts.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 1183,
+      "sha256": "b2f03518310425fbdf3d5a01fb9b389efb05b48feaf473c95dc3bf0ea82d65c6",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 0,
+        "total": 0,
+        "max": 0,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "src/library/record-pins.ts",
+      "kind": "source",
+      "format": "ts",
+      "bytes": 6084,
+      "sha256": "ca3b1c4502bc5d693079fdb952ab6f678832224e426fb3d5a07da1fbfa620d17",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 10,
+        "total": 16,
+        "max": 5,
+        "hotspots": []
+      }
+    },
+    {
       "file": "src/library/reference-range.ts",
       "kind": "source",
       "format": "ts",
@@ -6812,8 +6848,8 @@
       "file": "src/library/storage.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 15727,
-      "sha256": "e84482c5ce3031d6bf9e78be8594c3f9ba28c65f511b36c5af63e936f1ce01a2",
+      "bytes": 17064,
+      "sha256": "ad4f38e0bde54ed73d163f0767665c2c206ba353bf83327b9ff0a4c4471f4828",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6826,7 +6862,7 @@
         "hotspots": [
           {
             "name": "toCharacter",
-            "line": 197,
+            "line": 220,
             "score": 13
           }
         ]
@@ -7303,8 +7339,8 @@
       "file": "src/story/contracts.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 3442,
-      "sha256": "9ad7915b5a32931eafe7092351547c7434a37d6534e70b48e2293aed0ab33800",
+      "bytes": 3679,
+      "sha256": "81395507287a91bcf79babe82af131bff14ae5aecc55f13e5fb9e9ee100c3628",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7495,8 +7531,8 @@
       "file": "src/story/index.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 23341,
-      "sha256": "5c78c492a435bba24699b97b68d63a30d0860a54c53e45d0ec7561a4495ad78e",
+      "bytes": 24402,
+      "sha256": "edb87ed1f02428462a71e43e55ef48cecde5087eac24b9357f66da11de215cbf",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7504,12 +7540,17 @@
       ],
       "complexity": {
         "functions": 21,
-        "total": 60,
+        "total": 66,
         "max": 15,
         "hotspots": [
           {
             "name": "run",
-            "line": 276,
+            "line": 228,
+            "score": 12
+          },
+          {
+            "name": "run",
+            "line": 281,
             "score": 15
           }
         ]
@@ -7607,8 +7648,8 @@
       "file": "src/story/storage.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 11442,
-      "sha256": "0a0c2c0495f49601aa3319fde1ac8d2b1b103dd3527d2d07ea6a138114d776c5",
+      "bytes": 12305,
+      "sha256": "5475da99dfc5f85875d29e6a7f2803136bf234fd847afa38670f366cb45a1b42",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7616,8 +7657,8 @@
       ],
       "complexity": {
         "functions": 22,
-        "total": 42,
-        "max": 8,
+        "total": 48,
+        "max": 9,
         "hotspots": []
       }
     },
@@ -8440,8 +8481,8 @@
       "file": "tests/library.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 16518,
-      "sha256": "9c8dc800b628b242a0d5478b755bf9e021cd3ee3eda94c2f05ebf246d18a6532",
+      "bytes": 16547,
+      "sha256": "8a46b52cb7df71503cc8069b73b4645dc20edecf991b1cedee624d667f9ffadb",
       "analysis": [
         "complexity",
         "dependencies",
@@ -8679,6 +8720,24 @@
         "functions": 60,
         "total": 36,
         "max": 8,
+        "hotspots": []
+      }
+    },
+    {
+      "file": "tests/record-pins.test.ts",
+      "kind": "test",
+      "format": "ts",
+      "bytes": 7076,
+      "sha256": "1525bb4b07062525ab4074d9adae6a3970d4e9273f19ef66a69f0364dd22a3b7",
+      "analysis": [
+        "complexity",
+        "dependencies",
+        "duplicates"
+      ],
+      "complexity": {
+        "functions": 12,
+        "total": 1,
+        "max": 1,
         "hotspots": []
       }
     },
@@ -13300,6 +13359,13 @@
       },
       {
         "from": "src/database.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "src/database.ts",
         "to": "src/manuscripts.ts",
         "type": "static",
         "line": 15,
@@ -13309,7 +13375,7 @@
         "from": "src/database.ts",
         "to": "src/provenance/schema.ts",
         "type": "static",
-        "line": 16,
+        "line": 17,
         "column": 1
       },
       {
@@ -13337,7 +13403,7 @@
         "from": "src/database.ts",
         "to": "src/web-session.ts",
         "type": "static",
-        "line": 17,
+        "line": 18,
         "column": 1
       },
       {
@@ -14716,7 +14782,7 @@
         "from": "src/library/index.ts",
         "to": "src/library/character-entries.ts",
         "type": "static",
-        "line": 18,
+        "line": 19,
         "column": 1
       },
       {
@@ -14742,7 +14808,7 @@
       },
       {
         "from": "src/library/index.ts",
-        "to": "src/library/storage.ts",
+        "to": "src/library/record-pins.ts",
         "type": "static",
         "line": 12,
         "column": 1
@@ -14751,7 +14817,14 @@
         "from": "src/library/index.ts",
         "to": "src/library/storage.ts",
         "type": "static",
-        "line": 19,
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "src/library/index.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 20,
         "column": 1
       },
       {
@@ -14871,6 +14944,27 @@
         "to": "src/sources/contracts.ts",
         "type": "static",
         "line": 6,
+        "column": 1
+      },
+      {
+        "from": "src/library/record-pins.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "from": "src/library/record-pins.ts",
+        "to": "src/library/record-pin-contracts.ts",
+        "type": "type",
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/library/record-pins.ts",
+        "to": "src/library/storage.ts",
+        "type": "static",
+        "line": 4,
         "column": 1
       },
       {
@@ -15570,21 +15664,28 @@
         "from": "src/story/contracts.ts",
         "to": "src/library/character-contracts.ts",
         "type": "static",
-        "line": 2,
+        "line": 3,
+        "column": 1
+      },
+      {
+        "from": "src/story/contracts.ts",
+        "to": "src/library/record-pin-contracts.ts",
+        "type": "static",
+        "line": 1,
         "column": 1
       },
       {
         "from": "src/story/contracts.ts",
         "to": "src/sources/contracts.ts",
         "type": "static",
-        "line": 3,
+        "line": 4,
         "column": 1
       },
       {
         "from": "src/story/contracts.ts",
         "to": "src/story/entity-pin-contracts.ts",
         "type": "static",
-        "line": 4,
+        "line": 5,
         "column": 1
       },
       {
@@ -15808,119 +15909,126 @@
         "from": "src/story/index.ts",
         "to": "src/core/index.ts",
         "type": "static",
-        "line": 4,
+        "line": 5,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/library/record-pins.ts",
+        "type": "static",
+        "line": 1,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
         "to": "src/library/storage.ts",
         "type": "static",
-        "line": 5,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/branches.ts",
-        "type": "static",
-        "line": 25,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/branches.ts",
-        "type": "static",
         "line": 6,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
-        "to": "src/story/contracts.ts",
-        "type": "static",
-        "line": 7,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/decision-contracts.ts",
-        "type": "type",
-        "line": 28,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/decision-operations.ts",
-        "type": "static",
-        "line": 13,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/entity-pin-contracts.ts",
-        "type": "static",
-        "line": 15,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/entity-pins.ts",
-        "type": "static",
-        "line": 16,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/facts.ts",
-        "type": "static",
-        "line": 14,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/narrative-contracts.ts",
-        "type": "static",
-        "line": 11,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/narrative-contracts.ts",
-        "type": "type",
-        "line": 27,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/narrative-operations.ts",
-        "type": "static",
-        "line": 12,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/narrative-storage.ts",
-        "type": "static",
-        "line": 17,
-        "column": 1
-      },
-      {
-        "from": "src/story/index.ts",
-        "to": "src/story/narrative-storage.ts",
+        "to": "src/story/branches.ts",
         "type": "static",
         "line": 26,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
+        "to": "src/story/branches.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/contracts.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/decision-contracts.ts",
+        "type": "type",
+        "line": 29,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/decision-operations.ts",
+        "type": "static",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/entity-pin-contracts.ts",
+        "type": "static",
+        "line": 16,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/entity-pins.ts",
+        "type": "static",
+        "line": 17,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/facts.ts",
+        "type": "static",
+        "line": 15,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "static",
+        "line": 12,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/narrative-contracts.ts",
+        "type": "type",
+        "line": 28,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/narrative-operations.ts",
+        "type": "static",
+        "line": 13,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/narrative-storage.ts",
+        "type": "static",
+        "line": 18,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
+        "to": "src/story/narrative-storage.ts",
+        "type": "static",
+        "line": 27,
+        "column": 1
+      },
+      {
+        "from": "src/story/index.ts",
         "to": "src/story/schema.ts",
         "type": "static",
-        "line": 24,
+        "line": 25,
         "column": 1
       },
       {
         "from": "src/story/index.ts",
         "to": "src/story/storage.ts",
         "type": "static",
-        "line": 18,
+        "line": 19,
         "column": 1
       },
       {
@@ -16060,6 +16168,20 @@
         "from": "src/story/storage.ts",
         "to": "src/core/index.ts",
         "type": "static",
+        "line": 4,
+        "column": 1
+      },
+      {
+        "from": "src/story/storage.ts",
+        "to": "src/library/record-pin-contracts.ts",
+        "type": "type",
+        "line": 1,
+        "column": 1
+      },
+      {
+        "from": "src/story/storage.ts",
+        "to": "src/library/record-pins.ts",
+        "type": "static",
         "line": 2,
         "column": 1
       },
@@ -16067,42 +16189,42 @@
         "from": "src/story/storage.ts",
         "to": "src/library/storage.ts",
         "type": "static",
-        "line": 3,
+        "line": 5,
         "column": 1
       },
       {
         "from": "src/story/storage.ts",
         "to": "src/sources/contracts.ts",
         "type": "type",
-        "line": 4,
+        "line": 6,
         "column": 1
       },
       {
         "from": "src/story/storage.ts",
         "to": "src/sources/pins.ts",
         "type": "static",
-        "line": 5,
+        "line": 7,
         "column": 1
       },
       {
         "from": "src/story/storage.ts",
         "to": "src/story/contracts.ts",
         "type": "type",
-        "line": 6,
+        "line": 8,
         "column": 1
       },
       {
         "from": "src/story/storage.ts",
         "to": "src/story/entity-pin-contracts.ts",
         "type": "type",
-        "line": 7,
+        "line": 9,
         "column": 1
       },
       {
         "from": "src/story/storage.ts",
         "to": "src/story/entity-pins.ts",
         "type": "static",
-        "line": 8,
+        "line": 10,
         "column": 1
       },
       {
@@ -17527,6 +17649,27 @@
         "column": 1
       },
       {
+        "from": "tests/record-pins.test.ts",
+        "to": "src/core/index.ts",
+        "type": "static",
+        "line": 8,
+        "column": 1
+      },
+      {
+        "from": "tests/record-pins.test.ts",
+        "to": "src/database.ts",
+        "type": "static",
+        "line": 9,
+        "column": 1
+      },
+      {
+        "from": "tests/record-pins.test.ts",
+        "to": "src/workspace.ts",
+        "type": "static",
+        "line": 10,
+        "column": 1
+      },
+      {
         "from": "tests/research-generation.test.ts",
         "to": "src/assets/index.ts",
         "type": "static",
@@ -17982,7 +18125,7 @@
       "src -> src/export (static)": 2,
       "src -> src/generation (static)": 3,
       "src -> src/jobs (static)": 4,
-      "src -> src/library (static)": 4,
+      "src -> src/library (static)": 5,
       "src -> src/provenance (static)": 3,
       "src -> src/sources (static)": 3,
       "src -> src/story (static)": 5,
@@ -18023,10 +18166,10 @@
       "src/jobs -> src/library (static)": 1,
       "src/jobs -> src/story (static)": 1,
       "src/library -> src/assets (static)": 2,
-      "src/library -> src/core (static)": 6,
+      "src/library -> src/core (static)": 7,
       "src/library -> src/entities (static)": 1,
-      "src/library -> src/library (static)": 14,
-      "src/library -> src/library (type)": 2,
+      "src/library -> src/library (static)": 16,
+      "src/library -> src/library (type)": 3,
       "src/library -> src/sources (static)": 9,
       "src/library -> src/sources (type)": 2,
       "src/library -> src/story (static)": 6,
@@ -18042,7 +18185,8 @@
       "src/sources -> src/story (static)": 1,
       "src/story -> src/core (static)": 9,
       "src/story -> src/entities (static)": 2,
-      "src/story -> src/library (static)": 6,
+      "src/story -> src/library (static)": 9,
+      "src/story -> src/library (type)": 1,
       "src/story -> src/sources (static)": 10,
       "src/story -> src/sources (type)": 1,
       "src/story -> src/story (static)": 44,
@@ -18051,9 +18195,9 @@
       "tests -> frontend (static)": 6,
       "tests -> frontend (type)": 1,
       "tests -> src (dynamic)": 1,
-      "tests -> src (static)": 49,
+      "tests -> src (static)": 51,
       "tests -> src/assets (static)": 3,
-      "tests -> src/core (static)": 24,
+      "tests -> src/core (static)": 25,
       "tests -> src/entities (static)": 5,
       "tests -> src/entities (type)": 2,
       "tests -> src/export (static)": 6,
@@ -19047,7 +19191,7 @@
       "media",
       "compositions"
     ],
-    "sha256": "3ec12b7e2aff19619ba258b16d9ea0d50320cf63d437bf61a088807203bb7c9a",
+    "sha256": "ef815e4451bd6f6e5f0dc7bb389463167a20ab0829dfb1f44fd2974fc143062a",
     "operations": [
       {
         "id": "asset.import",
@@ -19107,7 +19251,7 @@
       {
         "id": "chapter.scene.create",
         "effect": "write",
-        "sha256": "5b9c64cef331d48fa12914433b1cbc150b0abbf79abb19bdfa9c54189612f0ae"
+        "sha256": "685bc9e4faa39d0eb608ac236e5c608a1bf4871fab55b55550c1acf9adbd4c28"
       },
       {
         "id": "character.adopt-entries",
@@ -19162,7 +19306,7 @@
       {
         "id": "decision.confirm",
         "effect": "write",
-        "sha256": "3b4e054379b31d1c75367c2ad2bae00be2861c09338b1e7af65d099729200d1e"
+        "sha256": "3bcc28c8311b36ad7ab294d650b05436a38a9827487f3199feae000a1b2d7dfe"
       },
       {
         "id": "decision.list",
@@ -19172,17 +19316,22 @@
       {
         "id": "decision.propose",
         "effect": "write",
-        "sha256": "8c78ccbc2b1916d1d1577215cd9b635bf5c1a591974c05bffdb6de1183dd6d8f"
+        "sha256": "5b85279bfe1b91107139fc8e04b35cd551c0453b8c30e46b1861846b70eaffca"
       },
       {
         "id": "decision.read",
         "effect": "read",
-        "sha256": "74c47ccb4b1af0f506b18f4bc22826e47d8a0e86ad24f20a6675c5b353cdf5e1"
+        "sha256": "6a2c583c46157dc747ee501fd65addbabadd57a1df6741e0ef7a338ad126f335"
       },
       {
         "id": "decision.revisions",
         "effect": "read",
         "sha256": "b823752f217ea9b4dd71d1a4575469426435454a1e0a6244d906b86d3948b81e"
+      },
+      {
+        "id": "diary.backlinks",
+        "effect": "read",
+        "sha256": "93e81f85f51e150b201defdbc94bb774a20301dfb52fa980ae5fc2d5c78cf79c"
       },
       {
         "id": "diary.create",
@@ -19192,7 +19341,7 @@
       {
         "id": "diary.list",
         "effect": "read",
-        "sha256": "e9f8ab278920b15f05c37d64a2a8c5bb3b7dfd1edcae5004998af294c0393816"
+        "sha256": "194f223a674c85c9d80b6a891dd4e40ac407faebb9c95c79aec27cee4e3de8ba"
       },
       {
         "id": "diary.read",
@@ -19207,12 +19356,12 @@
       {
         "id": "draft.compare",
         "effect": "read",
-        "sha256": "50b83c7f7343ecc5b15527e8bd393e82df8f632af98a4bd39aca048f3a6bfd73"
+        "sha256": "3f2cb3cb6d909fc01b8e49759ef02a6e12d7b1e1dcdf1a0841408fe56dbfeba5"
       },
       {
         "id": "draft.create",
         "effect": "write",
-        "sha256": "f18cfff1d3a5408fb310c53c6ee9e43a22bfa5c6d007505ab13fa1e5ebce1d02"
+        "sha256": "0456b29df3c510ef05b6b3b378ef1621626887318a4255ca36aa3b1de5375ffe"
       },
       {
         "id": "draft.list",
@@ -19222,12 +19371,12 @@
       {
         "id": "draft.read",
         "effect": "read",
-        "sha256": "5d43cc3363ed2e0316f27934569fb3439228dfcbf900295bb7908c12066f64b4"
+        "sha256": "5d61eb3c02dbfb2746768f228b9a3e0b90bedd61293dee79bbdfaf8fc8a39804"
       },
       {
         "id": "draft.revise",
         "effect": "write",
-        "sha256": "693d00deace5074fc7362f339989b6a54a6d0b790bf18b7982d5302cdfdeb09c"
+        "sha256": "bfe6d9d382a25e7c4d74614310df24d74c279031bd17fd45f635564f83d2a1e9"
       },
       {
         "id": "draft.revisions",
@@ -19302,7 +19451,7 @@
       {
         "id": "export.pack.snapshot",
         "effect": "read",
-        "sha256": "b630ede71468f0b4826375623fd5307807ec16b8562b0d1fab3d2576518c957b"
+        "sha256": "b368bccbb47439646ab1ce71124e71575069086fb7fa47aa4546e1082d260bf5"
       },
       {
         "id": "export.readable.prepare",
@@ -19567,17 +19716,17 @@
       {
         "id": "question.read",
         "effect": "read",
-        "sha256": "b8583e473614a2280bf948badfc38f1e3fd24d9a376a5226dcdfe86e91ced3ad"
+        "sha256": "01c65ce34b93cf4ea535b05f6daf28944425e81a3248eb73c641c0b4f4994537"
       },
       {
         "id": "question.reopen",
         "effect": "write",
-        "sha256": "7c5bd4bb0520c338777d1e314cac7ce54d3d467777ca7f01bee4486e3362bf6b"
+        "sha256": "34f7554ec40bfc4dd75e87ed1b5c13a2ddc266eea6f300293b97f8373cfdfe06"
       },
       {
         "id": "question.resolve",
         "effect": "write",
-        "sha256": "a604f07d55283623d0dcbc30c930877c64330fcfd0663adca722f052d995d0ae"
+        "sha256": "dfb1339b53e6af66c0eaba2c7496b038c531b9177817d461e7690218d8f064f6"
       },
       {
         "id": "question.revisions",
@@ -19587,22 +19736,22 @@
       {
         "id": "question.save",
         "effect": "write",
-        "sha256": "962d15d425d2c799773f821dca1cbbdc07448c16f0c63db69524c1e551f075a6"
+        "sha256": "a1172eaf71c50bcc7596d7a49c275b80eba5ce4b3c7fb1e22cd4d386a23fc75b"
       },
       {
         "id": "scene.adopt",
         "effect": "write",
-        "sha256": "3870978f612f6640c589fe739fdeff92a6882f787861e68cb3753b2859b632e7"
+        "sha256": "bc383cec3f76b66ee4620b0b4b82d3ca89c13eb736d51c722699665314798ee0"
       },
       {
         "id": "scene.branch",
         "effect": "write",
-        "sha256": "eae10f09c2236e1554c1d5fb93ca5078118e7442607adffafef1a886e1dfa465"
+        "sha256": "26624c576e41f954f1de59952b0d4b1568b0ebfef27e89d07420c2760277dfba"
       },
       {
         "id": "scene.create",
         "effect": "write",
-        "sha256": "72951e43190fdf57ba1fc08a2fb1d208d4051fc939a9a2cf9d8c8bf44204e4a9"
+        "sha256": "75a9f2e14f9b382f13372b9a82d384e11b2d17f3bd5328665ce9af254f8b862c"
       },
       {
         "id": "scene.list",
@@ -19612,12 +19761,12 @@
       {
         "id": "scene.read",
         "effect": "read",
-        "sha256": "743efa2a0c236d2f4470a86e1e018a078999b1f37a957114b71a952d2b26abf9"
+        "sha256": "c5f088d408b46f99cb908c5994c048147448e4a180b900551c61c880048c4b1a"
       },
       {
         "id": "scene.revise",
         "effect": "write",
-        "sha256": "a5f868ed5216c58aac9ec00e72385f2e933e3b554aa7348594ae178283ee7ae5"
+        "sha256": "351e2ee2898de1a8e4f4289d681d2f9022f17b1b27d2ec0ffab590f3691202bf"
       },
       {
         "id": "scene.revisions",
@@ -19739,7 +19888,7 @@
   "persistence": {
     "applicationId": 1400137777,
     "userVersion": 4,
-    "sha256": "10b7723e4f8e1045680d47854ccb1a581d34a48043e21c59464884adcc6e7eb3",
+    "sha256": "97ba721b99c1810d8964275598913420dd481047ab14860e3902f8aa92b53c8d",
     "objects": [
       {
         "type": "index",
@@ -19902,6 +20051,12 @@
         "name": "provenance_states_by_status",
         "table": "resource_review_states",
         "sha256": "e8347cabf739379fa077218923a1cfb578a64150fec532c03c4581b580abe1e3"
+      },
+      {
+        "type": "index",
+        "name": "record_pins_by_record",
+        "table": "record_pins",
+        "sha256": "12b422a518d59652dcd1b3fcbc7ee112aa1c079f804c522e3b8ac51620e9938b"
       },
       {
         "type": "index",
@@ -20087,6 +20242,12 @@
         "type": "index",
         "name": "sqlite_autoindex_media_jobs_1",
         "table": "media_jobs",
+        "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_record_pins_2",
+        "table": "record_pins",
         "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
       },
       {
@@ -20583,6 +20744,12 @@
       },
       {
         "type": "table",
+        "name": "record_pins",
+        "table": "record_pins",
+        "sha256": "9ce8c7c224ea958885b91a95890ec7e35c210f917913456df498c56e6a45f0df"
+      },
+      {
+        "type": "table",
         "name": "research_judgment_evidence",
         "table": "research_judgment_evidence",
         "sha256": "ef92830e54c7873c1b78b4d27ccf5133e5a05382f1d7ffd7b03962b104574db8"
@@ -21000,7 +21167,7 @@
     "migrationSources": [
       {
         "file": "src/database.ts",
-        "sha256": "958204a0656d85c8b515d4c499c6aae67561a2167dc3fddfb1662c4385bec465"
+        "sha256": "57d8b1e8ec883b06abf87eb55cb15cb0a0665ab859e8bb3fb6d6b78b71bb61b0"
       },
       {
         "file": "src/story/decision-schema.ts",

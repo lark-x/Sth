@@ -13,6 +13,7 @@ import { migrateCharacterEntryMeta } from './library/character-entry-meta.ts';
 import { migrateStoryFacts } from './story/fact-schema.ts';
 import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
 import { manuscriptDDL } from './manuscripts.ts';
+import { recordPinsDDL } from './library/storage.ts';
 import { migrateProvenance } from './provenance/schema.ts';
 import { migrateWebSessions } from './web-session.ts';
 
@@ -41,6 +42,7 @@ export function openDatabase(directory = dataDir()) {
     migrateDecisions(db);
     db.exec(manuscriptEvidenceDDL);
     db.exec(manuscriptDDL);
+    db.exec(recordPinsDDL);
     migrateProjectProfiles(db);
     migrateEntities(db);
     migrateSceneEntityPins(db);

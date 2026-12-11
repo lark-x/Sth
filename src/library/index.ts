@@ -9,6 +9,7 @@ import {
 import { adoptCharacterEntries, prepareCharacterEntries, readCharacterBacklinks } from './character-entries.ts';
 import { projectProfileOperations } from './project-profile.ts';
 import { projectInventoryOperations } from './project-inventory.ts';
+import { readRecordBacklinks } from './record-pins.ts';
 import {
   assertStorableText, currentCharacters, diaryDetails, diaryRecencyOrder, diaryUsedSql, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
@@ -222,7 +223,7 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.list', effect: 'read',
-    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.',
+    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (scenes, candidate drafts or character entries). Use limit and offset to get more records.',
     inputSchema: Type.Object({ projectId, unusedOnly: Type.Optional(Type.Boolean()), ...pagination }, strict), outputSchema: itemList(diary),
     run({ projectId, unusedOnly = false, limit = defaultLimit, offset = 0 }, { db }) {
       const where = `${projectId === undefined ? '' : 'AND d.project_id = ?'} ${unusedOnly ? `AND NOT ${diaryUsedSql}` : ''}`;
@@ -257,5 +258,19 @@ export const libraryOperations = [
       writeDiaryRevision(db, { ...input, revision: current.revision + 1, title, diaryDate, projectId: current.projectId, sourcePins });
       return readDiary(db, input.noteId);
     },
+  }),
+  defineOperation({
+    id: 'diary.backlinks', effect: 'read',
+    description: 'List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.',
+    inputSchema: Type.Object({ noteId: id, revision: Type.Optional(revision), currentOnly: Type.Optional(Type.Boolean()), ...pagination }, strict),
+    outputSchema: Type.Object({
+      items: Type.Array(Type.Object({
+        kind: Type.Union([Type.Literal('scene'), Type.Literal('draft'), Type.Literal('character')]),
+        id, revision, title: Type.String({ maxLength: 300 }), href: Type.String(), recordRevision: revision,
+        excerpt: Type.Optional(Type.String()), current: Type.Boolean(),
+      }, strict), { maxItems: maxLimit }),
+      nextOffset: Type.Optional(Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })),
+    }, strict),
+    run: (input, { db }) => readRecordBacklinks(db, input),
   }),
 ];

@@ -1,3 +1,5 @@
+import type { RecordPin } from '../library/record-pin-contracts.ts';
+import { plainRecordPins, readRecordPins, writeRecordPins } from '../library/record-pins.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { OperationError } from '../core/index.ts';
 import { displayCharacterName, nameKey } from '../library/storage.ts';
@@ -124,6 +126,7 @@ export function readSceneSummary(db: DatabaseSync, sceneId: string, revision?: n
 export function readScene(db: DatabaseSync, sceneId: string, revision?: number): Scene {
   const { adopted, ...summary } = readSceneSummary(db, sceneId, revision);
   const entities = readEntityPins(db, sceneId, summary.revision);
+  const records = readRecordPins(db, { kind: 'scene', id: sceneId, revision: summary.revision });
   const rows = db.prepare(`SELECT r.character_id, r.revision, r.name, r.persona
     FROM story_scene_characters p JOIN library_character_revisions r
       ON r.character_id = p.character_id AND r.revision = p.character_revision
@@ -135,6 +138,7 @@ export function readScene(db: DatabaseSync, sceneId: string, revision?: number):
       characterId: character_id, revision, name: displayCharacterName(name), persona,
     })),
     sources: readSourcePins(db, { kind: 'scene', id: sceneId, revision: summary.revision }),
+    ...(records.length === 0 ? {} : { records }),
     ...(entities.length === 0 ? {} : { entities }),
     ...(adopted === undefined ? {} : { adopted: readDraft(db, adopted.draftId, adopted.revision) }),
   };
@@ -147,6 +151,8 @@ export type SceneContext = {
   characters: CharacterPin[];
   sources: SourcePin[];
   entities?: EntityPin[];
+  /** 只在有引用时出现，便于与读回的上下文做相等比较 */
+  records?: RecordPin[];
 };
 
 export function sceneContext(scene: Scene): SceneContext {
@@ -155,6 +161,7 @@ export function sceneContext(scene: Scene): SceneContext {
     characters: scene.characters.map(({ characterId, revision }) => ({ characterId, revision })),
     sources: scene.sources.map(({ href, ...pin }) => pin),
     entities: (scene.entities ?? []).map(({ entityId, revision, role }) => ({ entityId, revision, ...(role === undefined ? {} : { role }) })),
+    ...(scene.records === undefined ? {} : { records: plainRecordPins(scene.records) }),
   };
 }
 
@@ -174,6 +181,7 @@ export function writeSceneRevision(
     .run(sceneId, revision, title, nameKey(title), time ?? null, place ?? null,
       adopted?.draftId ?? null, adopted?.revision ?? null);
   writeEntityPins(db, sceneId, revision, context.entities ?? []);
+  writeRecordPins(db, { kind: 'scene', id: sceneId, revision }, context.records ?? []);
 
   const seen = new Set<string>();
   const characterVersion = db.prepare('SELECT 1 FROM library_character_revisions WHERE character_id = ? AND revision = ?');
@@ -221,7 +229,10 @@ export function readDraft(db: DatabaseSync, draftId: string, revision?: number) 
     ? db.prepare(`SELECT r.* FROM story_draft_revisions r WHERE r.draft_id = ? AND ${currentDraft}`).get(draftId)
     : db.prepare('SELECT * FROM story_draft_revisions WHERE draft_id = ? AND revision = ?').get(draftId, revision)) as
     (DraftSummaryRow & { body: string }) | undefined;
-  if (row) return { ...toDraftSummary(row), href: draftHref(draftId, revision), body: row.body };
+  if (row) {
+    const records = readRecordPins(db, { kind: 'draft', id: draftId, revision: row.revision });
+    return { ...toDraftSummary(row), href: draftHref(draftId, revision), body: row.body, ...(records.length === 0 ? {} : { records }) };
+  }
   if (revision !== undefined && db.prepare('SELECT 1 FROM story_drafts WHERE draft_id = ?').get(draftId)) {
     throw new OperationError(404, 'draft_revision_not_found', `Draft ${draftId} has no revision ${revision}.`);
   }
@@ -238,8 +249,9 @@ export function readSceneDraft(db: DatabaseSync, sceneId: string, ref: DraftRef)
 
 export function writeDraftRevision(
   db: DatabaseSync, draftId: string, revision: number,
-  fields: { sceneId: string; sceneRevision: number; title: string; body: string },
+  fields: { sceneId: string; sceneRevision: number; title: string; body: string; records?: readonly RecordPin[] },
 ) {
   db.prepare(`INSERT INTO story_draft_revisions (draft_id, revision, scene_id, scene_revision, title, body)
     VALUES (?, ?, ?, ?, ?, ?)`).run(draftId, revision, fields.sceneId, fields.sceneRevision, fields.title, fields.body);
+  writeRecordPins(db, { kind: 'draft', id: draftId, revision }, fields.records ?? []);
 }

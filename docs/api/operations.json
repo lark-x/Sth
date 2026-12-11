@@ -4759,7 +4759,7 @@
     },
     {
       "id": "diary.list",
-      "description": "List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.",
+      "description": "List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (scenes, candidate drafts or character entries). Use limit and offset to get more records.",
       "effect": "read",
       "inputSchema": {
         "additionalProperties": false,
@@ -5161,6 +5161,122 @@
           "hrefField": "href",
           "labelField": "title",
           "revisionField": "revision"
+        }
+      }
+    },
+    {
+      "id": "diary.backlinks",
+      "description": "List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "currentOnly": {
+            "type": "boolean"
+          },
+          "limit": {
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "default": 0,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "title",
+                "href",
+                "recordRevision",
+                "current"
+              ],
+              "properties": {
+                "kind": {
+                  "anyOf": [
+                    {
+                      "const": "scene",
+                      "type": "string"
+                    },
+                    {
+                      "const": "draft",
+                      "type": "string"
+                    },
+                    {
+                      "const": "character",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "id": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "recordRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "current": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "nextOffset": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
         }
       }
     },
@@ -12549,6 +12665,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -12689,6 +12843,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -12703,7 +12895,7 @@
     },
     {
       "id": "scene.create",
-      "description": "Create an independent scene. Pin exact character revisions and source excerpts. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.",
+      "description": "Create an independent scene. Pin exact character revisions and source excerpts, and cite in records the records (diary entries or quick notes) it is based on so they count as used in the story. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -12804,6 +12996,36 @@
                       "type": "integer"
                     }
                   }
+                }
+              }
+            }
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "description": "A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision.",
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
                 }
               }
             }
@@ -13067,6 +13289,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -13207,6 +13467,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -13663,6 +13961,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -13803,6 +14139,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -13817,7 +14191,7 @@
     },
     {
       "id": "scene.revise",
-      "description": "Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.",
+      "description": "Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -13938,6 +14312,36 @@
                       "type": "integer"
                     }
                   }
+                }
+              }
+            }
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "description": "A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision.",
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
                 }
               }
             }
@@ -14201,6 +14605,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -14341,6 +14783,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -14779,6 +15259,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -14919,6 +15437,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -15244,6 +15800,44 @@
               }
             }
           },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "entities": {
             "maxItems": 32,
             "type": "array",
@@ -15384,6 +15978,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -15398,7 +16030,7 @@
     },
     {
       "id": "draft.create",
-      "description": "Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one.",
+      "description": "Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one. When the text draws on records (diary entries or quick notes), cite each in records with its noteId and the exact revision from diary.read, optionally with a verbatim excerpt; this marks the record as used in the story.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -15429,6 +16061,36 @@
             "maxLength": 100000,
             "pattern": "\\S",
             "type": "string"
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "description": "A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision.",
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -15481,6 +16143,44 @@
             "maxLength": 100000,
             "pattern": "\\S",
             "type": "string"
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -15654,6 +16354,44 @@
             "maxLength": 100000,
             "pattern": "\\S",
             "type": "string"
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -15667,7 +16405,7 @@
     },
     {
       "id": "draft.revise",
-      "description": "Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Use scene.adopt separately to select the revised text.",
+      "description": "Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Omit records to keep the cited records, or provide a replacement list; [] clears them. Use scene.adopt separately to select the revised text.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -15701,6 +16439,36 @@
             "maxLength": 100000,
             "pattern": "\\S",
             "type": "string"
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "description": "A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision.",
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -15753,6 +16521,44 @@
             "maxLength": 100000,
             "pattern": "\\S",
             "type": "string"
+          },
+          "records": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "revision",
+                "title",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -15971,6 +16777,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           },
@@ -16023,6 +16867,44 @@
                 "maxLength": 100000,
                 "pattern": "\\S",
                 "type": "string"
+              },
+              "records": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "noteId",
+                    "revision",
+                    "title",
+                    "href"
+                  ],
+                  "properties": {
+                    "noteId": {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "excerpt": {
+                      "maxLength": 4000,
+                      "pattern": "\\S",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
@@ -18705,6 +19587,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -18845,6 +19765,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -19439,6 +20397,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -19579,6 +20575,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -20194,6 +21228,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -20334,6 +21406,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -20928,6 +22038,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -21068,6 +22216,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -21665,6 +22851,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -21805,6 +23029,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -22399,6 +23661,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -22539,6 +23839,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -23702,6 +25040,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -23842,6 +25218,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -24432,6 +25846,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -24572,6 +26024,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -25191,6 +26681,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -25331,6 +26859,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -25921,6 +27487,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -26061,6 +27665,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -26659,6 +28301,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -26799,6 +28479,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -27389,6 +29107,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -27529,6 +29285,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -28126,6 +29920,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -28266,6 +30098,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -28856,6 +30726,44 @@
                           }
                         }
                       },
+                      "records": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "noteId",
+                            "revision",
+                            "title",
+                            "href"
+                          ],
+                          "properties": {
+                            "noteId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "maxLength": 4000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 300,
+                              "type": "string"
+                            },
+                            "href": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
                       "entities": {
                         "maxItems": 32,
                         "type": "array",
@@ -28996,6 +30904,44 @@
                             "maxLength": 100000,
                             "pattern": "\\S",
                             "type": "string"
+                          },
+                          "records": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "noteId",
+                                "revision",
+                                "title",
+                                "href"
+                              ],
+                              "properties": {
+                                "noteId": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "excerpt": {
+                                  "maxLength": 4000,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "maxLength": 300,
+                                  "type": "string"
+                                },
+                                "href": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -32750,6 +34696,44 @@
                                 }
                               }
                             },
+                            "records": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "noteId",
+                                  "revision",
+                                  "title",
+                                  "href"
+                                ],
+                                "properties": {
+                                  "noteId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  },
+                                  "excerpt": {
+                                    "maxLength": 4000,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "maxLength": 300,
+                                    "type": "string"
+                                  },
+                                  "href": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
                             "entities": {
                               "maxItems": 32,
                               "type": "array",
@@ -32890,6 +34874,44 @@
                                   "maxLength": 100000,
                                   "pattern": "\\S",
                                   "type": "string"
+                                },
+                                "records": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "noteId",
+                                      "revision",
+                                      "title",
+                                      "href"
+                                    ],
+                                    "properties": {
+                                      "noteId": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "excerpt": {
+                                        "maxLength": 4000,
+                                        "pattern": "\\S",
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "maxLength": 300,
+                                        "type": "string"
+                                      },
+                                      "href": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
                                 }
                               }
                             }
@@ -35062,6 +37084,44 @@
                                       }
                                     }
                                   },
+                                  "records": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "type": "object",
+                                      "required": [
+                                        "noteId",
+                                        "revision",
+                                        "title",
+                                        "href"
+                                      ],
+                                      "properties": {
+                                        "noteId": {
+                                          "minLength": 1,
+                                          "maxLength": 128,
+                                          "type": "string"
+                                        },
+                                        "revision": {
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991,
+                                          "type": "integer"
+                                        },
+                                        "excerpt": {
+                                          "maxLength": 4000,
+                                          "pattern": "\\S",
+                                          "type": "string"
+                                        },
+                                        "title": {
+                                          "maxLength": 300,
+                                          "type": "string"
+                                        },
+                                        "href": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  },
                                   "entities": {
                                     "maxItems": 32,
                                     "type": "array",
@@ -35202,6 +37262,44 @@
                                         "maxLength": 100000,
                                         "pattern": "\\S",
                                         "type": "string"
+                                      },
+                                      "records": {
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "noteId",
+                                            "revision",
+                                            "title",
+                                            "href"
+                                          ],
+                                          "properties": {
+                                            "noteId": {
+                                              "minLength": 1,
+                                              "maxLength": 128,
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "minimum": 1,
+                                              "maximum": 9007199254740991,
+                                              "type": "integer"
+                                            },
+                                            "excerpt": {
+                                              "maxLength": 4000,
+                                              "pattern": "\\S",
+                                              "type": "string"
+                                            },
+                                            "title": {
+                                              "maxLength": 300,
+                                              "type": "string"
+                                            },
+                                            "href": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
                                       }
                                     }
                                   }

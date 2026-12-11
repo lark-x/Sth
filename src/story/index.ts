@@ -1,3 +1,4 @@
+import { plainRecordPins } from '../library/record-pins.ts';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from '@sinclair/typebox';
@@ -6,7 +7,7 @@ import { nameKey, requireProject } from '../library/storage.ts';
 import { attachBranchScene, isManagedBranchScene, readBranch, registerBranch } from './branches.ts';
 import {
   body, chapter, chapterWithScenes, characterPins, defaultLimit, draft, draftRef, draftSummary, id, itemList,
-  pagination, resultLink, revision, scene, sceneDetail, sceneSummary, sourcePins, strict, title,
+  pagination, recordPins, resultLink, revision, scene, sceneDetail, sceneSummary, sourcePins, strict, title,
 } from './contracts.ts';
 import { branchScope, eventRefs, narrativeRef } from './narrative-contracts.ts';
 import { narrativeOperations } from './narrative-operations.ts';
@@ -34,7 +35,9 @@ const draftIdentity = { draftId: id };
 const expectedRevision = { expectedRevision: revision };
 const linkInteraction = { resultLink };
 const draftInteraction = { resultLink: { ...resultLink, revisionField: 'revision' } };
-const contextPins = { characters: Type.Optional(characterPins), sources: Type.Optional(sourcePins), entities: Type.Optional(entityPins) };
+const contextPins = {
+  characters: Type.Optional(characterPins), sources: Type.Optional(sourcePins), records: Type.Optional(recordPins), entities: Type.Optional(entityPins),
+};
 const clearableDetail = Type.Optional(Type.Union([sceneDetail, Type.Null()]));
 
 export const storyOperations = [
@@ -157,17 +160,17 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'scene.create', effect: 'write',
-    description: 'Create an independent scene. Pin exact character revisions and source excerpts. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.',
+    description: 'Create an independent scene. Pin exact character revisions and source excerpts, and cite in records the records (diary entries or quick notes) it is based on so they count as used in the story. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.',
     interaction: linkInteraction,
     inputSchema: Type.Object({ title, time: Type.Optional(sceneDetail), place: Type.Optional(sceneDetail), branchId: Type.Optional(id), ...contextPins }, strict),
     outputSchema: scene,
-    run({ title, time, place, branchId, characters = [], sources = [], entities = [] }, { db }) {
+    run({ title, time, place, branchId, characters = [], sources = [], records = [], entities = [] }, { db }) {
       assertText(title, time, place);
       if (branchId !== undefined) readBranch(db, branchId);
       const sceneId = randomUUID();
       insertScene(db, sceneId);
       if (branchId !== undefined) attachBranchScene(db, branchId, sceneId);
-      writeSceneRevision(db, sceneId, 1, { title: title.trim(), time, place, characters, sources, entities });
+      writeSceneRevision(db, sceneId, 1, { title: title.trim(), time, place, characters, sources, entities, ...(records.length === 0 ? {} : { records }) });
       return readScene(db, sceneId);
     },
   }),
@@ -217,16 +220,17 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'scene.revise', effect: 'write',
-    description: 'Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.',
+    description: 'Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.',
     interaction: linkInteraction,
     inputSchema: Type.Object({
       ...sceneIdentity, ...expectedRevision, title: Type.Optional(title), time: clearableDetail, place: clearableDetail, ...contextPins,
     }, strict), outputSchema: scene,
-    run({ sceneId, expectedRevision, title, time, place, characters, sources, entities }, { db }) {
+    run({ sceneId, expectedRevision, title, time, place, characters, sources, records, entities }, { db }) {
       assertText(title, time, place);
       const current = readScene(db, sceneId);
       requireRevision('scene', current.revision, expectedRevision);
       const previous = sceneContext(current);
+      const nextRecords = records ?? previous.records ?? [];
       const context = {
         title: title?.trim() ?? previous.title,
         time: time === undefined ? previous.time : time ?? undefined,
@@ -234,6 +238,7 @@ export const storyOperations = [
         characters: characters ?? previous.characters,
         sources: sources ?? previous.sources,
         entities: entities === undefined ? previous.entities : prepareEntityPins(db, entities),
+        ...(nextRecords.length === 0 ? {} : { records: nextRecords }),
       };
       if (isDeepStrictEqual(context, previous)) return current;
       writeSceneRevision(db, sceneId, current.revision + 1, context, current.adopted, current.placement?.projectId);
@@ -302,15 +307,15 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'draft.create', effect: 'write',
-    description: 'Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one.',
+    description: 'Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one. When the text draws on records (diary entries or quick notes), cite each in records with its noteId and the exact revision from diary.read, optionally with a verbatim excerpt; this marks the record as used in the story.',
     interaction: draftInteraction,
-    inputSchema: Type.Object({ ...sceneIdentity, sceneRevision: revision, title, body }, strict), outputSchema: draft,
-    run({ sceneId, sceneRevision, title, body }, { db }) {
+    inputSchema: Type.Object({ ...sceneIdentity, sceneRevision: revision, title, body, records: Type.Optional(recordPins) }, strict), outputSchema: draft,
+    run({ sceneId, sceneRevision, title, body, records = [] }, { db }) {
       assertText(title, body);
       readSceneSummary(db, sceneId, sceneRevision);
       const draftId = randomUUID();
       db.prepare('INSERT INTO story_drafts (draft_id, scene_id) VALUES (?, ?)').run(draftId, sceneId);
-      writeDraftRevision(db, draftId, 1, { sceneId, sceneRevision, title: title.trim(), body });
+      writeDraftRevision(db, draftId, 1, { sceneId, sceneRevision, title: title.trim(), body, records });
       return readDraft(db, draftId);
     },
   }),
@@ -334,22 +339,26 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'draft.revise', effect: 'write',
-    description: 'Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Use scene.adopt separately to select the revised text.',
+    description: 'Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Omit records to keep the cited records, or provide a replacement list; [] clears them. Use scene.adopt separately to select the revised text.',
     interaction: draftInteraction,
     inputSchema: Type.Object({
       ...draftIdentity, ...expectedRevision, sceneRevision: Type.Optional(revision), title: Type.Optional(title), body: Type.Optional(body),
+      records: Type.Optional(recordPins),
     }, strict), outputSchema: draft,
-    run({ draftId, expectedRevision, sceneRevision, title, body }, { db }) {
+    run({ draftId, expectedRevision, sceneRevision, title, body, records }, { db }) {
       assertText(title, body);
       const current = readDraft(db, draftId);
       requireRevision('draft', current.revision, expectedRevision);
       const contextRevision = sceneRevision ?? current.sceneRevision;
       const revisedTitle = title?.trim() ?? current.title;
       const revisedBody = body ?? current.body;
-      if (contextRevision === current.sceneRevision && revisedTitle === current.title && revisedBody === current.body) return current;
+      const previousRecords = plainRecordPins(current.records);
+      const revisedRecords = records ?? previousRecords;
+      if (contextRevision === current.sceneRevision && revisedTitle === current.title && revisedBody === current.body
+        && isDeepStrictEqual(revisedRecords, previousRecords)) return current;
       readSceneSummary(db, current.sceneId, contextRevision);
       writeDraftRevision(db, draftId, current.revision + 1, {
-        sceneId: current.sceneId, sceneRevision: contextRevision, title: revisedTitle, body: revisedBody,
+        sceneId: current.sceneId, sceneRevision: contextRevision, title: revisedTitle, body: revisedBody, records: revisedRecords,
       });
       return readDraft(db, draftId);
     },

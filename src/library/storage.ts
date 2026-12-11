@@ -21,17 +21,40 @@ CREATE TABLE IF NOT EXISTS manuscript_activity (
 CREATE INDEX IF NOT EXISTS manuscript_activity_by_updated ON manuscript_activity(updated_at DESC, sequence DESC);
 `;
 
+/**
+ * 场景与候选稿对记录（日记与随手记）的引用。引用方没有外键，因为资料库表先于故事表建立；
+ * 已有数据库由 database.ts 在启动时补建，SQL 文本与新库相同。
+ */
+export const recordPinsDDL = `
+CREATE TABLE IF NOT EXISTS record_pins (
+  owner_kind TEXT NOT NULL CHECK (owner_kind IN ('scene', 'draft')),
+  owner_id TEXT NOT NULL,
+  owner_revision INTEGER NOT NULL CHECK (owner_revision BETWEEN 1 AND 9007199254740991),
+  position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 19),
+  note_id TEXT NOT NULL,
+  note_revision INTEGER NOT NULL,
+  excerpt TEXT,
+  PRIMARY KEY (owner_kind, owner_id, owner_revision, position),
+  UNIQUE (owner_kind, owner_id, owner_revision, note_id),
+  FOREIGN KEY (note_id, note_revision) REFERENCES library_diary_revisions(note_id, revision)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS record_pins_by_record ON record_pins(note_id, note_revision);
+`;
+
 /** 记录按最近一次编辑倒序（网页、助手与生成写入都会更新）；没有编辑时间的旧记录按创建顺序靠后。library_diaries 的别名须为 d。 */
 export const diaryRecencyOrder = `COALESCE((SELECT a.updated_at FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC,
   COALESCE((SELECT a.sequence FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC, d.rowid DESC`;
 
 /**
- * 记录是否已编入故事：被任何当前内容引用即算已编入。目前只有人物条目能引用记录；
- * 场景与候选稿支持引用记录后，在这里补充条件。library_diaries 的别名须为 d。
+ * 记录是否已编入故事：被任何内容的当前修订引用即算已编入，包括人物条目、场景和候选稿。
+ * 只看当前修订：引用方改版去掉引用后，记录重新算作未编入。library_diaries 的别名须为 d。
  */
-export const diaryUsedSql = `EXISTS (SELECT 1 FROM library_character_entry_blocks b
+export const diaryUsedSql = `(EXISTS (SELECT 1 FROM library_character_entry_blocks b
   WHERE b.resource_kind = 'diary' AND b.resource_id = d.note_id
-    AND b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id))`;
+    AND b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id))
+  OR EXISTS (SELECT 1 FROM record_pins p WHERE p.note_id = d.note_id AND (
+    (p.owner_kind = 'scene' AND p.owner_revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = p.owner_id))
+    OR (p.owner_kind = 'draft' AND p.owner_revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = p.owner_id)))))`;
 
 export const libraryDDL = `
 CREATE TABLE IF NOT EXISTS library_projects (
@@ -105,7 +128,7 @@ CREATE INDEX IF NOT EXISTS library_characters_by_project ON library_characters(p
 CREATE INDEX IF NOT EXISTS library_character_revisions_by_name ON library_character_revisions(name_key, character_id);
 CREATE INDEX IF NOT EXISTS library_diary_revisions_by_date ON library_diary_revisions(diary_date DESC, note_id);
 CREATE INDEX IF NOT EXISTS library_diaries_by_project ON library_diaries(project_id, note_id);
-` + characterEntryMetaDDL + manuscriptActivityDDL;
+` + characterEntryMetaDDL + manuscriptActivityDDL + recordPinsDDL;
 
 const characterRevisions = `
   SELECT c.character_id, c.project_id, r.name, r.name_key, r.persona, r.revision

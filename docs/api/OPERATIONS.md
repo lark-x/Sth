@@ -2,7 +2,7 @@
 
 由 `node docs/api/generate.mjs` 根据当前工作目录的操作注册表生成。更新业务契约后重新生成；用 `--check` 检查是否过期。
 
-共 137 个操作：76 个读取、61 个写入。数据库格式标识为 4，不是 HTTP API 版本。
+共 138 个操作：77 个读取、61 个写入。数据库格式标识为 4，不是 HTTP API 版本。
 
 第一次调用从 [接口文档](../API.md) 的资料例子开始；认证、完整路由和复杂示例见 [接口详细参考](../API_REFERENCE.md)。业务含义与验收标准见 [需求文档](../REQUIREMENTS.md)。
 
@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | 资产文件 | 3 | [asset.import](#asset-import)、[asset.read](#asset-read)、[asset.list](#asset-list) |
 | 作品与世界设定 | 5 | [project.create](#project-create)、[project.list](#project-list)、[project.profile.read](#project-profile-read)、[project.profile.revise](#project-profile-revise)、[project.inventory](#project-inventory) |
-| 角色与日记 | 10 | [character.create](#character-create)、[character.list](#character-list)、[character.read](#character-read)、[character.revise](#character-revise)、[character.adopt-entries](#character-adopt-entries)、[character.backlinks](#character-backlinks)、[diary.create](#diary-create)、[diary.read](#diary-read)、[diary.list](#diary-list)、[diary.revise](#diary-revise) |
+| 角色与日记 | 11 | [character.create](#character-create)、[character.list](#character-list)、[character.read](#character-read)、[character.revise](#character-revise)、[character.adopt-entries](#character-adopt-entries)、[character.backlinks](#character-backlinks)、[diary.create](#diary-create)、[diary.read](#diary-read)、[diary.list](#diary-list)、[diary.revise](#diary-revise)、[diary.backlinks](#diary-backlinks) |
 | 资料与研究 | 20 | [source.create](#source-create)、[source.read](#source-read)、[source.list](#source-list)、[source.search](#source-search)、[source.revise](#source-revise)、[source.history](#source-history)、[source.backlinks](#source-backlinks)、[source.impact](#source-impact)、[judgment.create](#judgment-create)、[judgment.read](#judgment-read)、[judgment.revise](#judgment-revise)、[judgment.list](#judgment-list)、[external.providers](#external-providers)、[external.search](#external-search)、[external.read](#external-read)、[external.get](#external-get)、[external.list](#external-list)、[external.retry](#external-retry)、[external.archive](#external-archive)、[external.import](#external-import) |
 | 实体与关系 | 8 | [entity.create](#entity-create)、[entity.read](#entity-read)、[entity.list](#entity-list)、[entity.revise](#entity-revise)、[entity.relation.add](#entity-relation-add)、[entity.relation.remove](#entity-relation-remove)、[entity.relation.list](#entity-relation-list)、[entity.backlinks](#entity-backlinks) |
 | 章节场景与稿件 | 19 | [chapter.create](#chapter-create)、[chapter.list](#chapter-list)、[chapter.read](#chapter-read)、[chapter.revise](#chapter-revise)、[chapter.arrange](#chapter-arrange)、[chapter.scene.create](#chapter-scene-create)、[scene.create](#scene-create)、[scene.list](#scene-list)、[scene.read](#scene-read)、[scene.revise](#scene-revise)、[scene.revisions](#scene-revisions)、[scene.adopt](#scene-adopt)、[scene.branch](#scene-branch)、[draft.create](#draft-create)、[draft.list](#draft-list)、[draft.read](#draft-read)、[draft.revise](#draft-revise)、[draft.revisions](#draft-revisions)、[draft.compare](#draft-compare) |
@@ -564,7 +564,7 @@ Read the latest diary by its noteId or supply revision to read a historical vers
 
 类型：**读取**。契约位置：`operations[16]`。
 
-List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.
+List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (scenes, candidate drafts or character entries). Use limit and offset to get more records.
 
 **输入 input**
 
@@ -628,13 +628,38 @@ Revise a record body, title, and date using its current revision as expectedRevi
 }
 ```
 
+<a id="diary-backlinks"></a>
+
+### diary.backlinks
+
+类型：**读取**。契约位置：`operations[18]`。
+
+List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.
+
+**输入 input**
+
+| 字段 | 必填 | 类型或枚举 | 约束 |
+| --- | --- | --- | --- |
+| `noteId` | 是 | string | 最短长度 1；最长长度 128 |
+| `revision` | 否 | integer | 最小值 1；最大值 9007199254740991 |
+| `currentOnly` | 否 | boolean | — |
+| `limit` | 否 | integer | 最小值 1；最大值 50；声明默认值 20 |
+| `offset` | 否 | integer | 最小值 0；最大值 9007199254740991；声明默认值 0 |
+
+**输出 result**
+
+| 字段 | 必填 | 类型或枚举 | 约束 |
+| --- | --- | --- | --- |
+| `items` | 是 | array&lt;object { kind, id, revision, title, href, recordRevision, excerpt, current }&gt; | 最多项 50；元素约束：不接受额外属性 |
+| `nextOffset` | 否 | integer | 最小值 1；最大值 9007199254740991 |
+
 ## 资料与研究
 
 <a id="source-create"></a>
 
 ### source.create
 
-类型：**写入**。契约位置：`operations[18]`。
+类型：**写入**。契约位置：`operations[19]`。
 
 Save a setting, inspiration, or excerpt with its original text and optional origin. Omit projectIds for a personal source or attach the same source to multiple projects.
 
@@ -676,7 +701,7 @@ Save a setting, inspiration, or excerpt with its original text and optional orig
 
 ### source.read
 
-类型：**读取**。契约位置：`operations[19]`。
+类型：**读取**。契约位置：`operations[20]`。
 
 Read an exact source revision by ID, or omit revision for the latest. Supply a UTF-16 range to return a body window identified by context.bodyRange. contextChars sets the surrounding size on each side (default 200, use 0 for the selection alone).
 
@@ -720,7 +745,7 @@ Read an exact source revision by ID, or omit revision for the latest. Supply a U
 
 ### source.list
 
-类型：**读取**。契约位置：`operations[20]`。
+类型：**读取**。契约位置：`operations[21]`。
 
 List latest source summaries ordered by title then ID. Filter by kind or attached projectId. Omit projectId to include personal and project sources. Use limit and offset to page.
 
@@ -743,7 +768,7 @@ List latest source summaries ordered by title then ID. Filter by kind or attache
 
 ### source.search
 
-类型：**读取**。契约位置：`operations[21]`。
+类型：**读取**。契约位置：`operations[22]`。
 
 Find local sources by a literal, case-sensitive substring of title, body, or origin. Search a specific revision with sourceId and revision. Supply matchLimit or matchOffset to include paged UTF-16 body matches in occurrence order, including overlapping matches. Use source.read with a match range for context.
 
@@ -771,7 +796,7 @@ Find local sources by a literal, case-sensitive substring of title, body, or ori
 
 ### source.revise
 
-类型：**写入**。契约位置：`operations[22]`。
+类型：**写入**。契约位置：`operations[23]`。
 
 Revise source fields using the latest revision as expectedRevision. Omitted fields retain their values. Pass null to clear origin, or supply projectIds to replace project attachments, including [] to make the source personal. Existing pins keep their original revisions.
 
@@ -815,7 +840,7 @@ Revise source fields using the latest revision as expectedRevision. Omitted fiel
 
 ### source.history
 
-类型：**读取**。契约位置：`operations[23]`。
+类型：**读取**。契约位置：`operations[24]`。
 
 List immutable source revisions from newest to oldest. Read a listed revision for its original text. Use limit and offset to page.
 
@@ -837,7 +862,7 @@ List immutable source revisions from newest to oldest. Read a listed revision fo
 
 ### source.backlinks
 
-类型：**读取**。契约位置：`operations[24]`。
+类型：**读取**。契约位置：`operations[25]`。
 
 List diary, scene, draft, and judgment revisions that cite a source, including historical versions and judgment evidence stance. Filter by source revision, ownerKind, or owner projectId. Provide revision and range to find overlapping citations. An excerpt without stored coordinates is included only if it occurs exactly once in that revision. Use limit and offset to page.
 
@@ -863,7 +888,7 @@ List diary, scene, draft, and judgment revisions that cite a source, including h
 
 ### source.impact
 
-类型：**读取**。契约位置：`operations[25]`。
+类型：**读取**。契约位置：`operations[26]`。
 
 List pinned revisions and generation prompt snapshots affected by a source. Omit revision to include all source revisions. Filter by kind or currentOnly (latest resource revisions only). Each result shows one shortest path. Page with limit and nextOffset.
 
@@ -889,7 +914,7 @@ List pinned revisions and generation prompt snapshots affected by a source. Omit
 
 ### judgment.create
 
-类型：**写入**。契约位置：`operations[26]`。
+类型：**写入**。契约位置：`operations[27]`。
 
 Save a reusable interpretation with its statement, optional scope and project, and exact source pins marked support or counter.
 
@@ -931,7 +956,7 @@ Save a reusable interpretation with its statement, optional scope and project, a
 
 ### judgment.read
 
-类型：**读取**。契约位置：`operations[27]`。
+类型：**读取**。契约位置：`operations[28]`。
 
 Read a judgment and the exact sources it used. Supply revision for a historical judgment, or omit it for the latest one.
 
@@ -970,7 +995,7 @@ Read a judgment and the exact sources it used. Supply revision for a historical 
 
 ### judgment.revise
 
-类型：**写入**。契约位置：`operations[28]`。
+类型：**写入**。契约位置：`operations[29]`。
 
 Revise a judgment using its current expectedRevision. Omitted fields carry forward. Null clears scope or projectId, and an evidence array replaces the previous list, including [] to clear it.
 
@@ -1014,7 +1039,7 @@ Revise a judgment using its current expectedRevision. Omitted fields carry forwa
 
 ### judgment.list
 
-类型：**读取**。契约位置：`operations[29]`。
+类型：**读取**。契约位置：`operations[30]`。
 
 List latest judgment summaries ordered by title and ID. Filter by projectId and use limit and offset to page. Read a judgment for its statement and evidence.
 
@@ -1036,7 +1061,7 @@ List latest judgment summaries ordered by title and ID. Filter by projectId and 
 
 ### external.providers
 
-类型：**读取**。契约位置：`operations[30]`。
+类型：**读取**。契约位置：`operations[31]`。
 
 List configured external research providers in default preference order.
 
@@ -1055,7 +1080,7 @@ List configured external research providers in default preference order.
 
 ### external.search
 
-类型：**写入**。契约位置：`operations[31]`。
+类型：**写入**。契约位置：`operations[32]`。
 
 Queue a search with a configured research provider. Poll external.get by jobId. Use the returned nextCursor to queue the next search page with the same query.
 
@@ -1088,7 +1113,7 @@ Queue a search with a configured research provider. Poll external.get by jobId. 
 
 ### external.read
 
-类型：**写入**。契约位置：`operations[32]`。
+类型：**写入**。契约位置：`operations[33]`。
 
 Queue retrieval of original document text and context. Pass a provider and docId from search. Use nextCursor to continue provider context.
 
@@ -1120,7 +1145,7 @@ Queue retrieval of original document text and context. Pass a provider and docId
 
 ### external.get
 
-类型：**读取**。契约位置：`operations[33]`。
+类型：**读取**。契约位置：`operations[34]`。
 
 Read the current state or persisted result of a research job. Use a fresh step ID when polling. Page locally stored original text with docId and nextOffset.
 
@@ -1153,7 +1178,7 @@ Read the current state or persisted result of a research job. Use a fresh step I
 
 ### external.list
 
-类型：**读取**。契约位置：`operations[34]`。
+类型：**读取**。契约位置：`operations[35]`。
 
 List persisted research jobs in newest-first order. Open a result with external.get.
 
@@ -1174,7 +1199,7 @@ List persisted research jobs in newest-first order. Open a result with external.
 
 ### external.retry
 
-类型：**写入**。契约位置：`operations[35]`。
+类型：**写入**。契约位置：`operations[36]`。
 
 Queue another attempt of a retryable failed research job with its original input and jobId.
 
@@ -1204,7 +1229,7 @@ Queue another attempt of a retryable failed research job with its original input
 
 ### external.archive
 
-类型：**写入**。契约位置：`operations[36]`。
+类型：**写入**。契约位置：`operations[37]`。
 
 Archive a stored original document or exact excerpt in the source library. Use start and end UTF-16 offsets to identify a specific occurrence.
 
@@ -1248,7 +1273,7 @@ Archive a stored original document or exact excerpt in the source library. Use s
 
 ### external.import
 
-类型：**写入**。契约位置：`operations[37]`。
+类型：**写入**。契约位置：`operations[38]`。
 
 Archive original provider text already read by an assistant. Use the exact provider document ID (Akasha readSource chunkId), title, body and citation. This records caller-supplied text and makes no provider request.
 
@@ -1297,7 +1322,7 @@ Archive original provider text already read by an assistant. Use the exact provi
 
 ### entity.create
 
-类型：**写入**。契约位置：`operations[38]`。
+类型：**写入**。契约位置：`operations[39]`。
 
 Create a canon entity with a name, kind, optional project, slug, parent, flat attributes and ordered entries. Project assignment is immutable; a personal entity can be reused across projects.
 
@@ -1346,7 +1371,7 @@ Create a canon entity with a name, kind, optional project, slug, parent, flat at
 
 ### entity.read
 
-类型：**读取**。契约位置：`operations[39]`。
+类型：**读取**。契约位置：`operations[40]`。
 
 Read an entity and ordered entries at its current or exact historical revision. Historical kind, slug and parent are preserved.
 
@@ -1389,7 +1414,7 @@ Read an entity and ordered entries at its current or exact historical revision. 
 
 ### entity.list
 
-类型：**读取**。契约位置：`operations[40]`。
+类型：**读取**。契约位置：`operations[41]`。
 
 List entities in ID order. Omit projectId or parentEntityId for all assignments; null selects personal or root entities. name is a case-insensitive exact match; query is a literal case-insensitive name substring. Combine kind, slug and pagination as needed.
 
@@ -1416,7 +1441,7 @@ List entities in ID order. Omit projectId or parentEntityId for all assignments;
 
 ### entity.revise
 
-类型：**写入**。契约位置：`operations[41]`。
+类型：**写入**。契约位置：`operations[42]`。
 
 Revise using the current expectedRevision. Omitted fields carry forward. Null clears slug, parentEntityId or attributes; [] clears entries. Entry IDs preserve identity. An unchanged request creates no revision.
 
@@ -1466,7 +1491,7 @@ Revise using the current expectedRevision. Omitted fields carry forward. Null cl
 
 ### entity.relation.add
 
-类型：**写入**。契约位置：`operations[42]`。
+类型：**写入**。契约位置：`operations[43]`。
 
 Add a directed relation using the from entity current revision as expectedRevision. A new relation advances that entity revision. An existing triple is reused without change; a differing note conflicts. Remove then add to change the note.
 
@@ -1503,7 +1528,7 @@ Add a directed relation using the from entity current revision as expectedRevisi
 
 ### entity.relation.remove
 
-类型：**写入**。契约位置：`operations[43]`。
+类型：**写入**。契约位置：`operations[44]`。
 
 Remove a directed relation triple using the from entity current expectedRevision. Removal advances its revision; an already absent relation returns removed false. stepId replays the original result.
 
@@ -1539,7 +1564,7 @@ Remove a directed relation triple using the from entity current expectedRevision
 
 ### entity.relation.list
 
-类型：**读取**。契约位置：`operations[44]`。
+类型：**读取**。契约位置：`operations[45]`。
 
 List current incoming, outgoing or both directions of relations for an entity, ordered by relation ID. Relations are current graph edges; entity.read revision selects content history only.
 
@@ -1563,7 +1588,7 @@ List current incoming, outgoing or both directions of relations for an entity, o
 
 ### entity.backlinks
 
-类型：**读取**。契约位置：`operations[45]`。
+类型：**读取**。契约位置：`operations[46]`。
 
 List entity entry blocks referencing an exact resource ID, optionally an exact target revision. currentOnly restricts owners to current versions; otherwise history is included. Page in entity ID, newest owner revision, entry and block order.
 
@@ -1590,7 +1615,7 @@ List entity entry blocks referencing an exact resource ID, optionally an exact t
 
 ### chapter.create
 
-类型：**写入**。契约位置：`operations[46]`。
+类型：**写入**。契约位置：`operations[47]`。
 
 Create a chapter at the end of a project. Use project.list to find its projectId.
 
@@ -1628,7 +1653,7 @@ Create a chapter at the end of a project. Use project.list to find its projectId
 
 ### chapter.list
 
-类型：**读取**。契约位置：`operations[47]`。
+类型：**读取**。契约位置：`operations[48]`。
 
 List chapters in project and chapter order. Filter by projectId or exact title. Use limit and offset to page through matches.
 
@@ -1651,7 +1676,7 @@ List chapters in project and chapter order. Filter by projectId or exact title. 
 
 ### chapter.read
 
-类型：**读取**。契约位置：`operations[48]`。
+类型：**读取**。契约位置：`operations[49]`。
 
 Read a chapter and a page of its ordered scene summaries with adopted draft references. Use scene.read for the adopted text.
 
@@ -1691,7 +1716,7 @@ Read a chapter and a page of its ordered scene summaries with adopted draft refe
 
 ### chapter.revise
 
-类型：**写入**。契约位置：`operations[49]`。
+类型：**写入**。契约位置：`operations[50]`。
 
 Rename a chapter using its current revision as expectedRevision.
 
@@ -1730,7 +1755,7 @@ Rename a chapter using its current revision as expectedRevision.
 
 ### chapter.arrange
 
-类型：**写入**。契约位置：`operations[50]`。
+类型：**写入**。契约位置：`operations[51]`。
 
 Set the complete ordered list of scene IDs in a chapter using its current revision. Read all chapter.read pages first. Scenes omitted from the list become independent. A scene must be independent or already in this chapter. To move a scene, remove it from its previous chapter first.
 
@@ -1769,7 +1794,7 @@ Set the complete ordered list of scene IDs in a chapter using its current revisi
 
 ### chapter.scene.create
 
-类型：**写入**。契约位置：`operations[51]`。
+类型：**写入**。契约位置：`operations[52]`。
 
 Create a mainline scene at the end of an existing chapter in one operation.
 
@@ -1796,8 +1821,9 @@ Create a mainline scene at the end of an existing chapter in one operation.
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -1814,9 +1840,9 @@ Create a mainline scene at the end of an existing chapter in one operation.
 
 ### scene.create
 
-类型：**写入**。契约位置：`operations[52]`。
+类型：**写入**。契约位置：`operations[53]`。
 
-Create an independent scene. Pin exact character revisions and source excerpts. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.
+Create an independent scene. Pin exact character revisions and source excerpts, and cite in records the records (diary entries or quick notes) it is based on so they count as used in the story. Use chapter.arrange to place a mainline scene, or supply branchId to create an IF continuation scene.
 
 **输入 input**
 
@@ -1828,6 +1854,7 @@ Create an independent scene. Pin exact character revisions and source excerpts. 
 | `branchId` | 否 | string | 最长长度 128；正则 "^[A-Za-z0-9_-]+$" |
 | `characters` | 否 | array&lt;object { characterId, revision }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 否 | array&lt;object { sourceId, revision, excerpt, range }&gt; | 最多项 20；数组元素唯一；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt }&gt; | 最多项 20；元素约束：不接受额外属性；A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision. |
 | `entities` | 否 | array&lt;object { entityId, revision, role }&gt; | 最多项 32；元素约束：不接受额外属性 |
 
 **输出 result**
@@ -1845,8 +1872,9 @@ Create an independent scene. Pin exact character revisions and source excerpts. 
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -1863,7 +1891,7 @@ Create an independent scene. Pin exact character revisions and source excerpts. 
 
 ### scene.list
 
-类型：**读取**。契约位置：`operations[53]`。
+类型：**读取**。契约位置：`operations[54]`。
 
 List current scenes by project, chapter, exact title, origin scene (branchOf), or branchId. Use branchId null for mainline, and chapterId null for scenes without chapter placement.
 
@@ -1889,7 +1917,7 @@ List current scenes by project, chapter, exact title, origin scene (branchOf), o
 
 ### scene.read
 
-类型：**读取**。契约位置：`operations[54]`。
+类型：**读取**。契约位置：`operations[55]`。
 
 Read a scene at its latest or specified revision, including the pinned personas, source excerpts, and adopted draft text at that revision. Placement reflects the current chapter order.
 
@@ -1915,8 +1943,9 @@ Read a scene at its latest or specified revision, including the pinned personas,
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -1933,9 +1962,9 @@ Read a scene at its latest or specified revision, including the pinned personas,
 
 ### scene.revise
 
-类型：**写入**。契约位置：`operations[55]`。
+类型：**写入**。契约位置：`operations[56]`。
 
-Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.
+Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.
 
 **输入 input**
 
@@ -1948,6 +1977,7 @@ Revise scene context using the current revision as expectedRevision. Omitted fie
 | `place` | 否 | string / null | — |
 | `characters` | 否 | array&lt;object { characterId, revision }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 否 | array&lt;object { sourceId, revision, excerpt, range }&gt; | 最多项 20；数组元素唯一；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt }&gt; | 最多项 20；元素约束：不接受额外属性；A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision. |
 | `entities` | 否 | array&lt;object { entityId, revision, role }&gt; | 最多项 32；元素约束：不接受额外属性 |
 
 **输出 result**
@@ -1965,8 +1995,9 @@ Revise scene context using the current revision as expectedRevision. Omitted fie
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -1983,7 +2014,7 @@ Revise scene context using the current revision as expectedRevision. Omitted fie
 
 ### scene.revisions
 
-类型：**读取**。契约位置：`operations[56]`。
+类型：**读取**。契约位置：`operations[57]`。
 
 List a scene's revisions newest first, including the adopted draft reference at each revision. Use scene.read with a revision for the complete snapshot.
 
@@ -2005,7 +2036,7 @@ List a scene's revisions newest first, including the adopted draft reference at 
 
 ### scene.adopt
 
-类型：**写入**。契约位置：`operations[57]`。
+类型：**写入**。契约位置：`operations[58]`。
 
 Adopt an exact candidate draft revision in a scene at the author's direction. Supply the current scene revision as expectedRevision. All candidates and their revisions remain available.
 
@@ -2033,8 +2064,9 @@ Adopt an exact candidate draft revision in a scene at the author's direction. Su
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -2051,7 +2083,7 @@ Adopt an exact candidate draft revision in a scene at the author's direction. Su
 
 ### scene.branch
 
-类型：**写入**。契约位置：`operations[58]`。
+类型：**写入**。契约位置：`operations[59]`。
 
 Fork an exact scene version into an IF with its own drafts. Supply branchName to name it and narrative to anchor a selected telling. With a telling, sharedEvents optionally carries forward exact events it marks as known. An explicit draft, the telling draft, or the adopted draft anchors the fork.
 
@@ -2083,8 +2115,9 @@ Fork an exact scene version into an IF with its own drafts. Supply branchName to
 | `branchFrom` | 否 | object { sceneId, revision, draft, divergence } | 不接受额外属性 |
 | `characters` | 是 | array&lt;object { characterId, revision, name, persona }&gt; | 最多项 32；元素约束：不接受额外属性 |
 | `sources` | 是 | array&lt;object { sourceId, revision, excerpt, range, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 | `entities` | 否 | array&lt;object { entityId, revision, role, name, kind, slug, href }&gt; | 最多项 32；元素约束：不接受额外属性 |
-| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `adopted` | 否 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 客户端提示：
 
@@ -2101,9 +2134,9 @@ Fork an exact scene version into an IF with its own drafts. Supply branchName to
 
 ### draft.create
 
-类型：**写入**。契约位置：`operations[59]`。
+类型：**写入**。契约位置：`operations[60]`。
 
-Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one.
+Save a new candidate for a scene. Provide the exact sceneRevision used for its context, title, and body. Use a separate call for each telling and scene.adopt when the author chooses one. When the text draws on records (diary entries or quick notes), cite each in records with its noteId and the exact revision from diary.read, optionally with a verbatim excerpt; this marks the record as used in the story.
 
 **输入 input**
 
@@ -2113,6 +2146,7 @@ Save a new candidate for a scene. Provide the exact sceneRevision used for its c
 | `sceneRevision` | 是 | integer | 最小值 1；最大值 9007199254740991 |
 | `title` | 是 | string | 最长长度 300；正则 "\\S" |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt }&gt; | 最多项 20；元素约束：不接受额外属性；A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision. |
 
 **输出 result**
 
@@ -2126,6 +2160,7 @@ Save a new candidate for a scene. Provide the exact sceneRevision used for its c
 | `href` | 是 | string | — |
 | `sceneHref` | 是 | string | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 
 客户端提示：
 
@@ -2143,7 +2178,7 @@ Save a new candidate for a scene. Provide the exact sceneRevision used for its c
 
 ### draft.list
 
-类型：**读取**。契约位置：`operations[60]`。
+类型：**读取**。契约位置：`operations[61]`。
 
 List the current version of each candidate in a scene in creation order. Use draft.read for text and scene.read for the selected version.
 
@@ -2165,7 +2200,7 @@ List the current version of each candidate in a scene in creation order. Use dra
 
 ### draft.read
 
-类型：**读取**。契约位置：`operations[61]`。
+类型：**读取**。契约位置：`operations[62]`。
 
 Read a candidate's current or exact revision, including its text and the sceneHref for its exact sceneRevision.
 
@@ -2188,6 +2223,7 @@ Read a candidate's current or exact revision, including its text and the sceneHr
 | `href` | 是 | string | — |
 | `sceneHref` | 是 | string | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 
 客户端提示：
 
@@ -2205,9 +2241,9 @@ Read a candidate's current or exact revision, including its text and the sceneHr
 
 ### draft.revise
 
-类型：**写入**。契约位置：`operations[62]`。
+类型：**写入**。契约位置：`operations[63]`。
 
-Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Use scene.adopt separately to select the revised text.
+Revise a candidate using its current revision as expectedRevision. Omitted fields are preserved. Specify sceneRevision only to use different scene context. Omit records to keep the cited records, or provide a replacement list; [] clears them. Use scene.adopt separately to select the revised text.
 
 **输入 input**
 
@@ -2218,6 +2254,7 @@ Revise a candidate using its current revision as expectedRevision. Omitted field
 | `sceneRevision` | 否 | integer | 最小值 1；最大值 9007199254740991 |
 | `title` | 否 | string | 最长长度 300；正则 "\\S" |
 | `body` | 否 | string | 最长长度 100000；正则 "\\S" |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt }&gt; | 最多项 20；元素约束：不接受额外属性；A record (diary entry or quick note) this content is based on: its noteId, the exact revision read with diary.read, and optionally a verbatim excerpt from that revision. |
 
 **输出 result**
 
@@ -2231,6 +2268,7 @@ Revise a candidate using its current revision as expectedRevision. Omitted field
 | `href` | 是 | string | — |
 | `sceneHref` | 是 | string | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
+| `records` | 否 | array&lt;object { noteId, revision, excerpt, title, href }&gt; | 最多项 20；元素约束：不接受额外属性 |
 
 客户端提示：
 
@@ -2248,7 +2286,7 @@ Revise a candidate using its current revision as expectedRevision. Omitted field
 
 ### draft.revisions
 
-类型：**读取**。契约位置：`operations[63]`。
+类型：**读取**。契约位置：`operations[64]`。
 
 List a candidate's revisions newest first. Use draft.read to retrieve the body of a listed revision.
 
@@ -2270,7 +2308,7 @@ List a candidate's revisions newest first. Use draft.read to retrieve the body o
 
 ### draft.compare
 
-类型：**读取**。契约位置：`operations[64]`。
+类型：**读取**。契约位置：`operations[65]`。
 
 Return two exact draft revisions side by side for comparison. Both must belong to the specified scene. The drafts may be two versions of the same candidate.
 
@@ -2286,8 +2324,8 @@ Return two exact draft revisions side by side for comparison. Both must belong t
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `left` | 是 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
-| `right` | 是 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body } | 不接受额外属性 |
+| `left` | 是 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
+| `right` | 是 | object { draftId, revision, sceneId, sceneRevision, title, href, sceneHref, body, records } | 不接受额外属性 |
 
 ## 事件叙事与分支
 
@@ -2295,7 +2333,7 @@ Return two exact draft revisions side by side for comparison. Both must belong t
 
 ### event.save
 
-类型：**写入**。契约位置：`operations[65]`。
+类型：**写入**。契约位置：`operations[66]`。
 
 Save an event with a title and summary. Evidence is optional for original fiction and RP. Pin excerpts or judgments when using sources. On revision, omitted evidence is preserved and an empty array clears it. Supply eventId and expectedRevision to revise. Branch ownership is fixed. Null or omitted branchId creates a mainline event.
 
@@ -2337,7 +2375,7 @@ Save an event with a title and summary. Evidence is optional for original fictio
 
 ### event.read
 
-类型：**读取**。契约位置：`operations[66]`。
+类型：**读取**。契约位置：`operations[67]`。
 
 Read an event and pinned evidence at its latest or specified revision. For direct ordering relations, use event.relations.
 
@@ -2375,7 +2413,7 @@ Read an event and pinned evidence at its latest or specified revision. For direc
 
 ### event.list
 
-类型：**读取**。契约位置：`operations[67]`。
+类型：**读取**。契约位置：`operations[68]`。
 
 List latest events owned by the selected IF branch. Omit branchId or pass null for mainline events. Use branch.read for explicitly shared event versions.
 
@@ -2397,7 +2435,7 @@ List latest events owned by the selected IF branch. Omit branchId or pass null f
 
 ### event.order
 
-类型：**写入**。契约位置：`operations[68]`。
+类型：**写入**。契约位置：`operations[69]`。
 
 Add or remove a direct before/after relation using action (default add). By default use the branch of the first event. Specify branchId to correct an IF relation involving events shared at its fork. Adding a cycle is rejected.
 
@@ -2421,7 +2459,7 @@ Add or remove a direct before/after relation using action (default add). By defa
 
 ### event.relations
 
-类型：**读取**。契约位置：`operations[69]`。
+类型：**读取**。契约位置：`operations[70]`。
 
 List explicitly recorded before/after relations for an event. Omit branchId for the owning branch, or specify the IF branch in which the event is shared.
 
@@ -2444,7 +2482,7 @@ List explicitly recorded before/after relations for an event. Omit branchId for 
 
 ### narrative.save
 
-类型：**写入**。契约位置：`operations[70]`。
+类型：**写入**。契约位置：`operations[71]`。
 
 Create a telling for an exact scene version, or replace its full snapshot using narrativeId and expectedRevision. eventOrder controls presentation. knownEvents explicitly permits exact event versions for the selected viewpoint, including earlier knowledge outside the telling. Provide draft to link a same-scene version.
 
@@ -2493,7 +2531,7 @@ Create a telling for an exact scene version, or replace its full snapshot using 
 
 ### narrative.read
 
-类型：**读取**。契约位置：`operations[71]`。
+类型：**读取**。契约位置：`operations[72]`。
 
 Read the author-facing telling at its latest or specified revision, with exact event order, viewpoint, knowledge, and any pinned draft.
 
@@ -2535,7 +2573,7 @@ Read the author-facing telling at its latest or specified revision, with exact e
 
 ### narrative.list
 
-类型：**读取**。契约位置：`operations[72]`。
+类型：**读取**。契约位置：`operations[73]`。
 
 List the latest version of each telling for a scene. Use narrative.read to retrieve a full version.
 
@@ -2557,7 +2595,7 @@ List the latest version of each telling for a scene. Use narrative.read to retri
 
 ### branch.list
 
-类型：**读取**。契约位置：`operations[73]`。
+类型：**读取**。契约位置：`operations[74]`。
 
 Find IF branches by exact name or originSceneId, newest first. Results link to the latest checkpoint on the branch detail page.
 
@@ -2580,7 +2618,7 @@ Find IF branches by exact name or originSceneId, newest first. Results link to t
 
 ### branch.read
 
-类型：**读取**。契约位置：`operations[74]`。
+类型：**读取**。契约位置：`operations[75]`。
 
 Read an IF branch at its latest or specified checkpoint revision, with exact origin, shared knowledge, resume scene, and branch-local character states.
 
@@ -2624,7 +2662,7 @@ Read an IF branch at its latest or specified checkpoint revision, with exact ori
 
 ### branch.save
 
-类型：**写入**。契约位置：`operations[75]`。
+类型：**写入**。契约位置：`operations[76]`。
 
 Save a checkpoint in an IF branch using its current expectedRevision. Pin a scene in that branch, and optionally a telling, draft, and note. Omit characterStates to carry forward local states, or pass an array to replace them. Use scene.create with branchId to add a continuation scene.
 
@@ -2676,7 +2714,7 @@ Save a checkpoint in an IF branch using its current expectedRevision. Pin a scen
 
 ### decision.propose
 
-类型：**写入**。契约位置：`operations[76]`。
+类型：**写入**。契约位置：`operations[77]`。
 
 Propose an author decision in a project and optional IF branch. To replace the pending proposal, keep decisionId and supply expectedRevision. This always appends an unconfirmed version. A previous author confirmation stays effective until decision.confirm explicitly confirms a proposal. Omitted basis preserves the last pinned basis, and an empty basis clears it.
 
@@ -2700,7 +2738,7 @@ Propose an author decision in a project and optional IF branch. To replace the p
 
 ### decision.confirm
 
-类型：**写入**。契约位置：`operations[77]`。
+类型：**写入**。契约位置：`operations[78]`。
 
 Only after an explicit author instruction, confirm one exact proposed revision using the current decision expectedRevision. authorConfirmed must be true and confirmedBy must identify the author. The server records confirmation time and copies the exact proposal and pinned basis to a new confirmed version. Author identity is the caller assertion, under the existing personal-workspace trust model.
 
@@ -2722,7 +2760,7 @@ Only after an explicit author instruction, confirm one exact proposed revision u
 
 ### decision.read
 
-类型：**读取**。契约位置：`operations[78]`。
+类型：**读取**。契约位置：`operations[79]`。
 
 Read the latest or an exact decision version, including immutable author confirmation and materialized source, scene adoption and checkpoint basis.
 
@@ -2741,7 +2779,7 @@ Read the latest or an exact decision version, including immutable author confirm
 
 ### decision.list
 
-类型：**读取**。契约位置：`operations[79]`。
+类型：**读取**。契约位置：`operations[80]`。
 
 List decisions in exactly one project and branch at an optional contextRevision. Omitted branchId means mainline. status proposed lists pending heads, and status confirmed lists effective confirmed versions even while a newer proposal is pending. Use decision.read for the full pinned basis.
 
@@ -2766,7 +2804,7 @@ List decisions in exactly one project and branch at an optional contextRevision.
 
 ### decision.revisions
 
-类型：**读取**。契约位置：`operations[80]`。
+类型：**读取**。契约位置：`operations[81]`。
 
 Page through all proposal and confirmation versions of a stable decision ID, newest first.
 
@@ -2788,7 +2826,7 @@ Page through all proposal and confirmation versions of a stable decision ID, new
 
 ### question.save
 
-类型：**写入**。契约位置：`operations[81]`。
+类型：**写入**。契约位置：`operations[82]`。
 
 Create or revise an open question in a fixed project and branch. Supply questionId and expectedRevision to revise. Omitted basis preserves pinned context. A resolved question must first be explicitly reopened with question.reopen.
 
@@ -2812,7 +2850,7 @@ Create or revise an open question in a fixed project and branch. Supply question
 
 ### question.resolve
 
-类型：**写入**。契约位置：`operations[82]`。
+类型：**写入**。契约位置：`operations[83]`。
 
 Resolve or change the resolution of a question using an exact confirmed decision version in the same project and branch. expectedRevision protects concurrent edits. Later decision proposals or confirmations do not change this pinned answer.
 
@@ -2832,7 +2870,7 @@ Resolve or change the resolution of a question using an exact confirmed decision
 
 ### question.reopen
 
-类型：**写入**。契约位置：`operations[83]`。
+类型：**写入**。契约位置：`operations[84]`。
 
 Explicitly reopen a resolved question, appending an open version and retaining the historical pinned answer.
 
@@ -2851,7 +2889,7 @@ Explicitly reopen a resolved question, appending an open version and retaining t
 
 ### question.read
 
-类型：**读取**。契约位置：`operations[84]`。
+类型：**读取**。契约位置：`operations[85]`。
 
 Read the latest or an exact historical question version and its pinned confirmed answer, if resolved.
 
@@ -2870,7 +2908,7 @@ Read the latest or an exact historical question version and its pinned confirmed
 
 ### question.list
 
-类型：**读取**。契约位置：`operations[85]`。
+类型：**读取**。契约位置：`operations[86]`。
 
 List the latest question versions in exactly one project and branch, optionally at a contextRevision and filtered by open or resolved status.
 
@@ -2895,7 +2933,7 @@ List the latest question versions in exactly one project and branch, optionally 
 
 ### question.revisions
 
-类型：**读取**。契约位置：`operations[86]`。
+类型：**读取**。契约位置：`operations[87]`。
 
 Page through all versions, resolutions, and reopenings of a stable question ID, newest first.
 
@@ -2917,7 +2955,7 @@ Page through all versions, resolutions, and reopenings of a stable question ID, 
 
 ### story.context
 
-类型：**读取**。契约位置：`operations[87]`。
+类型：**读取**。契约位置：`operations[88]`。
 
 Read a shareable author context in one project and branch, with pending proposals, effective confirmed decisions, open questions and pinned resolutions. Reuse the returned revision as contextRevision to reconstruct older context or page consistently. limit and offset apply independently to each section, with hasMore per section. Optionally pin an exact IF checkpointRevision using existing branch checkpoints. This operation also returns readable text.
 
@@ -2950,7 +2988,7 @@ Read a shareable author context in one project and branch, with pending proposal
 
 ### story.fact.set
 
-类型：**写入**。契约位置：`operations[88]`。
+类型：**写入**。契约位置：`operations[89]`。
 
 Set a complete fact in one project and optional branch. expectedRevision 0 creates a new key; otherwise supply the current revision to replace or revive it. Omitted optional content fields are cleared. Values must match valueType. Identical active content is a no-op. Basis pins exact confirmed decisions in the same scope and exact source excerpts.
 
@@ -2995,7 +3033,7 @@ Set a complete fact in one project and optional branch. expectedRevision 0 creat
 
 ### story.fact.read
 
-类型：**读取**。契约位置：`operations[89]`。
+类型：**读取**。契约位置：`operations[90]`。
 
 Read the latest or an exact historical fact revision, including tombstones and immutable basis pins.
 
@@ -3030,7 +3068,7 @@ Read the latest or an exact historical fact revision, including tombstones and i
 
 ### story.fact.list
 
-类型：**读取**。契约位置：`operations[90]`。
+类型：**读取**。契约位置：`operations[91]`。
 
 List current facts ordered by key and factId. Omitted or null branchId selects the project baseline. includeBaseline merges baseline keys into a selected branch; branch entries, including tombstones, override baseline before filtering and pagination. includeDeleted defaults to false. keyPrefix is a literal, case-sensitive prefix.
 
@@ -3060,7 +3098,7 @@ List current facts ordered by key and factId. Omitted or null branchId selects t
 
 ### story.fact.delete
 
-类型：**写入**。契约位置：`operations[91]`。
+类型：**写入**。契约位置：`operations[92]`。
 
 Append a deleted revision while preserving the fact identity and history. Supply its current expectedRevision; deleting an already deleted head is a no-op. Omitted note keeps the previous note.
 
@@ -3098,7 +3136,7 @@ Append a deleted revision while preserving the fact identity and history. Supply
 
 ### export.pack.snapshot
 
-类型：**读取**。契约位置：`operations[92]`。
+类型：**读取**。契约位置：`operations[93]`。
 
 Build a deterministic sth-story-pack/1 snapshot without file I/O. Includes current assigned cards, exact scene and adopted draft pins, effective confirmed decisions, active facts and asset metadata. Parent baselines and project branches default on; unadopted drafts and wip/excluded entries require explicit opt-in. Entities contains items and relations; story events, causal eventOrder and narratives are scoped to included scenes and branches. Run the standalone export:pack CLI to write or verify files.
 
@@ -3131,7 +3169,7 @@ Build a deterministic sth-story-pack/1 snapshot without file I/O. Includes curre
 
 ### export.readable.prepare
 
-类型：**读取**。契约位置：`operations[93]`。
+类型：**读取**。契约位置：`operations[94]`。
 
 Prepare a deterministic readable Markdown or offline HTML export of a project (book-text or manuscript) or an exact document revision. Returns options, counts, omissions, attachment notices, filename and fingerprint; never file bytes. Download through the owner HTTP export route or export:readable CLI.
 
@@ -3159,7 +3197,7 @@ Prepare a deterministic readable Markdown or offline HTML export of a project (b
 
 ### generations.evidence.list
 
-类型：**读取**。契约位置：`operations[94]`。
+类型：**读取**。契约位置：`operations[95]`。
 
 Read explicit generation associations for an exact manuscript scene or draft revision. Scene preparation targets are not proof of a draft origin. Draft associations require an explicit author confirmation. Never infer an output relationship from matching text or input references.
 
@@ -3185,7 +3223,7 @@ Read explicit generation associations for an exact manuscript scene or draft rev
 
 ### generations.evidence.attach
 
-类型：**写入**。契约位置：`operations[95]`。
+类型：**写入**。契约位置：`operations[96]`。
 
 After the author has inspected and explicitly confirmed which completed generation was used for a draft, associate that exact draft revision. This records the author assertion, not proof of external model use. Optional passages are explicit UTF-16 output ranges tied to reference indices. Immutable associations never carry forward to revised drafts.
 
@@ -3220,7 +3258,7 @@ After the author has inspected and explicitly confirmed which completed generati
 
 ### templates.list
 
-类型：**读取**。契约位置：`operations[96]`。
+类型：**读取**。契约位置：`operations[97]`。
 
 Find reusable structure templates by title. Built-ins also accept Chinese names such as 日记, 短篇故事, 短篇小说, 剧本 and 分镜. Exact titles take precedence. Get a template to read its ordered fields.
 
@@ -3242,7 +3280,7 @@ Find reusable structure templates by title. Built-ins also accept Chinese names 
 
 ### templates.get
 
-类型：**读取**。契约位置：`operations[97]`。
+类型：**读取**。契约位置：`operations[98]`。
 
 Read a template and its ordered fields. Supply revision to retrieve an exact historical definition.
 
@@ -3279,7 +3317,7 @@ Read a template and its ordered fields. Supply revision to retrieve an exact his
 
 ### templates.create
 
-类型：**写入**。契约位置：`operations[98]`。
+类型：**写入**。契约位置：`operations[99]`。
 
 Create a reusable structure template. Field order is significant. Fields are required by default. A sections field repeats a group of child fields.
 
@@ -3317,7 +3355,7 @@ Create a reusable structure template. Field order is significant. Fields are req
 
 ### templates.update
 
-类型：**写入**。契约位置：`operations[99]`。
+类型：**写入**。契约位置：`operations[100]`。
 
 Save a full new template revision. Supply expectedRevision from the current template. Earlier generations retain their pinned versions.
 
@@ -3357,7 +3395,7 @@ Save a full new template revision. Supply expectedRevision from the current temp
 
 ### writing.requirements.list
 
-类型：**读取**。契约位置：`operations[100]`。
+类型：**读取**。契约位置：`operations[101]`。
 
 List reusable writing requirements. Use name for an exact case-insensitive title match.
 
@@ -3379,7 +3417,7 @@ List reusable writing requirements. Use name for an exact case-insensitive title
 
 ### writing.requirements.get
 
-类型：**读取**。契约位置：`operations[101]`。
+类型：**读取**。契约位置：`operations[102]`。
 
 Read reusable writing requirements including viewpoint, tone, and constraints. Supply revision for a historical version.
 
@@ -3417,7 +3455,7 @@ Read reusable writing requirements including viewpoint, tone, and constraints. S
 
 ### writing.requirements.set
 
-类型：**写入**。契约位置：`operations[102]`。
+类型：**写入**。契约位置：`operations[103]`。
 
 Create reusable writing requirements or save a full revision by supplying both requirementId and expectedRevision.
 
@@ -3459,7 +3497,7 @@ Create reusable writing requirements or save a full revision by supplying both r
 
 ### generation.plans.list
 
-类型：**读取**。契约位置：`operations[103]`。
+类型：**读取**。契约位置：`operations[104]`。
 
 Find named delegation plans. Use name for an exact case-insensitive match when the author names a plan.
 
@@ -3481,7 +3519,7 @@ Find named delegation plans. Use name for an exact case-insensitive match when t
 
 ### generation.plans.get
 
-类型：**读取**。契约位置：`operations[104]`。
+类型：**读取**。契约位置：`operations[105]`。
 
 Read a named delegation plan, its provider alias, model, and supported request parameters. Supply revision for a historical version.
 
@@ -3520,7 +3558,7 @@ Read a named delegation plan, its provider alias, model, and supported request p
 
 ### generation.plans.create
 
-类型：**写入**。契约位置：`operations[105]`。
+类型：**写入**。契约位置：`operations[106]`。
 
 Create a named OpenAI-compatible text delegation plan using a server-configured provider alias and requested model. Omitted parameters use the provider defaults.
 
@@ -3562,7 +3600,7 @@ Create a named OpenAI-compatible text delegation plan using a server-configured 
 
 ### generation.plans.update
 
-类型：**写入**。契约位置：`operations[106]`。
+类型：**写入**。契约位置：`operations[107]`。
 
 Save a full new named plan revision. Supply expectedRevision from the current plan. Queued and historical delegations retain their pinned plan.
 
@@ -3606,7 +3644,7 @@ Save a full new named plan revision. Supply expectedRevision from the current pl
 
 ### generations.prepare
 
-类型：**写入**。契约位置：`operations[107]`。
+类型：**写入**。契约位置：`operations[108]`。
 
 Prepare and persist Sth writing context. Pin a saved telling with story (narrativeId, revision, branchId, using null for mainline). For an IF, optionally add checkpointRevision from a checkpoint that pins this exact telling. Only the viewpoint character can contribute local state. Optional authorContext requires projectId, branchId (null for mainline), and exact contextRevision (0 is the empty context). It must match the project and selected branch. Omitted generation projectId uses authorContext.projectId. Confirmed decisions are binding constraints. Proposals and open questions remain unconfirmed. All sections are read across pages, up to 200 items combined and 200,000 UTF-8 bytes, with larger contexts rejected. Character viewpoints withhold all free-form author context and its item metadata. Explicit references can select pinned judgments, events, and source ranges. Character references include the description by default. Set includeDescription to false and select entryIds or entryId and original zero-based blockIndex to use specific blocks. Call generations.save with the structured draft.
 
@@ -3663,7 +3701,7 @@ Prepare and persist Sth writing context. Pin a saved telling with story (narrati
 
 ### generations.save
 
-类型：**写入**。契约位置：`operations[108]`。
+类型：**写入**。契约位置：`operations[109]`。
 
 Validate and save the actual structured draft composed in the current chat for a prepared generation. Supply reportedModel only if the current executor reported it. A prepared generation can produce one immutable result.
 
@@ -3711,7 +3749,7 @@ Validate and save the actual structured draft composed in the current chat for a
 
 ### generations.start
 
-类型：**写入**。契约位置：`operations[109]`。
+类型：**写入**。契约位置：`operations[110]`。
 
 Queue one external draft only when the author explicitly requests a named plan. Use the identified planId and a current-chat generationId from generations.prepare. The delegated draft has its own record and shares the exact prepared inputs. Use generations.get with a fresh step to check progress.
 
@@ -3755,7 +3793,7 @@ Queue one external draft only when the author explicitly requests a named plan. 
 
 ### generations.list
 
-类型：**读取**。契约位置：`operations[110]`。
+类型：**读取**。契约位置：`operations[111]`。
 
 List current-chat and delegated generation records. Filter by projectId or omit it to include all projects and personal drafts.
 
@@ -3777,7 +3815,7 @@ List current-chat and delegated generation records. Filter by projectId or omit 
 
 ### generations.get
 
-类型：**读取**。契约位置：`operations[111]`。
+类型：**读取**。契约位置：`operations[112]`。
 
 Read generation status, pinned context and plan, requested and reported models, validation errors, and result link. Use a fresh step when polling.
 
@@ -3823,7 +3861,7 @@ Read generation status, pinned context and plan, requested and reported models, 
 
 ### generations.prompt
 
-类型：**读取**。契约位置：`operations[112]`。
+类型：**读取**。契约位置：`operations[113]`。
 
 Read the ordered Sth prompt with pinned provenance and dispatch status. Selected media parts carry immutable asset metadata and SHA-256. Historical records may lack provenance and dispatch evidence. Current-chat records describe context provided by Sth.
 
@@ -3862,7 +3900,7 @@ Read the ordered Sth prompt with pinned provenance and dispatch status. Selected
 
 ### generations.prompt.page
 
-类型：**读取**。契约位置：`operations[113]`。
+类型：**读取**。契约位置：`operations[114]`。
 
 Read a bounded fragment of the saved prompt messages array (default) or provenance array. Start without a cursor. Keep the same generationId and section, and pass nextCursor as cursor with a fresh stepId until it is null. Join fragments as-is in start order and parse the joined JSON once. Start, end (exclusive), totalLength and cursors count UTF-16 code units in the serialized array.
 
@@ -3890,7 +3928,7 @@ Read a bounded fragment of the saved prompt messages array (default) or provenan
 
 ### generations.result.get
 
-类型：**读取**。契约位置：`operations[114]`。
+类型：**读取**。契约位置：`operations[115]`。
 
 Read the saved structured output by resultId from the generation record.
 
@@ -3926,7 +3964,7 @@ Read the saved structured output by resultId from the generation record.
 
 ### generation.batches.create
 
-类型：**写入**。契约位置：`operations[115]`。
+类型：**写入**。契约位置：`operations[116]`。
 
 Queue one delegated generation per prepared generation ID, in the specified order. Only use this operation when the author explicitly specifies a named text plan. All items pin the same plan revision. Use the same step ID to replay the submission.
 
@@ -3969,7 +4007,7 @@ Queue one delegated generation per prepared generation ID, in the specified orde
 
 ### generation.batches.get
 
-类型：**读取**。契约位置：`operations[116]`。
+类型：**读取**。契约位置：`operations[117]`。
 
 Read a named text batch with its current item states and paginated history of attempts in position and attempt order. Use a fresh operation step to refresh progress.
 
@@ -4011,7 +4049,7 @@ Read a named text batch with its current item states and paginated history of at
 
 ### generation.batches.list
 
-类型：**读取**。契约位置：`operations[117]`。
+类型：**读取**。契约位置：`operations[118]`。
 
 List named text batches with counts of current item states and links to their details.
 
@@ -4032,7 +4070,7 @@ List named text batches with counts of current item states and links to their de
 
 ### generation.batches.cancel
 
-类型：**写入**。契约位置：`operations[118]`。
+类型：**写入**。契约位置：`operations[119]`。
 
 Cancel the remaining queued attempts in a batch. In-flight attempts continue and can retain their results. Existing terminal attempts remain readable.
 
@@ -4072,7 +4110,7 @@ Cancel the remaining queued attempts in a batch. In-flight attempts continue and
 
 ### generation.batches.retry-confirmed-failures
 
-类型：**写入**。契约位置：`operations[119]`。
+类型：**写入**。契约位置：`operations[120]`。
 
 Explicitly retry confirmed failures using the original pinned plan and inputs. Omit positions to retry all currently failed items. Each retry creates an independent attempt and preserves earlier outcomes. Uncertain or canceled attempts are ineligible.
 
@@ -4115,7 +4153,7 @@ Explicitly retry confirmed failures using the original pinned plan and inputs. O
 
 ### composition.create
 
-类型：**写入**。契约位置：`operations[120]`。
+类型：**写入**。契约位置：`operations[121]`。
 
 Save illustration candidates for an exact scene revision placed in the specified project. Read scene.read at that revision and use its pinned sources and draft when writing candidate prompts. Ask the author to choose a candidate before creating a media job.
 
@@ -4144,7 +4182,7 @@ Save illustration candidates for an exact scene revision placed in the specified
 
 ### composition.read
 
-类型：**读取**。契约位置：`operations[121]`。
+类型：**读取**。契约位置：`operations[122]`。
 
 Read the saved candidates and author selection for a pinned scene revision.
 
@@ -4170,7 +4208,7 @@ Read the saved candidates and author selection for a pinned scene revision.
 
 ### composition.list
 
-类型：**读取**。契约位置：`operations[122]`。
+类型：**读取**。契约位置：`operations[123]`。
 
 List illustration composition sets by project, optionally filtered by scene and revision.
 
@@ -4194,7 +4232,7 @@ List illustration composition sets by project, optionally filtered by scene and 
 
 ### composition.select
 
-类型：**写入**。契约位置：`operations[123]`。
+类型：**写入**。契约位置：`operations[124]`。
 
 Record the author's chosen composition candidate. Use selectionRevision from composition.read as expectedSelectionRevision.
 
@@ -4222,7 +4260,7 @@ Record the author's chosen composition candidate. Use selectionRevision from com
 
 ### jobs.create
 
-类型：**写入**。契约位置：`operations[124]`。
+类型：**写入**。契约位置：`operations[125]`。
 
 Queue one image per selected composition in the project. For a direct author request use manual mode and provider defaults. For autonomous runs set mode=autonomous and maxImages to the total submission budget including retries.
 
@@ -4266,7 +4304,7 @@ Queue one image per selected composition in the project. For a direct author req
 
 ### jobs.list
 
-类型：**读取**。契约位置：`operations[125]`。
+类型：**读取**。契约位置：`operations[126]`。
 
 List media jobs with per-state counts, newest first. Optionally filter by project.
 
@@ -4288,7 +4326,7 @@ List media jobs with per-state counts, newest first. Optionally filter by projec
 
 ### jobs.read
 
-类型：**读取**。契约位置：`operations[126]`。
+类型：**读取**。契约位置：`operations[127]`。
 
 Read per-item progress, current request IDs and diagnostics, pinned scene versions, and links to stored images.
 
@@ -4328,7 +4366,7 @@ Read per-item progress, current request IDs and diagnostics, pinned scene versio
 
 ### jobs.cancel
 
-类型：**写入**。契约位置：`operations[127]`。
+类型：**写入**。契约位置：`operations[128]`。
 
 Cancel all remaining queued items in a batch. In-flight items may still complete, and saved results stay readable.
 
@@ -4368,7 +4406,7 @@ Cancel all remaining queued items in a batch. In-flight items may still complete
 
 ### jobs.retry
 
-类型：**写入**。契约位置：`operations[128]`。
+类型：**写入**。契约位置：`operations[129]`。
 
 Queue a new attempt for confirmed failures. Omit itemIds to retry all confirmed failures in the job.
 
@@ -4409,7 +4447,7 @@ Queue a new attempt for confirmed failures. Omit itemIds to retry all confirmed 
 
 ### jobs.reconcile
 
-类型：**写入**。契约位置：`operations[129]`。
+类型：**写入**。契约位置：`operations[130]`。
 
 Request a read-only provider lookup for items with unknown outcomes. Omit itemIds to look up all unknown items. Read jobs.read with a fresh step ID to see the outcome.
 
@@ -4450,7 +4488,7 @@ Request a read-only provider lookup for items with unknown outcomes. Omit itemId
 
 ### media.list
 
-类型：**读取**。契约位置：`operations[130]`。
+类型：**读取**。契约位置：`operations[131]`。
 
 List stored illustration images newest first. Filter by project, scene, exact scene revision, or job. Use media.read to see provider details.
 
@@ -4475,7 +4513,7 @@ List stored illustration images newest first. Filter by project, scene, exact sc
 
 ### media.read
 
-类型：**读取**。契约位置：`operations[131]`。
+类型：**读取**。契约位置：`operations[132]`。
 
 Read the link, scene and composition provenance, and provider metadata for a stored image.
 
@@ -4522,7 +4560,7 @@ Read the link, scene and composition provenance, and provider metadata for a sto
 
 ### tasks.list
 
-类型：**读取**。契约位置：`operations[132]`。
+类型：**读取**。契约位置：`operations[133]`。
 
 Browse background writing, batches, media and external research together, newest first. Open the returned link for results and available actions. Batch children appear in their parent.
 
@@ -4546,7 +4584,7 @@ Browse background writing, batches, media and external research together, newest
 
 ### manuscript.recent
 
-类型：**读取**。契约位置：`operations[133]`。
+类型：**读取**。契约位置：`operations[134]`。
 
 List diaries, drafts and scenes by their latest persisted edit across web, assistants and generation. Read-only browsing does not change this order. Older records without edit timestamps use updatedAt 0. Page with limit and offset.
 
@@ -4568,7 +4606,7 @@ List diaries, drafts and scenes by their latest persisted edit across web, assis
 
 ### provenance.activity.list
 
-类型：**读取**。契约位置：`operations[134]`。
+类型：**读取**。契约位置：`operations[135]`。
 
 Read asset authorship, review notes and newest-first activity. human/harness filter by contribution flags; co_authored requires both. Counts cover the whole project (or workspace) before other filters. Unattached assets appear in project inboxes. limit and offset page states and events independently.
 
@@ -4596,7 +4634,7 @@ Read asset authorship, review notes and newest-first activity. human/harness fil
 
 ### provenance.review.set
 
-类型：**写入**。契约位置：`operations[135]`。
+类型：**写入**。契约位置：`operations[136]`。
 
 Set an existing resource review status and optional discussion note (up to 2000 characters). Omitted note clears the old note. Legacy content retains unknown authorship. Review records the authenticated caller without counting a review as a content edit. Subsequent Harness edits reset status to unseen_ai.
 
@@ -4637,7 +4675,7 @@ Set an existing resource review status and optional discussion note (up to 2000 
 
 ### workspace.search
 
-类型：**读取**。契约位置：`operations[136]`。
+类型：**读取**。契约位置：`operations[137]`。
 
 Search current assets across projects, characters, entities, chapters, scenes and drafts, decisions, questions, facts, images/audio, sources and diaries. Case-insensitive literal space-separated tokens must all match. Includes current and adopted scene prose, entry text and thumbnails. Filter by authorship and review status; total is before limit.
 
