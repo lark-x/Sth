@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createServer, request as httpRequest } from 'node:http';
 import { chromium } from 'playwright';
-import { startService, assertFitsViewport } from './harness.mjs';
+import { startService, assertFitsViewport, screenshot } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
 const artifacts = join(import.meta.dirname, '.artifacts');
@@ -197,6 +197,8 @@ test('Session login preserves read/write, exports and opens inline HTML before l
   const f = await seedWriting(origin, { authorization });
   const { page, context } = await open(t, origin);
   await page.goto(`/projects/${f.projectId}?step=export`);
+  await page.getByLabel('工作区密码').waitFor();
+  await screenshot(page, 'desktop', 'workspace-login');
   await page.getByLabel('工作区密码').fill(password);
   await page.getByRole('button', { name: '登录', exact: true }).click();
   const panel = page.locator('[data-readable-export]');

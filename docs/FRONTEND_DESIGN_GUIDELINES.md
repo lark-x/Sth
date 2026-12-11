@@ -70,7 +70,7 @@
 - 颜色、字号都必须走 token，`.vue` 中不写十六进制色值，也不写 `text-[13px]` 这类任意值。图表需要的配色也在主题文件中定义并注明用途。
 - token 定义在 `frontend/theme.css`，这是唯一的主题文件。取值表见 `DESIGN.md`「视觉方向」。
 - shadcn 的语义变量（`--background`、`--primary`、`--accent`、`--ring` 等）全部映射到 Sth 的 token，不另设一套颜色。
-- 字号档位：`text-cap` 11px、`text-meta` 12px、`text-ui` 13px、`text-row` 13.5px、`text-head` 19px、`text-title` 30px、`text-body` 17px（行高 1.9）。需要新档位时先改 `DESIGN.md`，再加 token。
+- 字号档位：`text-cap` 11px、`text-meta` 12px、`text-ui` 14px、`text-row` 15px、`text-head` 20px、`text-title` 32px、`text-body` 17px（行高 1.9）。需要新档位时先改 `DESIGN.md`，再加 token。
 - 栏宽：资料库 236px、文稿列表 300px、本稿面板 340px，正文行宽 36em。
 - 断点只用 `40rem`、`64rem`、`80rem`、`96rem`。旧代码里的 `640px`、`1050px`、`35rem`、`47.5rem` 等都是反面案例。
 - 自检命令，应该没有输出：

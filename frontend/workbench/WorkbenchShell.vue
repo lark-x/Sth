@@ -79,8 +79,8 @@ onBeforeUnmount(() => {
 <template>
   <section class="flex h-dvh min-w-0 flex-col overflow-hidden bg-side text-ink" data-workbench>
     <WorkbenchHeader :project-id="projectId" />
-    <nav ref="pipeline" aria-label="作品审阅流程" class="scroll-sth flex flex-none gap-2 overflow-x-auto border-b border-line bg-side px-4 py-3 sm:px-8">
-      <Button v-for="item in steps" :key="item.id" :variant="step === item.id ? 'default' : 'ghost'" :aria-current="step === item.id ? 'step' : undefined" class="shrink-0 text-ui" @click="selectStep(item.id)">
+    <nav ref="pipeline" aria-label="作品审阅流程" class="scroll-sth flex flex-none gap-4 overflow-x-auto border-b border-line bg-paper px-4 sm:gap-7 sm:px-8">
+      <Button v-for="item in steps" :key="item.id" variant="ghost" :aria-current="step === item.id ? 'step' : undefined" class="h-12 shrink-0 rounded-none border-b-2 border-transparent px-1 text-ui text-ink-2 hover:bg-transparent aria-[current=step]:font-semibold aria-[current=step]:text-ink aria-[current=step]:border-ink" @click="selectStep(item.id)">
         {{ item.label }}<Badge v-if="item.id === 'canon' && pendingDecisionCount(projectId) > 0" variant="secondary" class="bg-chip text-meta text-ink-2" :aria-label="`${pendingDecisionCount(projectId)} 条待确认提案`">{{ pendingDecisionCount(projectId) }}</Badge>
       </Button>
     </nav>

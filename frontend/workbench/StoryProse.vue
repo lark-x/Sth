@@ -22,6 +22,6 @@ function beforeInput(event: InputEvent) {
 
 <template>
   <div ref="prose" role="textbox" aria-label="本幕正文" aria-multiline="true" :aria-readonly="readonly || undefined" :contenteditable="!readonly" tabindex="0"
-    class="prose-sth min-h-96 rounded-md border border-input bg-paper p-4 text-body caret-ink focus-visible:outline-2 focus-visible:outline-ring"
+    class="prose-sth min-h-96 rounded-sm border-0 bg-paper p-3 text-body caret-ink focus-visible:outline-2 focus-visible:outline-ring/60"
     v-html="shown" @beforeinput="beforeInput" @input="input" @paste="onPaste" @drop.prevent />
 </template>

@@ -68,9 +68,9 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       const s = getComputedStyle(el);
       return { foreground: s.color, background: s.backgroundColor, size: s.fontSize };
     });
-    assert.equal(primary.foreground, 'rgb(252, 251, 248)', 'solid action keeps paper-colored text after token merging');
-    assert.equal(primary.background, 'rgb(31, 30, 28)');
-    assert.equal(primary.size, '13px', 'text-ui is a font size, independent from foreground color');
+    assert.equal(primary.foreground, 'rgb(255, 254, 250)', 'solid action keeps paper-colored text after token merging');
+    assert.equal(primary.background, 'rgb(32, 55, 71)');
+    assert.equal(primary.size, '14px', 'text-ui is a font size, independent from foreground color');
     await screenshot(page, size, 'v2-home-empty');
     await activate(page.getByRole('button', { name: '配对 AI 助手', exact: true }));
     const dialog = page.getByRole('dialog');

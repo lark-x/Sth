@@ -10,6 +10,7 @@ import { LIBRARY } from '../library/library'
 // Wave B's single-file boundary: the store survives component unmounts and owns
 // every write by project / scene / buffer, never by the currently selected row.
 interface StoryBuffer {
+  historical?: boolean
   key: string
   server?: Draft
   body: string
@@ -86,7 +87,7 @@ function preserveLocal(s: StoryScene) {
     sessionStorage.setItem(localKey(s), JSON.stringify({
       title: s.title, titleBaseline: s.titleBaseline, titleRevision: s.titleRevision,
       titleConflict: s.titleConflict,
-      buffers: buffers.map(b => ({ key: b.key, server: b.server, body: b.body, conflict: b.conflict })),
+      buffers: buffers.map(b => ({ key: b.key, server: b.server, body: b.body, conflict: b.conflict, historical: b.historical })),
       selected: s.selected,
     }))
   } catch { /* The in-memory store and beforeunload guard still retain the edit. */ }
@@ -109,7 +110,7 @@ function sceneFor(p: StoryProject, sceneId: string): StoryScene {
       }
       if (Array.isArray(saved.buffers)) {
         s.buffers = saved.buffers.filter(b => typeof b.key === 'string' && typeof b.body === 'string'
-          && (!b.server || b.server.sceneId === sceneId)).map(b => ({ ...newBuffer(b.body, b.server, b.key), conflict: b.conflict === true }))
+          && (!b.server || b.server.sceneId === sceneId)).map(b => ({ ...newBuffer(b.body, b.server, b.key), conflict: b.conflict === true, historical: b.historical === true }))
       }
       s.selected = typeof saved.selected === 'string' ? saved.selected : ''
     }
@@ -159,7 +160,21 @@ async function loadStoryTree(p: StoryProject) {
   } catch (error) { if (ticket === p.ticket) p.error = describe(error) }
   finally { if (ticket === p.ticket) p.loading = false }
 }
-async function loadStoryScene(s: StoryScene) {
+function matchesPin(s: StoryScene, draft?: Draft) {
+  const pin = s.scene?.adopted
+  return !!pin && pin.draftId === draft?.draftId && pin.revision === draft.revision
+}
+function retainAdopted(s: StoryScene, draft?: Draft) {
+  if (!draft || !matchesPin(s, draft) || s.buffers.some(b => matchesPin(s, b.server))) return
+  const snapshot = newBuffer(draft.body, draft)
+  snapshot.historical = true
+  s.buffers.push(snapshot)
+}
+function pruneSnapshots(s: StoryScene) {
+  s.buffers = s.buffers.filter(b => !b.historical || matchesPin(s, b.server)
+    || bodyDirty(b) || b.saving || b.conflict || b.uncertain || bufferPending(s, b))
+}
+async function loadStoryScene(s: StoryScene, opening = false) {
   const ticket = ++s.loadTicket
   s.loading = true; s.error = ''
   try {
@@ -177,8 +192,12 @@ async function loadStoryScene(s: StoryScene) {
     const summaries = await all<DraftSummary>('draft.list', { sceneId: s.sceneId })
     const drafts = await Promise.all(summaries.map(d => invoke<Draft>('draft.read', { draftId: d.draftId })))
     if (ticket !== s.loadTicket) return
+    const pin = s.scene?.adopted
+    const historical = pin && !drafts.some(d => matchesPin(s, d))
+      ? await invoke<Draft>('draft.read', { draftId: pin.draftId, revision: pin.revision }) : undefined
+    if (ticket !== s.loadTicket) return
     for (const draft of drafts) {
-      const b = s.buffers.find(b => b.server?.draftId === draft.draftId)
+      const b = s.buffers.find(b => !b.historical && b.server?.draftId === draft.draftId)
       if (!b) s.buffers.push(newBuffer(draft.body, draft))
       else if (!bodyDirty(b) && !b.saving && !b.conflict && !bufferPending(s, b) && (!b.server || draft.revision >= b.server.revision)) {
         b.server = draft; b.body = draft.body
@@ -186,8 +205,11 @@ async function loadStoryScene(s: StoryScene) {
     }
     if (drafts.length) s.buffers = s.buffers.filter(b => b.server || b.body || b.saving || b.conflict || bufferPending(s, b))
     if (!s.buffers.length) s.buffers.push(newBuffer())
-    if (!s.buffers.some(b => b.key === s.selected)) {
-      s.selected = s.buffers.find(b => b.server?.draftId === scene.adopted?.draftId)?.key ?? s.buffers[0]!.key
+    pruneSnapshots(s)
+    retainAdopted(s, historical)
+    const current = s.buffers.find(b => b.key === s.selected)
+    if (!current || (opening && !bodyDirty(current) && !current.saving && !current.conflict && !current.uncertain && !bufferPending(s, current))) {
+      s.selected = s.buffers.find(b => matchesPin(s, b.server))?.key ?? s.buffers[0]!.key
     }
     projectFor(s.projectId).hasDraft[s.sceneId] = drafts.length > 0
     s.loaded = true
@@ -228,7 +250,9 @@ async function readLatestTitle(s: StoryScene) {
 }
 function resolveBody(s: StoryScene, b: StoryBuffer, keep: boolean) {
   if (!b.latest || b.saving) return
+  const previous = b.server
   b.server = b.latest
+  retainAdopted(s, previous)
   if (!keep) b.body = b.latest.body
   b.latest = undefined; b.conflict = false; b.error = ''; b.uncertain = false
   preserveLocal(s)
@@ -257,15 +281,20 @@ function saveStoryBody(s: StoryScene, b: StoryBuffer): Promise<boolean> {
         const pending = loggedPending(key)
         if (!pending && !b.body.trim()) { b.error = '正文不能为空。你的改动已保留，请写下内容后再保存。'; return false }
         if (!pending && b.body.length > 100_000) { b.error = '正文最多 100,000 个字符，请缩短后再保存。'; return false }
-        const input = pending?.input ?? (b.server
+        // A pinned older revision has a newer candidate. Fork on first edit
+        // instead of replacing that candidate or moving the adoption pointer.
+        const previous = b.server
+        const records = b.historical ? previous?.records?.map(({ noteId, revision, excerpt }) => ({ noteId, revision, excerpt })) : undefined
+        const input = pending?.input ?? (b.server && !b.historical
           ? { draftId: b.server.draftId, expectedRevision: b.server.revision, body: b.body }
-          : { sceneId: s.sceneId, sceneRevision: s.scene!.revision, title: s.title.trim() || s.scene!.title, body: b.body })
-        const operationId = pending?.operationId ?? (b.server ? 'draft.revise' : 'draft.create')
+          : { sceneId: s.sceneId, sceneRevision: s.scene!.revision, title: previous?.title || s.title.trim() || s.scene!.title, body: b.body, records })
+        const operationId = pending?.operationId ?? (b.server && !b.historical ? 'draft.revise' : 'draft.create')
         const { result } = await onceLogged<Draft>(key, pending, operationId, input)
-        b.server = result; b.uncertain = false
+        b.server = result; b.uncertain = false; b.historical = false
         // A background list might already contain the result of a recovered create.
-        if (s.buffers.some(other => other !== b && other.key === s.selected && other.server?.draftId === result.draftId)) s.selected = b.key
-        s.buffers = s.buffers.filter(other => other === b || other.server?.draftId !== result.draftId)
+        if (s.buffers.some(other => other !== b && !other.historical && other.key === s.selected && other.server?.draftId === result.draftId)) s.selected = b.key
+        s.buffers = s.buffers.filter(other => other === b || other.historical || other.server?.draftId !== result.draftId)
+        retainAdopted(s, previous)
         const p = projectFor(s.projectId)
         p.hasDraft[s.sceneId] = true; p.changed++
         preserveLocal(s)
@@ -348,6 +377,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import SceneContextEditor from '../writing/SceneContextEditor.vue'
 import StoryProse from './StoryProse.vue'
+import LastEditor from '../writing/LastEditor.vue'
 import { countOf, paragraphs } from '../writing/text'
 import { P, STATUS, loadEvidence, loadPlans, loadPrompt, restorePendingWrites, submitDraft } from '../panel/panel'
 
@@ -388,7 +418,7 @@ const clean = computed(() => !!active.value && !!buffer.value?.server && !bodyDi
   && !buffer.value.saving && !buffer.value.conflict && !buffer.value.uncertain
   && !titleDirty(active.value) && !active.value.titleSaving && !active.value.titleConflict && !active.value.titleUncertain)
 function isAdopted(s: StoryScene, b: StoryBuffer) {
-  return !!b.server && s.scene?.adopted?.draftId === b.server.draftId && s.scene.adopted.revision === b.server.revision
+  return matchesPin(s, b.server)
 }
 const adopted = computed(() => !!active.value && !!buffer.value && isAdopted(active.value, buffer.value) && !bodyDirty(buffer.value))
 const saveStatus = computed(() => {
@@ -405,7 +435,7 @@ const evidence = computed(() => active.value && evidenceRevision.value ? P.evide
 const versionLabel = (s: StoryScene, b: StoryBuffer) => `版本 ${s.buffers.indexOf(b) + 1}`
 function adoptedLabel(s: StoryScene, scene: Scene) {
   if (!scene.adopted) return '尚未采用任何版本'
-  const b = s.buffers.find(b => b.server?.draftId === scene.adopted!.draftId)
+  const b = s.buffers.find(b => b.server?.draftId === scene.adopted!.draftId && b.server.revision === scene.adopted!.revision)
   return `${b ? versionLabel(s, b) : scene.adopted.title} · 修订 ${scene.adopted.revision}`
 }
 function sceneStatus(row: SceneSummary) {
@@ -429,7 +459,7 @@ async function selectScene(sceneId: string, focusEditor = true) {
   const s = sceneFor(p, sceneId)
   activeSceneId.value = sceneId; mobilePane.value = 'editor'; drawerOpen.value = false; compare.value = false
   actionError.value = ''; notice.value = ''
-  await loadStoryScene(s)
+  await loadStoryScene(s, true)
   if (ticket !== navigation || p !== project.value || disposed) return
   if (focusEditor && s.loaded) await focus(`${uid}-body`)
 }
@@ -547,7 +577,7 @@ async function openAdoption(target = buffer.value) {
       confirmError.value = '上次采用结果尚未确认。确认后会先核对那次记录。'
     }
     if (ticket !== navigation || disposed) return
-    const selected = s.buffers.find(b => b.server?.draftId === draft.draftId)
+    const selected = s.buffers.find(b => b.server?.draftId === draft.draftId && b.server.revision === draft.revision)
     adoption.value = { owner: s, scene, draft, label: selected ? versionLabel(s, selected) : draft.title }
     confirmOpen.value = true
   } catch (error) { actionError.value = `无法准备采用确认：${describe(error)}` }
@@ -572,6 +602,10 @@ async function confirmAdoption() {
     const input = pending?.input ?? { sceneId: target.scene.sceneId, expectedRevision: target.scene.revision, draftId: target.draft.draftId, draftRevision: target.draft.revision }
     const { result } = await onceLogged<Scene>(key, pending, 'scene.adopt', input)
     acceptScene(target.owner, result); projectFor(target.owner.projectId).changed++
+    pruneSnapshots(target.owner)
+    const chosen = target.owner.buffers.find(b => matchesPin(target.owner, b.server))
+    if (chosen) target.owner.selected = chosen.key
+    compare.value = false
     confirmOpen.value = false; notice.value = '已定稿采用，其他版本仍保留。'
   } catch (error) {
     if (error instanceof ApiError && error.code === 'scene_revision_conflict') {
@@ -635,8 +669,8 @@ onBeforeUnmount(() => {
   <div class="min-w-0 space-y-4 text-ink" data-workbench-step="story" @keydown="handleKey">
     <div v-if="actionError" role="alert" class="rounded-lg border border-line bg-paper p-4 text-ui text-brand">{{ actionError }}</div>
     <p v-if="notice" role="status" class="text-ui text-ink-2">{{ notice }}</p>
-    <div class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <nav class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="{ hidden: !showingTree }" :inert="!showingTree" aria-label="章节目录">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
+      <nav class="min-w-0 py-4 md:pr-4" :class="{ hidden: !showingTree }" :inert="!showingTree" aria-label="章节目录">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-head font-semibold">章节目录</h2>
           <Button variant="outline" size="sm" :disabled="!!project.creating || locked" @click="showChapterForm"><Plus aria-hidden="true" />新建章节</Button>
@@ -668,7 +702,7 @@ onBeforeUnmount(() => {
             <p v-if="!chapter.scenes.length" class="py-2 text-meta text-ink-2">还没有幕，添加后就能开始写。</p>
             <ol class="space-y-1">
               <li v-for="row in chapter.scenes" :key="row.sceneId">
-                <Button :id="`${uid}-scene-${row.sceneId}`" variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal px-2 py-3 text-left" :class="{ 'bg-sel-paper': activeSceneId === row.sceneId }" :aria-current="activeSceneId === row.sceneId ? 'true' : undefined" :disabled="locked" @click="selectScene(row.sceneId)">
+                <Button :id="`${uid}-scene-${row.sceneId}`" variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal px-2 py-3 text-left" :class="{ 'bg-sel-side-strong': activeSceneId === row.sceneId }" :aria-current="activeSceneId === row.sceneId ? 'true' : undefined" :disabled="locked" @click="selectScene(row.sceneId)">
                   <span class="min-w-0 flex-1 break-words text-row">{{ row.title }}</span>
                   <span class="shrink-0 rounded bg-chip px-1.5 py-0.5 text-meta text-ink-2">{{ sceneStatus(row) }}</span>
                 </Button>
@@ -680,8 +714,8 @@ onBeforeUnmount(() => {
       </nav>
 
       <div class="grid min-w-0 grid-cols-1 items-start gap-4" :class="[{ hidden: !showingWorkspace }, drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_320px]' : '']" :inert="!showingWorkspace">
-        <section class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与正文编辑器" :aria-busy="active?.loading">
-          <Button variant="ghost" class="mb-3 lg:hidden" :disabled="locked" @click="returnToTree"><ArrowLeft aria-hidden="true" />返回目录</Button>
+        <section class="min-w-0 rounded-xl border border-line bg-paper p-4 shadow-paper sm:p-8" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与正文编辑器" :aria-busy="active?.loading">
+          <Button variant="ghost" class="mb-3 md:hidden" :disabled="locked" @click="returnToTree"><ArrowLeft aria-hidden="true" />返回目录</Button>
           <div v-if="!active" class="space-y-4 py-10">
             <h2 class="text-head font-semibold">选择一幕，继续故事</h2>
             <p class="text-ui text-ink-2">从章节目录打开正文，或先为章节加一幕。</p>
@@ -697,7 +731,7 @@ onBeforeUnmount(() => {
               <header class="space-y-4">
                 <div class="space-y-1.5">
                   <label :for="`${uid}-title`" class="text-ui text-ink-2">本幕标题</label>
-                  <Input :id="`${uid}-title`" :model-value="active.title" :maxlength="300" :readonly="locked || active.titleConflict" class="h-auto bg-paper py-2 text-head font-semibold sm:text-head" :aria-invalid="!!active.titleError" :aria-describedby="active.titleError ? `${uid}-title-error` : undefined" @update:model-value="editTitle(active, $event)" @blur="saveStoryTitle(active)" @compositionstart="active.titleComposing = true" @compositionend="active.titleComposing = false; scheduleTitle(active)" />
+                  <Input :id="`${uid}-title`" :model-value="active.title" :maxlength="300" :readonly="locked || active.titleConflict" class="h-auto rounded-none border-0 border-b bg-paper px-0 py-2 text-head font-semibold shadow-none focus-visible:border-ring focus-visible:ring-0 sm:text-title" :aria-invalid="!!active.titleError" :aria-describedby="active.titleError ? `${uid}-title-error` : undefined" @update:model-value="editTitle(active, $event)" @blur="saveStoryTitle(active)" @compositionstart="active.titleComposing = true" @compositionend="active.titleComposing = false; scheduleTitle(active)" />
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span :id="`${uid}-save-status`" role="status" class="mr-auto text-meta text-ink-2">{{ saveStatus }}</span>
@@ -705,7 +739,6 @@ onBeforeUnmount(() => {
                   <Button :id="`${uid}-settings`" variant="outline" size="sm" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="`${uid}-drawer`" @click="toggleDrawer">本幕设定</Button>
                   <span v-if="adopted" class="inline-flex items-center gap-1 rounded bg-chip px-2 py-1 text-ui text-ink-2"><Check class="size-4" aria-hidden="true" />已定稿</span>
                   <Button v-else variant="default" :disabled="!clean || locked" @click="openAdoption()">{{ preparing ? '正在核对…' : '定稿采用' }}</Button>
-                  <Button variant="outline" class="h-auto min-h-11 whitespace-normal py-2 sm:min-h-9" :disabled="locked" @click="advance">下一步：拍板与事实<ArrowRight aria-hidden="true" /></Button>
                 </div>
               </header>
 
@@ -721,14 +754,20 @@ onBeforeUnmount(() => {
                 </template>
               </div>
 
-              <div class="my-5 flex flex-wrap items-center gap-2 border-y border-line py-3">
+              <div v-if="buffer.server" class="mt-4 space-y-1" data-story-revision>
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span class="text-ui font-semibold">{{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}</span>
+                  <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" />
+                </div>
+                <p v-if="active.scene?.adopted" class="text-meta text-ink-2">{{ adopted
+                  ? (buffer.historical ? '已有更新的候选稿，修改此稿将另存为新版本。' : '修改会自动保存为新修订，确认采用后才会更换定稿。')
+                  : `当前定稿：${adoptedLabel(active, active.scene)}。确认采用后才会更换定稿。` }}</p>
+              </div>
+              <div v-if="active.buffers.length >= 2" class="my-4 flex flex-wrap items-center gap-2 border-y border-line py-2">
                 <div v-if="active.buffers.length >= 2" class="flex max-w-full flex-wrap gap-1 rounded-md bg-side p-1" role="group" aria-label="正文版本">
-                  <Button v-for="entry in active.buffers" :key="entry.key" variant="ghost" size="sm" :class="{ 'bg-sel-paper-strong': entry.key === active.selected }" :aria-pressed="entry.key === active.selected" :disabled="locked" @click="switchVersion(entry.key)">{{ versionLabel(active, entry) }}<span v-if="bodyDirty(entry)" class="sr-only">，有未保存改动</span></Button>
+                  <Button v-for="entry in active.buffers" :key="entry.key" variant="ghost" size="sm" :class="{ 'bg-sel-paper-strong': entry.key === active.selected }" :aria-pressed="entry.key === active.selected" :disabled="locked" @click="switchVersion(entry.key)"><Check v-if="isAdopted(active, entry) && !bodyDirty(entry)" aria-hidden="true" class="size-4" />{{ versionLabel(active, entry) }}<span v-if="bodyDirty(entry)" class="sr-only">，有未保存改动</span></Button>
                 </div>
                 <Button v-if="active.buffers.length >= 2" variant="outline" size="sm" :aria-pressed="compare" :disabled="locked" @click="toggleCompare"><Columns2 aria-hidden="true" />{{ compare ? '结束对比' : '并排对比' }}</Button>
-                <Button v-if="buffer.server" variant="outline" size="sm" :disabled="locked || !clean" @click="alternateVersion"><Plus aria-hidden="true" />新建对照版本</Button>
-                <DocumentExport v-if="buffer.server" :target="{ target: 'document', kind: 'draft', id: buffer.server.draftId, revision: buffer.server.revision }" :dirty="bodyDirty(buffer) || buffer.saving" />
-                <Button variant="ghost" size="sm" class="ml-auto" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
               </div>
 
               <div v-if="buffer.conflict" class="mb-4 space-y-3 rounded-lg border border-line bg-paper p-4">
@@ -764,10 +803,16 @@ onBeforeUnmount(() => {
                   </article>
                 </div>
               </div>
-              <div v-else class="space-y-2">
+              <div v-else class="mt-4 space-y-2">
                 <label :for="`${uid}-body`" class="text-ui text-ink-2">本幕正文</label>
                 <StoryProse :id="`${uid}-body`" :key="buffer.key" :model-value="buffer.body" :readonly="locked || buffer.conflict" :aria-invalid="!!buffer.error" :aria-describedby="buffer.conflict ? `${uid}-body-conflict` : buffer.error ? `${uid}-body-error` : `${uid}-save-status`" @update:model-value="editBody(active, buffer, $event)" @blur="saveStoryBody(active, buffer)" @compositionstart="buffer.composing = true" @compositionend="buffer.composing = false; scheduleBody(active, buffer)" />
                 <p v-if="!buffer.body" class="text-meta text-ink-2">直接在上方写下本幕正文，输入后自动保存。</p>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <Button v-if="buffer.server" variant="outline" size="sm" :disabled="locked || !clean" @click="alternateVersion"><Plus aria-hidden="true" />新建对照版本</Button>
+                <DocumentExport v-if="buffer.server" :target="{ target: 'document', kind: 'draft', id: buffer.server.draftId, revision: buffer.server.revision }" :dirty="bodyDirty(buffer) || buffer.saving" />
+                <Button variant="ghost" size="sm" class="ml-auto" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
+                <Button variant="outline" class="h-auto min-h-11 whitespace-normal py-2 sm:min-h-9" :disabled="locked" @click="advance">下一步：拍板与事实<ArrowRight aria-hidden="true" /></Button>
               </div>
             </template>
           </template>

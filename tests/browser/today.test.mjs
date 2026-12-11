@@ -1,7 +1,7 @@
 // 首页「今天」：速记、待我过目、还没编入的记录、我的作品（PRODUCT.md）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertFitsViewport, openBrowser, startService } from './harness.mjs';
+import { assertFitsViewport, openBrowser, screenshot, startService } from './harness.mjs';
 import { webInvoke } from './writing-fixture.mjs';
 
 for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }]]) {
@@ -22,6 +22,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const projects = today.locator('[data-today-section="projects"]');
     await projects.getByText(/已采用 0\/0 幕/).waitFor();
     await assertFitsViewport(page);
+    await screenshot(page, size, 'today');
 
     // 速记：只写正文，记下后清空输入并出现在「还没编入的记录」。
     const note = today.getByLabel('随手记一笔');
