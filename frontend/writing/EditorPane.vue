@@ -10,6 +10,7 @@ import { openCreation } from '../library/creation'
 import { LIBRARY } from '../library/library'
 import WelcomeGuide from './WelcomeGuide.vue'
 import DiaryBacklinks from './DiaryBacklinks.vue'
+import LastEditor from './LastEditor.vue'
 import { useDocumentExport } from '../export/store'
 import { DOCS, isReadonly } from './docs'
 import { fromDom, lines, toHtml } from './text'
@@ -283,6 +284,7 @@ function onMenuClose(e: Event) {
             {{ title }}
             <span v-if="dirty" role="status" :aria-label="SAVE_TEXT[saveState ?? ''] ?? '尚未保存'" :title="SAVE_TEXT[saveState ?? ''] ?? '尚未保存'" class="size-2 flex-none rounded-full bg-brand" />
           </h1>
+          <LastEditor v-if="doc.id && !doc.readonly && doc.kind !== 'empty'" :kind="doc.kind === 'diary' ? 'diary' : doc.kind === 'mat' ? 'source' : 'draft'" :id="doc.id" :revision="doc.rev" />
           <div v-if="saveState === 'conflict'" role="alert" class="-mt-5 mb-8 border-l-2 border-brand pl-3 text-ui text-ink-2" @click.stop>
             <p>这份稿件在别处改过了<template v-if="conflict">，最新是修订 {{ conflict.rev }}</template>。你的改动还在这里，没有丢。</p>
             <p v-if="S.conflictLoad[doc.key] === 'error'" class="text-meta text-brand">最新版本没有读出来，5 秒后自动再试。</p>

@@ -17,6 +17,8 @@ test('记录：日记页显示编入情况，引用链接打开场景', async t 
 
   await page.goto(`/diaries/${encodeURIComponent(cited.noteId)}`);
   await section.getByText(/^已编入故事/).waitFor();
+  // 编辑归属：网页写入记为「我」。
+  await page.locator('[data-last-editor]').getByText(/^最后编辑：我 · /).waitFor();
   const link = section.getByRole('link', { name: '雾起', exact: true });
   await link.waitFor();
   assert.equal(await section.getByText('「码头上起了很浓的雾」', { exact: true }).count(), 1);
