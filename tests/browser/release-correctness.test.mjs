@@ -60,7 +60,7 @@ test('401 unmounts portal overlays and focuses the working login form', async t 
   await page.goto('/');
   await page.getByLabel('工作区密码').fill(password);
   await page.getByRole('button', { name: '登录', exact: true }).click();
-  await page.locator('[data-vault-page]').waitFor();
+  await page.locator('[data-today-page]').waitFor();
   const created = await page.evaluate(async () => {
     const response = await fetch('/api/web/invoke', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sth-Web-Client': 'browser' }, body: JSON.stringify({ operationId: 'project.create', stepId: crypto.randomUUID(), input: { title: '导出作品' } }) });
     return (await response.json()).result;

@@ -33,6 +33,7 @@ import { discardAllDrafts as discardGenerationDrafts, hasUnsaved as generationUn
 import SettingsPage from './settings/SettingsPage.vue'
 import HomeDashboard from './workbench/HomeDashboard.vue'
 import VaultPage from './vault/VaultPage.vue'
+import TodayPage from './today/TodayPage.vue'
 import WorkbenchHeader from './workbench/WorkbenchHeader.vue'
 import WorkbenchShell from './workbench/WorkbenchShell.vue'
 import TaskPage from './tasks/TaskPage.vue'
@@ -50,6 +51,7 @@ import { AUTH, expireAuth, initializeAuth } from './auth/store'
 
 const editor = ref<InstanceType<typeof EditorPane> | null>(null)
 const homeHeader = ref<InstanceType<typeof WorkbenchHeader>>()
+const todayHeader = ref<InstanceType<typeof WorkbenchHeader>>()
 const activeConnections = ref(0)
 const workspaceMounted = ref(false)
 let workspaceStarted = false
@@ -161,6 +163,8 @@ const route = computed(() => {
   const kindRaw = params.get('kind')
   const kind = kindRaw === 'setting' || kindRaw === 'inspiration' || kindRaw === 'excerpt' ? kindRaw as SourceKind : undefined
   const q = params.get('q') ?? undefined
+  // 不带参数的 / 是首页「今天」；/?projectId= 与 /vault/:id 仍是资产馆（PRODUCT.md 网页结构）。
+  if (!invalid && !head && !params.has('projectId')) return { page: 'today' as const, path: pathname, id, revision, projectId: undefined, kind, q, invalid }
   if (!invalid && (!head || head === 'vault')) return { page: 'vault' as const, path: pathname, id, revision, projectId: id || projectId, kind, q, invalid }
   if (!invalid && head === 'home') return { page: 'home' as const, path: pathname, id, revision, projectId, kind, q, invalid }
   if (!invalid && head === 'projects' && id) return { page: 'projects' as const, path: pathname, id, step: workbenchStep(params.get('step'), params.get('tab')), revision, projectId: id, kind, q, invalid }
@@ -429,7 +433,7 @@ function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing) return
   // The new surfaces own their native controls and step navigation. Four-column
   // keyboard shortcuts must never steal arrows/Escape from the workbench.
-  if (route.value.page === 'vault' || route.value.page === 'home' || route.value.page === 'projects') return
+  if (route.value.page === 'vault' || route.value.page === 'today' || route.value.page === 'home' || route.value.page === 'projects') return
   const t = e.target as HTMLElement
   // 采用确认框和菜单打开时不允许切换上下文，Ctrl K 也不例外
   if (CREATION.open || S.adoptTarget || t.closest('[role="menu"], [role="alertdialog"]')) return
@@ -530,7 +534,7 @@ const onPointerUp = () => { setTimeout(() => {
  * 平时的同步不退到正文，否则列表还在加载时焦点会被抢到正文，逻辑焦点也跟着跳过去。
  */
 function currentNav(fallback = false) {
-  if (route.value.page === 'vault' || route.value.page === 'home' || route.value.page === 'projects') return null
+  if (route.value.page === 'vault' || route.value.page === 'today' || route.value.page === 'home' || route.value.page === 'projects') return null
   return document.querySelector<HTMLElement>(`[data-col="${S.focus}"] [data-nav][data-current="true"]`)
     ?? (fallback ? document.querySelector<HTMLElement>('[data-col="editor"] [data-nav]') : null)
 }
@@ -539,7 +543,7 @@ function finishLibraryCreation(event: Event) {
   const { path, trigger } = takeCreationTarget()
   if (path) {
     const created = parsePath(path)
-    const destination = route.value.page === 'vault' && CREATION.kind === 'project' && created.head === 'projects' && created.id
+    const destination = (route.value.page === 'vault' || route.value.page === 'today') && CREATION.kind === 'project' && created.head === 'projects' && created.id
       ? `/?projectId=${encodeURIComponent(created.id)}` : path
     hold(); navigate(destination)
     requestAnimationFrame(() => {
@@ -625,6 +629,10 @@ const libCls = computed(() => cn(colBase, 'flex-none', libOverlay.value
   <TooltipProvider :delay-duration="500">
     <div v-if="workspaceMounted && AUTH.authenticated" class="contents">
     <VaultPage v-if="route.page === 'vault'" :project-id="route.projectId" />
+    <div v-else-if="route.page === 'today'" class="flex h-dvh min-w-0 flex-col overflow-hidden bg-paper">
+      <WorkbenchHeader ref="todayHeader" @status-change="activeConnections = $event" />
+      <TodayPage class="min-h-0 flex-1" :active-connections="activeConnections" @open-ai-connect="todayHeader?.openAi()" @create-project="openCreation('project')" />
+    </div>
     <div v-else-if="route.page === 'home'" class="flex h-dvh min-w-0 flex-col overflow-hidden bg-paper">
       <WorkbenchHeader ref="homeHeader" @status-change="activeConnections = $event" />
       <HomeDashboard class="min-h-0 flex-1" :active-connections="activeConnections" @open-project="(id, step) => navigate(workbenchHref(id, step))" @open-ai-connect="homeHeader?.openAi()" @create-project="openCreation('project')" @open-diary="navigate('/diaries')" />

@@ -102,7 +102,8 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const origin = await startService(t), f = await seedHarness(t, origin);
     const { page, activate, inspector, main, header, menu, section, shot } = await open(t, origin, size, viewport);
     closePage = () => page.close();
-    await page.goto('/');
+    // 不带参数的 / 已是首页「今天」；资产馆从作品入口进入。
+    await page.goto(`/?projectId=${encodeURIComponent(f.project.projectId)}`);
     await page.locator('[data-vault-page]').waitFor();
     await page.waitForFunction(() => !document.querySelector('[data-vault-page] main [aria-busy="true"]'));
     await main.getByRole('button', { name: '雾港来信', exact: true }).waitFor();
@@ -259,9 +260,11 @@ test('Vault empty welcome, project creation, project switching, and removed Stud
   const origin = await startService(t);
   const { page, activate, main } = await open(t, origin, 'desktop', { width: 1280, height: 800 });
   closePage = () => page.close();
+  // 首页「今天」在没有作品时提示新建，新建后进入该作品的资产馆。
   await page.goto('/');
-  await main.getByRole('heading', { name: '把你的世界、角色与画面安放在这里' }).waitFor();
-  await activate(page.getByRole('button', { name: '新建第一个作品', exact: true }));
+  const todayProjects = page.locator('[data-today-section="projects"]');
+  await todayProjects.getByText('还没有作品。', { exact: false }).waitFor();
+  await activate(todayProjects.getByRole('button', { name: '新建作品', exact: true }));
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('作品名称').fill('第一个世界');
   const first = await operation(page, 'project.create', () => dialog.getByLabel('作品名称').press('Enter'));
