@@ -543,7 +543,8 @@ function finishLibraryCreation(event: Event) {
   const { path, trigger } = takeCreationTarget()
   if (path) {
     const created = parsePath(path)
-    const destination = (route.value.page === 'vault' || route.value.page === 'today') && CREATION.kind === 'project' && created.head === 'projects' && created.id
+    // 资产馆里新建作品留在资产馆；首页「今天」新建作品进入作品页。
+    const destination = route.value.page === 'vault' && CREATION.kind === 'project' && created.head === 'projects' && created.id
       ? `/?projectId=${encodeURIComponent(created.id)}` : path
     hold(); navigate(destination)
     requestAnimationFrame(() => {

@@ -91,7 +91,7 @@ test('Wave V3：从旧写作页用键盘返回 Vault，搜索与浮层按键不�
   await page.keyboard.press('Enter');
   // 先回到首页「今天」，再用键盘从「我的作品」打开资产馆。
   await page.locator('[data-today-page]').waitFor();
-  await page.getByRole('button', { name: '打开作品：第三声以后', exact: true }).focus();
+  await page.getByRole('button', { name: '打开资产馆：第三声以后', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.locator('[data-vault-page]').waitFor();
   await page.getByRole('button', { name: '新增', exact: true }).waitFor();

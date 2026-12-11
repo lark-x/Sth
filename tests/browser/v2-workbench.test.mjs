@@ -257,7 +257,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.waitForURL(url => url.pathname === '/' && !url.search);
     await page.locator('[data-today-page]').waitFor();
     // 「今天」不挂资产馆侧栏：从「我的作品」进入资产馆，再打开旧版作品总览。
-    await activate(page.locator('[data-today-section="projects"]').getByRole('button', { name: '打开作品：雾港来信', exact: true }));
+    await activate(page.locator('[data-today-section="projects"]').getByRole('button', { name: '打开资产馆：雾港来信', exact: true }));
     await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('projectId') === project.projectId);
     await page.locator('[data-vault-page]').waitFor();
     if (size === 'mobile') await activate(page.getByRole('button', { name: '打开导航菜单' }));

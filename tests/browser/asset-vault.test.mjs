@@ -268,7 +268,10 @@ test('Vault empty welcome, project creation, project switching, and removed Stud
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('作品名称').fill('第一个世界');
   const first = await operation(page, 'project.create', () => dialog.getByLabel('作品名称').press('Enter'));
-  await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('projectId') === first.projectId);
+  // 首页新建作品进入作品页，再从资产馆入口继续。
+  await page.waitForURL(url => url.pathname === `/projects/${first.projectId}`);
+  await page.locator('[data-workbench]').waitFor();
+  await page.goto(`/?projectId=${encodeURIComponent(first.projectId)}`);
   await main.getByRole('button', { name: '第一个世界', exact: true }).waitFor();
   await activate(page.getByRole('button', { name: '切换作品' }));
   await activate(page.getByRole('menuitem', { name: '新建作品' }));

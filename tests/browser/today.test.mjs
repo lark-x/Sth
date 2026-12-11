@@ -34,7 +34,13 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await records.getByRole('button', { name: '复制给 AI 的指令' }).first().click();
     await records.getByText(/已复制|无法写入剪贴板/).first().waitFor();
 
+    // 「打开作品」进入作品页；「资产馆」仍可打开资产馆。
     await projects.getByRole('button', { name: '打开作品：雾港来信', exact: true }).click();
+    await page.waitForURL(url => url.pathname === `/projects/${project.projectId}`);
+    await page.locator('[data-workbench]').waitFor();
+    await page.goBack();
+    await today.getByRole('heading', { name: '今天', level: 1 }).waitFor();
+    await projects.getByRole('button', { name: '打开资产馆：雾港来信', exact: true }).click();
     await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('projectId') === project.projectId);
     await page.locator('[data-vault-page]').waitFor();
     await page.goBack();

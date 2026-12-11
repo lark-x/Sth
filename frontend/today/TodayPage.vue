@@ -8,6 +8,7 @@ import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
 import type { Diary } from '../api/types'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { formatRelativeTime } from '../vault/store'
+import { workbenchHref, type WorkbenchStep } from '../router'
 import type { ProvenanceState, ResourceKind } from '../vault/types'
 
 const props = withDefaults(defineProps<{ activeConnections?: number }>(), { activeConnections: 0 })
@@ -82,11 +83,17 @@ async function loadReview() {
     review.error = describe(error); review.state = 'error'
   }
 }
+const projectSteps: Partial<Record<ResourceKind, WorkbenchStep>> = {
+  project: 'world', chapter: 'story', decision: 'canon', question: 'canon', fact: 'canon', asset: 'gallery',
+}
 function reviewHref(item: ProvenanceState) {
   const path = paths[item.resourceKind]
   if (path) return `/${path}/${encodeURIComponent(item.resourceId)}`
   const projectId = item.resourceKind === 'project' ? item.resourceId : item.projectId
-  return projectId ? `/?projectId=${encodeURIComponent(projectId)}` : '/'
+  if (!projectId) return '/'
+  // 没有独立页面的内容落到作品页对应标签；章节还会定位到它的第一幕。
+  const step = projectSteps[item.resourceKind] ?? 'world'
+  return workbenchHref(projectId, step, item.resourceKind === 'chapter' ? { resourceKind: 'chapter', resourceId: item.resourceId } : undefined)
 }
 const statusLabel = (item: ProvenanceState) => item.reviewStatus === 'discuss' ? '待讨论' : 'AI 新写'
 const editorLabel = (item: ProvenanceState) => item.lastEditedByKind === 'human' ? '我' : item.lastEditedByLabel
@@ -274,8 +281,9 @@ onUnmounted(() => {
             </div>
             <div class="flex flex-wrap gap-2">
               <Button type="button" class="min-h-11 sm:min-h-9" :aria-label="`打开作品：${project.title}`"
-                @click="navigate(`/?projectId=${encodeURIComponent(project.projectId)}`)">打开作品</Button>
-              <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" @click="navigate(`/projects/${encodeURIComponent(project.projectId)}`)">分步审阅台</Button>
+                @click="navigate(workbenchHref(project.projectId))">打开作品</Button>
+              <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" :aria-label="`打开资产馆：${project.title}`"
+                @click="navigate(`/?projectId=${encodeURIComponent(project.projectId)}`)">资产馆</Button>
             </div>
           </li>
         </ul>
