@@ -1,5 +1,12 @@
 # Sth
 
+| 想弄清楚什么 | 从这里开始 |
+| --- | --- |
+| Sth 为什么存在、往哪个方向做 | [产品定位](PRODUCT.md) |
+| 现在有哪些能力，怎样判断它做对了 | [产品需求与验收基线](docs/REQUIREMENTS.md) |
+| 打开网页后，怎样完成一部作品的创作与交付 | [作者手册](docs/USER_GUIDE.md) |
+| 网页和 AI 怎样共用数据，改功能要查哪一层 | [系统架构图与跨客户端数据流](docs/SYSTEM_MAP.md) |
+
 想了解现在的 Sth 能做什么，先读 [需求文档：用它写一部《北港》](docs/REQUIREMENTS.md)。想动手学接口测试，从 [保存并修改一条资料](docs/API.md) 开始，命令可以按顺序执行。完整的特殊规则和协议细节另放在 [需求参考](docs/REQUIREMENTS_REFERENCE.md) 与 [接口参考](docs/API_REFERENCE.md)。
 
 Sth 是个人创作工作区。网页、Hermes 私聊和 MCP 客户端共用一套操作，可以管理作品、角色和日记，引用资料、选用场景稿件、套用写作模板，以及委托模型和批量出图。
@@ -68,7 +75,7 @@ Hermes 和 MCP 各自的安装、隔离配置与验证方式见 [适配器说明
 ## 开发与验收
 
 隔离环境、数据流专项、手工演练和发布验收见 [Sth 测试攻略](docs/TESTING_GUIDE.md)。
-测试基础、分阶段练习、AI 应用测试和模型质量评测见 [Sth 测试学习与实战手册](docs/TESTING_WORKBOOK.md)。
+测试基础、分阶段练习、AI 应用测试和模型质量评测见 [Sth 测试学习与实战手册](docs/TESTING_WORKBOOK.md)。把 Sth 当作被测对象的练习路线见 [docs/learning](docs/learning/README.md)。
 
 ```sh
 npm run typecheck

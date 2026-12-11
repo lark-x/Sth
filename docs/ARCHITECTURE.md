@@ -1,4 +1,6 @@
-# Sth 架构模块地图与静态基线
+# Sth 历史架构模块地图与静态基线
+
+**当前系统请先看[系统架构与数据流](SYSTEM_MAP.md)。** 下文保留早期采集口径和改造记录。其中 RouteDocument、LegacyRoute、ManuscriptFrame 等路径描述的是旧前端；当前页面入口是 Vue App 和资产馆。核查今天的用户可见行为请查[产品需求基线](REQUIREMENTS.md)。
 
 首次业务基线来自 `fd60fc2`（业务代码与 `23b2aca` 相同）。独立审查修正后的改造前快照保留于 `e0cb151:docs/architecture-baseline.json`。本文件的采集口径描述首次基线，当前计数与增量以重新生成的 JSON 为准，避免手工维护另一组现状数字。当前快照的输入身份以 [architecture-baseline.json](architecture-baseline.json) 的 `inputSha256` 和逐文件 SHA-256 为准。快照纳入采集脚本本身，因此仅修改采集方法也会产生差异。
 
