@@ -293,7 +293,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     }
     await assertFitsViewport(page);
     await activate(page.getByRole('button', { name: '更多工具', exact: true }));
-    assert.equal(await page.getByRole('menuitem').count(), 9);
+    assert.equal(await page.getByRole('menuitem').count(), 8);
     await activate(page.getByRole('menuitem', { name: '最近写过（旧版写作页）', exact: true }));
     await page.waitForURL('**/recent');
     await page.getByRole('heading', { name: '最近写过', exact: true }).waitFor();

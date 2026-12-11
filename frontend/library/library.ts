@@ -34,7 +34,6 @@ const BROWSE: LibItem[] = [
   { id: 'g-sources', label: '资料', icon: 'diary', path: '/sources' },
   { id: 'g-entities', label: '设定实体', icon: 'entity', path: '/entities' },
   { id: 'g-res', label: '研究', icon: 'grid', path: '/research' },
-  { id: 'g-media', label: '插画与媒体', icon: 'img', path: '/media' },
 ]
 export const CATALOG_LINKS = [
   { path: '/characters', label: '角色' },
@@ -116,10 +115,10 @@ export function libForPath(path: string): string | { draftId: string } | { scene
   if (head === 'sources') return 'g-sources'
   if (head === 'entities') return 'g-entities'
   if (['judgments', 'research'].includes(head)) return 'g-res'
-  if (['media', 'compositions'].includes(head)) return 'g-media'
   if (['jobs', 'tasks', 'generations', 'generation-batches'].includes(head)) return 'tasks'
   // 尚未重建的链接页（IF、事件、讲述、生成定义、判断等）：资料库先落在最近写过，地址由 App.vue 的 pending 承接
-  if (['branches', 'events', 'narratives', 'templates', 'writing-requirements', 'generation-plans'].includes(head)) return 'recent'
+  // 旧类型页（PRODUCT.md）不进导航，旧地址仍可打开：media、compositions 同样落在最近写过。
+  if (['branches', 'events', 'narratives', 'media', 'compositions', 'templates', 'writing-requirements', 'generation-plans'].includes(head)) return 'recent'
   if (head === 'settings') return 'settings'
   return 'recent'
 }

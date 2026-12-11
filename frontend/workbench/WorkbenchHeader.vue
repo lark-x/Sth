@@ -16,7 +16,7 @@ const activeConnections = ref<number>()
 const project = computed(() => LIBRARY.projects.find(item => item.projectId === props.projectId))
 const tools = [
   ['日记', '/diaries'], ['资料库', '/sources'], ['全站角色', '/characters'], ['全站实体', '/entities'],
-  ['外部研究', '/research'], ['插画与媒体', '/media'], ['后台任务', '/jobs'],
+  ['外部研究', '/research'], ['后台任务', '/jobs'],
   ['最近写过（旧版写作页）', '/recent'], ['系统设置', '/settings'],
 ] as const
 function statusChange(count: number) { activeConnections.value = count; emit('statusChange', count) }

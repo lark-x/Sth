@@ -107,7 +107,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]]) {
     if (size === 'phone') { await activate(page.getByRole('button', { name: '返回资料库' })); await pane(page, 'lib'); }
     await lib.getByRole('button', { name: '新建作品', exact: true }).waitFor();
     assert.equal(await lib.locator('[role="tree"] button:not([data-nav])').count(), 0);
-    assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), ['最近写过', '日记', '角色', '资料', '设定实体', '研究', '插画与媒体', '任务', '设置']);
+    assert.deepEqual(await lib.locator('[data-nav]').allTextContents(), ['最近写过', '日记', '角色', '资料', '设定实体', '研究', '任务', '设置']);
     await activate(lib.getByRole('button', { name: '新建作品或章节' }));
     await page.getByRole('menuitem', { name: '新建作品', exact: true }).waitFor();
     assert.equal(await page.getByRole('menuitem', { name: '新建章节', exact: true }).count(), 0);
