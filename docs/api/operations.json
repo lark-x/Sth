@@ -4759,7 +4759,7 @@
     },
     {
       "id": "diary.list",
-      "description": "List diaries by newest diary date first. Filter by projectId or omit it to include all projects and personal diaries. Use limit and offset to get more diaries.",
+      "description": "List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.",
       "effect": "read",
       "inputSchema": {
         "additionalProperties": false,
@@ -4769,6 +4769,9 @@
             "minLength": 1,
             "maxLength": 128,
             "type": "string"
+          },
+          "unusedOnly": {
+            "type": "boolean"
           },
           "limit": {
             "minimum": 1,

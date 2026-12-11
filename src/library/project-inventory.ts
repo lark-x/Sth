@@ -1,4 +1,4 @@
-import { diaryTitleSql } from './storage.ts';
+import { diaryRecencyOrder, diaryTitleSql } from './storage.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { Type } from '@sinclair/typebox';
 import { defineOperation } from '../core/index.ts';
@@ -308,7 +308,7 @@ export const projectInventoryOperations = [
           (SELECT name FROM library_character_revisions c WHERE c.character_id = d.character_id AND c.revision = d.character_revision) AS character_name
         FROM library_diaries d JOIN library_diary_revisions v ON v.note_id = d.note_id
           AND v.revision = (SELECT MAX(x.revision) FROM library_diary_revisions x WHERE x.note_id = d.note_id)
-        WHERE d.project_id = ? ORDER BY v.diary_date DESC, d.note_id`).all(projectId) as
+        WHERE d.project_id = ? ORDER BY ${diaryRecencyOrder}`).all(projectId) as
         { note_id: string; title: string; revision: number; diary_date: string; character_id: string | null; character_name: string | null }[];
       const diaries = diaryRows.map(row => ({
         noteId: row.note_id, revision: row.revision, title: row.title, diaryDate: row.diary_date,

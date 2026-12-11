@@ -10,7 +10,7 @@ import { adoptCharacterEntries, prepareCharacterEntries, readCharacterBacklinks 
 import { projectProfileOperations } from './project-profile.ts';
 import { projectInventoryOperations } from './project-inventory.ts';
 import {
-  assertStorableText, currentCharacters, diaryDetails, nameKey, readCharacter, readCharacterRow, readDiary,
+  assertStorableText, currentCharacters, diaryDetails, diaryRecencyOrder, diaryUsedSql, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
   writeCharacterRevision, writeDiaryRevision, type CharacterRow, type DiaryRow,
 } from './storage.ts';
@@ -222,12 +222,12 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.list', effect: 'read',
-    description: 'List diaries by newest diary date first. Filter by projectId or omit it to include all projects and personal diaries. Use limit and offset to get more diaries.',
-    inputSchema: Type.Object({ projectId, ...pagination }, strict), outputSchema: itemList(diary),
-    run({ projectId, limit = defaultLimit, offset = 0 }, { db }) {
-      const where = projectId === undefined ? '' : 'AND d.project_id = ?';
+    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.',
+    inputSchema: Type.Object({ projectId, unusedOnly: Type.Optional(Type.Boolean()), ...pagination }, strict), outputSchema: itemList(diary),
+    run({ projectId, unusedOnly = false, limit = defaultLimit, offset = 0 }, { db }) {
+      const where = `${projectId === undefined ? '' : 'AND d.project_id = ?'} ${unusedOnly ? `AND NOT ${diaryUsedSql}` : ''}`;
       const parameters = projectId === undefined ? [] : [projectId];
-      const rows = db.prepare(`${diaryDetails} ${where} ORDER BY v.diary_date DESC, d.note_id LIMIT ? OFFSET ?`)
+      const rows = db.prepare(`${diaryDetails} ${where} ORDER BY ${diaryRecencyOrder} LIMIT ? OFFSET ?`)
         .all(...parameters, limit, offset) as DiaryRow[];
       return { items: rows.map(row => toDiary(db, row)) };
     },

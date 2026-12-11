@@ -5,6 +5,34 @@ import { readSourcePins, writeSourcePins } from '../sources/pins.ts';
 import type { CharacterBlock, CharacterEntry } from './character-contracts.ts';
 import { characterEntryMetaDDL } from './character-entry-meta.ts';
 
+/**
+ * 稿件最近编辑表。记录列表按它排序，所以随资料库一起建表；
+ * 场景、候选稿与记录的写入触发器和旧数据回填仍由 manuscripts.ts 负责。
+ * SQL 文本与原先 manuscripts.ts 中的定义逐字相同，已有数据库不受影响。
+ */
+export const manuscriptActivityDDL = `
+CREATE TABLE IF NOT EXISTS manuscript_activity (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK (kind IN ('diary', 'scene', 'draft')),
+  resource_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  UNIQUE (kind, resource_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS manuscript_activity_by_updated ON manuscript_activity(updated_at DESC, sequence DESC);
+`;
+
+/** 记录按最近一次编辑倒序（网页、助手与生成写入都会更新）；没有编辑时间的旧记录按创建顺序靠后。library_diaries 的别名须为 d。 */
+export const diaryRecencyOrder = `COALESCE((SELECT a.updated_at FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC,
+  COALESCE((SELECT a.sequence FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC, d.rowid DESC`;
+
+/**
+ * 记录是否已编入故事：被任何当前内容引用即算已编入。目前只有人物条目能引用记录；
+ * 场景与候选稿支持引用记录后，在这里补充条件。library_diaries 的别名须为 d。
+ */
+export const diaryUsedSql = `EXISTS (SELECT 1 FROM library_character_entry_blocks b
+  WHERE b.resource_kind = 'diary' AND b.resource_id = d.note_id
+    AND b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id))`;
+
 export const libraryDDL = `
 CREATE TABLE IF NOT EXISTS library_projects (
   project_id TEXT PRIMARY KEY,
@@ -77,7 +105,7 @@ CREATE INDEX IF NOT EXISTS library_characters_by_project ON library_characters(p
 CREATE INDEX IF NOT EXISTS library_character_revisions_by_name ON library_character_revisions(name_key, character_id);
 CREATE INDEX IF NOT EXISTS library_diary_revisions_by_date ON library_diary_revisions(diary_date DESC, note_id);
 CREATE INDEX IF NOT EXISTS library_diaries_by_project ON library_diaries(project_id, note_id);
-` + characterEntryMetaDDL;
+` + characterEntryMetaDDL + manuscriptActivityDDL;
 
 const characterRevisions = `
   SELECT c.character_id, c.project_id, r.name, r.name_key, r.persona, r.revision

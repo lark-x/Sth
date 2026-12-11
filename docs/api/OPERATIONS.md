@@ -564,13 +564,14 @@ Read the latest diary by its noteId or supply revision to read a historical vers
 
 类型：**读取**。契约位置：`operations[16]`。
 
-List diaries by newest diary date first. Filter by projectId or omit it to include all projects and personal diaries. Use limit and offset to get more diaries.
+List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (currently character entries). Use limit and offset to get more records.
 
 **输入 input**
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128 |
+| `unusedOnly` | 否 | boolean | — |
 | `limit` | 否 | integer | 最小值 1；最大值 50；声明默认值 20 |
 | `offset` | 否 | integer | 最小值 0；最大值 9007199254740991；声明默认值 0 |
 

@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { Operations, operationsDDL } from '../src/core/index.ts';
 import type { CharacterEntry } from '../src/library/character-contracts.ts';
 import { libraryDDL, libraryOperations } from '../src/library/index.ts';
+import { workspaceDDL, workspaceOperations } from '../src/workspace.ts';
 
 type Project = { projectId: string; title: string };
 type CharacterSummary = { characterId: string; name: string; revision: number };
@@ -93,7 +94,7 @@ test('diaries retain the character version they were written with across both ki
   const followup = run<Diary>('diary.create', { ...input, expectedCharacterRevision: 2 });
   assert.notEqual(followup.noteId, noteId);
   assert.deepEqual(followup.character, { characterId, name: 'Captain Lin', revision: 2 });
-  assert.deepEqual(run('diary.list', { projectId }), { items: [updated, followup] });
+  assert.deepEqual(run('diary.list', { projectId }), { items: [followup, updated] }, 'records list newest first, not by diary date');
   const replay = invoke('diary.create', input, 'write-original');
   assert.equal(replay.replayed, true);
   assert.deepEqual(replay.result, original);
@@ -239,4 +240,33 @@ test('records may omit title and date; the display title falls back to the first
   assert.equal(cleared.diaryDate, undefined);
   assert.equal(run<Record>('diary.read', { noteId: quick.noteId, revision: 3 }).title, '北港');
   assert.throws(() => run('diary.create', { body: '正文', diaryDate: '2024-02-30' }), operationError(400, 'diary_date_invalid'));
+});
+
+test('records list by latest edit, and unusedOnly hides records cited by a current character entry', t => {
+  // 编辑顺序来自 manuscripts.ts 的写入触发器，所以这里使用完整的工作区表结构，而不是只建资料库表。
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`PRAGMA foreign_keys=ON; ${operationsDDL} ${workspaceDDL}`);
+  const core = new Operations(db, workspaceOperations);
+  let nextStep = 0;
+  const run = <T>(operationId: string, input: object): T =>
+    core.invoke('library-test', { operationId, stepId: `recency-${++nextStep}`, input }).result as T;
+  type Record = Diary & { untitled?: true };
+  const ids = (input: object = {}) => run<{ items: Record[] }>('diary.list', input).items.map(item => item.noteId);
+  const older = run<Record>('diary.create', { body: '旧的随手记', diaryDate: '2026-12-11' });
+  const newer = run<Record>('diary.create', { body: '新的随手记', diaryDate: '2000-01-01' });
+  assert.deepEqual(ids(), [newer.noteId, older.noteId], 'creation order, not diary date');
+  run('diary.revise', { noteId: older.noteId, expectedRevision: 1, body: '旧的随手记，补了一句' });
+  assert.deepEqual(ids(), [older.noteId, newer.noteId], 'an edit moves the record to the top');
+  run('diary.read', { noteId: newer.noteId });
+  assert.deepEqual(ids(), [older.noteId, newer.noteId], 'reading does not change the order');
+
+  assert.deepEqual(ids({ unusedOnly: true }), [older.noteId, newer.noteId]);
+  const { characterId } = run<Character>('character.create', { name: '阿舟', persona: '港口长大。' });
+  const cite = { label: '来自记录', blocks: [{ type: 'reference', kind: 'diary', id: older.noteId, revision: 2 }] };
+  run('character.revise', { characterId, expectedRevision: 1, entries: [cite] });
+  assert.deepEqual(ids({ unusedOnly: true }), [newer.noteId], 'a record cited by a current character entry counts as used');
+  assert.deepEqual(ids(), [older.noteId, newer.noteId], 'the full list still includes used records');
+  run('character.revise', { characterId, expectedRevision: 2, entries: [] });
+  assert.deepEqual(ids({ unusedOnly: true }), [older.noteId, newer.noteId], 'only current character revisions count');
 });

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "3e5b7d9b38088049be96f5730733ad5a20c1a11e1b941d200c3f045f9404a428",
+  "inputSha256": "4a43cb98155639ef03fcb9ff73423ea8d21619913dce987d024e0586038a7259",
   "inputs": [
     {
       "file": "package.json",
@@ -147,7 +147,7 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 691080,
+        "bytes": 692800,
         "complexity": 93,
         "dependencies": 93,
         "duplicates": 93,
@@ -161,7 +161,7 @@
         "files": 28
       },
       "tests/test/ts": {
-        "bytes": 599985,
+        "bytes": 602351,
         "complexity": 36,
         "dependencies": 36,
         "duplicates": 36,
@@ -6717,8 +6717,8 @@
       "file": "src/library/index.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 16289,
-      "sha256": "19a361f7473ddca18c54aea30c6a8ac5e9e9dd029718ce4d2d57a6dda3aabc78",
+      "bytes": 16611,
+      "sha256": "1a4f36a75735db331612ee66f85e317fa9cf5fb06f272d2553fe33ed6449bffb",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6726,7 +6726,7 @@
       ],
       "complexity": {
         "functions": 19,
-        "total": 59,
+        "total": 60,
         "max": 18,
         "hotspots": [
           {
@@ -6746,8 +6746,8 @@
       "file": "src/library/project-inventory.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 30464,
-      "sha256": "e2ff0b93acc884439b793d3ca0f43bdab295e17dd1e8e79b995f0be1f98e2c66",
+      "bytes": 30475,
+      "sha256": "c898f21cfd3b5e90c09d993406121d75efdca09050b83cf7093dc9c1050c82a1",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6812,8 +6812,8 @@
       "file": "src/library/storage.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 13988,
-      "sha256": "eb7f822bd2fb0809f349a170639ecaa168bcd0fc08a5f7a90530bab42bcd86d9",
+      "bytes": 15727,
+      "sha256": "e84482c5ce3031d6bf9e78be8594c3f9ba28c65f511b36c5af63e936f1ce01a2",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6826,7 +6826,7 @@
         "hotspots": [
           {
             "name": "toCharacter",
-            "line": 169,
+            "line": 197,
             "score": 13
           }
         ]
@@ -6854,8 +6854,8 @@
       "file": "src/manuscripts.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 4320,
-      "sha256": "286f5b3c58199817ea77af70f65a6a072a41842a6a328b77efd439618c5e7ca8",
+      "bytes": 3968,
+      "sha256": "b908b552d90639e3129a0c3b9b3f45240f2cd69b1f16a218bb5da19f86ec2a73",
       "analysis": [
         "complexity",
         "dependencies",
@@ -8440,15 +8440,15 @@
       "file": "tests/library.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 14152,
-      "sha256": "bd87a29ef538d3b66a0ea5e8a11c70e65574b81d71b5e280bd8f80097979f92e",
+      "bytes": 16518,
+      "sha256": "9c8dc800b628b242a0d5478b755bf9e021cd3ee3eda94c2f05ebf246d18a6532",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 34,
+        "functions": 39,
         "total": 4,
         "max": 2,
         "hotspots": []
@@ -17037,6 +17037,13 @@
         "column": 1
       },
       {
+        "from": "tests/library.test.ts",
+        "to": "src/workspace.ts",
+        "type": "static",
+        "line": 7,
+        "column": 1
+      },
+      {
         "from": "tests/m2-fixture.ts",
         "to": "src/connections.ts",
         "type": "static",
@@ -18044,7 +18051,7 @@
       "tests -> frontend (static)": 6,
       "tests -> frontend (type)": 1,
       "tests -> src (dynamic)": 1,
-      "tests -> src (static)": 48,
+      "tests -> src (static)": 49,
       "tests -> src/assets (static)": 3,
       "tests -> src/core (static)": 24,
       "tests -> src/entities (static)": 5,
@@ -19040,7 +19047,7 @@
       "media",
       "compositions"
     ],
-    "sha256": "a9562ec9b588971d6a85620332e6e6a8cad35c30494551909d40b7d2f885a89f",
+    "sha256": "3ec12b7e2aff19619ba258b16d9ea0d50320cf63d437bf61a088807203bb7c9a",
     "operations": [
       {
         "id": "asset.import",
@@ -19185,7 +19192,7 @@
       {
         "id": "diary.list",
         "effect": "read",
-        "sha256": "47cf4406b1a7b9a0f33abb4b93da35edf57d6f0802b880cb8a00cc28b3f1a1fe"
+        "sha256": "e9f8ab278920b15f05c37d64a2a8c5bb3b7dfd1edcae5004998af294c0393816"
       },
       {
         "id": "diary.read",

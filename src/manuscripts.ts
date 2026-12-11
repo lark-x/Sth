@@ -1,7 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import { defineOperation } from './core/index.ts';
 import { id, pagination, revision, strict, title } from './story/contracts.ts';
-import { diaryTitleSql } from './library/storage.ts';
+import { diaryTitleSql, manuscriptActivityDDL } from './library/storage.ts';
 
 const resources = [
   { kind: 'diary', table: 'library_diary_revisions', identity: 'note_id', base: 'library_diaries' },
@@ -10,16 +10,7 @@ const resources = [
 ] as const;
 
 // Revision inserts cover web, assistants and background generation in their own transaction.
-export const manuscriptDDL = `
-CREATE TABLE IF NOT EXISTS manuscript_activity (
-  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('diary', 'scene', 'draft')),
-  resource_id TEXT NOT NULL,
-  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
-  UNIQUE (kind, resource_id)
-) STRICT;
-CREATE INDEX IF NOT EXISTS manuscript_activity_by_updated ON manuscript_activity(updated_at DESC, sequence DESC);
-${resources.map(resource => `
+export const manuscriptDDL = `${manuscriptActivityDDL}${resources.map(resource => `
 CREATE TRIGGER IF NOT EXISTS manuscript_${resource.kind}_revised AFTER INSERT ON ${resource.table}
 BEGIN
   INSERT OR REPLACE INTO manuscript_activity (kind, resource_id, updated_at)
