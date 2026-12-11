@@ -474,15 +474,15 @@ List character entry blocks that link to a source, scene, draft, diary, characte
 
 类型：**写入**。契约位置：`operations[14]`。
 
-Save a diary with a YYYY-MM-DD date. For a character diary, use character.read and supply both its characterId and current expectedCharacterRevision. An assigned character sets the diary project if omitted. A personal character can be used in any project. To cite sources, provide sourcePins with a sourceId, revision, and exact excerpt from source.read.
+Save a record (a diary entry or a quick note). title and diaryDate are optional: omit them or pass "" for an untitled or undated record. The output title then falls back to the first line of the body and untitled is true. When given, diaryDate is YYYY-MM-DD. For a character diary, use character.read and supply both its characterId and current expectedCharacterRevision. An assigned character sets the diary project if omitted. A personal character can be used in any project. To cite sources, provide sourcePins with a sourceId, revision, and exact excerpt from source.read.
 
 **输入 input**
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `title` | 是 | string | 最长长度 300；正则 "\\S" |
+| `title` | 否 | string | 最长长度 300 |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
-| `diaryDate` | 是 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
+| `diaryDate` | 否 | string | 正则 "^(\\d{4}-\\d{2}-\\d{2})?$" |
 | `characterId` | 否 | string | 最短长度 1；最长长度 128 |
 | `expectedCharacterRevision` | 否 | integer | 最小值 1；最大值 9007199254740991 |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128 |
@@ -494,8 +494,9 @@ Save a diary with a YYYY-MM-DD date. For a character diary, use character.read a
 | --- | --- | --- | --- |
 | `noteId` | 是 | string | 最短长度 1；最长长度 128 |
 | `title` | 是 | string | 最长长度 300；正则 "\\S" |
+| `untitled` | 否 | true | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
-| `diaryDate` | 是 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
+| `diaryDate` | 否 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
 | `revision` | 是 | integer | 最小值 1；最大值 9007199254740991 |
 | `href` | 是 | string | — |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128 |
@@ -536,8 +537,9 @@ Read the latest diary by its noteId or supply revision to read a historical vers
 | --- | --- | --- | --- |
 | `noteId` | 是 | string | 最短长度 1；最长长度 128 |
 | `title` | 是 | string | 最长长度 300；正则 "\\S" |
+| `untitled` | 否 | true | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
-| `diaryDate` | 是 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
+| `diaryDate` | 否 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
 | `revision` | 是 | integer | 最小值 1；最大值 9007199254740991 |
 | `href` | 是 | string | — |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128 |
@@ -576,7 +578,7 @@ List diaries by newest diary date first. Filter by projectId or omit it to inclu
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `items` | 是 | array&lt;object { noteId, title, body, diaryDate, revision, href, projectId, character, sourcePins }&gt; | 最多项 50；元素约束：不接受额外属性 |
+| `items` | 是 | array&lt;object { noteId, title, untitled, body, diaryDate, revision, href, projectId, character, sourcePins }&gt; | 最多项 50；元素约束：不接受额外属性 |
 
 <a id="diary-revise"></a>
 
@@ -584,16 +586,16 @@ List diaries by newest diary date first. Filter by projectId or omit it to inclu
 
 类型：**写入**。契约位置：`operations[17]`。
 
-Revise a diary title, body, and date using its current revision as expectedRevision. The diary keeps its project and character pin. Omit sourcePins to carry the old pins forward, or provide a replacement list. Use [] to clear pins from the new revision.
+Revise a record body, title, and date using its current revision as expectedRevision. Omit title or diaryDate to keep the current value, or pass "" to clear it. When untitled is true the title is derived from the body, so do not send it back as title. The diary keeps its project and character pin. Omit sourcePins to carry the old pins forward, or provide a replacement list. Use [] to clear pins from the new revision.
 
 **输入 input**
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
 | `noteId` | 是 | string | 最短长度 1；最长长度 128 |
-| `title` | 是 | string | 最长长度 300；正则 "\\S" |
+| `title` | 否 | string | 最长长度 300 |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
-| `diaryDate` | 是 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
+| `diaryDate` | 否 | string | 正则 "^(\\d{4}-\\d{2}-\\d{2})?$" |
 | `expectedRevision` | 是 | integer | 最小值 1；最大值 9007199254740991 |
 | `sourcePins` | 否 | array&lt;object { sourceId, revision, excerpt, range }&gt; | 最多项 20；数组元素唯一；元素约束：不接受额外属性 |
 
@@ -603,8 +605,9 @@ Revise a diary title, body, and date using its current revision as expectedRevis
 | --- | --- | --- | --- |
 | `noteId` | 是 | string | 最短长度 1；最长长度 128 |
 | `title` | 是 | string | 最长长度 300；正则 "\\S" |
+| `untitled` | 否 | true | — |
 | `body` | 是 | string | 最长长度 100000；正则 "\\S" |
-| `diaryDate` | 是 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
+| `diaryDate` | 否 | string | 正则 "^\\d{4}-\\d{2}-\\d{2}$" |
 | `revision` | 是 | integer | 最小值 1；最大值 9007199254740991 |
 | `href` | 是 | string | — |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128 |

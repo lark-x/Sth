@@ -20,7 +20,7 @@ export function collectDocument(db: DatabaseSync, options: Extract<ReadableOptio
   const doc = document(item.title);
   doc.versions.push(`${kind}:${id}:${item.revision}`);
   doc.metadata.push(`修订 ${item.revision}`, `${kind}:${id}`);
-  if ('diaryDate' in item) doc.metadata.push(item.diaryDate);
+  if ('diaryDate' in item && item.diaryDate) doc.metadata.push(item.diaryDate);
   if ('origin' in item && item.origin) doc.metadata.push(`出处：${item.origin}`);
   if ('scope' in item && item.scope) doc.metadata.push(`适用范围：${item.scope}`);
   section(doc, `${kind}:${id}`, '正文', 2, [text('body' in item ? item.body : item.statement)]);

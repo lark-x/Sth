@@ -38,7 +38,7 @@ export interface Draft extends DraftSummary { body: string }
 export interface SourceSummary extends Rev { sourceId: string, title: string, href: string, projectIds: string[] }
 export interface Source extends SourceSummary { body: string }
 
-export interface Diary extends Rev { noteId: string, title: string, body: string, diaryDate: string, href: string }
+export interface Diary extends Rev { noteId: string, title: string, untitled?: true, body: string, diaryDate?: string, href: string }
 
 export interface RecentItem extends Rev { kind: 'diary' | 'draft' | 'scene', id: string, title: string, href: string, sceneId?: string, updatedAt: number }
 

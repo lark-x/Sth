@@ -87,8 +87,27 @@ const characterRevisions = `
 export const currentCharacters = `${characterRevisions}
   AND r.revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = c.character_id)`;
 
+/**
+ * 记录（日记与随手记）的显示标题：作者填了标题就用标题，否则取正文第一行的前 40 个字符。
+ * 所有读取记录标题的 SQL 都用这个表达式，保证列表、反查、来源追踪和导出显示一致。
+ * 不依赖模块级常量，避免循环导入时取到未初始化的值。
+ */
+export function diaryTitleSql(alias: string) {
+  const blank = `' ' || char(9, 10, 13, 160, 12288)`;
+  const body = `ltrim(${alias}.body, ${blank})`;
+  const firstLine = `trim(substr(${body}, 1, instr(${body} || char(10), char(10)) - 1), ${blank})`;
+  return `CASE WHEN trim(${alias}.title, ${blank}) <> '' THEN ${alias}.title ELSE COALESCE(NULLIF(substr(${firstLine}, 1, 40), ''), '无标题记录') END`;
+}
+
+/** 与 diaryTitleSql 相同的规则，供写入时（例如来源引用的归属标题）在 TypeScript 里使用。 */
+export function diaryDisplayTitle(title: string, body: string) {
+  if (title.trim()) return title;
+  const line = body.replace(/^\s+/u, '').split('\n', 1)[0]!.trim();
+  return [...line].slice(0, 40).join('') || '无标题记录';
+}
+
 const diaryRevisions = `
-  SELECT d.note_id, v.title, v.body, v.diary_date, v.revision, v.has_source_pins, d.project_id,
+  SELECT d.note_id, ${diaryTitleSql('v')} AS title, v.title AS stored_title, v.body, v.diary_date, v.revision, v.has_source_pins, d.project_id,
     c.character_id, c.name AS character_name, c.revision AS character_revision
   FROM library_diaries d
   JOIN library_diary_revisions v ON v.note_id = d.note_id
@@ -110,6 +129,7 @@ export type CharacterRow = {
 export type DiaryRow = {
   note_id: string;
   title: string;
+  stored_title: string;
   body: string;
   diary_date: string;
   revision: number;
@@ -183,8 +203,9 @@ export function toDiary(db: DatabaseSync, row: DiaryRow, historical = false) {
   return {
     noteId: row.note_id,
     title: row.title,
+    ...(row.stored_title.trim() === '' ? { untitled: true as const } : {}),
     body: row.body,
-    diaryDate: row.diary_date,
+    ...(row.diary_date === '' ? {} : { diaryDate: row.diary_date }),
     revision: row.revision,
     href: diaryHref(row.note_id, historical ? row.revision : undefined),
     ...(row.project_id === null ? {} : { projectId: row.project_id }),
@@ -262,6 +283,6 @@ export function writeDiaryRevision(db: DatabaseSync, fields: {
   db.prepare(`INSERT INTO library_diary_revisions (note_id, revision, title, body, diary_date, has_source_pins)
     VALUES (?, ?, ?, ?, ?, ?)`).run(noteId, revision, title, body, diaryDate, Number(sourcePins.length > 0));
   if (sourcePins.length > 0) {
-    writeSourcePins(db, { kind: 'diary', id: noteId, revision, title, href: diaryHref(noteId, revision), projectId }, sourcePins);
+    writeSourcePins(db, { kind: 'diary', id: noteId, revision, title: diaryDisplayTitle(title, body), href: diaryHref(noteId, revision), projectId }, sourcePins);
   }
 }

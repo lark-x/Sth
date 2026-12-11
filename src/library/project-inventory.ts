@@ -1,3 +1,4 @@
+import { diaryTitleSql } from './storage.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { Type } from '@sinclair/typebox';
 import { defineOperation } from '../core/index.ts';
@@ -303,7 +304,7 @@ export const projectInventoryOperations = [
       }));
       countsAcc.judgments = judgments.length;
 
-      const diaryRows = db.prepare(`SELECT d.note_id, v.title, v.revision, v.diary_date, d.character_id,
+      const diaryRows = db.prepare(`SELECT d.note_id, ${diaryTitleSql('v')} AS title, v.revision, v.diary_date, d.character_id,
           (SELECT name FROM library_character_revisions c WHERE c.character_id = d.character_id AND c.revision = d.character_revision) AS character_name
         FROM library_diaries d JOIN library_diary_revisions v ON v.note_id = d.note_id
           AND v.revision = (SELECT MAX(x.revision) FROM library_diary_revisions x WHERE x.note_id = d.note_id)

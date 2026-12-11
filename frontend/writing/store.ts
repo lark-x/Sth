@@ -228,7 +228,7 @@ function request(key: string): { operationId: string, input: object } {
   if (d.kind === 'cand') return { operationId: 'draft.revise', input: { draftId: d.id, expectedRevision: d.rev, body: d.body } }
   if (d.kind === 'mat') return { operationId: 'source.revise', input: { sourceId: d.id, expectedRevision: d.rev, body: d.body } }
   if (d.kind === 'diary' && !d.id) return { operationId: 'diary.create', input: { title: d.name, body: d.body, diaryDate: d.diaryDate } }
-  return { operationId: 'diary.revise', input: { noteId: d.id, title: d.name, body: d.body, diaryDate: d.diaryDate, expectedRevision: d.rev } }
+  return { operationId: 'diary.revise', input: { noteId: d.id, ...(d.untitled ? {} : { title: d.name }), body: d.body, diaryDate: d.diaryDate, expectedRevision: d.rev } }
 }
 
 function applySaved(key: string, result: Draft | Source | Diary) {

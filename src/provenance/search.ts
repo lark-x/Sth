@@ -1,3 +1,4 @@
+import { diaryTitleSql } from '../library/storage.ts';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { ActorFilter, ProvenanceState, ResourceKind, ReviewStatus } from './schema.ts';
 
@@ -83,7 +84,7 @@ export const resourceQueries: Record<ResourceKind, string> = {
     'v.revision', 'v.body', "v.body || ' ' || COALESCE(v.origin, '')"),
   diary: projection('diary', `library_diaries a JOIN library_diary_revisions v USING (note_id)
     WHERE v.revision = (SELECT MAX(revision) FROM library_diary_revisions WHERE note_id = a.note_id)`,
-    'a.note_id', 'v.title', 'a.project_id', 'v.revision', 'v.body', 'v.body'),
+    'a.note_id', diaryTitleSql('v'), 'a.project_id', 'v.revision', 'v.body', 'v.body'),
 };
 
 export function toProvenanceState(row: Row): ProvenanceState {

@@ -64,7 +64,7 @@ async function allPages<T>(operationId: string, input: object = {}): Promise<T[]
 const fromSource = (item: SourceItem): ReferenceCandidate => ({ kind: 'source', id: item.sourceId, revision: item.revision, title: item.title, subtitle: brief(item.origin), href: item.href })
 const fromCharacter = (item: Character): ReferenceCandidate => ({ kind: 'character', id: item.characterId, revision: item.revision, title: item.name, subtitle: brief(item.description || item.persona), href: item.href })
 const fromEntity = (item: Entity): ReferenceCandidate => ({ kind: 'entity', id: item.entityId, revision: item.revision, title: item.name, subtitle: brief([KIND_LABEL[item.kind], item.summary].filter(Boolean).join(' · ')), href: item.href })
-const fromDiary = (item: Diary): ReferenceCandidate => ({ kind: 'diary', id: item.noteId, revision: item.revision, title: item.title, subtitle: item.diaryDate, href: item.href })
+const fromDiary = (item: Diary): ReferenceCandidate => ({ kind: 'diary', id: item.noteId, revision: item.revision, title: item.title, subtitle: item.diaryDate ?? '未标日期', href: item.href })
 const fromScene = (item: SceneItem): ReferenceCandidate => ({ kind: 'scene', id: item.sceneId, revision: item.revision, title: item.title, subtitle: brief([item.time, item.place].filter(Boolean).join(' · ')), href: item.href })
 const fromDraft = (item: DraftSummary): ReferenceCandidate => ({ kind: 'draft', id: item.draftId, revision: item.revision, title: item.title, href: item.href })
 const fromJudgment = (item: JudgmentSummary): ReferenceCandidate => ({ kind: 'judgment', id: item.judgmentId, revision: item.revision, title: item.title, subtitle: brief(item.scope), href: item.href })

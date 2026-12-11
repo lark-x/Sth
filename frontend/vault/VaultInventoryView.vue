@@ -265,7 +265,7 @@ const filters: { value: FilterMode; label: string }[] = [
                 <BookOpen aria-hidden="true" class="size-4 shrink-0 text-ink-3" />
                 <span class="min-w-0 flex-1">
                   <span class="block break-words text-ui text-ink">{{ item.title }}</span>
-                  <span class="block text-meta text-ink-3">{{ item.diaryDate }}</span>
+                  <span v-if="item.diaryDate" class="block text-meta text-ink-3">{{ item.diaryDate }}</span>
                 </span>
                 <ExternalLink aria-hidden="true" class="size-3.5 shrink-0 text-ink-3" />
               </a>

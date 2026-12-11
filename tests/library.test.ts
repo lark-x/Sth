@@ -207,3 +207,36 @@ test('a failed operation receipt rolls back a character write and allows retry',
   assert.deepEqual(run('character.list', {}), { items: [character] });
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('records may omit title and date; the display title falls back to the first line of the body', t => {
+  const { run } = setup(t);
+  type Record = Diary & { untitled?: true };
+  const quick = run<Record>('diary.create', { body: '\n  码头的风很冷。\n第二行' });
+  assert.equal(quick.title, '码头的风很冷。');
+  assert.equal(quick.untitled, true);
+  assert.equal(quick.diaryDate, undefined);
+  const long = run<Record>('diary.create', { title: '', diaryDate: '', body: '一'.repeat(60) });
+  assert.equal(long.title, '一'.repeat(40));
+  assert.equal(long.untitled, true);
+
+  const kept = run<Record>('diary.revise', { noteId: quick.noteId, expectedRevision: 1, body: '改过的第一行\n其余' });
+  assert.equal(kept.revision, 2);
+  assert.equal(kept.title, '改过的第一行');
+  assert.equal(kept.untitled, true);
+
+  const named = run<Record>('diary.revise', { noteId: quick.noteId, expectedRevision: 2, title: '北港', diaryDate: '2026-12-11', body: kept.body });
+  assert.equal(named.title, '北港');
+  assert.equal(named.untitled, undefined);
+  assert.equal(named.diaryDate, '2026-12-11');
+
+  const unchanged = run<Record>('diary.revise', { noteId: quick.noteId, expectedRevision: 3, body: kept.body });
+  assert.equal(unchanged.revision, 3, 'omitted title and date keep their values');
+  assert.equal(unchanged.title, '北港');
+
+  const cleared = run<Record>('diary.revise', { noteId: quick.noteId, expectedRevision: 3, title: '', diaryDate: '', body: kept.body });
+  assert.equal(cleared.revision, 4);
+  assert.equal(cleared.untitled, true);
+  assert.equal(cleared.diaryDate, undefined);
+  assert.equal(run<Record>('diary.read', { noteId: quick.noteId, revision: 3 }).title, '北港');
+  assert.throws(() => run('diary.create', { body: '正文', diaryDate: '2024-02-30' }), operationError(400, 'diary_date_invalid'));
+});

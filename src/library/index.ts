@@ -25,6 +25,9 @@ const title = Type.String({ maxLength: 300, pattern: '\\S' });
 const text = Type.String({ maxLength: 100_000, pattern: '\\S' });
 const diaryDate = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$' });
 const projectId = Type.Optional(id);
+// 记录（日记与随手记）的标题和日期可以不填；空字符串表示未填写。
+const optionalDiaryTitle = Type.Optional(Type.String({ maxLength: 300 }));
+const optionalDiaryDate = Type.Optional(Type.String({ pattern: '^(\\d{4}-\\d{2}-\\d{2})?$' }));
 
 const defaultLimit = 20;
 const maxLimit = 50;
@@ -35,7 +38,7 @@ const pagination = {
 
 const project = Type.Object({ projectId: id, title }, strict);
 const diary = Type.Object({
-  noteId: id, title, body: text, diaryDate, revision, href: Type.String(), projectId,
+  noteId: id, title, untitled: Type.Optional(Type.Literal(true)), body: text, diaryDate: Type.Optional(diaryDate), revision, href: Type.String(), projectId,
   character: Type.Optional(Type.Object(characterSummary, strict)),
   sourcePins: Type.Optional(LinkedSourcePinsSchema),
 }, strict);
@@ -53,7 +56,8 @@ function authorPersona({ description, persona }: { description?: string; persona
   return value === undefined || value.trim() ? value : '';
 }
 
-function assertDiaryDate(date: string) {
+function assertDiaryDate(date: string | undefined) {
+  if (date === undefined || date === '') return;
   const parsed = new Date(`${date}T00:00:00.000Z`);
   if (date.startsWith('0000') || !Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date) {
     throw new OperationError(400, 'diary_date_invalid', 'Provide a valid calendar date in YYYY-MM-DD form.');
@@ -174,10 +178,10 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.create', effect: 'write',
-    description: 'Save a diary with a YYYY-MM-DD date. For a character diary, use character.read and supply both its characterId and current expectedCharacterRevision. An assigned character sets the diary project if omitted. A personal character can be used in any project. To cite sources, provide sourcePins with a sourceId, revision, and exact excerpt from source.read.',
+    description: 'Save a record (a diary entry or a quick note). title and diaryDate are optional: omit them or pass "" for an untitled or undated record. The output title then falls back to the first line of the body and untitled is true. When given, diaryDate is YYYY-MM-DD. For a character diary, use character.read and supply both its characterId and current expectedCharacterRevision. An assigned character sets the diary project if omitted. A personal character can be used in any project. To cite sources, provide sourcePins with a sourceId, revision, and exact excerpt from source.read.',
     interaction: { localDateField: 'diaryDate', resultLink },
     inputSchema: Type.Object({
-      title, body: text, diaryDate, characterId: Type.Optional(id), expectedCharacterRevision: Type.Optional(revision), projectId,
+      title: optionalDiaryTitle, body: text, diaryDate: optionalDiaryDate, characterId: Type.Optional(id), expectedCharacterRevision: Type.Optional(revision), projectId,
       sourcePins: Type.Optional(SourcePinsSchema),
     }, strict),
     outputSchema: diary,
@@ -206,7 +210,7 @@ export const libraryOperations = [
       const noteId = randomUUID();
       db.prepare(`INSERT INTO library_diaries (note_id, project_id, character_id, character_revision)
         VALUES (?, ?, ?, ?)`).run(noteId, projectId ?? null, input.characterId ?? null, input.expectedCharacterRevision ?? null);
-      writeDiaryRevision(db, { ...input, noteId, revision: 1, title: input.title.trim(), projectId });
+      writeDiaryRevision(db, { ...input, noteId, revision: 1, title: (input.title ?? '').trim(), diaryDate: input.diaryDate ?? '', projectId });
       return readDiary(db, noteId);
     },
   }),
@@ -230,10 +234,10 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.revise', effect: 'write',
-    description: 'Revise a diary title, body, and date using its current revision as expectedRevision. The diary keeps its project and character pin. Omit sourcePins to carry the old pins forward, or provide a replacement list. Use [] to clear pins from the new revision.',
+    description: 'Revise a record body, title, and date using its current revision as expectedRevision. Omit title or diaryDate to keep the current value, or pass "" to clear it. When untitled is true the title is derived from the body, so do not send it back as title. The diary keeps its project and character pin. Omit sourcePins to carry the old pins forward, or provide a replacement list. Use [] to clear pins from the new revision.',
     interaction: { localDateField: 'diaryDate', resultLink },
     inputSchema: Type.Object({
-      noteId: id, title, body: text, diaryDate, expectedRevision: revision, sourcePins: Type.Optional(SourcePinsSchema),
+      noteId: id, title: optionalDiaryTitle, body: text, diaryDate: optionalDiaryDate, expectedRevision: revision, sourcePins: Type.Optional(SourcePinsSchema),
     }, strict),
     outputSchema: diary,
     run(input, { db }) {
@@ -243,12 +247,14 @@ export const libraryOperations = [
       if (current.revision !== input.expectedRevision) {
         throw new OperationError(409, 'diary_revision_conflict', `Diary is at revision ${current.revision}. Read it before revising.`);
       }
-      const title = input.title.trim();
+      const storedTitle = current.untitled ? '' : current.title;
+      const title = input.title === undefined ? storedTitle : input.title.trim();
+      const diaryDate = input.diaryDate ?? current.diaryDate ?? '';
       const previousPins = (current.sourcePins ?? []).map(({ href: _, ...pin }) => pin);
       const sourcePins = input.sourcePins ?? previousPins;
       const samePins = isDeepStrictEqual(sourcePins, previousPins);
-      if (title === current.title && input.body === current.body && input.diaryDate === current.diaryDate && samePins) return current;
-      writeDiaryRevision(db, { ...input, revision: current.revision + 1, title, projectId: current.projectId, sourcePins });
+      if (title === storedTitle && input.body === current.body && diaryDate === (current.diaryDate ?? '') && samePins) return current;
+      writeDiaryRevision(db, { ...input, revision: current.revision + 1, title, diaryDate, projectId: current.projectId, sourcePins });
       return readDiary(db, input.noteId);
     },
   }),

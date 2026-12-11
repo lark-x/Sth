@@ -1,6 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import { defineOperation } from './core/index.ts';
 import { id, pagination, revision, strict, title } from './story/contracts.ts';
+import { diaryTitleSql } from './library/storage.ts';
 
 const resources = [
   { kind: 'diary', table: 'library_diary_revisions', identity: 'note_id', base: 'library_diaries' },
@@ -41,7 +42,7 @@ export const recentManuscripts = defineOperation({
   inputSchema: Type.Object(pagination, strict),
   outputSchema: Type.Object({ items: Type.Array(item, { maxItems: 50 }), nextOffset: Type.Optional(pagination.offset) }, strict),
   run({ limit = 20, offset = 0 }, { db }) {
-    const rows = db.prepare(`SELECT a.kind, a.resource_id AS id, r.title, r.revision, NULL AS sceneId, a.updated_at AS updatedAt, a.sequence
+    const rows = db.prepare(`SELECT a.kind, a.resource_id AS id, ${diaryTitleSql('r')} AS title, r.revision, NULL AS sceneId, a.updated_at AS updatedAt, a.sequence
       FROM manuscript_activity a JOIN library_diary_revisions r ON a.kind = 'diary' AND r.note_id = a.resource_id
       WHERE r.revision = (SELECT MAX(v.revision) FROM library_diary_revisions v WHERE v.note_id = r.note_id)
       UNION ALL SELECT a.kind, a.resource_id, r.title, r.revision, r.scene_id, a.updated_at, a.sequence

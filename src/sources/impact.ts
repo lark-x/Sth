@@ -1,3 +1,4 @@
+import { diaryTitleSql } from '../library/storage.ts';
 import { Type, type Static } from '@sinclair/typebox';
 import { defineOperation } from '../core/index.ts';
 import { eventHref, narrativeHref } from '../story/narrative-storage.ts';
@@ -23,13 +24,13 @@ export type SourceImpact = Static<typeof item>;
 export type SourceImpactPage = Static<typeof page>;
 
 const versionedTargets = [
-  ['judgment', 'research_judgment_revisions', 'judgment_id', 'title'],
-  ['event', 'story_event_revisions', 'event_id', 'title'],
-  ['narrative', 'story_narrative_revisions', 'narrative_id', 'title'],
-  ['scene', 'story_scene_revisions', 'scene_id', 'title'],
-  ['draft', 'story_draft_revisions', 'draft_id', 'title'],
-  ['character', 'library_character_revisions', 'character_id', 'name'],
-  ['diary', 'library_diary_revisions', 'note_id', 'title'],
+  ['judgment', 'research_judgment_revisions', 'judgment_id', 'r.title'],
+  ['event', 'story_event_revisions', 'event_id', 'r.title'],
+  ['narrative', 'story_narrative_revisions', 'narrative_id', 'r.title'],
+  ['scene', 'story_scene_revisions', 'scene_id', 'r.title'],
+  ['draft', 'story_draft_revisions', 'draft_id', 'r.title'],
+  ['character', 'library_character_revisions', 'character_id', 'r.name'],
+  ['diary', 'library_diary_revisions', 'note_id', diaryTitleSql('r')],
 ] as const satisfies ReadonlyArray<readonly [Static<typeof versionedKind>, string, string, string]>;
 
 // Each CTE follows a specific persisted relation. Scene and draft links from a telling are endpoints.
@@ -132,7 +133,7 @@ WITH
   ),
   targets AS (
     ${versionedTargets.map(([kind, table, key, label]) => `
-    SELECT h.source_revision, h.kind, h.id, h.revision, h.via, r.${label} AS title,
+    SELECT h.source_revision, h.kind, h.id, h.revision, h.via, ${label} AS title,
       (SELECT MAX(v.revision) FROM ${table} v WHERE v.${key} = h.id) AS latest_revision
     FROM ranked h JOIN ${table} r ON r.${key} = h.id AND r.revision = h.revision
     WHERE h.kind = '${kind}' AND h.choice = 1`).join('\n    UNION ALL')}

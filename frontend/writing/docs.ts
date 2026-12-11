@@ -23,6 +23,8 @@ export interface Doc {
   /** 本次会话里最后一次保存成功的时间 */
   savedAt?: number
   diaryDate?: string
+  /** 记录没有作者标题：name 是由正文推导的显示标题，保存时不能当成标题写回 */
+  untitled?: boolean
   href?: string
 }
 
@@ -81,7 +83,7 @@ export function putSource(s: Source) {
   return put(keyOf.source(s.sourceId), { kind: 'mat', id: s.sourceId, name: s.title, rev: s.revision, body: s.body, href: s.href }, keepLocal)
 }
 export function putDiary(n: Diary) {
-  return put(ALIAS[`n:${n.noteId}`] ?? keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
+  return put(ALIAS[`n:${n.noteId}`] ?? keyOf.diary(n.noteId), { kind: 'diary', id: n.noteId, name: n.title, untitled: n.untitled === true, rev: n.revision, body: n.body, diaryDate: n.diaryDate, href: n.href }, keepLocal)
 }
 /** 读日记不覆盖「列表读到之后、本地刚保存到更高修订」的缓存（批量列表往返慢，常落后于刚完成的保存） */
 function putDiarySafe(n: Diary) {
@@ -159,7 +161,7 @@ export async function loadDraftAtRevision(draftId: string, revision: number) {
 export async function loadDiaryAtRevision(noteId: string, revision: number) {
   const note = await invoke<Diary>('diary.read', { noteId, revision })
   const key = diarySnapshotKey(noteId, revision)
-  DOCS[key] = { key, kind: 'diary', id: note.noteId, name: note.title, rev: note.revision, body: note.body, diaryDate: note.diaryDate, href: note.href, readonly: true }
+  DOCS[key] = { key, kind: 'diary', id: note.noteId, name: note.title, rev: note.revision, body: note.body, diaryDate: note.diaryDate, untitled: note.untitled === true, href: note.href, readonly: true }
   return key
 }
 
@@ -239,8 +241,8 @@ export async function loadDiaries(): Promise<RecentGroup[]> {
   const items = await all<Diary>('diary.list', {})
   const groups = new Map<string, string[]>()
   for (const n of items) {
-    const [y, m] = n.diaryDate.split('-')
-    const head = `${y} 年 ${Number(m)} 月`
+    const [y, m] = (n.diaryDate ?? '').split('-')
+    const head = n.diaryDate ? `${y} 年 ${Number(m)} 月` : '未标日期'
     groups.set(head, [...(groups.get(head) ?? []), putDiarySafe(n)])
   }
   return [...groups].map(([head, rows]) => ({ head, rows }))
