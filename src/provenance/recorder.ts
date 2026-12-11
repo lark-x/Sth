@@ -142,7 +142,7 @@ export function listProvenanceActivity(db: DatabaseSync, input: ActivityInput): 
   return { states, events, counts };
 }
 
-export interface ReviewInput { resourceKind: ResourceKind; resourceId: string; projectId?: string; status: ReviewStatus; note?: string }
+export interface ReviewInput { resourceKind: ResourceKind; resourceId: string; projectId?: string; status: ReviewStatus; note?: string; expectedRevision?: number }
 export function setProvenanceReview(db: DatabaseSync, namespace: string, input: ReviewInput): ProvenanceState {
   if (!db.isTransaction) throw new Error('Provenance reviews require the operation transaction.');
   const { resourceKind: kind, resourceId: id, status, note } = input;
@@ -152,6 +152,9 @@ export function setProvenanceReview(db: DatabaseSync, namespace: string, input: 
   if (input.projectId !== undefined && !db.prepare(`SELECT 1 FROM (${resourceQueries[kind]}) p WHERE p.resource_id = ? AND ${projectScope('p')}`)
     .get(id, input.projectId, input.projectId)) {
     throw new OperationError(409, 'provenance_project_mismatch', 'The resource does not belong to this project.');
+  }
+  if (input.expectedRevision !== undefined && resource.revision !== input.expectedRevision) {
+    throw new OperationError(409, 'provenance_revision_conflict', 'Read the latest revision before reviewing this resource.');
   }
   const actor = resolveActor(db, namespace);
   const stamp = nextTime(db, kind, id);

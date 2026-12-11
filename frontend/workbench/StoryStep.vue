@@ -376,18 +376,28 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import SceneContextEditor from '../writing/SceneContextEditor.vue'
+import { rememberScene } from './reading'
+import ActivityDialog from './ActivityDialog.vue'
+import ReadingOptions from './ReadingOptions.vue'
 import StoryProse from './StoryProse.vue'
 import LastEditor from '../writing/LastEditor.vue'
 import { countOf, paragraphs } from '../writing/text'
 import { P, STATUS, loadEvidence, loadPlans, loadPrompt, restorePendingWrites, submitDraft } from '../panel/panel'
 
-const props = defineProps<{ projectId: string, focusSceneId?: string }>()
+const props = defineProps<{ projectId: string, focusSceneId?: string, focusDraftId?: string }>()
 const emit = defineEmits<{ nextStep: [], changed: [] }>()
 const uid = useId()
 const project = computed(() => projectFor(props.projectId))
 const activeSceneId = ref('')
 const active = computed(() => activeSceneId.value ? project.value.scenes[activeSceneId.value] : undefined)
 const buffer = computed(() => active.value?.buffers.find(b => b.key === active.value?.selected))
+const immersive = ref(false)
+async function toggleImmersive() {
+  immersive.value = !immersive.value
+  await nextTick()
+  document.querySelector('[data-workbench-body]')?.scrollTo({ top: 0 })
+  await restoreEditorFocus()
+}
 const desktop = useMediaQuery('(min-width: 64rem)')
 const wide = useMediaQuery('(min-width: 80rem)')
 const mobilePane = ref<'tree' | 'editor'>('tree')
@@ -452,15 +462,22 @@ async function restoreEditorFocus() {
   await nextTick()
   if (!disposed) (document.getElementById(`${uid}-body`) ?? document.getElementById(`${uid}-settings`))?.focus({ preventScroll: true })
 }
-async function selectScene(sceneId: string, focusEditor = true) {
+async function selectScene(sceneId: string, focusEditor = true, requestedDraft?: string) {
   if (locked.value) return
   const ticket = ++navigation, p = project.value
+  immersive.value = false
   if (active.value) void flushScene(active.value)
   const s = sceneFor(p, sceneId)
   activeSceneId.value = sceneId; mobilePane.value = 'editor'; drawerOpen.value = false; compare.value = false
   actionError.value = ''; notice.value = ''
   await loadStoryScene(s, true)
   if (ticket !== navigation || p !== project.value || disposed) return
+  if (requestedDraft && s.loaded && !s.error) {
+    const requested = s.buffers.find(b => !b.historical && b.server?.draftId === requestedDraft)
+    const current = s.buffers.find(b => b.key === s.selected)
+    if (requested && (!current || (!bodyDirty(current) && !current.saving && !current.conflict && !current.uncertain))) s.selected = requested.key
+  }
+  if (s.loaded && !s.error) rememberScene(s.projectId, sceneId)
   if (focusEditor && s.loaded) await focus(`${uid}-body`)
 }
 async function refreshActiveScene(updated?: Scene) {
@@ -631,20 +648,22 @@ async function delegate() {
 }
 function handleKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || confirmOpen.value || event.key !== 'Escape') return
-  if (drawerOpen.value) { event.preventDefault(); event.stopPropagation(); void toggleDrawer() }
+  if (immersive.value) { event.preventDefault(); event.stopPropagation(); void toggleImmersive() }
+  else if (drawerOpen.value) { event.preventDefault(); event.stopPropagation(); void toggleDrawer() }
   else if (compare.value) { compare.value = false; event.preventDefault(); event.stopPropagation(); void focus(`${uid}-body`) }
   else if (!desktop.value && mobilePane.value === 'editor') { event.preventDefault(); event.stopPropagation(); void returnToTree() }
 }
 watch(() => project.value.changed, (value, previous) => { if (value !== previous) emit('changed') })
-watch(() => [props.projectId, props.focusSceneId] as const, async ([projectId, sceneId], previous) => {
+watch(() => [props.projectId, props.focusSceneId, props.focusDraftId] as const, async ([projectId, sceneId, draftId], previous) => {
   const ticket = ++navigation, p = projectFor(projectId)
   if (previous?.[0] !== projectId) {
+    immersive.value = false
     const previousProject = previous?.[0] ? storyProjects[previous[0]] : undefined
     if (previousProject) for (const s of Object.values(previousProject.scenes)) void flushScene(s)
     activeSceneId.value = ''; mobilePane.value = 'tree'; drawerOpen.value = false; compare.value = false
     chapterForm.value = false; actionError.value = ''; notice.value = ''; confirmOpen.value = false
   }
-  if (sceneId) { void loadStoryTree(p); await selectScene(sceneId); return }
+  if (sceneId) { void loadStoryTree(p); await selectScene(sceneId, true, draftId); return }
   await loadStoryTree(p)
   if (ticket !== navigation || p !== project.value || disposed) return
   if (!activeSceneId.value && desktop.value) {
@@ -666,7 +685,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-4 text-ink" data-workbench-step="story" @keydown="handleKey">
+  <div class="min-w-0 space-y-4 text-ink" data-workbench-step="story" :data-immersive="immersive" @keydown="handleKey">
     <div v-if="actionError" role="alert" class="rounded-lg border border-line bg-paper p-4 text-ui text-brand">{{ actionError }}</div>
     <p v-if="notice" role="status" class="text-ui text-ink-2">{{ notice }}</p>
     <div class="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
@@ -714,8 +733,8 @@ onBeforeUnmount(() => {
       </nav>
 
       <div class="grid min-w-0 grid-cols-1 items-start gap-4" :class="[{ hidden: !showingWorkspace }, drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_320px]' : '']" :inert="!showingWorkspace">
-        <section class="min-w-0 rounded-xl border border-line bg-paper p-4 shadow-paper sm:p-8" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与正文编辑器" :aria-busy="active?.loading">
-          <Button variant="ghost" class="mb-3 md:hidden" :disabled="locked" @click="returnToTree"><ArrowLeft aria-hidden="true" />返回目录</Button>
+        <section data-scene-paper class="min-w-0 rounded-xl border border-line bg-paper p-4 shadow-paper sm:p-8" :class="{ hidden: !showingEditor }" :inert="!showingEditor" aria-label="章节与正文编辑器" :aria-busy="active?.loading">
+          <Button variant="ghost" v-if="!immersive" class="mb-3 md:hidden" :disabled="locked" @click="returnToTree"><ArrowLeft aria-hidden="true" />返回目录</Button>
           <div v-if="!active" class="space-y-4 py-10">
             <h2 class="text-head font-semibold">选择一幕，继续故事</h2>
             <p class="text-ui text-ink-2">从章节目录打开正文，或先为章节加一幕。</p>
@@ -728,7 +747,13 @@ onBeforeUnmount(() => {
               <Button variant="outline" :disabled="active.loading" @click="refreshActiveScene()">重新读取本幕</Button>
             </div>
             <template v-if="active.loaded && active.scene && buffer">
-              <header class="space-y-4">
+              <div v-if="immersive" class="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-paper py-2">
+                <strong class="min-w-0 flex-1 truncate text-ui">{{ active.title }}</strong>
+                <span :id="`${uid}-save-status`" role="status" class="text-meta text-ink-2">{{ saveStatus }}</span>
+                <ReadingOptions />
+                <Button variant="outline" size="sm" @click="toggleImmersive">退出专注</Button>
+              </div>
+              <header v-else class="space-y-4">
                 <div class="space-y-1.5">
                   <label :for="`${uid}-title`" class="text-ui text-ink-2">本幕标题</label>
                   <Input :id="`${uid}-title`" :model-value="active.title" :maxlength="300" :readonly="locked || active.titleConflict" class="h-auto rounded-none border-0 border-b bg-paper px-0 py-2 text-head font-semibold shadow-none focus-visible:border-ring focus-visible:ring-0 sm:text-title" :aria-invalid="!!active.titleError" :aria-describedby="active.titleError ? `${uid}-title-error` : undefined" @update:model-value="editTitle(active, $event)" @blur="saveStoryTitle(active)" @compositionstart="active.titleComposing = true" @compositionend="active.titleComposing = false; scheduleTitle(active)" />
@@ -736,6 +761,7 @@ onBeforeUnmount(() => {
                 <div class="flex flex-wrap items-center gap-2">
                   <span :id="`${uid}-save-status`" role="status" class="mr-auto text-meta text-ink-2">{{ saveStatus }}</span>
                   <Button variant="outline" size="sm" :disabled="locked || active.titleSaving || buffer.saving || active.titleConflict || buffer.conflict" @click="saveActive">保存</Button>
+                  <Button variant="ghost" size="sm" :disabled="locked || compare || drawerOpen" @click="toggleImmersive">专注写作</Button>
                   <Button :id="`${uid}-settings`" variant="outline" size="sm" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="`${uid}-drawer`" @click="toggleDrawer">本幕设定</Button>
                   <span v-if="adopted" class="inline-flex items-center gap-1 rounded bg-chip px-2 py-1 text-ui text-ink-2"><Check class="size-4" aria-hidden="true" />已定稿</span>
                   <Button v-else variant="default" :disabled="!clean || locked" @click="openAdoption()">{{ preparing ? '正在核对…' : '定稿采用' }}</Button>
@@ -754,16 +780,17 @@ onBeforeUnmount(() => {
                 </template>
               </div>
 
-              <div v-if="buffer.server" class="mt-4 space-y-1" data-story-revision>
+              <div v-if="!immersive && buffer.server" class="mt-4 space-y-1" data-story-revision>
                 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span class="text-ui font-semibold">{{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}</span>
+                  <ActivityDialog :key="buffer.key" :project-id="projectId" :draft="buffer.server" :can-review="clean && !adopted && !buffer.historical" />
                   <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" />
                 </div>
                 <p v-if="active.scene?.adopted" class="text-meta text-ink-2">{{ adopted
                   ? (buffer.historical ? '已有更新的候选稿，修改此稿将另存为新版本。' : '修改会自动保存为新修订，确认采用后才会更换定稿。')
                   : `当前定稿：${adoptedLabel(active, active.scene)}。确认采用后才会更换定稿。` }}</p>
               </div>
-              <div v-if="active.buffers.length >= 2" class="my-4 flex flex-wrap items-center gap-2 border-y border-line py-2">
+              <div v-if="!immersive && active.buffers.length >= 2" class="my-4 flex flex-wrap items-center gap-2 border-y border-line py-2">
                 <div v-if="active.buffers.length >= 2" class="flex max-w-full flex-wrap gap-1 rounded-md bg-side p-1" role="group" aria-label="正文版本">
                   <Button v-for="entry in active.buffers" :key="entry.key" variant="ghost" size="sm" :class="{ 'bg-sel-paper-strong': entry.key === active.selected }" :aria-pressed="entry.key === active.selected" :disabled="locked" @click="switchVersion(entry.key)"><Check v-if="isAdopted(active, entry) && !bodyDirty(entry)" aria-hidden="true" class="size-4" />{{ versionLabel(active, entry) }}<span v-if="bodyDirty(entry)" class="sr-only">，有未保存改动</span></Button>
                 </div>
@@ -804,11 +831,11 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div v-else class="mt-4 space-y-2">
-                <label :for="`${uid}-body`" class="text-ui text-ink-2">本幕正文</label>
+                <label :for="`${uid}-body`" class="text-ui text-ink-2" :class="{ 'sr-only': immersive }">本幕正文</label>
                 <StoryProse :id="`${uid}-body`" :key="buffer.key" :model-value="buffer.body" :readonly="locked || buffer.conflict" :aria-invalid="!!buffer.error" :aria-describedby="buffer.conflict ? `${uid}-body-conflict` : buffer.error ? `${uid}-body-error` : `${uid}-save-status`" @update:model-value="editBody(active, buffer, $event)" @blur="saveStoryBody(active, buffer)" @compositionstart="buffer.composing = true" @compositionend="buffer.composing = false; scheduleBody(active, buffer)" />
                 <p v-if="!buffer.body" class="text-meta text-ink-2">直接在上方写下本幕正文，输入后自动保存。</p>
               </div>
-              <div class="mt-4 flex flex-wrap items-center gap-2">
+              <div v-if="!immersive" class="mt-4 flex flex-wrap items-center gap-2">
                 <Button v-if="buffer.server" variant="outline" size="sm" :disabled="locked || !clean" @click="alternateVersion"><Plus aria-hidden="true" />新建对照版本</Button>
                 <DocumentExport v-if="buffer.server" :target="{ target: 'document', kind: 'draft', id: buffer.server.draftId, revision: buffer.server.revision }" :dirty="bodyDirty(buffer) || buffer.saving" />
                 <Button variant="ghost" size="sm" class="ml-auto" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>

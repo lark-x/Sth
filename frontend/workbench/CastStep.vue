@@ -63,6 +63,7 @@ import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged, pendingWritesLoad } from '../api/invoke'
 import { assetContentHref, readAsset, type AssetMetadata } from '../api/assets'
 import { REFERENCE_KIND_LABEL, resolveReferenceLabel, type ReferenceValue } from '../api/references'
+import CastMap from './CastMap.vue'
 import { KIND_LABEL, RELATION_LABEL, type RelationKind } from '../entities/types'
 import { addSimpleNote } from '../projects/card-mapper'
 import { generateSlug } from '../lib/humanize'
@@ -108,6 +109,10 @@ const selectClass = 'h-11 w-full min-w-0 rounded-md border border-input bg-paper
 const inScope = (item: CastDocument) => item.projectId === props.projectId || (includePersonal.value && !item.projectId)
 const scopedCharacters = computed(() => characters.value.filter(inScope))
 const scopedEntities = computed(() => entities.value.filter(inScope))
+const nodes = computed(() => [
+  ...scopedCharacters.value.map(c => ({ id: c.characterId, name: c.name, kind: 'character' as const })),
+  ...scopedEntities.value.map(e => ({ id: e.entityId, name: e.name, kind: 'entity' as const })),
+])
 const counts = computed(() => ({ character: scopedCharacters.value.length, entity: scopedEntities.value.length }))
 const roster = computed(() => {
   const needle = query.value.trim().toLocaleLowerCase()
@@ -115,6 +120,7 @@ const roster = computed(() => {
   return items.map(item => ({ id: documentId(item), name: item.name,
     preview: 'entityId' in item ? item.summary : item.persona ?? item.description ?? '',
     kind: 'entityId' in item ? KIND_LABEL[item.kind] : '', personal: !item.projectId,
+    portrait: item.entries?.find(e => e.role === 'visual_ref')?.blocks.find(b => b.type === 'image')?.assetId,
     missingVisual: !item.entries?.some(entry => entry.role === 'visual_ref' && entry.exportPolicy !== 'exclude' && entry.blocks.some(block => block.type === 'image')),
   })).filter(item => !needle || `${item.name}\n${item.preview}\n${item.kind}`.toLocaleLowerCase().includes(needle))
 })
@@ -441,7 +447,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
     <aside aria-label="作品角色与设定名单" class="min-w-0 rounded-lg border border-line bg-paper p-5" :class="detailShown ? 'hidden lg:block' : 'block'">
-      <h2 class="mb-4 text-head font-semibold text-ink">人物与地点</h2>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-head font-semibold text-ink">人物与地点</h2>
+        <CastMap :key="projectId" :project-id="projectId" :nodes="nodes" :selected="editor?.id" @select="selectItem" />
+      </div>
       <div role="group" aria-label="名单类型" class="flex rounded-md border border-line bg-side p-1">
         <Button v-for="kind in (['character', 'entity'] as const)" :key="kind" type="button" variant="ghost"
           class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2 text-ui" :class="{ 'bg-sel-paper-strong': tab === kind }"
@@ -474,6 +483,7 @@ onBeforeUnmount(() => {
           <Button type="button" variant="ghost" class="h-auto min-h-11 w-full justify-start whitespace-normal py-3 text-left text-ui"
             :aria-pressed="editor?.id === item.id && editor.kind === tab" :class="{ 'bg-sel-paper-strong': editor?.id === item.id && editor.kind === tab }"
             @click="selectItem(tab, item.id)">
+            <img v-if="item.portrait && !mediaErrors[item.portrait]" :src="assetContentHref(item.portrait)" alt="" loading="lazy" class="size-14 shrink-0 rounded-md object-cover" @error="mediaErrors[item.portrait] = true" />
             <span class="min-w-0 flex-1 space-y-1">
               <span class="block break-words text-row font-medium text-ink">{{ item.name }}</span>
               <span class="line-clamp-2 break-words text-meta text-ink-2">{{ item.preview || '尚未填写简介' }}</span>

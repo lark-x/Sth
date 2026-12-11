@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { ChevronDown, Music2, Upload } from '@lucide/vue'
 import { ASSET_ACCEPT, uploadAssetFile } from '../api/assets'
 import type { AssetKind } from '../api/assets'
 import { Button } from '../components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { chooseCover } from '../workbench/reading'
+import { workbenchHref } from '../router'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { buildGalleryItems, buildProjectAssetIds, matchesSourceFilter, openInspector, refreshVaultSection, VAULT } from './store'
 
@@ -14,9 +18,31 @@ const filters: { key: MediaFilter; label: string }[] = [
   { key: 'audio', label: '音频参考' }, { key: 'master', label: '世界母图' },
 ]
 const mediaFilter = ref<MediaFilter>('all')
+const navigate = inject<(href: string) => void>('navigate')!
+const search = ref('')
+const scope = ref('all')
+const previewId = ref('')
+const previewOpen = computed({ get: () => !!preview.value, set: open => { if (!open) previewId.value = '' } })
 const items = computed(() => buildGalleryItems().filter(item => matchesSourceFilter(item.provenance, VAULT.sourceFilter)
+  && (scope.value === 'all' || (scope.value === 'project' ? projectAssetIds.value.has(item.assetId)
+    : scope.value === 'pool' ? !projectAssetIds.value.has(item.assetId) : scope.value === item.ownerKind))
+  && [item.name, item.ownerLabel].some(v => v.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))
   && (mediaFilter.value === 'all' || (mediaFilter.value === 'master' ? item.isMaster : item.kind === mediaFilter.value))))
 const projectAssetIds = computed(() => buildProjectAssetIds())
+const images = computed(() => items.value.filter(item => item.kind === 'image'))
+const preview = computed(() => images.value.find(item => item.assetId === previewId.value))
+const owners = computed(() => VAULT.inventory?.assets.find(item => item.assetId === previewId.value)?.owners ?? [])
+function slide(offset: number) {
+  const list = images.value
+  const index = list.findIndex(item => item.assetId === previewId.value)
+  previewId.value = list[(index + offset + list.length) % list.length]?.assetId ?? ''
+}
+function makeCover() {
+  if (!VAULT.activeProjectId || !preview.value) return
+  chooseCover(VAULT.activeProjectId, preview.value.assetId)
+  uploadMessage.value = '已设为本浏览器的作品封面。'
+  previewId.value = ''
+}
 const projectItemCount = computed(() => VAULT.inventory?.counts.projectAssets ?? items.value.filter(item => projectAssetIds.value.has(item.assetId)).length)
 const poolItemCount = computed(() => VAULT.inventory?.counts.workspaceAssets ?? items.value.length - projectItemCount.value)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -31,6 +57,7 @@ const canUpload = computed(() => !!VAULT.activeProjectId && !uploading.value)
 let viewEpoch = 0
 watch(() => VAULT.activeProjectId, () => {
   viewEpoch++
+  previewId.value = ''; scope.value = 'all'; search.value = ''
   mediaFilter.value = 'all'; dragDepth.value = 0
   uploadMessage.value = ''; uploadErrors.value = []
   failedImages.value.clear(); failedAudio.value.clear()
@@ -94,10 +121,39 @@ function dropFiles(event: DragEvent) {
 
 <template>
   <section class="min-w-0 space-y-5" aria-label="视觉与音频素材" @dragenter.prevent="dragEnter" @dragover.prevent="dragOver" @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)" @drop.prevent="dropFiles">
+    <div class="flex flex-wrap items-center gap-2">
+      <Input v-model="search" type="search" class="min-h-11 min-w-0 bg-paper sm:max-w-xs" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
+      <select v-model="scope" class="h-11 rounded-md border border-input bg-paper px-3 text-ui" aria-label="素材归属">
+        <option value="all">所有归属</option><option value="project">本作品</option><option value="pool">公共池</option>
+        <option value="character">人物参考</option><option value="entity">地点与物品</option>
+      </select>
+      <span class="text-meta text-ink-2">{{ items.length }} 项</span>
+    </div>
+    <Dialog v-model:open="previewOpen">
+      <DialogContent class="max-h-[95dvh] overflow-auto bg-paper sm:max-w-5xl" @keydown.left.prevent="slide(-1)" @keydown.right.prevent="slide(1)">
+        <template v-if="preview">
+          <DialogTitle class="break-words pr-8">{{ preview.name }}</DialogTitle>
+          <DialogDescription>{{ preview.ownerLabel }} · {{ images.findIndex(i => i.assetId === previewId) + 1 }} / {{ images.length }}</DialogDescription>
+          <img :src="preview.href" :alt="preview.name" class="max-h-[62dvh] w-full rounded-md bg-side object-contain" />
+          <div class="flex flex-wrap gap-2">
+            <Button v-if="images.length > 1" variant="outline" @click="slide(-1)">上一张</Button>
+            <Button v-if="images.length > 1" variant="outline" @click="slide(1)">下一张</Button>
+            <Button v-if="VAULT.activeProjectId" @click="makeCover">设为封面</Button>
+          </div>
+          <div v-if="owners.length" class="flex flex-wrap items-center gap-2 text-ui text-ink-2">关联
+            <template v-for="(owner, i) in owners" :key="i">
+              <Button v-if="owner.id && ['character','entity'].includes(owner.kind) && VAULT.activeProjectId" variant="outline" size="sm"
+                @click="navigate(workbenchHref(VAULT.activeProjectId!, 'cast', { resourceKind: owner.kind, resourceId: owner.id }))">{{ owner.label }}</Button>
+              <span v-else>{{ owner.label }}</span>
+            </template>
+          </div>
+        </template>
+      </DialogContent>
+    </Dialog>
     <input ref="fileInput" type="file" multiple :accept="accept" class="hidden" tabindex="-1" aria-label="选择图片或音频" :disabled="!canUpload" @change="selectFiles" />
     <p role="status" class="break-words text-ui text-ink-2" :class="uploadMessage ? '' : 'sr-only'">{{ uploadMessage }}</p>
     <ul v-if="uploadErrors.length" role="alert" class="space-y-1 text-ui text-brand"><li v-for="(message, index) in uploadErrors" :key="index" class="break-words">{{ message }}</li></ul>
-    <p v-if="!items.length" class="text-ui leading-relaxed text-ink-2">{{ VAULT.loading ? '正在整理素材…' : VAULT.error ? '部分素材暂未加载，请刷新后再查看。' : !VAULT.activeProjectId ? '先选择作品，再整理图片与声音参考。' : mediaFilter !== 'all' || VAULT.sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}</p>
+    <p v-if="!items.length" class="text-ui leading-relaxed text-ink-2">{{ VAULT.loading ? '正在整理素材…' : VAULT.error ? '部分素材暂未加载，请刷新后再查看。' : !VAULT.activeProjectId ? '先选择作品，再整理图片与声音参考。' : scope !== 'all' || search.trim() || mediaFilter !== 'all' || VAULT.sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}</p>
 
     <ul role="list" class="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
       <li class="space-y-3">
@@ -124,6 +180,7 @@ function dropFiles(event: DragEvent) {
             <ProvenanceBadge :state="item.provenance" compact hide-legacy />
           </span>
         </Button>
+        <Button v-if="item.kind === 'image'" variant="ghost" class="w-full border-t border-line text-ui" :aria-label="`大图预览：${item.name}`" @click="previewId = item.assetId">大图预览</Button>
         <template v-else>
           <Button type="button" variant="ghost" class="flex h-auto w-full min-w-0 flex-col items-start gap-5 rounded-none p-4 text-left whitespace-normal focus-visible:ring-inset sm:h-auto coarse:h-auto" :aria-label="`查看素材：${item.name}`" @click="openInspector({ kind: 'asset', id: item.assetId })">
             <Music2 class="size-6 text-ink-3" aria-hidden="true" />

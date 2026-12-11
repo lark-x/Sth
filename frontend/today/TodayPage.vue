@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // 首页「今天」（PRODUCT.md）：速记 → 待我过目 → 还没编入的记录 → 我的作品。不属于任何作品。
 import { computed, inject, onMounted, onUnmounted, reactive, ref } from 'vue'
+import BookCover from '../workbench/BookCover.vue'
+import { resumeHref } from '../workbench/reading'
+import { loadProfile, PROJECTS } from '../settings/projects'
 import QuietHarbor from '../components/QuietHarbor.vue'
-import { ArrowRight, Copy, Plus, PenLine, BookMarked } from '@lucide/vue'
+import { ArrowRight, Copy, Plus, PenLine } from '@lucide/vue'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
 import { ApiError, describe, invoke, newStep, receipt } from '../api/invoke'
@@ -88,6 +91,7 @@ const projectSteps: Partial<Record<ResourceKind, WorkbenchStep>> = {
   project: 'world', chapter: 'story', decision: 'canon', question: 'canon', fact: 'canon', asset: 'gallery',
 }
 function reviewHref(item: ProvenanceState) {
+  if (item.resourceKind === 'draft' && item.projectId) return workbenchHref(item.projectId, 'story', item)
   const path = paths[item.resourceKind]
   if (path) return `/${path}/${encodeURIComponent(item.resourceId)}`
   const projectId = item.resourceKind === 'project' ? item.resourceId : item.projectId
@@ -145,7 +149,10 @@ async function loadProgress(ids: string[]) {
     while (!disposed && queue.length) {
       const projectId = queue.shift()!
       try {
-        const { counts } = await invoke<{ counts: Progress }>('project.inventory', { projectId })
+        const [{ counts }] = await Promise.all([
+          invoke<{ counts: Progress }>('project.inventory', { projectId }),
+          loadProfile(projectId),
+        ])
         if (!disposed) progress[projectId] = counts
       } catch {
         if (!disposed) progress[projectId] = 'error'
@@ -167,6 +174,7 @@ async function loadProjects() {
   }
 }
 function progressLine(projectId: string) {
+  if (!(projectId in progress) && projects.value.findIndex(p => p.projectId === projectId) >= 12) return '打开作品查看详情'
   const value = progress[projectId]
   if (value === undefined) return '正在读取进度…'
   if (value === 'error') return '进度暂时读不到'
@@ -280,12 +288,15 @@ onUnmounted(() => {
         </div>
         <p v-else-if="!projects.length" class="text-ui text-ink-2">还没有作品。记录可以先放着，有了作品再让助手编进去。</p>
         <ul v-else role="list" class="divide-y divide-line border-t border-line">
-          <li v-for="project in projects" :key="project.projectId" class="space-y-4 py-5">
-            <div class="space-y-1">
-              <h3 class="flex items-start gap-2 break-words text-row font-semibold text-ink"><BookMarked aria-hidden="true" class="mt-0.5 size-4 shrink-0" /><span class="min-w-0">{{ project.title }}</span></h3>
+          <li v-for="project in projects" :key="project.projectId" class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 py-5">
+            <BookCover :id="project.projectId" :title="project.title" class="w-16" />
+            <div class="min-w-0 space-y-1">
+              <h3 class="flex items-start gap-2 break-words text-row font-semibold text-ink"><span class="min-w-0">{{ project.title }}</span></h3>
+              <p v-if="PROJECTS.profiles[project.projectId]?.summary" class="line-clamp-2 break-words text-ui text-ink-2">{{ PROJECTS.profiles[project.projectId]?.summary }}</p>
               <p class="text-meta text-ink-3">{{ progressLine(project.projectId) }}</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="col-span-2 flex flex-wrap gap-1">
+              <Button v-if="resumeHref(project.projectId)" variant="outline" size="sm" :aria-label="`继续阅读：${project.title}`" @click="navigate(resumeHref(project.projectId))">继续阅读</Button>
               <Button type="button" class="min-h-11 sm:min-h-9" :aria-label="`打开作品：${project.title}`"
                 @click="navigate(workbenchHref(project.projectId))">打开作品</Button>
               <Button type="button" variant="ghost" class="min-h-11 sm:min-h-9" :aria-label="`打开资产馆：${project.title}`"

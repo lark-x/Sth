@@ -8,6 +8,7 @@ import { loadCanon, pendingDecisionCount } from '../projects/decisions'
 import { workbenchHref, workbenchStep, type WorkbenchStep } from '../router'
 import { invoke } from '../api/invoke'
 import CanonTab from '../projects/CanonTab.vue'
+import ProjectIdentity from './ProjectIdentity.vue'
 import WorkbenchHeader from './WorkbenchHeader.vue'
 import WorldStep from './WorldStep.vue'
 import CastStep from './CastStep.vue'
@@ -25,10 +26,11 @@ const steps = [
   { id: 'story', label: '③ 章节与正文' }, { id: 'canon', label: '④ 拍板与事实' },
   { id: 'gallery', label: '⑤ 素材画廊' }, { id: 'export', label: '⑥ 导出' },
 ] as const
+const shortNames = { world: '世界', cast: '人物', story: '正文', canon: '拍板', gallery: '画廊', export: '导出' }
 const pipeline = ref<HTMLElement>()
 const body = ref<InstanceType<typeof ScrollArea>>()
 const project = computed(() => LIBRARY.projects.find(item => item.projectId === props.projectId))
-const focus = ref<{ kind?: 'character' | 'entity', id?: string, sceneId?: string }>({})
+const focus = ref<{ kind?: 'character' | 'entity', id?: string, sceneId?: string, draftId?: string }>({})
 let timer: ReturnType<typeof setInterval> | undefined
 let focusTicket = 0
 let disposed = false
@@ -48,7 +50,7 @@ async function syncFocus() {
     const result = kind === 'draft'
       ? await invoke<{ sceneId: string }>('draft.read', { draftId: id })
       : await invoke<{ scenes: { sceneId: string }[] }>('chapter.read', { chapterId: id })
-    if (!disposed && ticket === focusTicket && props.projectId === projectId) focus.value = { sceneId: 'sceneId' in result ? result.sceneId : result.scenes[0]?.sceneId }
+    if (!disposed && ticket === focusTicket && props.projectId === projectId) focus.value = { sceneId: 'sceneId' in result ? result.sceneId : result.scenes[0]?.sceneId, draftId: kind === 'draft' ? id : undefined }
   } catch { /* The chapter list remains usable if the diagnostic target was removed. */ }
 }
 function refreshCanon() { if (!document.hidden) void loadCanon(props.projectId).catch(() => {}) }
@@ -80,8 +82,8 @@ onBeforeUnmount(() => {
   <section class="flex h-dvh min-w-0 flex-col overflow-hidden bg-side text-ink" data-workbench>
     <WorkbenchHeader :project-id="projectId" />
     <nav ref="pipeline" aria-label="作品审阅流程" class="scroll-sth flex flex-none gap-4 overflow-x-auto border-b border-line bg-paper px-4 sm:gap-7 sm:px-8">
-      <Button v-for="item in steps" :key="item.id" variant="ghost" :aria-current="step === item.id ? 'step' : undefined" class="h-12 shrink-0 rounded-none border-b-2 border-transparent px-1 text-ui text-ink-2 hover:bg-transparent aria-[current=step]:font-semibold aria-[current=step]:text-ink aria-[current=step]:border-ink" @click="selectStep(item.id)">
-        {{ item.label }}<Badge v-if="item.id === 'canon' && pendingDecisionCount(projectId) > 0" variant="secondary" class="bg-chip text-meta text-ink-2" :aria-label="`${pendingDecisionCount(projectId)} 条待确认提案`">{{ pendingDecisionCount(projectId) }}</Badge>
+      <Button v-for="item in steps" :key="item.id" variant="ghost" :aria-label="item.label" :data-short="shortNames[item.id]" :aria-current="step === item.id ? 'step' : undefined" class="h-12 shrink-0 rounded-none border-b-2 border-transparent px-1 text-ui text-ink-2 hover:bg-transparent aria-[current=step]:font-semibold aria-[current=step]:text-ink aria-[current=step]:border-ink" @click="selectStep(item.id)">
+        <span class="sr-only sm:not-sr-only">{{ item.label }}</span><Badge v-if="item.id === 'canon' && pendingDecisionCount(projectId) > 0" variant="secondary" class="bg-chip text-meta text-ink-2" :aria-label="`${pendingDecisionCount(projectId)} 条待确认提案`">{{ pendingDecisionCount(projectId) }}</Badge>
       </Button>
     </nav>
     <ScrollArea ref="body" class="min-h-0 flex-1" data-workbench-body>
@@ -93,10 +95,10 @@ onBeforeUnmount(() => {
           <Button v-else variant="outline" @click="navigate('/')">返回工作台首页</Button>
         </div>
         <template v-else>
-          <h1 class="sr-only">{{ project.title }} · 审阅工作台</h1>
+          <ProjectIdentity :key="projectId" :id="projectId" :title="project.title" :compact="step !== 'world'" />
           <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
           <CastStep v-else-if="step === 'cast'" :key="projectId" :project-id="projectId" :focus-kind="focus.kind" :focus-id="focus.id" @next-step="selectStep('story')" />
-          <StoryStep v-else-if="step === 'story'" :key="projectId" :project-id="projectId" :focus-scene-id="focus.sceneId" @next-step="selectStep('canon')" />
+          <StoryStep v-else-if="step === 'story'" :key="projectId" :project-id="projectId" :focus-scene-id="focus.sceneId" :focus-draft-id="focus.draftId" @next-step="selectStep('canon')" />
           <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
           <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
           <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />

@@ -22,6 +22,9 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const projects = today.locator('[data-today-section="projects"]');
     await projects.getByText(/已采用 0\/0 幕/).waitFor();
     await assertFitsViewport(page);
+    const brand = await page.getByRole('link', { name: 'Sth 首页' }).boundingBox();
+    const connection = await page.getByRole('button', { name: /未连接 AI/ }).boundingBox();
+    assert.ok(brand.y + brand.height <= connection.y || brand.x + brand.width <= connection.x);
     await screenshot(page, size, 'today');
 
     // 速记：只写正文，记下后清空输入并出现在「还没编入的记录」。

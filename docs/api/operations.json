@@ -54814,6 +54814,11 @@
               }
             ]
           },
+          "expectedRevision": {
+            "minimum": 1,
+            "description": "Only review the exact current revision. A newer revision returns 409.",
+            "type": "integer"
+          },
           "note": {
             "maxLength": 2000,
             "type": "string"
