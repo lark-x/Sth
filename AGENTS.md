@@ -5,7 +5,7 @@
 Sth 是开源的 AI 协作创作工具：作者随手记录，AI 助手把记录写进故事，作者在电脑或手机网页上阅读、修改、采用、拍板，最终导出一部完整作品（正文、设定、记录、配图）。网页、Hermes 私聊和 MCP 客户端共用同一套后端操作。**产品定位、核心循环和页面结构以 `PRODUCT.md` 为准。**
 
 - 后端：Node.js 24.15+，TypeScript 直接运行（`src/main.ts`），SQLite（默认 `.data/sth.sqlite`），默认只监听本机回环地址（容器模式 `STH_CONTAINER=1` 时监听 `0.0.0.0`），默认端口 9321。
-- 前端：Vue 3 + Vite + shadcn-vue + Tailwind v4，源码在 `frontend/`，`web/` 只剩 `index.html` 和站点图标。五阶段前端重建已于 2026-12-01 完成；下一步按 `PRODUCT.md` 的「首页今天 + 作品页」结构重组，见下文「前端重建」。
+- 前端：Vue 3 + Vite + shadcn-vue + Tailwind v4，源码在 `frontend/`，`web/` 只剩 `index.html` 和站点图标。五阶段前端重建已于 2026-12-01 完成；按 `PRODUCT.md` 的「首页今天 + 作品页」结构重组中：首页「今天」（`/`）、记录编入与反向引用、读写页最后编辑者、旧类型页移出导航已在分支 `feat/today-and-records` 完成，剩下合并作品页，见下文「前端重建」。
 - 适配器：`adapters/hermes_plugin`、`adapters/mcp`。
 
 ## 构建与开发命令
