@@ -227,6 +227,8 @@ test('legacy review preserves unknown authorship, validates scope and uses the a
   assert.throws(() => review('character', 'missing', 'reviewed'), { code: 'provenance_resource_not_found' });
   assert.throws(() => run('provenance.review.set', { resourceKind: 'project', resourceId: project.projectId, projectId: 'other', status: 'reviewed' }),
     { code: 'provenance_project_mismatch' });
+  assert.throws(() => run('provenance.review.set', { resourceKind: 'project', resourceId: project.projectId, expectedRevision: 999, status: 'discuss' }),
+    { code: 'provenance_revision_conflict' });
   for (const input of [{ resourceKind: 'unknown', resourceId: project.projectId, status: 'reviewed' },
     { resourceKind: 'project', resourceId: project.projectId, status: 'wrong' },
     { resourceKind: 'project', resourceId: project.projectId, status: 'discuss', note: 'a'.repeat(2001) }]) {

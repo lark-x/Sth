@@ -33,7 +33,7 @@ export interface Scene extends SceneSummary {
 }
 
 export interface DraftSummary extends Rev { draftId: string, sceneId: string, sceneRevision: number, title: string, href: string }
-export interface Draft extends DraftSummary { body: string }
+export interface Draft extends DraftSummary { body: string, records?: import('../../src/library/record-pin-contracts').LinkedRecordPin[] }
 
 export interface SourceSummary extends Rev { sourceId: string, title: string, href: string, projectIds: string[] }
 export interface Source extends SourceSummary { body: string }

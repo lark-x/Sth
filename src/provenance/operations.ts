@@ -31,6 +31,7 @@ export const provenanceOperations = [
     id: 'provenance.review.set', effect: 'write',
     description: 'Set an existing resource review status and optional discussion note (up to 2000 characters). Omitted note clears the old note. Legacy content retains unknown authorship. Review records the authenticated caller without counting a review as a content edit. Subsequent Harness edits reset status to unseen_ai.',
     inputSchema: Type.Object({ resourceKind: resourceKindSchema, resourceId: id, projectId, status: reviewStatusSchema,
+      expectedRevision: Type.Optional(Type.Integer({ minimum: 1, description: 'Only review the exact current revision. A newer revision returns 409.' })),
       note: Type.Optional(Type.String({ maxLength: 2000 })) }, strict), outputSchema: provenanceStateSchema,
     run: (input, { db, namespace }) => setProvenanceReview(db, namespace ?? 'unknown', input),
   }),

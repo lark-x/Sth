@@ -4646,6 +4646,7 @@ Set an existing resource review status and optional discussion note (up to 2000 
 | `resourceId` | 是 | string | 最短长度 1；最长长度 128；正则 "^[^\\u0000\\uD800-\\uDFFF]+$" |
 | `projectId` | 否 | string | 最短长度 1；最长长度 128；正则 "^[^\\u0000\\uD800-\\uDFFF]+$" |
 | `status` | 是 | "unseen_ai" / "human_draft" / "discuss" / "reviewed" | — |
+| `expectedRevision` | 否 | integer | 最小值 1；Only review the exact current revision. A newer revision returns 409. |
 | `note` | 否 | string | 最长长度 2000 |
 
 **输出 result**

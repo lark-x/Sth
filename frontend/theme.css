@@ -26,18 +26,18 @@
  * 主按钮用 ink / paper；brand 保留给未保存、失败和风险确认。选中态一律用灰。
  */
 :root {
-  --side: #f3f2ee;
-  --paper: #fcfbf8;
-  --ink: #1f1e1c;
-  --ink-2: #57554f;
-  --ink-3: #95928b;
-  --line: #e8e6e0;
-  --chip: #ebe9e3;
-  --sel-side: #e6e4de;
-  --sel-side-strong: #dcd9d2;
-  --sel-paper: #efede8;
-  --sel-paper-strong: #e5e2dc;
-  --mark: #e6e1d5;
+  --side: #f1f4f5;
+  --paper: #fffefa;
+  --ink: #203747;
+  --ink-2: #50616b;
+  --ink-3: #65747d;
+  --line: #dde3e5;
+  --chip: #e9eef0;
+  --sel-side: #e4eaed;
+  --sel-side-strong: #d4dfe4;
+  --sel-paper: #eff3f4;
+  --sel-paper-strong: #dfe8ec;
+  --mark: #e2eaed;
   --flash: #ddd5c2;
   --brand: #b4462a;
   --brand-foreground: #ffffff;
@@ -52,7 +52,7 @@
   --prov-muted: #6c6a64;
   --prov-muted-soft: #eeece7;
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --background: var(--paper);
   --foreground: var(--ink);
   /* 卡片与正文共用纸面和墨色，分组由 border 提供，不增加第三种底色。 */
@@ -73,8 +73,8 @@
   --destructive-foreground: var(--brand-foreground);
   /* line 是柔和分组线；input 比 line 更深，明确标出输入框和 outline 按钮。 */
   --border: var(--line);
-  --input: #dedbd4;
-  --ring: #a9a59c;
+  --input: #cbd4d8;
+  --ring: #57778c;
   --sidebar: var(--side);
   --sidebar-foreground: var(--ink-2);
   --sidebar-primary: var(--ink);
@@ -88,21 +88,23 @@
 @theme inline {
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
 
+  --color-sun: #dfa678;
+  --shadow-paper: 0 8px 32px rgb(32 55 71 / .055), 0 1px 3px rgb(32 55 71 / .04);
   --text-cap: 11px;
   --text-cap--line-height: 1.4;
   --text-meta: 12px;
   --text-meta--line-height: 1.5;
-  --text-ui: 13px;
+  --text-ui: 14px;
   --text-ui--line-height: 1.5;
-  --text-row: 13.5px;
+  --text-row: 15px;
   --text-row--line-height: 1.45;
   --text-excerpt: 13px;
   --text-excerpt--line-height: 1.6;
   --text-body: 17px;
   --text-body--line-height: 1.9;
-  --text-head: 19px;
+  --text-head: 20px;
   --text-head--line-height: 1.3;
-  --text-title: 30px;
+  --text-title: 32px;
   --text-title--line-height: 1.25;
   --text-cmp: 15.5px;
   --text-cmp--line-height: 1.85;
@@ -229,3 +231,84 @@
 @utility safe-top-base-3 { --pt-safe-base: calc(var(--spacing) * 3); }
 @utility safe-top-base-4 { --pt-safe-base: calc(var(--spacing) * 4); }
 @utility safe-top-base-8 { --pt-safe-base: calc(var(--spacing) * 8); }
+
+/* Reading preferences apply to the full document, including teleported dialogs. */
+:root {
+  --reader-size: var(--text-body);
+  --reader-leading: 1.9;
+  --reader-width: 40em;
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --side: #141b22;
+  --paper: #1d2832;
+  --popover: var(--paper);
+  --ink: #edf2f5;
+  --ink-2: #c2cfd9;
+  --ink-3: #a2b4c2;
+  --line: #35444f;
+  --input: #536674;
+  --ring: #8bc2e3;
+  --chip: #31404c;
+  --sel-side: #263744;
+  --sel-paper: #2a3a48;
+  --sel-side-strong: #3b5367;
+  --sel-paper-strong: #395266;
+  --mark: #405368;
+  --flash: #475560;
+  --brand: #ff967c;
+  --brand-foreground: #241410;
+  --destructive: #a54032;
+  --prov-ai: #a4ded3;
+  --prov-ai-soft: #243f3d;
+  --prov-human: #f2cd98;
+  --prov-human-soft: #463923;
+  --prov-discuss: #ffb197;
+  --prov-discuss-soft: #4a312d;
+  --prov-muted: #c4ccd1;
+  --prov-muted-soft: var(--chip);
+}
+:root[data-theme="book"] {
+  --paper: #f8f2e4;
+  --side: #eee6d5;
+  --ink: #3c3226;
+  --ink-2: #665844;
+  --ink-3: #70634f;
+  --line: #ded2bd;
+  --input: #cabb9d;
+  --chip: #eee3cd;
+  --sel-side: #e4d9c4;
+  --sel-paper: #ede4d2;
+  --sel-paper-strong: #e5d8bf;
+  --sel-side-strong: #dcd0b7;
+  --ring: #947047;
+  --popover: var(--paper);
+}
+:root[data-size="small"] { --reader-size: 16px }
+:root[data-size="large"] { --reader-size: 20px }
+:root[data-size="xl"] { --reader-size: 23px }
+:root[data-spacing="compact"] { --reader-leading: 1.6 }
+:root[data-spacing="relaxed"] { --reader-leading: 2.2 }
+:root[data-measure="short"] { --reader-width: 30em }
+:root[data-measure="wide"] { --reader-width: 52em }
+.prose-sth p, .reader-sample { font-size: var(--reader-size); line-height: var(--reader-leading) }
+[data-workbench] .prose-sth, :root:not([data-measure="normal"]) .prose-sth {
+  max-width: var(--reader-width);
+  margin-inline: auto;
+  font-size: var(--reader-size);
+}
+[data-workbench]:has([data-immersive="true"]) { background: var(--paper) }
+[data-workbench]:has([data-immersive="true"]) > :is(header,nav) { display: none }
+[data-immersive="true"] > .grid { display: block }
+[data-immersive="true"] > .grid > nav { display: none }
+[data-immersive="true"] [data-scene-paper] { box-shadow: none; border: 0; padding: 0 }
+[data-immersive="true"] .prose-sth { min-height: 75dvh; outline: none; }
+[data-immersive="true"] .prose-sth:focus-visible { box-shadow: inset 2px 0 var(--line) }
+@media (max-width: 39.999rem) {
+  [data-workbench] > nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 0; padding-inline: 0; order: 3; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line) }
+  [data-workbench] > nav > button { position: relative; gap: 0; font-size: var(--text-ui); padding-inline: 0 }
+  [data-workbench] > nav > button::before { content: attr(data-short) }
+  [data-workbench] > nav > button [data-slot="badge"] { position: absolute; top: 0; right: 0; padding: 0 .25rem; font-size: var(--text-sup) }
+  [data-workbench] > nav [aria-current] { border-bottom-color: transparent; box-shadow: inset 0 2px var(--ink) }
+}
+[data-workbench]:has([data-immersive="true"]) [data-project-identity] { display: none }

@@ -68,9 +68,9 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       const s = getComputedStyle(el);
       return { foreground: s.color, background: s.backgroundColor, size: s.fontSize };
     });
-    assert.equal(primary.foreground, 'rgb(252, 251, 248)', 'solid action keeps paper-colored text after token merging');
-    assert.equal(primary.background, 'rgb(31, 30, 28)');
-    assert.equal(primary.size, '13px', 'text-ui is a font size, independent from foreground color');
+    assert.equal(primary.foreground, 'rgb(255, 254, 250)', 'solid action keeps paper-colored text after token merging');
+    assert.equal(primary.background, 'rgb(32, 55, 71)');
+    assert.equal(primary.size, '14px', 'text-ui is a font size, independent from foreground color');
     await screenshot(page, size, 'v2-home-empty');
     await activate(page.getByRole('button', { name: '配对 AI 助手', exact: true }));
     const dialog = page.getByRole('dialog');
@@ -204,6 +204,32 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.keyboard.press('Escape');
     await prose.waitFor();
     await topShot('v2-story');
+    await step('cast', '人物与地点');
+    await activate(page.getByRole('button', { name: '关系图', exact: true }));
+    const graph = page.getByRole('dialog', { name: '人物与地点关系图' });
+    await graph.getByLabel('关系图中心').selectOption(hero.characterId);
+    await graph.getByText('同场 1 幕').first().waitFor();
+    await screenshot(page, size, 'cast-map');
+    await page.keyboard.press('Escape');
+    await graph.waitFor({ state: 'detached' });
+    await step('gallery', '素材画廊');
+    const preview = page.getByRole('button', { name: /^大图预览：/ }).first();
+    await preview.waitFor();
+    await page.getByLabel('搜索画廊').fill('无此图片');
+    assert.equal(await preview.count(), 0);
+    await page.getByLabel('搜索画廊').fill('');
+    await activate(preview);
+    await page.getByRole('dialog').locator('img').waitFor();
+    await screenshot(page, size, 'preview-image');
+    await activate(page.getByRole('button', { name: '设为封面', exact: true }));
+    await page.getByText('已设为本浏览器的作品封面。').waitFor();
+    assert.equal(await page.evaluate(id => localStorage.getItem('sth.cover.v1.' + id), project.projectId), master.assetId);
+    await step('world', '世界与画风');
+    await page.getByRole('heading', { name: '雾港来信', exact: true }).first().waitFor();
+    await activate(page.getByRole('button', { name: 'AI 动态', exact: true }));
+    await page.getByRole('dialog', { name: 'AI 创作动态' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
 
     const proposal = await invoke('decision.propose', { projectId: project.projectId, title: '灯塔遵循潮汐', body: '灯塔只在退潮时点亮，所有归信都经由海雾送达。' });
     const question = await invoke('question.save', { projectId: project.projectId, title: '灯塔什么时候点亮？', body: '确认点灯的时机。' });
@@ -289,7 +315,12 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
         return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44) ? [{ text: el.textContent, width: r.width, height: r.height }] : [];
       }));
       assert.deepEqual(small, [], 'phone controls are at least 44px');
-      assert.ok(await nav.evaluate(el => el.scrollWidth > el.clientWidth), 'pipeline scrolls in a single row');
+      assert.ok(await nav.evaluate(el => {
+        const row = el.getBoundingClientRect();
+        const buttons = [...el.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+        return buttons.length === 6 && el.scrollWidth <= el.clientWidth + 1 && Math.abs(row.bottom - innerHeight) < 2
+          && buttons.every(b => b.top === buttons[0].top && b.left >= 0 && b.right <= innerWidth);
+      }), 'all six mobile tabs fit the bottom row without scrolling');
     }
     await assertFitsViewport(page);
     await activate(page.getByRole('button', { name: '更多工具', exact: true }));
