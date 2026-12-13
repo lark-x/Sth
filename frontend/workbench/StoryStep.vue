@@ -43,6 +43,25 @@ const mobilePane = ref<'tree' | 'editor'>('tree')
 const drawerOpen = ref(false)
 const drawerTab = ref('context')
 const mobileSheetOpen = ref(false)
+const mobileSheetEl = ref<HTMLElement>()
+let sheetTouchStart: { x: number; y: number; atTop: boolean } | null = null
+function onSheetTouchStart(event: TouchEvent) {
+  const touch = event.touches[0]
+  sheetTouchStart = touch
+    ? { x: touch.clientX, y: touch.clientY, atTop: (mobileSheetEl.value?.scrollTop ?? 0) <= 0 }
+    : null
+}
+function onSheetTouchEnd(event: TouchEvent) {
+  const start = sheetTouchStart
+  sheetTouchStart = null
+  const touch = event.changedTouches[0]
+  if (!start || !start.atTop || !touch) return
+  const deltaY = touch.clientY - start.y
+  const deltaX = touch.clientX - start.x
+  if (deltaY >= 56 && deltaY > Math.abs(deltaX) * 1.4) {
+    mobileSheetOpen.value = false
+  }
+}
 const compare = ref(false)
 const highlightDiff = ref(true)
 const comparisonKey = ref('')
@@ -640,14 +659,17 @@ onBeforeUnmount(() => {
         <button
           type="button"
           aria-label="关闭版本与操作"
-          class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs"
+          class="atelier-anim-fade fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs"
           @click="mobileSheetOpen = false"
         />
         <div
+          ref="mobileSheetEl"
           role="dialog"
           aria-modal="true"
           aria-label="版本与操作"
-          class="atelier-sheet fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe"
+          class="atelier-sheet atelier-anim-sheet fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe"
+          @touchstart.passive="onSheetTouchStart"
+          @touchend.passive="onSheetTouchEnd"
         >
           <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-input" aria-hidden="true" />
           <div class="mb-4 flex items-center justify-between gap-2">

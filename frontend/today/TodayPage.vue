@@ -337,7 +337,11 @@ onUnmounted(() => {
           </div>
         </div>
         <p v-if="review.actionError" role="alert" class="text-ui text-brand">{{ review.actionError }}</p>
-        <p v-if="review.state === 'loading'" class="text-ui text-ink-3">正在读取…</p>
+        <div v-if="review.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
+          <span class="sr-only">正在读取…</span>
+          <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
+        </div>
         <div v-else-if="review.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
           <p class="text-ui text-brand">{{ review.error }}</p>
           <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
@@ -378,7 +382,11 @@ onUnmounted(() => {
           <h2 id="today-records" class="text-head font-semibold tracking-tight text-ink">还没编入的记录</h2>
           <Button as="a" href="/diaries" variant="ghost" size="sm" class="rounded-full text-ui text-primary" @click.prevent="navigate('/diaries')">全部记录</Button>
         </div>
-        <p v-if="records.state === 'loading'" class="text-ui text-ink-3">正在读取…</p>
+        <div v-if="records.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
+          <span class="sr-only">正在读取…</span>
+          <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-10 w-3/4 animate-pulse" aria-hidden="true" />
+        </div>
         <div v-else-if="records.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
           <p class="text-ui text-brand">{{ records.error }}</p>
           <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
@@ -411,7 +419,29 @@ onUnmounted(() => {
             <Plus class="size-4" aria-hidden="true" />新建作品
           </Button>
         </div>
-        <p v-if="projectsState === 'loading'" class="text-ui text-ink-3">正在读取…</p>
+        <div v-if="projectsState === 'loading'" role="status" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <span class="sr-only">正在读取…</span>
+          <div class="atelier-card space-y-3 rounded-3xl p-4 sm:p-5">
+            <div class="flex gap-4">
+              <div class="atelier-skeleton h-20 w-16 shrink-0 animate-pulse" aria-hidden="true" />
+              <div class="flex-1 space-y-2">
+                <div class="atelier-skeleton h-5 w-2/3 animate-pulse" aria-hidden="true" />
+                <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
+                <div class="atelier-skeleton h-4 w-4/5 animate-pulse" aria-hidden="true" />
+              </div>
+            </div>
+          </div>
+          <div class="atelier-card hidden space-y-3 rounded-3xl p-4 sm:block sm:p-5">
+            <div class="flex gap-4">
+              <div class="atelier-skeleton h-20 w-16 shrink-0 animate-pulse" aria-hidden="true" />
+              <div class="flex-1 space-y-2">
+                <div class="atelier-skeleton h-5 w-1/2 animate-pulse" aria-hidden="true" />
+                <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
+                <div class="atelier-skeleton h-4 w-3/4 animate-pulse" aria-hidden="true" />
+              </div>
+            </div>
+          </div>
+        </div>
         <div v-else-if="projectsState === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
           <p class="text-ui text-brand">{{ projectsError }}</p>
           <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>

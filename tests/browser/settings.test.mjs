@@ -188,10 +188,49 @@ test('阶段四：设置与连接', async t => {
     await page.locator('[data-media-status]').waitFor();
     const text = await page.$eval('[data-media-status]', e => e.textContent.trim());
     assert.equal(text, '尚未配置出图供应商');
+
+    // Web App Manifest 与图标可匿名加载，主题切换同步 theme-color meta
+    const manifestHref = await page.$eval('link[rel="manifest"]', el => el.getAttribute('href'));
+    assert.ok(manifestHref, 'page exposes a manifest link');
+    const manifestRes = await fetch(new URL(manifestHref, origin));
+    assert.equal(manifestRes.status, 200);
+    assert.match(manifestRes.headers.get('content-type') ?? '', /^application\/manifest\+json/);
+    const manifestJson = await manifestRes.json();
+    assert.equal(manifestJson.start_url, '/');
+
+    await page.getByRole('button', { name: '主题与排版', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '主题与排版' });
+    await dialog.waitFor();
+    await dialog.getByRole('button', { name: '深色', exact: true }).click();
+    assert.equal(await page.$eval('meta[name="theme-color"]', el => el.getAttribute('content')), '#0b0c10');
+    await dialog.getByRole('button', { name: '阅读', exact: true }).click();
+    assert.equal(await page.$eval('meta[name="theme-color"]', el => el.getAttribute('content')), '#efe9de');
+    await dialog.getByRole('button', { name: '浅色', exact: true }).click();
+    assert.equal(await page.$eval('meta[name="theme-color"]', el => el.getAttribute('content')), '#f4f4f7');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+
     // 入口导航到连接页
     await page.locator('[data-col="editor"]').getByRole('link', { name: /连接/ }).first().click();
     await page.waitForFunction(() => location.pathname === '/settings/connections', null, { timeout: 5000 });
     await page.locator('[data-col="editor"] .page-title', { hasText: '连接' }).waitFor();
+  });
+
+  await t.test('390×844 设置页滚动底部不被浮岛底栏遮挡', async () => {
+    const page = await open(t, browser, origin, '/settings', { width: 390, height: 844 });
+    await assertFitsViewport(page);
+    await page.locator('[data-col="editor"] section').last().scrollIntoViewIfNeeded();
+    const clearance = await page.evaluate(() => {
+      const scroller = document.querySelector('[data-col="editor"] [data-slot="scroll-area"]');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      const lastCard = [...document.querySelectorAll('[data-col="editor"] section')].pop();
+      const toolbar = document.querySelector('[data-mobile-toolbar]');
+      if (!lastCard || !toolbar) return { ok: false, reason: 'missing elements' };
+      const cardBottom = lastCard.getBoundingClientRect().bottom;
+      const toolbarTop = toolbar.getBoundingClientRect().top;
+      return { ok: cardBottom <= toolbarTop + 2, cardBottom, toolbarTop };
+    });
+    assert.equal(clearance.ok, true, `设置页末卡底部应让出浮岛底栏: ${JSON.stringify(clearance)}`);
   });
 
   await t.test('390×844 单 pane 与触控', async () => {

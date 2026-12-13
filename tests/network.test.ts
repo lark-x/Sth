@@ -180,6 +180,18 @@ test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-k
   assert.equal(headRes.contentType, 'application/json; charset=utf-8');
   assert.equal(headRes.body, '');
 
+  const manifestRes = await httpCall(port, '/manifest.webmanifest');
+  assert.equal(manifestRes.status, 200);
+  assert.equal(manifestRes.contentType, 'application/manifest+json; charset=utf-8');
+  const manifest = JSON.parse(manifestRes.body);
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+
+  const iconRes = await httpCall(port, '/assets/icon-192.png');
+  assert.equal(iconRes.status, 200);
+  assert.equal(iconRes.contentType, 'image/png');
+
   const catalogRes = await httpCall(port, '/api/web/catalog');
   assert.equal(catalogRes.status, 401);
 

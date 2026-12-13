@@ -328,7 +328,19 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.equal(await page.getByLabel('作品简介', { exact: true }).inputValue(), '尚未保存的世界简介');
     await activate(page.getByRole('button', { name: '还原', exact: true }));
     if (size === 'mobile') {
-      await step('cast', '人物与地点');
+      // 顶栏模块快切：单手切换作品模块并在 390×844 / 320×640 下保持不溢出
+      await activate(page.getByRole('button', { name: '切换作品模块', exact: true }));
+      const quickMenu = page.getByRole('menu');
+      await quickMenu.waitFor();
+      await activate(quickMenu.getByRole('menuitem', { name: /人物与地点/ }));
+      await page.waitForURL(url => url.searchParams.get('step') === 'cast');
+      await assertFitsViewport(page);
+
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.getByRole('button', { name: '切换作品模块', exact: true }).waitFor();
+      await assertFitsViewport(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+
       await activate(page.getByRole('list', { name: '可审阅条目' }).getByRole('button', { name: /林舟/ }));
       await topShot('v2-workbench');
       const small = await page.locator('[data-workbench] button, [data-workbench] select, [data-workbench] a').evaluateAll(elements => elements.flatMap(el => {

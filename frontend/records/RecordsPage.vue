@@ -489,7 +489,12 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <p v-if="RECORDS.listState === 'loading' && !RECORDS.items.length" role="status" class="px-3 py-4 text-ui text-ink-3">正在读取记录…</p>
+        <div v-if="RECORDS.listState === 'loading' && !RECORDS.items.length" role="status" class="space-y-2.5 px-2 py-3">
+          <p class="px-1 text-meta text-ink-3">正在读取记录…</p>
+          <div class="atelier-skeleton h-16 w-full animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-16 w-full animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-14 w-5/6 animate-pulse" aria-hidden="true" />
+        </div>
         <div v-else-if="RECORDS.listState === 'error'" role="alert" class="space-y-2 px-3 py-4 text-ui">
           <p class="text-brand">{{ RECORDS.listError }}</p>
           <Button type="button" variant="outline" size="sm" @click="loadRecordList">重试</Button>

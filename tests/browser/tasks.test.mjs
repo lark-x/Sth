@@ -55,6 +55,24 @@ test('任务列表：统一顶栏、空态、类型筛选与详情返回', async
     items: [{ compositionId: comp.compositionId, candidateId: comp.candidates[0].candidateId }],
   });
 
+  // 手机端任务页滚动到底部应清出浮岛底栏
+  const mobileJobs = await openTracked(t, browser, origin, '/jobs', { width: 390, height: 844 });
+  await mobileJobs.getByText('夜渡配图任务', { exact: true }).waitFor();
+  const clearance = await mobileJobs.evaluate(() => {
+    const scroller = document.querySelector('[data-col="editor"] [data-slot="scroll-area"]');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    const listBox = document.querySelector('[data-col="editor"] [role="listbox"]');
+    const toolbar = document.querySelector('[data-mobile-toolbar]');
+    if (!listBox || !toolbar) return { ok: false, reason: 'missing elements' };
+    return {
+      ok: listBox.getBoundingClientRect().bottom <= toolbar.getBoundingClientRect().top + 2,
+      listBottom: listBox.getBoundingClientRect().bottom,
+      toolbarTop: toolbar.getBoundingClientRect().top,
+    };
+  });
+  assert.equal(clearance.ok, true, `任务列表底部应让出浮岛底栏: ${JSON.stringify(clearance)}`);
+  await mobileJobs.close();
+
   const page = await openTracked(t, browser, origin, '/jobs', { width: 1280, height: 800 });
   await page.getByText('夜渡配图任务', { exact: true }).waitFor();
   await page.getByRole('option', { name: /夜渡配图任务/ }).click();

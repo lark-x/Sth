@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -28,6 +29,7 @@ const CreateDialog = defineAsyncComponent(() => import('./library/CreateDialog.v
 const GlobalSearchDialog = defineAsyncComponent(() => import('./components/GlobalSearchDialog.vue'))
 
 const studioShell = ref<InstanceType<typeof StudioShell>>()
+const desktop = useMediaQuery('(min-width: 64rem)')
 const activeConnections = ref(0)
 const workspaceMounted = ref(false)
 const searchOpen = ref(false)
@@ -189,7 +191,7 @@ onUnmounted(() => {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Toaster position="bottom-right" />
+      <Toaster :position="desktop ? 'bottom-right' : 'top-center'" />
     </div>
     <LoginScreen v-if="!AUTH.authenticated" />
   </TooltipProvider>

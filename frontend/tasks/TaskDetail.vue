@@ -73,64 +73,82 @@ function statusLabel(status: string) {
 </script>
 
 <template>
-  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
-    <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-      <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 flex-none text-ink-2" data-nav data-current="true" @click="back()"><ArrowLeft class="size-4" /></Button>
-      <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
-      <span v-if="TASK_DETAIL.state === 'ready'" class="flex-none rounded-sm bg-chip px-2 py-1 text-meta text-ink-2">{{ props.kind === 'media' ? '媒体' : props.kind === 'batch' ? '批次' : props.kind === 'writing' ? '文字' : '研究' }}</span>
-      <span v-if="TASK_DETAIL.state === 'ready'" class="flex flex-none gap-1">
-        <template v-if="props.kind === 'media'">
-          <Button v-if="mediaCanReconcile" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('reconcile')">{{ pendingLabel('reconcile', '核对中', '核对结果不明') }}</Button>
-          <Button v-if="mediaCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试失败项') }}</Button>
-          <Button v-if="mediaCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消排队项') }}</Button>
-        </template>
-        <template v-else-if="props.kind === 'batch'">
-          <Button v-if="batchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试已确认失败') }}</Button>
-          <Button v-if="batchCanCancel" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消剩余') }}</Button>
-        </template>
-        <template v-else-if="props.kind === 'research'">
-          <Button v-if="researchCanRetry" variant="ghost" size="sm" class="h-11 text-ui text-ink-2 sm:h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试') }}</Button>
-        </template>
-      </span>
-    </header>
-
+  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-canvas text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="px-5 pb-10 pt-4 sm:px-14">
-        <p v-if="TASK_DETAIL.actionError" role="alert" class="mb-3 rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">操作没有完成：{{ TASK_DETAIL.actionError }}</p>
-        <p v-if="TASK_DETAIL.state === 'loading'" role="status" class="text-ui text-ink-3">正在读取…</p>
-        <div v-else-if="TASK_DETAIL.state === 'error'" class="text-ui text-ink-2">
+      <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-28 sm:px-8 sm:pt-8 md:pb-16">
+        <header class="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 flex-none rounded-full text-ink-2" data-nav data-current="true" @click="back()">
+            <ArrowLeft class="size-4" />
+          </Button>
+          <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
+          <span v-if="TASK_DETAIL.state === 'ready'" class="flex-none rounded-full bg-chip px-2.5 py-1 text-meta font-medium text-ink-2">
+            {{ props.kind === 'media' ? '媒体' : props.kind === 'batch' ? '批次' : props.kind === 'writing' ? '文字' : '研究' }}
+          </span>
+          <span v-if="TASK_DETAIL.state === 'ready'" class="flex flex-none flex-wrap gap-1.5">
+            <template v-if="props.kind === 'media'">
+              <Button v-if="mediaCanReconcile" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('reconcile')">{{ pendingLabel('reconcile', '核对中', '核对结果不明') }}</Button>
+              <Button v-if="mediaCanRetry" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试失败项') }}</Button>
+              <Button v-if="mediaCanCancel" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消排队项') }}</Button>
+            </template>
+            <template v-else-if="props.kind === 'batch'">
+              <Button v-if="batchCanRetry" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试已确认失败') }}</Button>
+              <Button v-if="batchCanCancel" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('cancel')">{{ pendingLabel('cancel', '取消中', '取消剩余') }}</Button>
+            </template>
+            <template v-else-if="props.kind === 'research'">
+              <Button v-if="researchCanRetry" variant="outline" size="sm" class="min-h-11 rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="lockForSelf" @click="act('retry')">{{ pendingLabel('retry', '重试中', '重试') }}</Button>
+            </template>
+          </span>
+        </header>
+
+        <p v-if="TASK_DETAIL.actionError" role="alert" class="atelier-card rounded-2xl border-brand/30 bg-brand/5 p-4 text-ui text-ink-2">操作没有完成：{{ TASK_DETAIL.actionError }}</p>
+
+        <div v-if="TASK_DETAIL.state === 'loading'" role="status" class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6">
+          <span class="sr-only">正在读取…</span>
+          <div class="atelier-skeleton h-6 w-48 animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-20 w-full animate-pulse" aria-hidden="true" />
+          <div class="atelier-skeleton h-14 w-3/4 animate-pulse" aria-hidden="true" />
+        </div>
+
+        <div v-else-if="TASK_DETAIL.state === 'error'" class="atelier-card space-y-2 rounded-3xl p-5 text-ui text-ink-2 sm:p-6">
           <p>任务没有读出来。</p>
-          <p class="mt-1 text-meta text-ink-3">{{ TASK_DETAIL.error }}</p>
-          <Button variant="ghost" size="sm" class="-ml-2.5 mt-1 text-ink" @click="loadTaskDetail(props.kind, props.href)">重试</Button>
+          <p class="text-meta text-ink-3">{{ TASK_DETAIL.error }}</p>
+          <Button variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="loadTaskDetail(props.kind, props.href)">重试</Button>
         </div>
 
         <template v-else-if="props.kind === 'media' && TASK_DETAIL.media">
-          <div class="mx-auto max-w-[36em] space-y-5">
-            <div>
-              <h2 class="text-head font-semibold">{{ TASK_DETAIL.media.title }}</h2>
-              <p class="mt-1 text-meta text-ink-3">模式：{{ TASK_DETAIL.media.mode === 'manual' ? '手动' : '自主' }}；开始于 {{ TASK_DETAIL.media.createdAt }}</p>
-            </div>
-            <dl class="grid grid-cols-2 gap-2 text-ui">
-              <div v-for="[label, value] in [['排队', TASK_DETAIL.media.progress.queued], ['提交中', TASK_DETAIL.media.progress.submitting], ['已提交', TASK_DETAIL.media.progress.submitted], ['结果不明', TASK_DETAIL.media.progress.unknown], ['失败', TASK_DETAIL.media.progress.failed], ['成功', TASK_DETAIL.media.progress.succeeded], ['取消', TASK_DETAIL.media.progress.canceled]]" :key="label" class="rounded-md border border-line p-3">
-                <dt class="text-meta text-ink-3">{{ label }}</dt>
-                <dd class="mt-1 text-head font-semibold">{{ value }}</dd>
+          <div class="space-y-5">
+            <div class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6">
+              <div>
+                <h2 class="text-head font-semibold">{{ TASK_DETAIL.media.title }}</h2>
+                <p class="mt-1 text-meta text-ink-3">模式：{{ TASK_DETAIL.media.mode === 'manual' ? '手动' : '自主' }}；开始于 {{ TASK_DETAIL.media.createdAt }}</p>
               </div>
-            </dl>
-            <div v-if="TASK_DETAIL.media.progress.unknown > 0" role="status" class="rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">有 {{ TASK_DETAIL.media.progress.unknown }} 项结果不明，可以请求只读核对。</div>
-            <div class="space-y-4">
-              <h3 class="text-ui font-semibold text-ink">项目</h3>
-              <section v-for="item in TASK_DETAIL.media.items" :key="item.itemId" class="rounded-md border border-line p-3">
+              <dl class="grid grid-cols-2 gap-2.5 text-ui sm:grid-cols-3">
+                <div
+                  v-for="[label, value] in [['排队', TASK_DETAIL.media.progress.queued], ['提交中', TASK_DETAIL.media.progress.submitting], ['已提交', TASK_DETAIL.media.progress.submitted], ['结果不明', TASK_DETAIL.media.progress.unknown], ['失败', TASK_DETAIL.media.progress.failed], ['成功', TASK_DETAIL.media.progress.succeeded], ['取消', TASK_DETAIL.media.progress.canceled]]"
+                  :key="label"
+                  class="atelier-inset rounded-2xl p-3.5"
+                >
+                  <dt class="text-meta text-ink-3">{{ label }}</dt>
+                  <dd class="mt-1 text-head font-semibold tabular-nums">{{ value }}</dd>
+                </div>
+              </dl>
+              <div v-if="TASK_DETAIL.media.progress.unknown > 0" role="status" class="rounded-2xl border border-brand/30 bg-brand/5 p-3.5 text-ui text-ink-2">有 {{ TASK_DETAIL.media.progress.unknown }} 项结果不明，可以请求只读核对。</div>
+            </div>
+
+            <div class="space-y-3">
+              <h3 class="px-1 text-cap font-semibold tracking-wide text-ink-3">项目</h3>
+              <section v-for="item in TASK_DETAIL.media.items" :key="item.itemId" class="atelier-card rounded-3xl p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h4 class="truncate text-ui font-semibold">{{ item.title }}</h4>
                     <p class="mt-0.5 text-meta text-ink-3">场景：<a :href="item.scene.href" class="text-ink underline">{{ item.scene.title }} · 修订 {{ item.scene.revision }}</a></p>
                   </div>
-                  <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ statusLabel(item.status) }}</span>
+                  <span class="rounded-full bg-chip px-2.5 py-0.5 text-cap text-ink-2">{{ statusLabel(item.status) }}</span>
                 </div>
-                <p v-if="item.attempt?.message" class="mt-2 text-ui text-ink-2">{{ item.attempt.message }}</p>
+                <p v-if="item.attempt?.message" class="mt-2.5 text-ui text-ink-2">{{ item.attempt.message }}</p>
                 <p v-if="item.reconciliationQueued" class="mt-2 text-meta text-ink-3">核对已排队。</p>
-                <div v-if="item.mediaHref" class="mt-2">
-                  <a :href="item.mediaHref" class="text-ui text-ink underline">查看结果图片</a>
+                <div v-if="item.mediaHref" class="mt-2.5">
+                  <a :href="item.mediaHref" class="inline-flex min-h-11 items-center text-ui font-medium text-primary underline sm:min-h-0">查看结果图片</a>
                 </div>
               </section>
             </div>
@@ -138,29 +156,31 @@ function statusLabel(status: string) {
         </template>
 
         <template v-else-if="props.kind === 'batch' && TASK_DETAIL.batch">
-          <div class="mx-auto max-w-[36em] space-y-5">
-            <div>
-              <h2 class="text-head font-semibold">{{ TASK_DETAIL.batch.title }}</h2>
-              <p class="mt-1 text-meta text-ink-3">创建于 {{ TASK_DETAIL.batch.createdAt }}</p>
+          <div class="space-y-5">
+            <div class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6">
+              <div>
+                <h2 class="text-head font-semibold">{{ TASK_DETAIL.batch.title }}</h2>
+                <p class="mt-1 text-meta text-ink-3">创建于 {{ TASK_DETAIL.batch.createdAt }}</p>
+              </div>
+              <div class="atelier-inset rounded-2xl p-4 text-ui text-ink-2">
+                <p>状态：<span class="font-semibold text-ink">{{ TASK_DETAIL.batch.status }}</span></p>
+                <p class="mt-1">方案：<a :href="TASK_DETAIL.batch.plan.href" class="text-ink underline">{{ TASK_DETAIL.batch.plan.title }} · 修订 {{ TASK_DETAIL.batch.plan.revision }}</a></p>
+              </div>
             </div>
-            <div class="rounded-md border border-line p-3 text-ui text-ink-2">
-              <p>状态：<span class="font-semibold text-ink">{{ TASK_DETAIL.batch.status }}</span></p>
-              <p class="mt-1">方案：<a :href="TASK_DETAIL.batch.plan.href" class="text-ink underline">{{ TASK_DETAIL.batch.plan.title }} · 修订 {{ TASK_DETAIL.batch.plan.revision }}</a></p>
-            </div>
-            <div class="space-y-4">
-              <h3 class="text-ui font-semibold text-ink">条目</h3>
-              <section v-for="item in TASK_DETAIL.batch.items" :key="`${item.position}:${item.attempt}`" class="rounded-md border border-line p-3">
+            <div class="space-y-3">
+              <h3 class="px-1 text-cap font-semibold tracking-wide text-ink-3">条目</h3>
+              <section v-for="item in TASK_DETAIL.batch.items" :key="`${item.position}:${item.attempt}`" class="atelier-card rounded-3xl p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h4 class="truncate text-ui font-semibold">{{ item.generation.title }}</h4>
                     <p class="mt-0.5 text-meta text-ink-3">第 {{ item.position }} 项 · 尝试 {{ item.attempt }}</p>
                   </div>
-                  <span class="rounded-sm bg-chip px-1.5 text-cap text-ink-2">{{ item.generation.status }}</span>
+                  <span class="rounded-full bg-chip px-2.5 py-0.5 text-cap text-ink-2">{{ item.generation.status }}</span>
                 </div>
-                <p v-if="item.generation.error" class="mt-2 text-ui text-brand">{{ item.generation.error.message }}</p>
-                <div class="mt-2 flex gap-2 text-ui">
-                  <a :href="item.generation.href" class="text-ink underline">详情</a>
-                  <a v-if="item.generation.result" :href="item.generation.result.href" class="text-ink underline">结果</a>
+                <p v-if="item.generation.error" class="mt-2.5 text-ui text-brand">{{ item.generation.error.message }}</p>
+                <div class="mt-2.5 flex gap-3 text-ui">
+                  <a :href="item.generation.href" class="text-primary underline">详情</a>
+                  <a v-if="item.generation.result" :href="item.generation.result.href" class="text-primary underline">结果</a>
                 </div>
               </section>
             </div>
@@ -168,12 +188,12 @@ function statusLabel(status: string) {
         </template>
 
         <template v-else-if="props.kind === 'writing'">
-          <div v-if="TASK_DETAIL.writingSub === 'prompt' && TASK_DETAIL.writingPrompt" class="mx-auto max-w-[36em] space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div v-if="TASK_DETAIL.writingSub === 'prompt' && TASK_DETAIL.writingPrompt" class="space-y-4">
+            <div class="atelier-card flex flex-wrap items-center justify-between gap-2 rounded-3xl p-5">
               <h2 class="text-head font-semibold">{{ TASK_DETAIL.writingPrompt.title }} · 提示词</h2>
-              <a :href="TASK_DETAIL.writingPrompt.href" class="text-ui text-ink underline" @click.prevent="navigate(TASK_DETAIL.writingPrompt.href)">返回详情</a>
+              <a :href="TASK_DETAIL.writingPrompt.href" class="text-ui text-primary underline" @click.prevent="navigate(TASK_DETAIL.writingPrompt.href)">返回详情</a>
             </div>
-            <div v-for="(msg, idx) in TASK_DETAIL.writingPrompt.messages" :key="idx" class="space-y-2 rounded-md border border-line p-3 text-ui">
+            <div v-for="(msg, idx) in TASK_DETAIL.writingPrompt.messages" :key="idx" class="atelier-card space-y-2 rounded-3xl p-5 text-ui">
               <p class="text-meta font-semibold text-ink-3">{{ msg.role === 'system' ? '系统' : '用户' }}</p>
               <template v-for="(part, pIdx) in msg.parts" :key="pIdx">
                 <p v-if="part.type === 'text'" class="whitespace-pre-wrap text-ink">{{ part.text }}</p>
@@ -181,62 +201,64 @@ function statusLabel(status: string) {
               </template>
             </div>
           </div>
-          <div v-else-if="TASK_DETAIL.writingSub === 'result'" class="mx-auto max-w-[36em] space-y-5">
+          <div v-else-if="TASK_DETAIL.writingSub === 'result'" class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-head font-semibold">{{ TASK_DETAIL.writingResult?.title || TASK_DETAIL.writing?.title || '生成结果' }}</h2>
-              <a v-if="TASK_DETAIL.writing" :href="TASK_DETAIL.writing.href" class="text-ui text-ink underline" @click.prevent="navigate(TASK_DETAIL.writing.href)">返回详情</a>
+              <a v-if="TASK_DETAIL.writing" :href="TASK_DETAIL.writing.href" class="text-ui text-primary underline" @click.prevent="navigate(TASK_DETAIL.writing.href)">返回详情</a>
             </div>
-            <pre v-if="TASK_DETAIL.writingResult" class="max-h-96 overflow-auto rounded-md border border-line bg-side p-3 text-meta text-ink-2">{{ JSON.stringify(TASK_DETAIL.writingResult.output, null, 2) }}</pre>
+            <pre v-if="TASK_DETAIL.writingResult" class="atelier-inset max-h-96 overflow-auto rounded-2xl p-4 text-meta text-ink-2">{{ JSON.stringify(TASK_DETAIL.writingResult.output, null, 2) }}</pre>
             <p v-else class="text-ui text-ink-2">这条生成尚未产出结果。</p>
           </div>
           <GenerationDetailEmbed v-else-if="TASK_DETAIL.writing" :detail="(TASK_DETAIL.writing as GenerationDetail)" />
         </template>
 
         <template v-else-if="props.kind === 'research' && TASK_DETAIL.research">
-          <div class="mx-auto max-w-[36em] space-y-5">
-            <div>
-              <h2 class="text-head font-semibold">{{ TASK_DETAIL.research.query ?? TASK_DETAIL.research.docId ?? '外部研究' }}</h2>
-              <p class="mt-1 text-meta text-ink-3">来源 {{ TASK_DETAIL.research.provider }} · {{ TASK_DETAIL.research.kind === 'search' ? '检索' : '读取' }}；更新于 {{ TASK_DETAIL.research.updatedAt }}</p>
-            </div>
-            <div v-if="TASK_DETAIL.research.error" role="alert" class="rounded-md border border-brand/30 bg-brand/5 p-3 text-ui text-ink-2">
-              {{ TASK_DETAIL.research.error.message }}
-            </div>
-            <div v-if="researchArchived.link" role="status" data-archive-done class="rounded-md border border-line bg-chip p-3 text-ui text-ink-2">
-              已归档：<a :href="researchArchived.link.href" class="text-ink underline">{{ researchArchived.link.title }}</a>
+          <div class="space-y-5">
+            <div class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6">
+              <div>
+                <h2 class="text-head font-semibold">{{ TASK_DETAIL.research.query ?? TASK_DETAIL.research.docId ?? '外部研究' }}</h2>
+                <p class="mt-1 text-meta text-ink-3">来源 {{ TASK_DETAIL.research.provider }} · {{ TASK_DETAIL.research.kind === 'search' ? '检索' : '读取' }}；更新于 {{ TASK_DETAIL.research.updatedAt }}</p>
+              </div>
+              <div v-if="TASK_DETAIL.research.error" role="alert" class="rounded-2xl border border-brand/30 bg-brand/5 p-3.5 text-ui text-ink-2">
+                {{ TASK_DETAIL.research.error.message }}
+              </div>
+              <div v-if="researchArchived.link" role="status" data-archive-done class="atelier-inset rounded-2xl p-3.5 text-ui text-ink-2">
+                已归档：<a :href="researchArchived.link.href" class="text-primary underline">{{ researchArchived.link.title }}</a>
+              </div>
             </div>
             <template v-if="TASK_DETAIL.research.result && 'items' in TASK_DETAIL.research.result">
-              <section v-for="item in TASK_DETAIL.research.result.items" :key="`${item.provider}:${item.docId}`" class="rounded-md border border-line p-3">
+              <section v-for="item in TASK_DETAIL.research.result.items" :key="`${item.provider}:${item.docId}`" class="atelier-card rounded-3xl p-5">
                 <h4 class="text-ui font-semibold">{{ item.title }}</h4>
                 <p class="mt-1 text-meta text-ink-3">{{ item.origin }}</p>
                 <p v-if="item.snippet" class="mt-2 text-ui text-ink-2">{{ item.snippet }}</p>
               </section>
-              <p class="text-meta text-ink-3">归档正文需先排「读取」任务：读成功后在本页归档。</p>
+              <p class="px-1 text-meta text-ink-3">归档正文需先排「读取」任务：读成功后在本页归档。</p>
             </template>
             <template v-else-if="TASK_DETAIL.research.result && 'documents' in TASK_DETAIL.research.result">
-              <section v-for="doc in TASK_DETAIL.research.result.documents" :key="`${doc.provider}:${doc.docId}`" class="rounded-md border border-line p-3">
+              <section v-for="doc in TASK_DETAIL.research.result.documents" :key="`${doc.provider}:${doc.docId}`" class="atelier-card rounded-3xl p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h4 class="text-ui font-semibold">{{ doc.title }}</h4>
                     <p class="mt-1 text-meta text-ink-3">{{ doc.origin }}</p>
                   </div>
-                  <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink sm:h-8" :disabled="lockForSelf" @click="archive(doc.docId)">{{ pendingLabel('archive', '归档中', '归档到资料库') }}</Button>
+                  <Button v-if="TASK_DETAIL.research.status === 'succeeded'" variant="outline" size="sm" class="min-h-11 flex-none rounded-full text-ui text-ink sm:min-h-8" :disabled="lockForSelf" @click="archive(doc.docId)">{{ pendingLabel('archive', '归档中', '归档到资料库') }}</Button>
                 </div>
                 <!-- 正文分页：已读长度/总长度；有下一页时给出续读，失败保留已读部分并可重试 -->
                 <template v-if="TASK_DETAIL.researchPages[doc.docId]">
-                  <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ TASK_DETAIL.researchPages[doc.docId]!.body }}</p>
-                  <div class="mt-2 flex items-center justify-between gap-3">
+                  <p class="mt-3 whitespace-pre-wrap text-ui leading-7 text-ink-2">{{ TASK_DETAIL.researchPages[doc.docId]!.body }}</p>
+                  <div class="mt-3 flex items-center justify-between gap-3">
                     <span class="text-meta text-ink-3">已读 {{ TASK_DETAIL.researchPages[doc.docId]!.body.length }} / {{ TASK_DETAIL.researchPages[doc.docId]!.totalChars }} 字</span>
-                    <Button v-if="TASK_DETAIL.researchPages[doc.docId]!.nextOffset !== undefined" variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" :disabled="TASK_DETAIL.researchPages[doc.docId]!.loading" @click="researchReadMore(doc)">
+                    <Button v-if="TASK_DETAIL.researchPages[doc.docId]!.nextOffset !== undefined" variant="outline" size="sm" class="min-h-11 flex-none rounded-full text-ui text-ink-2 sm:min-h-8" :disabled="TASK_DETAIL.researchPages[doc.docId]!.loading" @click="researchReadMore(doc)">
                       {{ TASK_DETAIL.researchPages[doc.docId]!.loading ? '正在续读…' : TASK_DETAIL.researchPages[doc.docId]!.error ? '续读失败，重试' : '继续读下一页' }}
                     </Button>
                   </div>
                   <p v-if="TASK_DETAIL.researchPages[doc.docId]!.error" role="alert" class="mt-1 text-meta text-brand">{{ TASK_DETAIL.researchPages[doc.docId]!.error }}</p>
                 </template>
                 <template v-else>
-                  <p class="mt-2 whitespace-pre-wrap text-ui text-ink-2">{{ doc.body }}</p>
-                  <div v-if="doc.nextOffset !== undefined" class="mt-2 flex items-center justify-between gap-3">
+                  <p class="mt-3 whitespace-pre-wrap text-ui leading-7 text-ink-2">{{ doc.body }}</p>
+                  <div v-if="doc.nextOffset !== undefined" class="mt-3 flex items-center justify-between gap-3">
                     <span class="text-meta text-ink-3">已读 {{ doc.body.length }} / {{ doc.totalChars }} 字</span>
-                    <Button variant="ghost" size="sm" class="h-11 flex-none text-ui text-ink-2 sm:h-8" @click="researchReadMore(doc)">继续读下一页</Button>
+                    <Button variant="outline" size="sm" class="min-h-11 flex-none rounded-full text-ui text-ink-2 sm:min-h-8" @click="researchReadMore(doc)">继续读下一页</Button>
                   </div>
                 </template>
               </section>

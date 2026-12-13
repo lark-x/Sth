@@ -10,6 +10,20 @@ function read(k: string) {
 function store(k: string, v: string) {
   try { localStorage.setItem(k, v) } catch { /* Session-only in restricted browsers. */ }
 }
+export const THEME_META_COLORS: Record<string, string> = {
+  day: '#f4f4f7',
+  book: '#efe9de',
+  night: '#0b0c10',
+}
+
+export function syncThemeMeta(theme: string) {
+  if (typeof document === 'undefined') return
+  const color = THEME_META_COLORS[theme] ?? THEME_META_COLORS.day
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', color)
+  document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ?.setAttribute('content', theme === 'night' ? 'black' : 'default')
+}
+
 export const themes = { day: '浅色', night: '深色', book: '阅读' }
 export const sizes = { small: '小', normal: '标准', large: '大', xl: '特大' }
 export const measures = { short: '窄', normal: '标准', wide: '宽' }
@@ -76,6 +90,7 @@ watch(
   reader,
   () => {
     Object.assign(document.documentElement.dataset, reader)
+    syncThemeMeta(reader.theme)
     store(key, JSON.stringify(reader))
     if (hydrating || !syncEnabled) return
     let changed = false

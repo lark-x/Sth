@@ -20,7 +20,7 @@ import { createWebSessionHandlers, sessionMode, shouldChallengeBasic, validBasic
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
 const personal = '/api/v1/personal-operations/';
-const contentTypes: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.html': 'text/html' };
+const contentTypes: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.html': 'text/html', '.webmanifest': 'application/manifest+json' };
 
 function fail(status: number, code: string, message: string): never {
   throw new OperationError(status, code, message);
@@ -93,7 +93,7 @@ async function page(path: string, res: ServerResponse, head: boolean) {
   });
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const contentType = contentTypes[extension] || 'text/html';
-  res.setHeader('Content-Type', contentType + (/^(text\/|image\/svg)/.test(contentType) ? '; charset=utf-8' : ''));
+  res.setHeader('Content-Type', contentType + (/^(text\/|image\/svg|application\/manifest\+json)/.test(contentType) ? '; charset=utf-8' : ''));
   res.end(head ? undefined : data);
 }
 

@@ -3,13 +3,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  ArrowLeft, Compass, Download, FileText, Globe, Image as ImageIcon, Images, Link2,
+  ArrowLeft, Check, ChevronDown, Compass, Download, FileText, Globe, Image as ImageIcon, Images, Link2,
   ListTodo, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Scale,
   Search, Settings, Sun, Users, Wifi, X,
 } from '@lucide/vue'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Kbd } from '../components/ui/kbd'
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
@@ -122,6 +123,26 @@ const pageHeading = computed(() => {
 const currentStepLabel = computed(
   () => projectSections.find(item => item.id === normalizedStep.value)?.label ?? '作品',
 )
+const currentStepShort = computed(
+  () => projectSections.find(item => item.id === normalizedStep.value)?.short ?? '作品',
+)
+
+let drawerTouchStart: { x: number; y: number } | null = null
+function onDrawerTouchStart(event: TouchEvent) {
+  const touch = event.touches[0]
+  drawerTouchStart = touch ? { x: touch.clientX, y: touch.clientY } : null
+}
+function onDrawerTouchEnd(event: TouchEvent) {
+  const start = drawerTouchStart
+  drawerTouchStart = null
+  const touch = event.changedTouches[0]
+  if (!start || !touch) return
+  const deltaX = touch.clientX - start.x
+  const deltaY = touch.clientY - start.y
+  if (deltaX <= -56 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+    mobileNavOpen.value = false
+  }
+}
 
 const connectionText = computed(() => {
   if (activeConnections.value === undefined) return '正在读取 AI 连接…'
@@ -225,7 +246,7 @@ defineExpose({
       v-if="showDesktopSidebar"
       aria-label="工作区导航"
       data-studio-sidebar
-      class="atelier-glass flex w-64 shrink-0 flex-col border-r border-line"
+      class="atelier-glass flex w-64 shrink-0 select-none flex-col border-r border-line"
     >
       <div class="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2">
         <a
@@ -452,10 +473,14 @@ defineExpose({
       <button
         type="button"
         aria-label="关闭导航"
-        class="fixed inset-0 bg-ink/25 backdrop-blur-xs"
+        class="atelier-anim-fade fixed inset-0 bg-ink/25 backdrop-blur-xs"
         @click="mobileNavOpen = false"
       />
-      <aside class="atelier-glass relative z-10 flex h-full w-76 max-w-[86vw] flex-col border-r border-line pt-safe safe-top-base-3 pb-safe">
+      <aside
+        class="atelier-glass atelier-anim-drawer relative z-10 flex h-full w-76 max-w-[86vw] select-none flex-col border-r border-line pt-safe safe-top-base-3 pb-safe"
+        @touchstart.passive="onDrawerTouchStart"
+        @touchend.passive="onDrawerTouchEnd"
+      >
         <div class="flex items-center justify-between gap-2 px-3.5 pb-2">
           <a
             href="/"
@@ -477,7 +502,7 @@ defineExpose({
               v-for="item in primaryNav"
               :key="item.id"
               type="button"
-              class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui transition"
+              class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui transition active:scale-[0.97] motion-reduce:active:scale-100"
               :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
               @click="go(item.path)"
             >
@@ -559,7 +584,7 @@ defineExpose({
         <footer class="space-y-1 border-t border-line p-2.5">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui text-ink-2"
+            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui text-ink-2 transition active:scale-[0.97] motion-reduce:active:scale-100"
             @click="mobileNavOpen = false; aiOpen = true"
           >
             <span class="size-2 shrink-0 rounded-full" :class="activeConnections ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
@@ -582,7 +607,7 @@ defineExpose({
           </Button>
           <button
             type="button"
-            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui text-ink-2"
+            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui text-ink-2 transition active:scale-[0.97] motion-reduce:active:scale-100"
             @click="go('/settings')"
           >
             <Settings class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
@@ -601,7 +626,7 @@ defineExpose({
             ? 'hidden'
             : desktop && !sidebarCollapsed && !activeProjectId
               ? 'hidden'
-              : 'atelier-glass flex min-h-12 flex-none items-center justify-between gap-1 border-b border-line px-2 pb-2 pt-safe safe-top-base-3 md:min-h-12 md:px-5 md:py-0'
+              : 'atelier-glass flex min-h-12 flex-none select-none items-center justify-between gap-1 border-b border-line px-2 pb-2 pt-safe safe-top-base-3 md:min-h-12 md:px-5 md:py-0'
         "
         aria-label="工作台顶栏"
       >
@@ -646,9 +671,41 @@ defineExpose({
 
           <div v-if="activeProjectId" class="flex min-w-0 flex-1 items-center gap-1.5 text-ui md:gap-2">
             <BookCover v-if="activeProject" :id="activeProject.projectId" :title="activeProject.title" compact class="hidden w-5 rounded-xs md:block" />
-            <span class="min-w-0 truncate font-semibold text-ink md:max-w-60">{{ activeProject?.title ?? '当前作品' }}</span>
+            <span class="hidden min-w-0 truncate font-semibold text-ink md:inline md:max-w-60">{{ activeProject?.title ?? '当前作品' }}</span>
             <span class="hidden text-ink-3 md:inline" aria-hidden="true">/</span>
             <span class="hidden truncate text-ink-2 md:inline">{{ currentStepLabel }}</span>
+            <DropdownMenu :modal="false">
+              <DropdownMenuTrigger as-child>
+                <button
+                  type="button"
+                  aria-label="切换作品模块"
+                  class="flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-xl px-2 text-left text-ui font-semibold text-ink transition hover:bg-sel-side active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:hidden"
+                >
+                  <span class="min-w-0 truncate">{{ activeProject?.title ?? '当前作品' }}</span>
+                  <span class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-meta font-medium text-ink-2">{{ currentStepShort }}</span>
+                  <ChevronDown class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" class="w-56 rounded-2xl bg-paper p-1.5">
+                <DropdownMenuItem
+                  v-for="section in projectSections"
+                  :key="section.id"
+                  class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-ui"
+                  :class="normalizedStep === section.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'"
+                  @select="go(workbenchHref(activeProjectId, section.id))"
+                >
+                  <component :is="section.icon" class="size-4 shrink-0" :class="normalizedStep === section.id ? 'text-primary' : 'text-ink-3'" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate">{{ section.label }}</span>
+                  <span
+                    v-if="section.id === 'canon' && pendingDecisionCount(activeProjectId) > 0"
+                    class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-cap font-semibold tabular-nums text-primary"
+                  >
+                    {{ pendingDecisionCount(activeProjectId) }}
+                  </span>
+                  <Check v-else-if="normalizedStep === section.id" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <span v-else class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ pageHeading }}</span>
         </div>
@@ -724,14 +781,14 @@ defineExpose({
         v-if="!desktop && !immersive && !activeProjectId"
         aria-label="移动端主导航"
         data-mobile-toolbar
-        class="pointer-events-none fixed inset-x-4 bottom-3 z-30 flex justify-center pb-safe-inset"
+        class="pointer-events-none fixed inset-x-4 bottom-3 z-30 flex select-none justify-center pb-safe-inset"
       >
         <div class="atelier-pill pointer-events-auto flex w-full max-w-sm items-center gap-1 rounded-full p-1">
           <button
             v-for="item in primaryNav"
             :key="item.id"
             type="button"
-            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium transition"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium transition active:scale-[0.97] motion-reduce:active:scale-100"
             :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'"
             @click="go(item.path)"
           >
@@ -741,7 +798,7 @@ defineExpose({
           <button
             v-if="LIBRARY.projects.length"
             type="button"
-            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium text-ink-2 transition"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium text-ink-2 transition active:scale-[0.97] motion-reduce:active:scale-100"
             @click="go(workbenchHref(LIBRARY.projects[0].projectId, 'story'))"
           >
             <FileText class="size-4 shrink-0" aria-hidden="true" />
