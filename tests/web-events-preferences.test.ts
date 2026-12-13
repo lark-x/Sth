@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { request, type IncomingHttpHeaders } from 'node:http';
+import { createServer, request, type IncomingHttpHeaders } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -330,4 +330,138 @@ test('Web preferences keep schema v4, merge partial updates, validate inputs, pe
     resumeScenes: { projA: 'sceneA1', projB: 'sceneB1' },
     covers: {},
   });
+});
+
+test('Web origins default to lan, enforce owner auth, validate inputs, persist across reopen, and notify SSE', async t => {
+  const localApp = await startTestApp(t);
+  const localOrigins = await localApp.call('/api/web/origins');
+  assert.equal(localOrigins.status, 200);
+  assert.deepEqual(localOrigins.value, { current: 'local', preferred: 'lan' });
+
+  const directory = await mkdtemp(join(tmpdir(), 'sth-web-origins-'));
+  t.after(async () => rm(directory, { recursive: true, force: true }));
+  const password = 'origins-test-password';
+
+  async function openDualApp(dir: string) {
+    const db = openDatabase(dir);
+    let app!: ReturnType<typeof createApp>;
+    const server = createServer((req, res) => app.emit('request', req, res));
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const port = (server.address() as { port: number }).port;
+    const lanOrigin = `http://192.168.1.20:${port}`;
+    const publicOrigin = 'https://sth.example.test';
+    app = createApp(db, { lanOrigin, publicOrigin, webPassword: password });
+    t.after(async () => {
+      app.close();
+      await new Promise<void>(resolve => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+      if (db.isOpen) db.close();
+    });
+    function call(
+      path: string,
+      opts: { method?: string; host?: string; origin?: string; headers?: Record<string, string>; data?: unknown } = {},
+    ) {
+      const data = opts.data === undefined ? undefined : JSON.stringify(opts.data);
+      return new Promise<{ status: number; headers: IncomingHttpHeaders; value: any }>((resolve, reject) => {
+        const req = request(
+          `http://127.0.0.1:${port}${path}`,
+          {
+            method: opts.method ?? (data ? 'POST' : 'GET'),
+            headers: {
+              host: opts.host ?? 'sth.example.test',
+              ...(opts.origin === '' ? {} : { origin: opts.origin ?? publicOrigin }),
+              ...(data ? { 'content-type': 'application/json' } : {}),
+              ...opts.headers,
+            },
+          },
+          res => {
+            const chunks: Buffer[] = [];
+            res.on('data', chunk => chunks.push(Buffer.from(chunk)));
+            res.on('end', () => {
+              const text = Buffer.concat(chunks).toString('utf8');
+              resolve({ status: res.statusCode!, headers: res.headers, value: text ? JSON.parse(text) : undefined });
+            });
+          },
+        );
+        req.on('error', reject);
+        req.end(data);
+      });
+    }
+    return { db, server, app, port, lanOrigin, publicOrigin, call };
+  }
+
+  const first = await openDualApp(directory);
+  assert.equal((await first.call('/api/web/origins')).status, 401);
+  assert.equal((await first.call('/api/web/origins', { method: 'PUT', data: { preferred: 'public' } })).status, 401);
+
+  const login = await first.call('/api/web/session/login', { data: { password } });
+  assert.equal(login.status, 200);
+  const cookie = String(login.headers['set-cookie']?.[0]).split(';', 1)[0]!;
+
+  const sse = openSseClient(first.port, { host: 'sth.example.test', origin: first.publicOrigin, cookie });
+  await sse.ready;
+
+  const fromPublic = await first.call('/api/web/origins', { headers: { cookie } });
+  assert.equal(fromPublic.status, 200);
+  assert.deepEqual(fromPublic.value, {
+    current: 'public',
+    preferred: 'lan',
+    lanOrigin: first.lanOrigin,
+    publicOrigin: first.publicOrigin,
+  });
+
+  const fromLan = await first.call('/api/web/origins', {
+    host: `192.168.1.20:${first.port}`,
+    origin: first.lanOrigin,
+    headers: { cookie },
+  });
+  assert.equal(fromLan.status, 200);
+  assert.equal(fromLan.value.current, 'lan');
+  assert.equal(fromLan.value.preferred, 'lan');
+
+  const fromLoopback = await first.call('/api/web/origins', {
+    host: `127.0.0.1:${first.port}`,
+    origin: `http://127.0.0.1:${first.port}`,
+    headers: { cookie },
+  });
+  assert.equal(fromLoopback.status, 200);
+  assert.equal(fromLoopback.value.current, 'local');
+
+  assert.equal((await first.call('/api/web/origins', { method: 'PUT', headers: { cookie }, data: { preferred: 'vpn' } })).status, 400);
+  assert.equal((await first.call('/api/web/origins', { method: 'PUT', headers: { cookie }, data: { preferred: 'lan', extra: true } })).status, 400);
+
+  const updated = await first.call('/api/web/origins', {
+    method: 'PUT',
+    headers: { cookie },
+    data: { preferred: 'public' },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.value.preferred, 'public');
+
+  const events = await sse.waitForCount(1);
+  assert.equal(events[0]?.event, 'preferences');
+
+  // Ensure /api/web/preferences keeps its exact shape without leaking preferredOrigin.
+  const prefs = await first.call('/api/web/preferences', { headers: { cookie } });
+  assert.equal(prefs.status, 200);
+  assert.deepEqual(prefs.value, { reader: {}, resumeScenes: {}, covers: {} });
+
+  first.app.close();
+  await new Promise<void>(resolve => {
+    first.server.close(() => resolve());
+    first.server.closeAllConnections();
+  });
+  first.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  first.db.close();
+
+  const second = await openDualApp(directory);
+  assert.equal(second.db.prepare('PRAGMA user_version').get()?.user_version, 4);
+  const login2 = await second.call('/api/web/session/login', { data: { password } });
+  const cookie2 = String(login2.headers['set-cookie']?.[0]).split(';', 1)[0]!;
+  const reloaded = await second.call('/api/web/origins', { headers: { cookie: cookie2 } });
+  assert.equal(reloaded.status, 200);
+  assert.equal(reloaded.value.preferred, 'public');
 });

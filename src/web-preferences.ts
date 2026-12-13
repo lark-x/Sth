@@ -5,6 +5,7 @@ export type ReaderTheme = 'day' | 'night' | 'book';
 export type ReaderSize = 'small' | 'normal' | 'large' | 'xl';
 export type ReaderMeasure = 'short' | 'normal' | 'wide';
 export type ReaderSpacing = 'compact' | 'normal' | 'relaxed';
+export type PreferredOrigin = 'lan' | 'public';
 
 export interface ReaderPreferences {
   theme: ReaderTheme;
@@ -116,6 +117,19 @@ function validateAndMergeIdMap(current: Record<string, string>, rawPatch: unknow
   return Object.fromEntries(next);
 }
 
+function withPreferenceTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  const ownTransaction = !db.isTransaction;
+  if (ownTransaction) db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    if (ownTransaction) db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    if (ownTransaction && db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function writeWebPreferences(db: DatabaseSync, patch: Record<string, unknown>): WebPreferencesSnapshot {
   if (!isPlainRecord(patch)) failInvalid('偏好设置必须是 JSON 对象。');
   for (const key of Object.keys(patch)) {
@@ -134,9 +148,7 @@ export function writeWebPreferences(db: DatabaseSync, patch: Record<string, unkn
     }
   }
 
-  const ownTransaction = !db.isTransaction;
-  if (ownTransaction) db.exec('BEGIN IMMEDIATE');
-  try {
+  return withPreferenceTransaction(db, () => {
     const current = readWebPreferences(db);
     const updatedAt = new Date().toISOString();
     const upsert = db.prepare(`INSERT INTO web_preferences (key, value_json, updated_at)
@@ -160,10 +172,33 @@ export function writeWebPreferences(db: DatabaseSync, patch: Record<string, unkn
       upsert.run('covers', JSON.stringify(covers), updatedAt);
     }
 
-    if (ownTransaction) db.exec('COMMIT');
     return { reader, resumeScenes, covers };
-  } catch (error) {
-    if (ownTransaction && db.isTransaction) db.exec('ROLLBACK');
-    throw error;
+  });
+}
+
+export function readPreferredOrigin(db: DatabaseSync): PreferredOrigin {
+  const row = db.prepare('SELECT value_json FROM web_preferences WHERE key = ?')
+    .get('preferredOrigin') as { value_json?: unknown } | undefined;
+  if (typeof row?.value_json !== 'string' || !row.value_json) return 'lan';
+  try {
+    const parsed = JSON.parse(row.value_json);
+    if (parsed === 'public' || (isPlainRecord(parsed) && parsed.preferred === 'public')) {
+      return 'public';
+    }
+  } catch {
+    /* Fall back to default 'lan' when stored preference is malformed. */
   }
+  return 'lan';
+}
+
+export function writePreferredOrigin(db: DatabaseSync, raw: unknown): PreferredOrigin {
+  if (raw !== 'lan' && raw !== 'public') {
+    throw new OperationError(400, 'invalid_origin_preference', '默认入口只能选择局域网或公网。');
+  }
+  return withPreferenceTransaction(db, () => {
+    db.prepare(`INSERT INTO web_preferences (key, value_json, updated_at)
+      VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`)
+      .run('preferredOrigin', JSON.stringify(raw), new Date().toISOString());
+    return raw;
+  });
 }

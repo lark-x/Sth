@@ -26,6 +26,15 @@ export function hasAnyUnsaved(): boolean {
   return false
 }
 
+/** 返回所有存在未保存改动的守卫（用于外部跳转等会销毁当前应用的导航）。 */
+export function allDirtyGuards(): LeaveGuard[] {
+  const dirty: LeaveGuard[] = []
+  for (const guard of guards.values()) {
+    if (guard.isDirty()) dirty.push(guard)
+  }
+  return dirty
+}
+
 /** 返回在当前路由切出时应当拦截的守卫列表。 */
 export function blockingGuards(from: MatchedRoute, toPath: string): LeaveGuard[] {
   const blocked: LeaveGuard[] = []

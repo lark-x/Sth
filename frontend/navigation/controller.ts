@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { matchRoute, resolveSyncRedirect } from '../router'
 import { provideRouter } from './context'
-import { blockingGuards, discardBlockingGuards, hasAnyUnsaved, type LeaveGuard } from './guards'
+import { allDirtyGuards, blockingGuards, discardBlockingGuards, hasAnyUnsaved, type LeaveGuard } from './guards'
 
 function normalizedCurrentPath(): string {
   const raw = location.pathname + location.search
@@ -25,6 +25,15 @@ export function useAppRouter(options: { openSearch: () => void }) {
 
   function requestLeave(toPath: string, proceed: () => void) {
     const blocking = blockingGuards(route.value, toPath)
+    if (!blocking.length) {
+      proceed()
+      return
+    }
+    leaveGuard.value = { proceed, guards: blocking }
+  }
+
+  function requestExternalLeave(proceed: () => void) {
+    const blocking = allDirtyGuards()
     if (!blocking.length) {
       proceed()
       return
@@ -102,6 +111,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     navigate,
     replace,
     openSearch: options.openSearch,
+    requestExternalLeave,
   })
 
   return {
@@ -110,6 +120,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     leaveGuard,
     navigate,
     replace,
+    requestExternalLeave,
     confirmLeave,
     stayForEdit,
   }

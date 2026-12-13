@@ -14,7 +14,7 @@ import { recordProvenanceWrite } from './provenance/recorder.ts';
 import { serveReadable } from './export/readable-http.ts';
 import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.ts';
 import { createWebEvents } from './web-events.ts';
-import { readWebPreferences, writeWebPreferences } from './web-preferences.ts';
+import { readPreferredOrigin, readWebPreferences, writePreferredOrigin, writeWebPreferences } from './web-preferences.ts';
 import { createWebSessionHandlers, sessionMode, shouldChallengeBasic, validBasicAuth } from './web-session.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
@@ -111,6 +111,28 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
   const descriptors = operations.catalog().operations;
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
   const remoteOrigins = networkOrigins(settings);
+  const publicHost = settings.publicOrigin ? new URL(settings.publicOrigin).host : undefined;
+  const lanHost = settings.lanOrigin ? new URL(settings.lanOrigin).host : undefined;
+  function currentOriginKind(req: IncomingMessage): 'lan' | 'public' | 'local' {
+    const reqHost = req.headers.host;
+    const reqOrigin = req.headers.origin;
+    const encrypted = Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted);
+    if (settings.publicOrigin && (
+      reqOrigin === settings.publicOrigin
+      || (encrypted && reqHost === publicHost)
+      || (reqHost === publicHost && reqHost !== lanHost)
+    )) return 'public';
+    if (settings.lanOrigin && (reqOrigin === settings.lanOrigin || reqHost === lanHost)) return 'lan';
+    return 'local';
+  }
+  function webOriginsPayload(req: IncomingMessage) {
+    return {
+      current: currentOriginKind(req),
+      preferred: readPreferredOrigin(db),
+      ...(settings.lanOrigin ? { lanOrigin: settings.lanOrigin } : {}),
+      ...(settings.publicOrigin ? { publicOrigin: settings.publicOrigin } : {}),
+    };
+  }
   const passwordDigest = createHash('sha256').update(settings.webPassword ?? '').digest();
   const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
   const sessions = createWebSessionHandlers(db, passwordDigest, settings.publicOrigin);
@@ -158,15 +180,11 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
           sessions.failed(req, now);
           fail(401, 'login_failed', '密码不正确，请重试。');
         }
-        const publicHost = settings.publicOrigin ? new URL(settings.publicOrigin).host : undefined;
-        const lanHost = settings.lanOrigin ? new URL(settings.lanOrigin).host : undefined;
         const secure = Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted)
           || (req.headers.origin ? req.headers.origin === settings.publicOrigin : host === publicHost && host !== lanHost);
         return sessions.issue(req, res, secure);
       }
       if (req.method === 'POST' && path === '/api/web/session/logout') {
-        const publicHost = settings.publicOrigin ? new URL(settings.publicOrigin).host : undefined;
-        const lanHost = settings.lanOrigin ? new URL(settings.lanOrigin).host : undefined;
         const secure = Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted)
           || (req.headers.origin ? req.headers.origin === settings.publicOrigin : host === publicHost && host !== lanHost);
         return sessions.logout(req, res, secure);
@@ -206,6 +224,16 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
           const saved = writeWebPreferences(db, await body(req));
           events.broadcastPreferences();
           return json(res, saved);
+        }
+        if (req.method === 'GET' && path === '/api/web/origins') return json(res, webOriginsPayload(req));
+        if (req.method === 'PUT' && path === '/api/web/origins') {
+          const input = await body(req);
+          if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'preferred')) {
+            fail(400, 'invalid_origin_preference', '请指定有效的默认入口。');
+          }
+          writePreferredOrigin(db, input.preferred);
+          events.broadcastPreferences();
+          return json(res, webOriginsPayload(req));
         }
         if (req.method === 'GET' && path === '/api/web/catalog') return json(res, catalog(Object.fromEntries(url.searchParams)));
         if (req.method === 'GET' && path === '/api/web/connections') return json(res, listConnections(db));

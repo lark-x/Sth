@@ -8,6 +8,7 @@ export interface RouterContext {
   navigate: (path: string) => void
   replace: (path: string) => void
   openSearch: () => void
+  requestExternalLeave?: (proceed: () => void) => void
 }
 
 export const ROUTER_KEY: InjectionKey<RouterContext> = Symbol('sth-router')
@@ -34,6 +35,9 @@ export function createFallbackRouter(): RouterContext {
       window.dispatchEvent(new PopStateEvent('popstate'))
     },
     openSearch() {},
+    requestExternalLeave(proceed: () => void) {
+      proceed()
+    },
   }
 }
 

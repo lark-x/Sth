@@ -3,6 +3,7 @@
 // 覆盖：连接页加载分组、配对码生成/旧码失效提示/倒计时/复制回退、撤销确认与防重复、
 // 媒体供应商状态、错误重试、390×844 单 pane 与触控。
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { assertFitsViewport, screenshot, startService } from './harness.mjs';
@@ -217,5 +218,134 @@ test('阶段四：设置与连接', async t => {
     await page.locator('[data-generate]').click();
     await page.waitForSelector('[data-pairing-code]');
     await screenshot(page, 'desktop', 'stage4-connections');
+  });
+});
+
+async function reservePort() {
+  const server = net.createServer();
+  server.listen(0, '0.0.0.0');
+  await new Promise(resolve => server.once('listening', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+test('阶段四：访问入口切换与默认偏好', async t => {
+  const port = await reservePort();
+  const lanOrigin = `http://192.168.1.20:${port}`;
+  const publicOrigin = 'https://sth.example.test';
+  const origin = await startService(t, {
+    STH_PORT: String(port),
+    STH_LAN_ORIGIN: lanOrigin,
+    STH_PUBLIC_ORIGIN: publicOrigin,
+    STH_WEB_PASSWORD: 'origin-switch-pass',
+  });
+  const browser = await launch(t);
+
+  async function openAuthedContext(viewport = { width: 1280, height: 800 }) {
+    const context = await browser.newContext({ baseURL: origin, viewport });
+    t.after(() => context.close());
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    const errors = [];
+    const violations = [];
+    page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
+    await page.exposeFunction('__recordCspViolation', detail => violations.push(detail));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', e => {
+        void window.__recordCspViolation({ sourceFile: e.sourceFile, line: e.lineNumber, column: e.columnNumber,
+          directive: e.violatedDirective, blockedURI: e.blockedURI, sample: e.sample });
+      });
+    });
+    t.after(() => assert.deepEqual({ errors, violations }, { errors: [], violations: [] }, 'uncaught browser errors and CSP violations'));
+
+    await page.goto('/settings');
+    await page.waitForSelector('#workspace-password');
+    await page.fill('#workspace-password', 'origin-switch-pass');
+    await page.press('#workspace-password', 'Enter');
+    await page.waitForSelector('[data-origins-section]');
+    return page;
+  }
+
+  await t.test('桌面端默认局域网、键盘切换默认公网并持久保留、收起侧栏及未保存草稿保护', async () => {
+    const page = await openAuthedContext({ width: 1280, height: 800 });
+    await assertFitsViewport(page);
+
+    // 默认入口应为局域网
+    await page.locator('[data-default-origin="lan"][aria-pressed="true"]').waitFor();
+    const sidebarSwitch = page.locator('[data-origin-switch]');
+    await sidebarSwitch.waitFor();
+    assert.ok((await sidebarSwitch.textContent())?.includes('切到局域网'));
+    assert.equal(await sidebarSwitch.getAttribute('data-origin-target'), `${lanOrigin}/settings`);
+
+    // 键盘聚焦默认公网按钮并按 Enter 切换
+    await page.locator('[data-default-origin="public"]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-default-origin="public"][aria-pressed="true"]').waitFor();
+    await page.waitForFunction(
+      expected => document.querySelector('[data-origin-switch]')?.getAttribute('data-origin-target') === expected,
+      `${publicOrigin}/settings`,
+    );
+    assert.ok((await sidebarSwitch.textContent())?.includes('切到公网'));
+
+    // 刷新页面后默认公网持久化保留
+    await page.reload();
+    await page.waitForSelector('[data-origins-section]');
+    await page.locator('[data-default-origin="public"][aria-pressed="true"]').waitFor();
+
+    // 切回默认局域网并验证路由变化时目标 URL 随当前路径更新
+    await page.locator('[data-default-origin="lan"]').click();
+    await page.locator('[data-default-origin="lan"][aria-pressed="true"]').waitFor();
+    await page.locator('[data-studio-sidebar] button', { hasText: '全部记录' }).click();
+    await page.waitForFunction(() => location.pathname.startsWith('/diaries'));
+    await page.waitForFunction(
+      expected => document.querySelector('[data-origin-switch]')?.getAttribute('data-origin-target') === expected,
+      `${lanOrigin}/diaries`,
+    );
+
+    // 收起桌面侧栏后顶栏出现紧凑切换按钮
+    await page.getByRole('button', { name: '收起侧栏' }).click();
+    const compactSwitch = page.locator('[data-origin-switch-compact]');
+    await compactSwitch.waitFor();
+    assert.equal(await compactSwitch.getAttribute('data-origin-target'), `${lanOrigin}/diaries`);
+    await page.getByRole('button', { name: '展开侧栏' }).click();
+
+    // 首页有未保存速记时点击切换入口会弹出离开确认框，选择继续编辑保留输入
+    await page.locator('[data-studio-sidebar] button', { hasText: '今天' }).click();
+    await page.waitForSelector('#today-note-input');
+    await page.fill('#today-note-input', '还未保存的速记草稿');
+    await sidebarSwitch.click();
+    const dialog = page.locator('[role="alertdialog"]');
+    await dialog.waitFor();
+    assert.ok((await dialog.textContent())?.includes('有还没保存的改动'));
+    await page.getByRole('button', { name: '继续编辑' }).click();
+    await page.waitForFunction(() => !document.querySelector('[role="alertdialog"]'));
+    assert.equal(await page.inputValue('#today-note-input'), '还未保存的速记草稿');
+    assert.equal(new URL(page.url()).pathname, '/');
+    await page.fill('#today-note-input', '');
+  });
+
+  await t.test('手机端 390×844 与 320×640 设置页与抽屉切换入口适配', async () => {
+    for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
+      const page = await openAuthedContext(viewport);
+      await assertFitsViewport(page);
+      const settingsTargets = await page.$$eval('[data-origins-section] button', els =>
+        els.filter(e => e.getBoundingClientRect().width > 0).map(e => ({
+          label: e.textContent?.trim(),
+          height: e.getBoundingClientRect().height,
+        })));
+      assert.ok(settingsTargets.length >= 3);
+      assert.deepEqual(settingsTargets.filter(x => x.height < 44), []);
+
+      await page.locator('#studio-mobile-nav-btn').click();
+      const drawerSwitch = page.locator('[data-origin-switch-mobile]');
+      await drawerSwitch.waitFor();
+      const box = await drawerSwitch.boundingBox();
+      assert.ok(box && box.height >= 44, `抽屉内切换按钮高度应 >= 44px，实际 ${box?.height}`);
+      assert.equal(await drawerSwitch.getAttribute('data-origin-target'), `${lanOrigin}/settings`);
+      await page.getByRole('button', { name: '关闭导航菜单' }).click();
+    }
   });
 });

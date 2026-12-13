@@ -3,9 +3,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  ArrowLeft, Compass, Download, FileText, Image as ImageIcon, Images, Link2,
+  ArrowLeft, Compass, Download, FileText, Globe, Image as ImageIcon, Images, Link2,
   ListTodo, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Scale,
-  Search, Settings, Sun, Users, X,
+  Search, Settings, Sun, Users, Wifi, X,
 } from '@lucide/vue'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
@@ -22,6 +22,7 @@ import AiConnectDialog from '../workbench/AiConnectDialog.vue'
 import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { chooseCover } from '../workbench/reading'
+import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
 import { STUDIO_SHELL } from './studio-state'
 
 const SIDEBAR_KEY = 'sth.sidebar.v1'
@@ -35,7 +36,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ statusChange: [count: number] }>()
 
-const { navigate, openSearch } = useRouter()
+const { navigate, openSearch, routePath, requestExternalLeave } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
@@ -126,6 +127,20 @@ const connectionText = computed(() => {
   if (activeConnections.value === undefined) return '正在读取 AI 连接…'
   return activeConnections.value > 0 ? `AI 已连接 (${activeConnections.value})` : '未连接 AI'
 })
+
+const originSwitch = computed(() => (ORIGINS.loaded ? resolveSwitchTarget(ORIGINS) : null))
+const originSwitchUrl = computed(() => {
+  void routePath.value
+  return originSwitch.value ? buildSwitchUrl(originSwitch.value.origin, location) : ''
+})
+const originSwitchTitle = computed(() =>
+  originSwitch.value ? `${originSwitch.value.label}（${originSwitch.value.origin}）` : '',
+)
+
+function handleOriginSwitch() {
+  if (!originSwitch.value) return
+  switchToOrigin(originSwitch.value.kind, requestExternalLeave)
+}
 
 function statusChange(count: number) {
   activeConnections.value = count
@@ -394,6 +409,22 @@ defineExpose({
           <span class="size-2 shrink-0 rounded-full" :class="activeConnections ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate font-medium">{{ connectionText }}</span>
         </button>
+        <Button
+          v-if="originSwitch"
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-origin-switch
+          :data-origin-target="originSwitchUrl"
+          :aria-label="originSwitchTitle"
+          :title="originSwitchTitle"
+          class="min-h-8 w-full justify-start gap-2 rounded-xl px-2.5 text-meta font-medium text-ink-2 hover:bg-sel-side hover:text-ink"
+          @click="handleOriginSwitch"
+        >
+          <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+          <span class="min-w-0 flex-1 truncate text-left">{{ originSwitch.label }}</span>
+          <span v-if="originSwitch.isDefault" class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-cap text-ink-3">默认</span>
+        </Button>
         <div class="flex items-center gap-1">
           <button
             type="button"
@@ -534,6 +565,21 @@ defineExpose({
             <span class="size-2 shrink-0 rounded-full" :class="activeConnections ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
             <span>{{ connectionText }}</span>
           </button>
+          <Button
+            v-if="originSwitch"
+            type="button"
+            variant="ghost"
+            data-origin-switch-mobile
+            :data-origin-target="originSwitchUrl"
+            :aria-label="originSwitchTitle"
+            :title="originSwitchTitle"
+            class="min-h-11 w-full justify-start gap-3 rounded-xl px-3 text-ui font-normal text-ink-2 hover:bg-sel-side hover:text-ink"
+            @click="mobileNavOpen = false; handleOriginSwitch()"
+          >
+            <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate text-left">{{ originSwitch.label }}</span>
+            <span v-if="originSwitch.isDefault" class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">默认</span>
+          </Button>
           <button
             type="button"
             class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui text-ink-2"
@@ -627,6 +673,20 @@ defineExpose({
           </template>
 
           <ReadingOptions v-if="!desktop || sidebarCollapsed" />
+          <Button
+            v-if="desktop && sidebarCollapsed && originSwitch"
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            data-origin-switch-compact
+            :data-origin-target="originSwitchUrl"
+            :aria-label="originSwitchTitle"
+            :title="originSwitchTitle"
+            class="text-ink-2 hover:text-ink"
+            @click="handleOriginSwitch"
+          >
+            <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4" aria-hidden="true" />
+          </Button>
           <Button
             v-if="!desktop || sidebarCollapsed"
             type="button"

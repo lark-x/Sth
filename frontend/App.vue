@@ -8,6 +8,7 @@ import { connectAndroid } from './api/android'
 import { startLiveEvents, stopLiveEvents } from './api/live-events'
 import LoginScreen from './auth/LoginScreen.vue'
 import { AUTH, expireAuth, initializeAuth } from './auth/store'
+import { hydrateOrigins, resetOrigins } from './settings/origins'
 import StudioShell from './layouts/StudioShell.vue'
 import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
@@ -64,6 +65,7 @@ watch(
     if (!authenticated) {
       stopMobileSync?.()
       stopLiveEvents()
+      resetOrigins()
       immersive.value = false
       workspaceMounted.value = false
       searchOpen.value = false
@@ -73,6 +75,7 @@ watch(
     startLiveEvents()
     stopMobileSync = startMobileSync()
     void hydratePreferences()
+    void hydrateOrigins()
     if (workspaceStarted) return
     workspaceStarted = true
     void loadLibrary().catch(() => {})
