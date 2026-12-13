@@ -1,0 +1,75 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="Sth" android:allowBackup="false"
+        android:icon="@drawable/ic_sth" android:theme="@style/Theme.Sth"
+        android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${workspaceHost}" />
+                <data android:path="/" />
+                <data android:path="/projects" />
+                <data android:pathPrefix="/projects/" />
+                <data android:path="/diaries" />
+                <data android:pathPrefix="/diaries/" />
+                <data android:path="/jobs" />
+                <data android:pathPrefix="/jobs/" />
+                <data android:path="/tasks" />
+                <data android:pathPrefix="/tasks/" />
+                <data android:path="/settings" />
+                <data android:pathPrefix="/settings/" />
+                <data android:path="/research" />
+                <data android:pathPrefix="/research/" />
+                <data android:path="/generations" />
+                <data android:pathPrefix="/generations/" />
+                <data android:path="/generation-batches" />
+                <data android:pathPrefix="/generation-batches/" />
+                <data android:path="/generation-plans" />
+                <data android:pathPrefix="/generation-plans/" />
+                <data android:path="/templates" />
+                <data android:pathPrefix="/templates/" />
+                <data android:path="/writing-requirements" />
+                <data android:pathPrefix="/writing-requirements/" />
+                <data android:path="/drafts" />
+                <data android:pathPrefix="/drafts/" />
+                <data android:path="/chapters" />
+                <data android:pathPrefix="/chapters/" />
+                <data android:path="/scenes" />
+                <data android:pathPrefix="/scenes/" />
+                <data android:path="/characters" />
+                <data android:pathPrefix="/characters/" />
+                <data android:path="/entities" />
+                <data android:pathPrefix="/entities/" />
+                <data android:path="/sources" />
+                <data android:pathPrefix="/sources/" />
+                <data android:path="/judgments" />
+                <data android:pathPrefix="/judgments/" />
+                <data android:path="/events" />
+                <data android:pathPrefix="/events/" />
+                <data android:path="/narratives" />
+                <data android:pathPrefix="/narratives/" />
+                <data android:path="/branches" />
+                <data android:pathPrefix="/branches/" />
+                <data android:path="/media" />
+                <data android:pathPrefix="/media/" />
+                <data android:path="/compositions" />
+                <data android:pathPrefix="/compositions/" />
+                <data android:path="/vault" />
+                <data android:pathPrefix="/vault/" />
+                <data android:path="/home" />
+                <data android:pathPrefix="/home/" />
+                <data android:path="/recent" />
+                <data android:pathPrefix="/recent/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
