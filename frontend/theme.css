@@ -22,47 +22,67 @@
 @custom-variant coarse (@media (pointer: coarse));
 
 /*
- * v2 审阅工作台（2026-12-07）：side 用于侧栏与辅助区，paper 用于正文与审阅卡片。
- * 主按钮用 ink / paper；brand 保留给未保存、失败和风险确认。选中态一律用灰。
+ * Apple Atelier v4 三层景深色板（2026-12-12 用户拍板）：
+ * Layer 0 --canvas (柔和底板) -> Layer 1 --side / --glass (毛玻璃导航与浮岛) -> Layer 2 --paper (浮升纸面/组卡)
+ * 单一主题主强调色 --accent-brand 映射到 --primary；--brand 保留作报错/警示与毁灭性动作提示。
  */
 :root {
-  --side: #f1f4f5;
-  --paper: #fffefa;
-  --ink: #203747;
-  --ink-2: #50616b;
-  --ink-3: #65747d;
-  --line: #dde3e5;
-  --chip: #e9eef0;
-  --sel-side: #e4eaed;
-  --sel-side-strong: #d4dfe4;
-  --sel-paper: #eff3f4;
-  --sel-paper-strong: #dfe8ec;
-  --mark: #e2eaed;
-  --flash: #ddd5c2;
-  --brand: #b4462a;
+  --canvas: #f4f4f7;
+  --side: #f7f7fa;
+  --paper: #ffffff;
+  --popover: #ffffff;
+  --glass: rgb(255 255 255 / 0.80);
+  --glass-strong: rgb(255 255 255 / 0.90);
+  --glass-border: rgb(255 255 255 / 0.72);
+  --ink: #14151a;
+  --ink-2: #4e5466;
+  --ink-3: #6c7285;
+  --line: rgb(15 23 42 / 0.08);
+  --input: rgb(15 23 42 / 0.16);
+  --chip: rgb(15 23 42 / 0.055);
+  --sel-side: rgb(15 23 42 / 0.045);
+  --sel-side-strong: rgb(47 91 234 / 0.11);
+  --sel-paper: #f7f8fa;
+  --sel-paper-strong: rgb(47 91 234 / 0.10);
+  --mark: rgb(47 91 234 / 0.12);
+  --flash: #efe5cf;
+
+  --accent-brand: #2f5bea;
+  --accent-brand-ink: #ffffff;
+  --accent-brand-soft: rgb(47 91 234 / 0.11);
+
+  --brand: #c94a29;
   --brand-foreground: #ffffff;
-  --art-label: rgb(0 0 0 / .38);
+  --art-label: rgb(255 255 255 / 0.86);
 
-  --prov-ai: #2f6b64;
-  --prov-ai-soft: #eaf2f0;
-  --prov-human: #8a5a1e;
-  --prov-human-soft: #f6efe4;
-  --prov-discuss: #a64628;
-  --prov-discuss-soft: #f7eae5;
-  --prov-muted: #6c6a64;
-  --prov-muted-soft: #eeece7;
+  --cover-a: #223446;
+  --cover-b: #4e6b7c;
+  --cover-c: #131e28;
+  --cover-glow: #ffdfa8;
+  --cover-ink: #f7fafc;
 
-  --radius: 0.625rem;
-  --background: var(--paper);
+  --prov-ai: #15803d;
+  --prov-ai-soft: rgb(22 163 74 / 0.11);
+  --prov-human: #b45309;
+  --prov-human-soft: rgb(217 119 6 / 0.12);
+  --prov-discuss: #c2410c;
+  --prov-discuss-soft: rgb(234 88 12 / 0.12);
+  --prov-muted: #6c7285;
+  --prov-muted-soft: rgb(15 23 42 / 0.055);
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 28px -10px rgb(15 23 42 / 0.08);
+  --shadow-pill: 0 2px 12px rgb(15 23 42 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.88);
+  --shadow-sheet: 0 -10px 40px rgb(15 23 42 / 0.14);
+  --shadow-book: -2px 6px 16px -4px rgb(15 23 42 / 0.28), 0 1px 2px rgb(15 23 42 / 0.12);
+
+  --radius: 0.75rem;
+  --background: var(--canvas);
   --foreground: var(--ink);
-  /* 卡片与正文共用纸面和墨色，分组由 border 提供，不增加第三种底色。 */
   --card: var(--paper);
   --card-foreground: var(--ink);
-  --popover: #ffffff;
   --popover-foreground: var(--ink);
-  /* default 实心主按钮：高对比深墨底、暖白字。 */
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
+  --primary: var(--accent-brand);
+  --primary-foreground: var(--accent-brand-ink);
   --secondary: var(--side);
   --secondary-foreground: var(--ink);
   --muted: var(--side);
@@ -71,14 +91,12 @@
   --accent-foreground: var(--ink);
   --destructive: var(--brand);
   --destructive-foreground: var(--brand-foreground);
-  /* line 是柔和分组线；input 比 line 更深，明确标出输入框和 outline 按钮。 */
   --border: var(--line);
-  --input: #cbd4d8;
-  --ring: #57778c;
+  --ring: var(--accent-brand);
   --sidebar: var(--side);
   --sidebar-foreground: var(--ink-2);
-  --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: var(--paper);
+  --sidebar-primary: var(--accent-brand);
+  --sidebar-primary-foreground: var(--accent-brand-ink);
   --sidebar-accent: var(--sel-side);
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--line);
@@ -86,10 +104,10 @@
 }
 
 @theme inline {
-  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
 
   --color-sun: #dfa678;
-  --shadow-paper: 0 8px 32px rgb(32 55 71 / .055), 0 1px 3px rgb(32 55 71 / .04);
+  --shadow-paper: var(--shadow-card);
   --text-cap: 11px;
   --text-cap--line-height: 1.4;
   --text-meta: 12px;
@@ -110,7 +128,6 @@
   --text-cmp--line-height: 1.85;
   --text-sup: 10px;
 
-  /* 普通列表、设置与管理页标题（DESIGN.md「视觉方向」） */
   --page-title-size: 24px;
   --page-title-leading: 1.4;
 
@@ -147,6 +164,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  --color-canvas: var(--canvas);
   --color-side: var(--side);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
@@ -158,6 +176,9 @@
   --color-sel-side-strong: var(--sel-side-strong);
   --color-sel-paper: var(--sel-paper);
   --color-sel-paper-strong: var(--sel-paper-strong);
+  --color-accent-brand: var(--accent-brand);
+  --color-accent-brand-ink: var(--accent-brand-ink);
+  --color-accent-brand-soft: var(--accent-brand-soft);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-art-label: var(--art-label);
@@ -171,7 +192,62 @@
   --color-prov-muted-soft: var(--prov-muted-soft);
 }
 
-/* 侧栏和列表的滚动容器（components/ui/scroll-area）：细滚动条，只在悬停时显出 */
+/* Apple Atelier 材质实用类：无内联 style，严格遵守 CSP style-src 'self' */
+.atelier-card {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.atelier-inset {
+  background-color: var(--side);
+  border: 1px solid var(--line);
+}
+
+.atelier-glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+.atelier-pill {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pill);
+}
+
+.atelier-seg {
+  background-color: var(--chip);
+  padding: 3px;
+  border-radius: 0.75rem;
+}
+
+.atelier-sheet {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--shadow-sheet);
+}
+
+.atelier-book {
+  box-shadow: var(--shadow-book);
+}
+
+.atelier-book-spine {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.08) 45%, rgb(0 0 0 / 0.24) 82%, transparent 100%);
+}
+
+.cover-stop-a { stop-color: var(--cover-a); }
+.cover-stop-b { stop-color: var(--cover-b); }
+.cover-stop-c { stop-color: var(--cover-c); }
+.cover-stop-glow { stop-color: var(--cover-glow); }
+.cover-fill-c { fill: var(--cover-c); }
+.cover-fill-glow { fill: var(--cover-glow); }
+.cover-fill-ink { fill: var(--cover-ink); }
+
+/* 侧栏和列表的滚动容器：细滚动条，只在悬停时显出 */
 .scroll-sth { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .scroll-sth:hover { scrollbar-color: var(--sel-side-strong) transparent; }
 
@@ -190,10 +266,13 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html, body, #app { height: 100%; }
-  body { @apply bg-background text-foreground font-sans text-ui antialiased; }
+  body {
+    @apply bg-canvas text-foreground font-sans text-ui antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
 }
 
-/* 普通列表、设置与管理页标题（DESIGN.md「视觉方向」） */
+/* 普通列表、设置与管理页标题 */
 .page-title { font-size: var(--page-title-size); line-height: var(--page-title-leading); font-weight: 600; }
 
 /* 正文排版：阅读与编辑共用一套 */
@@ -204,28 +283,32 @@
   color: var(--ink);
   transition: opacity .2s;
 }
-.prose-sth[data-editing="true"] p { opacity: .35; }
-.prose-sth[data-editing="true"] p.cur { opacity: 1; }
-.cmp-sth p { font-size: var(--text-cmp); line-height: var(--text-cmp--line-height); color: var(--ink); }
-.prose-sth mark, .cmp-sth mark {
-  color: inherit;
-  cursor: pointer;
-  background: linear-gradient(transparent 64%, var(--mark) 64%);
+
+/* ProseMirror 纯文本段落内核静态样式：避免运行时注入 <style>，遵守严格 CSP style-src 'self'。 */
+.ProseMirror {
+  position: relative;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
 }
-.prose-sth mark sup, .cmp-sth mark sup {
-  font-size: var(--text-sup);
-  font-weight: 600;
-  color: var(--ink-3);
-  margin-left: 1px;
+.ProseMirror p {
+  margin: 0;
 }
-.flash { animation: flash 1.4s cubic-bezier(.2,.7,.2,1); }
-@keyframes flash { 0%, 40% { background: var(--flash); } }
-.row-new { animation: rownew 1.6s cubic-bezier(.2,.7,.2,1); }
-@keyframes rownew { 0% { background: var(--sel-paper-strong); } }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection *::-moz-selection { background: transparent; }
+.ProseMirror-hideselection { caret-color: transparent; }
+
+/* The native host already removes keyboard insets from the viewport. Keep the caret clear. */
+:root[data-android-ime] [data-mobile-toolbar] { display: none; }
 
 /* iOS / Android 安全区：导航抽屉、Inspector、写作底栏的底部留白。 */
 @utility pb-safe {
   padding-bottom: calc(var(--spacing) * 4 + env(safe-area-inset-bottom, 0px));
+}
+@utility pb-safe-inset {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @utility pt-safe { padding-top: calc(var(--pt-safe-base, 0px) + env(safe-area-inset-top, 0px)); }
 @utility safe-top-base-3 { --pt-safe-base: calc(var(--spacing) * 3); }
@@ -236,79 +319,94 @@
 :root {
   --reader-size: var(--text-body);
   --reader-leading: 1.9;
-  --reader-width: 40em;
+  --reader-width: 54rem;
 }
 :root[data-theme="night"] {
   color-scheme: dark;
-  --side: #141b22;
-  --paper: #1d2832;
-  --popover: var(--paper);
-  --ink: #edf2f5;
-  --ink-2: #c2cfd9;
-  --ink-3: #a2b4c2;
-  --line: #35444f;
-  --input: #536674;
-  --ring: #8bc2e3;
-  --chip: #31404c;
-  --sel-side: #263744;
-  --sel-paper: #2a3a48;
-  --sel-side-strong: #3b5367;
-  --sel-paper-strong: #395266;
-  --mark: #405368;
-  --flash: #475560;
-  --brand: #ff967c;
-  --brand-foreground: #241410;
-  --destructive: #a54032;
-  --prov-ai: #a4ded3;
-  --prov-ai-soft: #243f3d;
-  --prov-human: #f2cd98;
-  --prov-human-soft: #463923;
-  --prov-discuss: #ffb197;
-  --prov-discuss-soft: #4a312d;
-  --prov-muted: #c4ccd1;
-  --prov-muted-soft: var(--chip);
+  --canvas: #0b0c10;
+  --side: #11131b;
+  --paper: #151821;
+  --popover: #1b1f2a;
+  --glass: rgb(24 27 36 / 0.82);
+  --glass-strong: rgb(28 32 43 / 0.92);
+  --glass-border: rgb(255 255 255 / 0.11);
+  --ink: #f3f5f9;
+  --ink-2: #b5bccb;
+  --ink-3: #8c95aa;
+  --line: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.16);
+  --chip: rgb(255 255 255 / 0.07);
+  --sel-side: rgb(255 255 255 / 0.055);
+  --sel-paper: #1b1f2a;
+  --sel-side-strong: rgb(111 151 255 / 0.17);
+  --sel-paper-strong: rgb(111 151 255 / 0.17);
+  --mark: rgb(111 151 255 / 0.18);
+  --flash: #36322b;
+  --accent-brand: #6f97ff;
+  --accent-brand-ink: #081022;
+  --accent-brand-soft: rgb(111 151 255 / 0.17);
+  --ring: #6f97ff;
+  --brand: #fb7185;
+  --brand-foreground: #1b0a0e;
+  --destructive: #fb7185;
+  --prov-ai: #4ade80;
+  --prov-ai-soft: rgb(74 222 128 / 0.15);
+  --prov-human: #fbbf24;
+  --prov-human-soft: rgb(251 191 36 / 0.15);
+  --prov-discuss: #fda48b;
+  --prov-discuss-soft: rgb(251 113 133 / 0.16);
+  --prov-muted: #9097aa;
+  --prov-muted-soft: rgb(255 255 255 / 0.07);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 16px 36px -12px rgb(0 0 0 / 0.62);
+  --shadow-pill: 0 4px 16px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.11);
+  --shadow-sheet: 0 -12px 44px rgb(0 0 0 / 0.72);
 }
 :root[data-theme="book"] {
-  --paper: #f8f2e4;
-  --side: #eee6d5;
-  --ink: #3c3226;
-  --ink-2: #665844;
-  --ink-3: #70634f;
-  --line: #ded2bd;
-  --input: #cabb9d;
-  --chip: #eee3cd;
-  --sel-side: #e4d9c4;
-  --sel-paper: #ede4d2;
-  --sel-paper-strong: #e5d8bf;
-  --sel-side-strong: #dcd0b7;
-  --ring: #947047;
-  --popover: var(--paper);
+  --canvas: #efe9de;
+  --paper: #faf7f0;
+  --side: #f2ece0;
+  --popover: #faf7f0;
+  --glass: rgb(250 247 240 / 0.84);
+  --glass-strong: rgb(252 249 244 / 0.92);
+  --glass-border: rgb(255 252 245 / 0.72);
+  --ink: #241e18;
+  --ink-2: #5b4f43;
+  --ink-3: #786a5c;
+  --line: rgb(54 38 22 / 0.09);
+  --input: rgb(54 38 22 / 0.18);
+  --chip: rgb(54 38 22 / 0.06);
+  --sel-side: rgb(54 38 22 / 0.05);
+  --sel-paper: #f4efe4;
+  --sel-paper-strong: rgb(154 85 50 / 0.12);
+  --sel-side-strong: rgb(154 85 50 / 0.12);
+  --accent-brand: #9a5532;
+  --accent-brand-ink: #fffcf8;
+  --accent-brand-soft: rgb(154 85 50 / 0.12);
+  --ring: #9a5532;
+  --prov-ai: #2d6a4f;
+  --prov-ai-soft: rgb(45 106 79 / 0.12);
+  --prov-human: #a16207;
+  --prov-human-soft: rgb(161 98 7 / 0.13);
+  --shadow-card: 0 1px 2px rgb(48 34 20 / 0.05), 0 12px 28px -10px rgb(48 34 20 / 0.09);
+  --shadow-pill: 0 2px 10px rgb(48 34 20 / 0.07), inset 0 1px 0 rgb(255 252 245 / 0.85);
 }
 :root[data-size="small"] { --reader-size: 16px }
 :root[data-size="large"] { --reader-size: 20px }
 :root[data-size="xl"] { --reader-size: 23px }
 :root[data-spacing="compact"] { --reader-leading: 1.6 }
 :root[data-spacing="relaxed"] { --reader-leading: 2.2 }
-:root[data-measure="short"] { --reader-width: 30em }
-:root[data-measure="wide"] { --reader-width: 52em }
+:root[data-measure="short"] { --reader-width: 42rem }
+:root[data-measure="wide"] { --reader-width: 72rem }
 .prose-sth p, .reader-sample { font-size: var(--reader-size); line-height: var(--reader-leading) }
+.reader-measure {
+  max-width: var(--reader-width);
+  margin-inline: auto;
+}
+.atelier-paper-frame {
+  max-width: min(100%, calc(var(--reader-width) + 9rem));
+}
 [data-workbench] .prose-sth, :root:not([data-measure="normal"]) .prose-sth {
   max-width: var(--reader-width);
   margin-inline: auto;
   font-size: var(--reader-size);
 }
-[data-workbench]:has([data-immersive="true"]) { background: var(--paper) }
-[data-workbench]:has([data-immersive="true"]) > :is(header,nav) { display: none }
-[data-immersive="true"] > .grid { display: block }
-[data-immersive="true"] > .grid > nav { display: none }
-[data-immersive="true"] [data-scene-paper] { box-shadow: none; border: 0; padding: 0 }
-[data-immersive="true"] .prose-sth { min-height: 75dvh; outline: none; }
-[data-immersive="true"] .prose-sth:focus-visible { box-shadow: inset 2px 0 var(--line) }
-@media (max-width: 39.999rem) {
-  [data-workbench] > nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 0; padding-inline: 0; order: 3; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line) }
-  [data-workbench] > nav > button { position: relative; gap: 0; font-size: var(--text-ui); padding-inline: 0 }
-  [data-workbench] > nav > button::before { content: attr(data-short) }
-  [data-workbench] > nav > button [data-slot="badge"] { position: absolute; top: 0; right: 0; padding: 0 .25rem; font-size: var(--text-sup) }
-  [data-workbench] > nav [aria-current] { border-bottom-color: transparent; box-shadow: inset 0 2px var(--ink) }
-}
-[data-workbench]:has([data-immersive="true"]) [data-project-identity] { display: none }

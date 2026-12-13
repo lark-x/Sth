@@ -5,7 +5,7 @@ import type { Scene } from '../../src/story/contracts.ts'
 import type { EntityPin } from '../../src/story/entity-pin-contracts.ts'
 import type { CharacterSummary } from '../characters/types'
 import type { Entity } from '../entities/types'
-import { all } from './docs'
+import { all } from '../api/paginate'
 
 // The file boundary is intentionally self-contained for Wave 1. Business state
 // lives at module scope, keyed by scene, so switching props cannot cross drafts.
@@ -191,7 +191,7 @@ import {
   DropdownMenuRadioItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
-const props = defineProps<{ sceneId: string, projectId?: string }>()
+const props = defineProps<{ sceneId: string, projectId?: string, sceneRevision?: number }>()
 const emit = defineEmits<{ updated: [scene: Scene] }>()
 const uid = useId()
 const state = computed(() => contextFor(props.sceneId))
@@ -205,6 +205,13 @@ const roleLabel = (role?: EntityPin['role']) => roles.find(r => r.value === role
 const characterSelected = (id: string) => !!draft.value?.characters.some(c => c.characterId === id)
 const entitySelected = (id: string) => !!draft.value?.entities.some(e => e.entityId === id)
 watch(() => [props.sceneId, props.projectId] as const, () => { void loadContext(state.value, props.projectId) }, { immediate: true })
+watch(() => props.sceneRevision, revision => {
+  if (revision === undefined) return
+  const current = state.value
+  if (!current.editing && !current.saving && current.scene && current.scene.revision < revision) {
+    void loadContext(current, props.projectId)
+  }
+})
 async function open() {
   const owner = state.value
   if (!owner.scene) await loadContext(owner, props.projectId)
@@ -234,8 +241,8 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
 </script>
 
 <template>
-  <section class="min-w-0 bg-side text-ink" :aria-labelledby="`${uid}-heading`">
-    <h3 :id="`${uid}-heading`" class="pb-2 pt-5 text-cap font-semibold text-ink-3">本幕设定</h3>
+  <section class="min-w-0 text-ink" :aria-labelledby="`${uid}-heading`">
+    <h3 :id="`${uid}-heading`" class="pt-3 pb-2 text-cap font-semibold text-ink-3">本幕设定</h3>
     <p v-if="state.loading && !state.scene" role="status" class="text-meta text-ink-2">正在读取本幕设定…</p>
     <template v-if="!state.editing">
       <dl v-if="state.scene" class="space-y-2 text-ui">
@@ -253,15 +260,15 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         <legend class="sr-only">编辑本幕设定</legend>
         <div class="space-y-1.5">
           <label :for="`${uid}-title`" class="text-ui text-ink-2">标题</label>
-          <Input :id="`${uid}-title`" v-model="draft.title" name="title" required :maxlength="300" class="bg-side text-body sm:text-ui" />
+          <Input :id="`${uid}-title`" v-model="draft.title" name="title" required :maxlength="300" class="bg-paper text-body sm:text-ui" />
         </div>
         <div class="space-y-1.5">
           <label :for="`${uid}-time`" class="text-ui text-ink-2">时间（可选）</label>
-          <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="例如：深秋傍晚" class="bg-side text-body sm:text-ui" />
+          <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="例如：深秋傍晚" class="bg-paper text-body sm:text-ui" />
         </div>
         <div class="space-y-1.5">
           <label :for="`${uid}-place`" class="text-ui text-ink-2">地点备注（可选）</label>
-          <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="例如：老渡口茶馆" class="bg-side text-body sm:text-ui" />
+          <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="例如：老渡口茶馆" class="bg-paper text-body sm:text-ui" />
         </div>
         <fieldset class="min-w-0 space-y-2">
           <legend class="text-ui text-ink-2">出场角色</legend>
@@ -328,7 +335,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         <Button v-else type="button" variant="ghost" size="sm" @click="readLatestContext(state)">重新读取最新设定</Button>
       </div>
       <div class="flex flex-wrap gap-2">
-        <Button type="submit" variant="outline" class="bg-side" :disabled="locked || state.conflict">{{ state.saving ? '正在保存…' : '保存设定' }}</Button>
+        <Button type="submit" variant="default" size="sm" :disabled="locked || state.conflict">{{ state.saving ? '正在保存…' : '保存设定' }}</Button>
         <Button type="button" variant="ghost" :disabled="locked" @click="cancel">取消</Button>
       </div>
     </form>

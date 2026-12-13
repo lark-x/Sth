@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { ChevronDown, ChevronUp, Plus } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useRouter } from '../navigation/context'
 import FactsTab from './FactsTab.vue'
 import {
   beginCanonDraft, cancelCanonDraft, canonFor, confirmDecision, loadCanon, pendingDecisionCount,
@@ -15,7 +16,7 @@ import {
 
 const props = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ changed: [] }>()
-const routePath = inject<Ref<string>>('routePath', ref(location.pathname + location.search))
+const { routePath } = useRouter()
 const uid = useId()
 const state = computed(() => canonFor(props.projectId))
 const deepLink = computed(() => {
@@ -23,7 +24,12 @@ const deepLink = computed(() => {
   const proposal = params.get('proposal')
   if (proposal) return { kind: 'proposal' as const, id: proposal }
   const question = params.get('question')
-  return question ? { kind: 'question' as const, id: question } : undefined
+  if (question) return { kind: 'question' as const, id: question }
+  const focusId = params.get('focusId')
+  const focusKind = params.get('focusKind')
+  if (focusId && focusKind === 'decision') return { kind: 'proposal' as const, id: focusId }
+  if (focusId && focusKind === 'question') return { kind: 'question' as const, id: focusId }
+  return undefined
 })
 const locked = computed(() => state.value.busy || state.value.uncertain)
 const showResolved = ref(false)
@@ -141,13 +147,13 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
     <p v-if="state.error" role="alert" class="text-ui leading-relaxed text-brand">列表未能刷新：{{ state.error }}。{{ state.loaded ? '下方保留上次读取的内容，请刷新后再核对。' : '请点击刷新重试。' }}</p>
     <p v-if="state.state === 'loading' && !state.loaded" role="status" class="text-ui text-ink-2">正在读取提案和问题…</p>
 
-    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-pending-heading`">
+    <section class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-pending-heading`">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 space-y-2">
           <h2 :id="`${uid}-pending-heading`" tabindex="-1" class="text-head font-semibold">待你拍板的 AI 提案</h2>
-          <Badge v-if="state.loaded" variant="secondary" class="bg-chip text-ink-2">待确认 {{ pendingDecisionCount(projectId) }} 条</Badge>
+          <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-accent-brand-soft text-primary">待确认 {{ pendingDecisionCount(projectId) }} 条</Badge>
         </div>
-        <Button v-if="!state.decisionDraft" :id="`${uid}-decisionDraft-add`" type="button" variant="outline" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-decision-form`" @click="begin('decisionDraft')">
+        <Button v-if="!state.decisionDraft" :id="`${uid}-decisionDraft-add`" type="button" variant="outline" class="rounded-full" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-decision-form`" @click="begin('decisionDraft')">
           <Plus class="size-4" aria-hidden="true" />手动提一条决定
         </Button>
       </div>
@@ -183,13 +189,13 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </ul>
     </section>
 
-    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-questions-heading`">
+    <section class="atelier-card rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-questions-heading`">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 space-y-2">
           <h2 :id="`${uid}-questions-heading`" tabindex="-1" class="text-head font-semibold">待决问题</h2>
           <p v-if="state.loaded" class="text-meta text-ink-2">{{ state.openQuestions.length }} 个问题待解决</p>
         </div>
-        <Button v-if="!state.questionDraft" :id="`${uid}-questionDraft-add`" type="button" variant="outline" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-question-form`" @click="begin('questionDraft')">
+        <Button v-if="!state.questionDraft" :id="`${uid}-questionDraft-add`" type="button" variant="outline" class="rounded-full" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-question-form`" @click="begin('questionDraft')">
           <Plus class="size-4" aria-hidden="true" />记录待决问题
         </Button>
       </div>
@@ -259,10 +265,10 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </div>
     </section>
 
-    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-confirmed-heading`">
+    <section class="atelier-card rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-confirmed-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 :id="`${uid}-confirmed-heading`" class="text-head font-semibold">已确认正史决定</h2>
-        <Badge v-if="state.loaded" variant="secondary" class="bg-chip text-ink-2">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
+        <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-prov-ai-soft text-prov-ai">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
       </div>
       <p v-if="state.loaded && !state.confirmedDecisions.length" class="mt-5 text-ui leading-relaxed text-ink-2">还没有已确认的正史决定。上方提案经你确认后，会显示在这里。</p>
       <ul v-if="confirmed.length" :id="`${uid}-confirmed`" class="mt-4 divide-y divide-line">
@@ -281,7 +287,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </Button>
     </section>
 
-    <section class="rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-facts-heading`">
+    <section class="atelier-card rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-facts-heading`">
       <h2 :id="`${uid}-facts-heading`" class="mb-4 text-head font-semibold">世界状态事实</h2>
       <FactsTab :project-id="projectId" />
     </section>

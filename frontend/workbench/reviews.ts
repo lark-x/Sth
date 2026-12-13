@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { describe, invoke, loggedPending, onceLogged, UncertainError } from '../api/invoke'
-import type { ProvenanceState } from '../vault/types'
+import type { ProvenanceState } from '../api/provenance-types'
 import type { Draft } from '../api/types'
 
 type Feedback = { note: string, message: string, error: string, busy: boolean, uncertain: boolean }

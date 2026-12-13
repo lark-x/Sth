@@ -2,8 +2,8 @@
 // 编辑归属（PRODUCT.md）：每份内容标明最后编辑者（「我」或某个助手）和时间。
 import { onUnmounted, ref, watch } from 'vue'
 import { invoke } from '../api/invoke'
-import { formatRelativeTime } from '../vault/store'
-import type { ProvenanceEvent, ProvenanceState, ResourceKind } from '../vault/types'
+import { formatRelativeTime } from '../lib/time'
+import type { ProvenanceEvent, ProvenanceState, ResourceKind } from '../api/provenance-types'
 
 const props = defineProps<{ kind: ResourceKind; id: string; revision: number; compact?: boolean }>()
 type Editor = Pick<ProvenanceState, 'lastEditedByKind' | 'lastEditedByLabel' | 'lastEditedAt' | 'coAuthored'>

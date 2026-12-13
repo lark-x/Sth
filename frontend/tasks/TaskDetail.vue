@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, inject, onUnmounted, watch } from 'vue'
+import { computed, onUnmounted, watch } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useRouter } from '../navigation/context'
 import { TASK_DETAIL, batchAction, jobAction, loadTaskDetail, researchArchive, researchArchived, researchReadMore, researchRetry } from './store'
-import GenerationDetailEmbed from '../generation/GenerationDetailEmbed.vue'
+import GenerationDetailEmbed from './GenerationDetailEmbed.vue'
 import type { TaskItem } from './types'
-import type { GenerationDetail } from '../generation/types'
+import type { GenerationDetail } from './generation-types'
 
 const props = defineProps<{ kind: TaskItem['kind'], href: string }>()
-const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+const { navigate } = useRouter()
 
 function reload() {
   void loadTaskDetail(props.kind, props.href).catch(() => { /* 错误状态由模板展示 */ })
@@ -166,8 +167,29 @@ function statusLabel(status: string) {
           </div>
         </template>
 
-        <template v-else-if="props.kind === 'writing' && TASK_DETAIL.writing">
-          <GenerationDetailEmbed :detail="(TASK_DETAIL.writing as GenerationDetail)" />
+        <template v-else-if="props.kind === 'writing'">
+          <div v-if="TASK_DETAIL.writingSub === 'prompt' && TASK_DETAIL.writingPrompt" class="mx-auto max-w-[36em] space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-head font-semibold">{{ TASK_DETAIL.writingPrompt.title }} · 提示词</h2>
+              <a :href="TASK_DETAIL.writingPrompt.href" class="text-ui text-ink underline" @click.prevent="navigate(TASK_DETAIL.writingPrompt.href)">返回详情</a>
+            </div>
+            <div v-for="(msg, idx) in TASK_DETAIL.writingPrompt.messages" :key="idx" class="space-y-2 rounded-md border border-line p-3 text-ui">
+              <p class="text-meta font-semibold text-ink-3">{{ msg.role === 'system' ? '系统' : '用户' }}</p>
+              <template v-for="(part, pIdx) in msg.parts" :key="pIdx">
+                <p v-if="part.type === 'text'" class="whitespace-pre-wrap text-ink">{{ part.text }}</p>
+                <p v-else class="text-meta text-ink-2">{{ part.type === 'image' ? '图片' : '音频' }}：{{ part.asset.assetId }}</p>
+              </template>
+            </div>
+          </div>
+          <div v-else-if="TASK_DETAIL.writingSub === 'result'" class="mx-auto max-w-[36em] space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-head font-semibold">{{ TASK_DETAIL.writingResult?.title || TASK_DETAIL.writing?.title || '生成结果' }}</h2>
+              <a v-if="TASK_DETAIL.writing" :href="TASK_DETAIL.writing.href" class="text-ui text-ink underline" @click.prevent="navigate(TASK_DETAIL.writing.href)">返回详情</a>
+            </div>
+            <pre v-if="TASK_DETAIL.writingResult" class="max-h-96 overflow-auto rounded-md border border-line bg-side p-3 text-meta text-ink-2">{{ JSON.stringify(TASK_DETAIL.writingResult.output, null, 2) }}</pre>
+            <p v-else class="text-ui text-ink-2">这条生成尚未产出结果。</p>
+          </div>
+          <GenerationDetailEmbed v-else-if="TASK_DETAIL.writing" :detail="(TASK_DETAIL.writing as GenerationDetail)" />
         </template>
 
         <template v-else-if="props.kind === 'research' && TASK_DETAIL.research">

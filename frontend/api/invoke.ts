@@ -5,6 +5,9 @@
 //  - 领域 409 交给调用方保留草稿并提示冲突。
 
 import { newUuid } from '../lib/uuid'
+import type { OperationContracts, OperationId, OperationInput, OperationOutput, ReadOperationId, WriteOperationId } from './operations.generated'
+
+export type { OperationContracts, OperationId, OperationInput, OperationOutput, ReadOperationId, WriteOperationId }
 
 export type ErrorKind = 'input' | 'auth' | 'forbidden' | 'missing' | 'conflict' | 'too_large' | 'network' | 'server'
 
@@ -124,20 +127,43 @@ export interface InvokeOptions {
   timeoutMs?: number
 }
 
+const writeObservers = new Set<(operationId: string) => void>()
+
+export function onWriteCommitted(observer: (operationId: string) => void): () => void {
+  writeObservers.add(observer)
+  return () => {
+    writeObservers.delete(observer)
+  }
+}
+
+function notifyWriteCommitted(operationId: string) {
+  for (const observer of [...writeObservers]) {
+    try { observer(operationId) } catch { /* Observer failures must not break committed writes. */ }
+  }
+}
+
 export async function invoke<T>(operationId: string, input: object, options: InvokeOptions = {}): Promise<T> {
   const stepId = options.stepId ?? newStep()
   const timeout = options.timeoutMs ?? REQUEST_TIMEOUT_MS
   const payload = JSON.stringify({ operationId, stepId, input, transient: options.write ? undefined : true })
   try {
-    return await post<T>('invoke', payload, timeout)
+    const result = await post<T>('invoke', payload, timeout)
+    if (options.write) notifyWriteCommitted(operationId)
+    return result
   } catch (error) {
     if (!options.write || !ambiguous(error)) throw error
   }
   const landed = await receipt<T>(operationId, stepId, timeout)
-  if (landed !== null) return landed
+  if (landed !== null) {
+    if (options.write) notifyWriteCommitted(operationId)
+    return landed
+  }
   if (options.canReplay && !options.canReplay()) throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
-  try { return await post<T>('invoke', payload, timeout) }
-  catch (error) {
+  try {
+    const result = await post<T>('invoke', payload, timeout)
+    if (options.write) notifyWriteCommitted(operationId)
+    return result
+  } catch (error) {
     if (!ambiguous(error)) throw error
     throw new ApiError('network', 0, 'uncertain', '保存结果未确认')
   }
@@ -217,7 +243,11 @@ export async function once<T>(pending: PendingOp | undefined, operationId: strin
       // 回执查询本身失败（网络/5xx）：绝不能当成没落地重发，保留原 pending 等下次再核
       throw new UncertainError(pending)
     }
-    if (landed !== null) { persist?.clear(pending); return { result: landed, pending: undefined } }
+    if (landed !== null) {
+      persist?.clear(pending)
+      notifyWriteCommitted(operationId)
+      return { result: landed, pending: undefined }
+    }
   }
   const stepId = same ? pending.stepId : newStep()
   const self: PendingOp = { operationId, stepId, input }
@@ -257,6 +287,32 @@ export function onceLogged<T>(logKey: string, pending: PendingOp | undefined, op
     // 只有当前日志项还是这笔请求自己时才删：后续动作可能已经把日志项换成了新的 stepId
     clear: self => { if (pendingWritesLoad()[logKey]?.stepId === self.stepId) pendingWritesDelete(logKey) },
   })
+}
+
+export function callOperation<K extends OperationId>(
+  operationId: K,
+  input: OperationInput<K>,
+  options?: InvokeOptions,
+): Promise<OperationOutput<K>> {
+  return invoke<OperationOutput<K>>(operationId, input as object, options)
+}
+
+export function receiptFor<K extends OperationId>(
+  operationId: K,
+  stepId: string,
+  timeout = REQUEST_TIMEOUT_MS,
+): Promise<OperationOutput<K> | null> {
+  return receipt<OperationOutput<K>>(operationId, stepId, timeout)
+}
+
+export function onceLoggedOperation<K extends OperationId>(
+  logKey: string,
+  pending: PendingOp | undefined,
+  operationId: K,
+  input: OperationInput<K>,
+  payload?: string,
+): Promise<{ result: OperationOutput<K>, pending: PendingOp | undefined }> {
+  return onceLogged<OperationOutput<K>>(logKey, pending, operationId, input as object, payload)
 }
 
 /** 面向作者的一句话错误说明 */

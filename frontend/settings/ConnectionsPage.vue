@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ArrowLeft, Check, Copy, Link2, RefreshCw } from '@lucide/vue'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'vue-sonner'
+import { useRouter } from '../navigation/context'
 import { SETTINGS, askRevoke, cancelRevoke, confirmRevoke, enterSettings, generateCode, loadConnections, loadMedia } from './store'
 
-const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
+const { navigate } = useRouter()
 
 const mine = enterSettings()
 onMounted(() => {

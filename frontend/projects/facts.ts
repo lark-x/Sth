@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged } from '../api/invoke'
 import type { CharacterSummary } from '../characters/types'
 import type { Entity } from '../entities/types'
-import { all } from '../writing/docs'
+import { all } from '../api/paginate'
 import type { SetFactInput, StoryFact } from '../../src/story/fact-contracts.ts'
 
 // Type-only imports keep the exact backend contract without bundling server code.

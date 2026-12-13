@@ -1,5 +1,22 @@
-// P2 路由与契约修复（2026-12 批次 2）。App.vue 的路由 computed 由这里给出，便于整体替换。
-// 段数/形状/解码非法一律回 not-found；解码失败不得抛出 URIError 白屏。
+// 路由解析与历史链接重定向表。段数/形状/解码非法一律判 invalid，由 App 展示受控 404，绝不抛出 URIError 白屏。
+
+export type LegacyResourceKind =
+  | 'chapter'
+  | 'scene'
+  | 'draft'
+  | 'character'
+  | 'entity'
+  | 'source'
+  | 'judgment'
+  | 'event'
+  | 'narrative'
+  | 'branch'
+  | 'media'
+  | 'composition'
+  | 'template'
+  | 'requirement'
+  | 'plan'
+
 /** 解码一段地址；非法编码返回 undefined（由调用方判 404），不抛出 */
 export function safeDecode(segment: string): string | undefined {
   try { return decodeURIComponent(segment) } catch { return undefined }
@@ -12,19 +29,21 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
   try { return decodeURIComponent(raw) } catch { return undefined }
 }
 
-/** 旧版读写页地址头；首页由工作台接管。 */
 export const WRITING_HEADS = new Set(['recent', 'diaries', 'chapters', 'drafts', 'scenes'])
 export type WorkbenchStep = 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
+
 export function workbenchStep(value?: string | null, legacyTab?: string | null): WorkbenchStep {
   if (value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'gallery' || value === 'export') return value
   return legacyTab === 'facts' ? 'canon' : legacyTab === 'export' ? 'export' : 'world'
 }
+
 export function workbenchHref(projectId: string, step: WorkbenchStep = 'world', target?: { resourceKind?: string, resourceId?: string }) {
   const params = new URLSearchParams({ step })
   if (target?.resourceKind) params.set('focusKind', target.resourceKind)
   if (target?.resourceId) params.set('focusId', target.resourceId)
   return `/projects/${encodeURIComponent(projectId)}?${params}`
 }
+
 export type ProjectTab = 'overview' | 'bible' | 'facts' | 'export'
 export function projectTab(value: string | null): ProjectTab {
   return value === 'bible' || value === 'facts' || value === 'export' ? value : 'overview'
@@ -53,7 +72,9 @@ export interface ParsedPath {
   invalid: boolean
 }
 
-/** 唯一解析入口：App 路由与数据层共用同一结果，非法地址在数据加载前就被拦下（P2-3）。 */
+const SINGLE_SEGMENT_ONLY = new Set(['recent', 'home'])
+
+/** 唯一解析入口：非法地址在数据加载前就被拦下。 */
 export function parsePath(path: string): ParsedPath {
   const [pathname, search = ''] = path.split('?')
   const rawSegments = pathname.split('/').filter(Boolean)
@@ -64,15 +85,13 @@ export function parsePath(path: string): ParsedPath {
     if (decoded === undefined) invalid = true
     else segments.push(decoded)
   }
-  // 按路径头校验允许的段数（P1-11）：读写页只收 /head 与 /head/:id 两种，三段即非法；
-  // 不校验段数会让 /diaries/x/extra 这类地址穿过 App 的 404 仍被数据层当详情读出。
   const head = segments[0] ?? ''
   if (WRITING_HEADS.has(head) && segments.length > 2) invalid = true
-  if (head === 'recent' && segments.length !== 1) invalid = true
+  if (SINGLE_SEGMENT_ONLY.has(head) && segments.length !== 1) invalid = true
   if (head === 'entities' && segments.length > 2) invalid = true
   if (head === 'projects' && segments.length !== 2) invalid = true
   if (head === 'vault' && segments.length !== 2) invalid = true
-  if (head === 'home' && segments.length !== 1) invalid = true
+
   const params = new URLSearchParams(search)
   const revisionRaw = params.get('revision')
   let revision = revisionRaw === null ? undefined : (() => { const n = Number(revisionRaw); return Number.isInteger(n) && n >= 1 ? n : undefined })()
@@ -81,4 +100,166 @@ export function parsePath(path: string): ParsedPath {
   if (head === 'projects' && revision !== undefined) invalid = true
   if ((!head || head === 'vault' || head === 'home') && revision !== undefined) invalid = true
   return { pathname, search, segments, head, id: segments[1], revision, invalid }
+}
+
+const COLLECTION_STEP_MAP: Record<string, WorkbenchStep> = {
+  characters: 'cast',
+  entities: 'cast',
+  chapters: 'story',
+  scenes: 'story',
+  drafts: 'story',
+  events: 'story',
+  narratives: 'story',
+  branches: 'story',
+  judgments: 'canon',
+  media: 'gallery',
+  compositions: 'gallery',
+  sources: 'world',
+  templates: 'world',
+  'writing-requirements': 'world',
+  'generation-plans': 'world',
+}
+
+export const LEGACY_RESOURCE_KIND: Record<string, LegacyResourceKind> = {
+  chapters: 'chapter',
+  scenes: 'scene',
+  drafts: 'draft',
+  characters: 'character',
+  entities: 'entity',
+  sources: 'source',
+  judgments: 'judgment',
+  events: 'event',
+  narratives: 'narrative',
+  branches: 'branch',
+  media: 'media',
+  compositions: 'composition',
+  templates: 'template',
+  'writing-requirements': 'requirement',
+  'generation-plans': 'plan',
+}
+
+/** 同步历史集合与旧入口重定向：不额外发请求，把旧壳入口干净迁回双层结构。 */
+export function resolveSyncRedirect(path: string): string | null {
+  const parsed = parsePath(path)
+  if (parsed.invalid) return null
+  const params = new URLSearchParams(parsed.search)
+  const projectId = params.get('projectId')
+
+  if (!parsed.head && projectId) return workbenchHref(projectId)
+  if (parsed.head === 'vault' && parsed.id && parsed.segments.length === 2) return workbenchHref(parsed.id)
+  if ((parsed.head === 'home' || parsed.head === 'recent') && parsed.segments.length === 1) return '/'
+  if (parsed.head === 'settings' && parsed.segments[1] === 'projects' && parsed.segments.length === 2) {
+    return projectId ? workbenchHref(projectId, 'world') : '/'
+  }
+  if (parsed.segments.length === 1 && (parsed.head === 'generations' || parsed.head === 'generation-batches')) {
+    return '/jobs'
+  }
+  if (parsed.segments.length === 1 && Object.hasOwn(COLLECTION_STEP_MAP, parsed.head)) {
+    return projectId ? workbenchHref(projectId, COLLECTION_STEP_MAP[parsed.head]!) : '/'
+  }
+  return null
+}
+
+export type RouteLayout = 'page' | 'workbench'
+export type TaskKind = 'media' | 'batch' | 'writing' | 'research'
+
+export type MatchedRoute =
+  | { name: 'today'; layout: 'page'; path: string }
+  | { name: 'projects'; layout: 'workbench'; path: string; id: string; step: WorkbenchStep }
+  | { name: 'records'; layout: 'page'; path: string; id?: string; revision?: number }
+  | { name: 'tasks'; layout: 'page'; path: string; kind?: TaskKind; href?: string }
+  | { name: 'settings'; layout: 'page'; path: string; projectId?: string }
+  | { name: 'legacy-resource'; layout: 'page'; path: string; kind: LegacyResourceKind; id: string; revision?: number }
+  | { name: 'not-found'; layout: 'page'; path: string; displayPath: string }
+
+interface RouteDefinition {
+  name: MatchedRoute['name']
+  layout: RouteLayout
+  match: (parsed: ParsedPath, params: URLSearchParams) => MatchedRoute | null
+}
+
+const TASK_KINDS = new Set<string>(['media', 'batch', 'writing', 'research'])
+
+const ROUTE_DEFINITIONS: RouteDefinition[] = [
+  {
+    name: 'today',
+    layout: 'page',
+    match: ({ pathname, head, invalid }, params) =>
+      !invalid && !head && !params.has('projectId')
+        ? { name: 'today', layout: 'page', path: pathname }
+        : null,
+  },
+  {
+    name: 'projects',
+    layout: 'workbench',
+    match: ({ pathname, head, id, invalid }, params) =>
+      !invalid && head === 'projects' && id
+        ? { name: 'projects', layout: 'workbench', path: pathname, id, step: workbenchStep(params.get('step'), params.get('tab')) }
+        : null,
+  },
+  {
+    name: 'records',
+    layout: 'page',
+    match: ({ pathname, head, segments, id, revision }) =>
+      head === 'diaries' && segments.length <= 2
+        ? { name: 'records', layout: 'page', path: pathname, id, revision }
+        : null,
+  },
+  {
+    name: 'settings',
+    layout: 'page',
+    match: ({ pathname, head, segments, invalid }, params) =>
+      !invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'connections'))
+        ? { name: 'settings', layout: 'page', path: pathname, projectId: params.get('projectId') ?? undefined }
+        : null,
+  },
+  {
+    name: 'tasks',
+    layout: 'page',
+    match: ({ pathname, head, segments, invalid }, params) => {
+      if (invalid) return null
+      if (head === 'jobs' || head === 'tasks') {
+        const kindRaw = params.get('kind')
+        const taskKind = kindRaw && TASK_KINDS.has(kindRaw) ? (kindRaw as TaskKind) : undefined
+        if (segments.length === 1) return { name: 'tasks', layout: 'page', path: pathname, kind: taskKind, href: undefined }
+        if (segments.length === 2) return { name: 'tasks', layout: 'page', path: pathname, kind: 'media', href: pathname }
+      }
+      if (head === 'generation-batches' && segments.length === 2) {
+        return { name: 'tasks', layout: 'page', path: pathname, kind: 'batch', href: pathname }
+      }
+      if (head === 'generations') {
+        const sub = segments[2]
+        if (segments.length === 2 || (segments.length === 3 && (sub === 'prompt' || sub === 'result'))) {
+          return { name: 'tasks', layout: 'page', path: pathname, kind: 'writing', href: pathname }
+        }
+      }
+      if (head === 'research') {
+        if (segments.length === 1) return { name: 'tasks', layout: 'page', path: pathname, kind: 'research', href: undefined }
+        if (segments.length === 2) return { name: 'tasks', layout: 'page', path: pathname, kind: 'research', href: pathname }
+      }
+      return null
+    },
+  },
+  {
+    name: 'legacy-resource',
+    layout: 'page',
+    match: ({ pathname, head, segments, id, revision }) =>
+      segments.length === 2 && id && Object.hasOwn(LEGACY_RESOURCE_KIND, head)
+        ? { name: 'legacy-resource', layout: 'page', path: pathname, kind: LEGACY_RESOURCE_KIND[head]!, id, revision }
+        : null,
+  },
+]
+
+export function matchRoute(path: string): MatchedRoute {
+  const parsed = parsePath(path)
+  const params = new URLSearchParams(parsed.search)
+  const displayPath = parsed.segments.length ? `/${parsed.segments.join('/')}` : parsed.pathname
+  const notFound: MatchedRoute = { name: 'not-found', layout: 'page', path: parsed.pathname, displayPath }
+
+  if (parsed.invalid && parsed.revision !== -1) return notFound
+  for (const definition of ROUTE_DEFINITIONS) {
+    const matched = definition.match(parsed, params)
+    if (matched) return matched
+  }
+  return notFound
 }

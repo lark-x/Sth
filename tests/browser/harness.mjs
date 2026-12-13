@@ -68,6 +68,17 @@ export async function startService(t, environment = {}) {
   throw new Error(`The isolated Sth service did not become healthy.\n${startError ?? ''}\n${output}`);
 }
 
+export async function launchChromium(t, extraArgs = []) {
+  for (const options of [{ channel: 'msedge', args: extraArgs }, { channel: 'chrome', args: extraArgs }, { args: extraArgs }]) {
+    try {
+      const browser = await chromium.launch(options);
+      t.after(() => browser.close());
+      return browser;
+    } catch { /* try next browser channel */ }
+  }
+  throw new Error('No Chromium browser is available');
+}
+
 export async function openBrowser(t, origin, viewport) {
   const browser = await chromium.launch();
   t.after(() => browser.close());

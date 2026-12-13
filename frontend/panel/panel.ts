@@ -4,7 +4,6 @@ import { toast } from 'vue-sonner'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged, pendingWritesLoad, reconcileLogged } from '../api/invoke'
 import type { PendingOp } from '../api/invoke'
 import type { Batch, Composition, GenerationSummary, Job, Judgment, JudgmentSummary, List, PlanSummary, Prompt } from '../api/types'
-import { SCENES } from '../writing/docs'
 
 type Load<T> = { state: 'loading' | 'ready' | 'error', value?: T }
 export const P = reactive({
@@ -168,9 +167,12 @@ export async function submitImage(sceneId: string, c: Composition) {
   } finally { P.busy = false }
 }
 
-export async function submitDraft(sceneId: string, plan: PlanSummary) {
-  const scene = SCENES[sceneId]
-  if (!scene || P.busy) return
+export async function submitDraft(
+  scene: { sceneId: string; revision: number; title: string; projectId?: string },
+  plan: PlanSummary,
+) {
+  if (P.busy) return
+  const sceneId = scene.sceneId
   P.busy = true
   const scope: DraftIntent = { sceneId, sceneRevision: scene.revision, planId: plan.planId, planRevision: plan.revision }
   const key = draftIntentKey(scope)

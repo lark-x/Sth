@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ReadableExport from '../export/ReadableExport.vue'
+import ProjectInventoryPanel from './ProjectInventoryPanel.vue'
 import { usePackCommand } from '../export/pack-command'
 import { computed, useId, watch } from 'vue'
 import { ArrowRight, Check, Circle, Copy } from '@lucide/vue'
@@ -71,12 +72,13 @@ function readinessLabel(complete: boolean | undefined) {
 <template>
   <div class="min-w-0 space-y-6" data-export-step>
     <ReadableExport :project-id="projectId" />
-    <details open class="space-y-5" data-machine-export>
-      <summary class="cursor-pointer rounded-md py-3 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
-    <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
+    <ProjectInventoryPanel :project-id="projectId" @go-step="(step, target) => emit('goStep', step as Step, target)" />
+    <details open class="atelier-card space-y-5 rounded-3xl p-5 sm:p-6" data-machine-export>
+      <summary class="cursor-pointer rounded-md py-1 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
+    <section class="min-w-0 space-y-5 border-t border-line pt-6" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">⑥ 导出</h2>
-        <Button type="button" variant="default" class="text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)">{{ checking ? '正在体检…' : '重新体检' }}</Button>
+        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">导出</h2>
+        <Button type="button" variant="default" class="rounded-full text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)">{{ checking ? '正在体检…' : '重新体检' }}</Button>
       </header>
       <div class="space-y-2">
         <h3 class="text-ui font-semibold text-ink">发布就绪总览</h3>
@@ -108,7 +110,7 @@ function readinessLabel(complete: boolean | undefined) {
       </dl>
     </section>
 
-    <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-diagnostics`" :aria-busy="checking">
+    <section class="min-w-0 space-y-5 border-t border-line pt-8" :aria-labelledby="`${uid}-diagnostics`" :aria-busy="checking">
       <h3 :id="`${uid}-diagnostics`" class="text-head font-medium text-ink">体检诊断与一键修复</h3>
       <p v-if="checking" class="text-ui text-ink-2">正在核对诊断项…</p>
       <p v-else-if="!result" class="text-ui text-ink-2">{{ checkError ? '本次体检未完成，重新体检后显示诊断。' : '体检完成后，这里会列出需要补充的内容。' }}</p>
@@ -135,7 +137,7 @@ function readinessLabel(complete: boolean | undefined) {
       </template>
     </section>
 
-    <section class="min-w-0 space-y-4 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-export`">
+    <section class="min-w-0 space-y-4 border-t border-line pt-8" :aria-labelledby="`${uid}-export`">
       <h3 :id="`${uid}-export`" class="text-head font-medium text-ink">离线导出故事包</h3>
       <div class="min-w-0 space-y-2">
         <h4 class="text-ui font-medium text-ink-2">导出包校验指纹</h4>

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowLeft, Filter } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { S } from '../writing/store'
+import { useRouter } from '../navigation/context'
+import { mobileSync, toggleNotifications } from '../api/mobile-sync'
 import { TASKS, filteredTasks, loadTasks, setTaskKind } from './store'
 import type { TaskItem } from './types'
 
-const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
-const returnToLibrary = inject<() => void>('domainEscape', () => { S.focus = 'lib' })
+const { navigate } = useRouter()
 const props = defineProps<{ presetKind?: TaskItem['kind'] }>()
 
 const state = computed(() => TASKS.state)
@@ -56,7 +56,7 @@ function loadMore() {
 <template>
   <section data-col="editor" class="flex h-full flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-end px-5 pb-1">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回首页" class="-ml-2 mr-1 flex-none text-ink-2 md:hidden" @click="navigate('/')"><ArrowLeft class="size-4" /></Button>
       <h2 class="page-title truncate">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
       <span data-count class="ml-2 flex-none text-ui text-ink-3">{{ list.length }}</span>
       <span class="ml-auto flex-none">
@@ -64,6 +64,12 @@ function loadMore() {
       </span>
     </header>
 
+    <div v-if="mobileSync.enabled" class="flex flex-wrap items-center justify-between gap-1 border-b border-line px-5 py-2">
+      <span class="text-meta text-ink-2">前台检查最近 50 个任务的状态变化</span>
+      <Button variant="outline" size="sm" :aria-pressed="mobileSync.notifications" @click="toggleNotifications">
+        {{ mobileSync.notifications ? '关闭任务提醒' : '开启任务提醒' }}
+      </Button>
+    </div>
     <div v-if="filtersOpen" class="flex-none border-b border-line/70 px-5 py-2">
       <select :value="TASKS.kind ?? ''" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-base sm:h-9 sm:text-ui coarse:h-11" aria-label="类型" @change="setKind">
         <option value="">全部类型</option>
@@ -91,7 +97,7 @@ function loadMore() {
           :data-current="TASKS.selectedHref === task.href"
           :tabindex="TASKS.selectedHref === task.href ? 0 : -1"
           :class="cn('relative mx-2 block min-h-11 cursor-default rounded-md px-3.5 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:min-h-0 coarse:min-h-11',
-            TASKS.selectedHref === task.href ? (S.focus === 'editor' ? 'bg-sel-paper-strong' : 'bg-sel-paper') : 'hover:bg-sel-paper/60')"
+            TASKS.selectedHref === task.href ? 'bg-sel-paper-strong' : 'hover:bg-sel-paper/60')"
           @click.prevent="pick(task)"
         >
           <h3 class="truncate text-row font-semibold">{{ task.title }}</h3>

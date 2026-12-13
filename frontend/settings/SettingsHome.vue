@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { ArrowLeft, ChevronRight } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useRouter } from '../navigation/context'
 import { SETTINGS, enterSettings, loadMedia } from './store'
 import { AUTH, logout } from '../auth/store'
 
-const navigate = inject<(path: string) => void>('navigate', (path: string) => { history.pushState(null, '', path); window.dispatchEvent(new PopStateEvent('popstate')) })
-const returnToLibrary = inject<() => void>('domainEscape', () => {})
+const { navigate } = useRouter()
 
 const mine = enterSettings()
 onMounted(() => { void loadMedia(mine) })
@@ -28,7 +28,7 @@ const mediaLabel = computed(() => {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper">
     <header class="flex h-[52px] flex-none items-center gap-2 px-5">
-      <Button variant="ghost" size="icon-sm" aria-label="返回资料库" class="-ml-2 flex-none text-ink-2 md:hidden" @click="returnToLibrary()"><ArrowLeft class="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="返回首页" class="-ml-2 flex-none text-ink-2 md:hidden" @click="navigate('/')"><ArrowLeft class="size-4" /></Button>
       <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">设置</h1>
     </header>
 
@@ -42,18 +42,6 @@ const mediaLabel = computed(() => {
           <div class="min-w-0 flex-1">
             <p class="text-ui font-semibold text-ink">连接</p>
             <p class="mt-0.5 text-meta text-ink-3">配对助手、撤销连接、查看出图供应商状态</p>
-          </div>
-          <ChevronRight class="size-4 flex-none text-ink-3" />
-        </a>
-
-        <a
-          href="/settings/projects"
-          class="group flex min-h-11 items-center gap-3 rounded-md px-3 py-3 outline-none transition-colors hover:bg-sel-paper/60 focus-visible:ring-2 focus-visible:ring-ring/45"
-          @click.prevent="navigate('/settings/projects')"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="text-ui font-semibold text-ink">作品设定与导出</p>
-            <p class="mt-0.5 text-meta text-ink-3">作品层级、视觉圣经与离线 Story Pack 自检</p>
           </div>
           <ChevronRight class="size-4 flex-none text-ink-3" />
         </a>

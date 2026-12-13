@@ -6,12 +6,12 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createServer, request as httpRequest } from 'node:http';
 import { chromium } from 'playwright';
-import { startService, assertFitsViewport, screenshot } from './harness.mjs';
+import { startService, assertFitsViewport, screenshot, launchChromium } from './harness.mjs';
 import { seedWriting } from './writing-fixture.mjs';
 
 const artifacts = join(import.meta.dirname, '.artifacts');
 async function open(t, origin, viewport = { width: 1280, height: 800 }, expectedConflict = false) {
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchChromium(t);
   const context = await browser.newContext({ baseURL: origin, viewport, hasTouch: viewport.width < 640, acceptDownloads: true });
   const errors = [], violations = [];
   await context.exposeFunction('__readableCsp', value => violations.push(value));
@@ -27,7 +27,7 @@ async function open(t, origin, viewport = { width: 1280, height: 800 }, expected
   const page = await context.newPage();
   t.after(async () => {
     try { assert.deepEqual({ errors, violations }, { errors: [], violations: [] }); }
-    finally { await context.close(); await browser.close(); }
+    finally { await context.close(); }
   });
   return { page, context };
 }
@@ -83,25 +83,10 @@ test('Readable project export: presets, MD/HTML downloads, offline reading/print
   assert.equal(await panel.getByRole('button', { name: '纯正文书稿', exact: true }).getAttribute('aria-pressed'), 'true', 'last preset persists');
 });
 
-test('Vault uses the same readable controls and keeps machine-pack commands', async t => {
-  const origin = await startService(t), f = await seedWriting(origin), { page } = await open(t, origin);
-  await page.goto(`/?projectId=${f.projectId}`);
-  await page.getByRole('button', { name: '导出故事包', exact: true }).click();
-  const modal = page.locator('[data-vault-export-modal]');
-  const result = await download(page, () => modal.getByRole('button', { name: '下载 Markdown', exact: true }).click());
-  assert.match(result.body, /作品全册/);
-  assert.match(await modal.locator('[data-export-command]').textContent(), /scripts\/export-pack.ts/);
-  await modal.getByRole('button', { name: '本机源码目录', exact: true }).click();
-  assert.match(await modal.locator('[data-export-command]').textContent(), /npm run export:pack/);
-  await modal.getByRole('button', { name: '关闭', exact: true }).click();
-  await modal.waitFor({ state: 'detached' });
-  await page.waitForFunction(() => document.activeElement !== document.body);
-});
-
 test('Source, judgment and scene toolbars download exact saved Markdown', async t => {
   const origin = await startService(t), f = await seedWriting(origin), { page } = await open(t, origin, { width: 390, height: 844 });
   const judgments = (await f.invoke('judgment.list', { projectId: f.projectId })).items;
-  for (const [path, expected] of [[`/sources/${f.sources.ferry.sourceId}?revision=1`, '北港末班渡船'], [`/judgments/${judgments[0].judgmentId}`, judgments[0].title],
+  for (const [path, expected] of [[`/sources/${f.sources.ferry.sourceId}?revision=1`, '北港末班渡船'], [`/judgments/${judgments[0].judgmentId}?revision=1`, judgments[0].title],
     [`/projects/${f.projectId}?step=story&focusKind=scene&focusId=${f.scenes.ferry}`, '阿舟']]) {
     await page.goto(path);
     const result = await download(page, () => page.getByRole('button', { name: '导出 Markdown', exact: true }).click())
@@ -206,13 +191,12 @@ test('Session login preserves read/write, exports and opens inline HTML before l
 
   const diaries = (await f.invoke('diary.list', {})).items;
   await page.goto(`/diaries/${diaries[0].noteId}`);
-  const editor = page.locator('.prose-sth');
-  await editor.locator('p').first().click();
-  await page.keyboard.press('Control+End');
+  const editor = page.getByLabel('记录正文');
+  await editor.fill(`${await editor.inputValue()}\n登录会话下保存的修改。`);
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith('/api/web/invoke')
       && response.request().postDataJSON()?.operationId === 'diary.revise' && response.status() === 200),
-    page.keyboard.type('登录会话下保存的修改。'),
+    page.getByRole('button', { name: '保存', exact: true }).click(),
   ]);
   assert.match((await f.invoke('diary.read', { noteId: diaries[0].noteId })).body, /登录会话下保存的修改/);
 
@@ -254,15 +238,17 @@ test('Real fingerprint conflict shows refresh and never starts a broken download
   assert.match(result.body, /准备之后的改动/);
 });
 
-test('Unsaved source edits clearly export the saved revision and preserve the local draft', async t => {
+test('Unsaved record edits clearly export the saved revision and preserve the local draft', async t => {
   const origin = await startService(t), f = await seedWriting(origin), { page } = await open(t, origin);
-  await page.goto(`/sources/${f.sources.ferry.sourceId}`);
-  await page.getByRole('button', { name: '编辑', exact: true }).click();
-  const body = page.locator('textarea');
+  const diaries = (await f.invoke('diary.list', {})).items;
+  const note = diaries[0];
+  await page.goto(`/diaries/${note.noteId}`);
+  const body = page.getByLabel('记录正文');
+  await body.waitFor();
   await body.fill('尚未保存的本地正文，不能进入导出。');
   const result = await download(page, () => page.getByRole('button', { name: /导出 Markdown/ }).click());
   await page.getByText('仅导出已保存的内容', { exact: true }).waitFor();
-  assert.match(result.body, /北港末班渡船/); assert.doesNotMatch(result.body, /尚未保存的本地正文/);
+  assert.match(result.body, new RegExp(note.title)); assert.doesNotMatch(result.body, /尚未保存的本地正文/);
   assert.equal(await body.inputValue(), '尚未保存的本地正文，不能进入导出。');
-  assert.equal((await f.invoke('source.read', { sourceId: f.sources.ferry.sourceId })).revision, 1);
+  assert.equal((await f.invoke('diary.read', { noteId: note.noteId })).revision, note.revision);
 });

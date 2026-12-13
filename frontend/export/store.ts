@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { SaveCancelled, saveAndroidFile } from '../api/android'
 import { ApiError, invoke } from '../api/invoke'
 import type { PreparedReadable, ReadableInput } from './types'
 
@@ -11,6 +12,7 @@ export const preferences = reactive({ preset: storedPreset(), format: 'md' as 'm
 watch(() => preferences.preset, value => { try { localStorage.setItem(preferenceKey, value) } catch { /* private browsing */ } })
 
 function message(error: unknown): string {
+  if (error instanceof SaveCancelled) return '已取消保存。'
   if (error instanceof ApiError) {
     if (error.status === 409) return '内容已更新，请刷新导出预览后重新下载。'
     if (error.status === 401) return '登录已失效，请重新登录工作区后刷新。'
@@ -60,6 +62,11 @@ export async function downloadPrepared(prepared: PreparedReadable, signal?: Abor
     const actualHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
     if (actualHash !== expectedHash.toLowerCase()) throw new Error('Download digest mismatch')
   }
+  if (window.SthFiles) {
+    if (!expectedHash || !crypto.subtle) throw new Error('Missing export digest')
+    await saveAndroidFile(filename, blob, expectedHash)
+    return
+  }
   const url = URL.createObjectURL(blob), link = document.createElement('a')
   link.href = url; link.download = filename; link.hidden = true
   document.body.append(link); link.click(); link.remove()
@@ -84,8 +91,8 @@ export function useProjectExport(projectId: () => string) {
     if (!prepared.value || downloading.value) return
     const current = sequence
     controller = new AbortController(); downloading.value = true; error.value = ''; status.value = ''
-    try { await downloadPrepared(prepared.value, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)])); if (current === sequence) status.value = '文件已交给浏览器下载。' }
-    catch (failure) { if (current === sequence) { error.value = message(failure); prepared.value = undefined } }
+    try { await downloadPrepared(prepared.value, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)])); if (current === sequence) status.value = window.SthFiles ? '文件已保存。' : '文件已交给浏览器下载。' }
+    catch (failure) { if (current === sequence) { if (failure instanceof SaveCancelled) status.value = message(failure); else { error.value = message(failure); prepared.value = undefined } } }
     finally { if (current === sequence) downloading.value = false }
   }
   watch(input, refresh, { immediate: true, flush: 'sync' })
@@ -108,7 +115,7 @@ export function useDocumentExport(target: () => DocumentTarget | undefined, dirt
       if (disposed || selected.id !== current?.id || selected.kind !== current.kind) return
       await downloadPrepared(prepared, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]))
     } catch (failure) {
-      if (!disposed) toast.error(message(failure), { action: { label: '刷新重试', onClick: download } })
+      if (!disposed && !(failure instanceof SaveCancelled)) toast.error(message(failure), { action: { label: '刷新重试', onClick: download } })
     } finally { busy.value = false }
   }
   return { busy, download }

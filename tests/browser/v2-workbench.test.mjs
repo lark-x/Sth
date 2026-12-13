@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { startService, screenshot, assertFitsViewport } from './harness.mjs';
+import { startService, screenshot, assertFitsViewport, launchChromium } from './harness.mjs';
 import { client, mediaFiles, operation, imagesLoaded } from './v2-fixture.mjs';
 import { pairPersonalClient } from './personal-api.mjs';
 import { formatPackDiagnostic } from '../../frontend/lib/humanize.ts';
@@ -25,8 +25,7 @@ test('v2 routes: explicit steps, old tabs, encoded repair targets and malformed 
 for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }]]) {
   test(`v2 workbench: ${size} full author journey, persistence, pairing and in-project repair`, async t => {
     const origin = await startService(t), invoke = client(origin), files = await mediaFiles(t);
-    const browser = await chromium.launch({ channel: 'msedge' });
-    t.after(() => browser.close());
+    const browser = await launchChromium(t);
     const context = await browser.newContext({ baseURL: origin, viewport, hasTouch: size === 'mobile' });
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await context.newPage();
@@ -43,11 +42,20 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       finally { await context.close(); }
     });
     const activate = locator => size === 'mobile' ? locator.tap() : locator.click();
-    const nav = page.getByRole('navigation', { name: '作品审阅流程' });
+    const openNav = async () => {
+      if (size === 'mobile') {
+        const drawer = page.getByRole('dialog', { name: '工作区导航' });
+        if (await drawer.count() === 0) await activate(page.getByRole('button', { name: '全局导航', exact: true }));
+      }
+      return page.getByRole('navigation', { name: '作品审阅流程' });
+    };
     const step = async (id, name) => {
+      const nav = await openNav();
       await activate(nav.getByRole('button', { name: new RegExp(name) }));
       await page.waitForURL(url => url.searchParams.get('step') === id);
-      assert.match(await nav.locator('[aria-current="step"]').textContent(), new RegExp(name));
+      if (size === 'desktop') {
+        assert.match(await page.getByRole('navigation', { name: '作品审阅流程' }).locator('[aria-current="step"]').textContent(), new RegExp(name));
+      }
       await assertFitsViewport(page);
     };
     const saveCast = () => activate(page.getByRole('button', { name: '保存修改', exact: true }));
@@ -56,23 +64,16 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       if (size === 'mobile') await activate(page.getByRole('button', { name: '返回列表', exact: true }));
     }
     async function topShot(name) {
-      await page.locator('[data-workbench-body]').evaluate(el => el.scrollTo({ top: 0 }));
+      const bodyScroll = page.locator('[data-workbench-body]');
+      if (await bodyScroll.count()) await bodyScroll.evaluate(el => el.scrollTo({ top: 0 }));
       await screenshot(page, size, name);
     }
 
-    await page.goto('/home');
-    await page.getByRole('heading', { name: '从一个想法，走到一部作品' }).waitFor();
-    assert.equal(await page.getByRole('heading', { level: 3 }).count(), 3);
-    assert.match(await page.getByRole('button', { name: '新建第一个作品' }).getAttribute('class'), /bg-primary/);
-    const primary = await page.getByRole('button', { name: '新建第一个作品' }).evaluate(el => {
-      const s = getComputedStyle(el);
-      return { foreground: s.color, background: s.backgroundColor, size: s.fontSize };
-    });
-    assert.equal(primary.foreground, 'rgb(255, 254, 250)', 'solid action keeps paper-colored text after token merging');
-    assert.equal(primary.background, 'rgb(32, 55, 71)');
-    assert.equal(primary.size, '14px', 'text-ui is a font size, independent from foreground color');
+    await page.goto('/');
+    await page.locator('[data-today-page]').waitFor();
+    await page.getByRole('heading', { name: '今天', level: 1 }).waitFor();
     await screenshot(page, size, 'v2-home-empty');
-    await activate(page.getByRole('button', { name: '配对 AI 助手', exact: true }));
+    await activate(page.getByRole('button', { name: /未连接 AI/ }));
     const dialog = page.getByRole('dialog');
     const codeResponse = page.waitForResponse(r => r.url().endsWith('/api/web/connections/code'));
     await activate(dialog.getByRole('button', { name: '生成 10 分钟连接码' }));
@@ -87,14 +88,19 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await dialog.getByText('AI 已连接 (1)', { exact: true }).waitFor();
     await activate(dialog.getByRole('button', { name: '关闭', exact: true }));
     await dialog.waitFor({ state: 'detached' });
-    await page.getByRole('banner', { name: '工作台顶栏' }).getByRole('button', { name: 'AI 已连接 (1)' }).waitFor();
+    await page.locator(size === 'mobile' ? 'header[aria-label="工作台顶栏"]' : '[data-studio-sidebar]').getByRole('button', { name: 'AI 已连接 (1)' }).waitFor();
 
-    await activate(page.getByRole('button', { name: '新建第一个作品' }));
+    const newProjectBtn = size === 'mobile'
+      ? page.locator('[data-today-section="projects"]').getByRole('button', { name: '新建作品', exact: true })
+      : page.locator('[data-studio-sidebar]').getByRole('button', { name: '新建作品', exact: true });
+    await activate(newProjectBtn);
     await dialog.getByLabel('作品名称').fill('雾港来信');
     const project = await operation(page, 'project.create', () => dialog.getByLabel('作品名称').press('Enter'));
     const projectPath = `/projects/${project.projectId}`;
     await page.waitForURL(`**${projectPath}?step=world`);
-    assert.equal(await nav.getByRole('button').count(), 6);
+    const worldNav = await openNav();
+    assert.equal(await worldNav.getByRole('button').count(), 6);
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '关闭导航菜单', exact: true }));
     await page.getByLabel('作品简介', { exact: true }).fill('雾港的守灯人，在潮汐里寻找一封迟到的信。');
     await page.getByLabel('审美基调', { exact: true }).fill('温润纸感，克制的海港水彩。');
     await page.getByLabel('色板关键词', { exact: true }).fill('雾蓝\n暖纸白');
@@ -106,8 +112,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     assert.deepEqual(profile.styleBible.masterAssetIds, [master.assetId]);
     assert.deepEqual(profile.styleBible.paletteKeywords, ['雾蓝', '暖纸白']);
     await topShot('v2-world');
-    await activate(page.getByRole('button', { name: '下一步：审阅人物与地点' }));
-    await page.waitForURL(`**${projectPath}?step=cast`);
+    await step('cast', '人物与地点');
 
     await activate(page.getByRole('complementary', { name: '作品角色与设定名单' }).getByRole('button', { name: '新建角色', exact: true }));
     await page.getByLabel('名称（必填）').fill('林舟');
@@ -188,6 +193,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await operation(page, 'scene.revise', () => activate(drawer.getByRole('button', { name: '保存设定', exact: true })));
     await drawer.getByText('本幕设定已保存。', { exact: true }).waitFor();
     await activate(drawer.getByRole('button', { name: '返回正文', exact: true }));
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '版本与操作', exact: true }));
     await activate(page.getByRole('button', { name: '定稿采用', exact: true }));
     await page.getByRole('alertdialog', { name: '确认定稿采用' }).waitFor();
     const adopted = await operation(page, 'scene.adopt', () => activate(page.getByRole('button', { name: '确认采用', exact: true })));
@@ -198,6 +204,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.getByRole('region', { name: '章节与正文编辑器' }).getByText('已定稿', { exact: true }).waitFor();
     await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: adopted.revision, title: 'AI 对照稿', body: '潮水退去时，灯塔先收到了回信。' });
     await activate(page.getByRole('button', { name: '刷新版本', exact: true }));
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '版本与操作', exact: true }));
     await page.getByRole('group', { name: '正文版本' }).getByRole('button', { name: '版本 2', exact: true }).waitFor();
     await activate(page.getByRole('button', { name: '并排对比', exact: true }));
     await page.getByLabel('版本 2正文，只读').waitFor();
@@ -225,16 +232,24 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.getByText('已设为本浏览器的作品封面。').waitFor();
     assert.equal(await page.evaluate(id => localStorage.getItem('sth.cover.v1.' + id), project.projectId), master.assetId);
     await step('world', '世界与画风');
-    await page.getByRole('heading', { name: '雾港来信', exact: true }).first().waitFor();
+    await page.getByRole('heading', { name: '世界与画风', exact: true }).first().waitFor();
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '全局导航', exact: true }));
     await activate(page.getByRole('button', { name: 'AI 动态', exact: true }));
     await page.getByRole('dialog', { name: 'AI 创作动态' }).waitFor();
     await page.keyboard.press('Escape');
-    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('dialog', { name: 'AI 创作动态' }).waitFor({ state: 'detached' });
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '关闭导航菜单', exact: true }));
 
     const proposal = await invoke('decision.propose', { projectId: project.projectId, title: '灯塔遵循潮汐', body: '灯塔只在退潮时点亮，所有归信都经由海雾送达。' });
     const question = await invoke('question.save', { projectId: project.projectId, title: '灯塔什么时候点亮？', body: '确认点灯的时机。' });
     await step('canon', '拍板与事实');
-    await nav.getByLabel('1 条待确认提案').waitFor();
+    if (size === 'desktop') {
+      await page.getByRole('navigation', { name: '作品审阅流程' }).getByLabel('1 条待确认提案').waitFor();
+    } else {
+      const mobileCanonNav = await openNav();
+      await mobileCanonNav.getByLabel('1 条待确认提案').waitFor();
+      await activate(page.getByRole('button', { name: '关闭导航菜单', exact: true }));
+    }
     const confirmed = await operation(page, 'decision.confirm', () => activate(page.getByRole('button', { name: /^确认生效：灯塔遵循潮汐/ })));
     assert.equal(confirmed.status, 'confirmed'); assert.equal(confirmed.decisionId, proposal.decisionId);
     await activate(page.getByRole('button', { name: '关联已确认决定：灯塔什么时候点亮？' }));
@@ -254,6 +269,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await invoke('scene.revise', { sceneId: scene.sceneId, expectedRevision: latestScene.revision, characters: [...latestScene.characters.map(({ characterId, revision }) => ({ characterId, revision })), { characterId: visitor.characterId, revision: visitor.revision }] });
     await step('export', '导出');
     await page.locator('[data-content-sha]').waitFor();
+    await page.locator('[data-inventory-view]').waitFor();
     assert.equal(await page.getByRole('list', { name: '发布就绪清单' }).locator('li').count(), 5);
     await topShot('v2-export');
     for (const [name, prefix] of [['Docker 容器（9321）', 'docker compose exec -T web'], ['本机源码目录', 'npm run export:pack --']]) {
@@ -277,32 +293,37 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.getByLabel('名称（必填）').waitFor();
     for (const [tab, label] of [['overview', '世界与画风'], ['bible', '世界与画风'], ['facts', '拍板与事实'], ['export', '导出']]) {
       await page.goto(`${projectPath}?tab=${tab}`);
-      await nav.locator('[aria-current="step"]').filter({ hasText: label }).waitFor();
+      const tabNav = await openNav();
+      await tabNav.locator('[aria-current="step"]').filter({ hasText: label }).waitFor();
+      if (size === 'mobile') await activate(page.getByRole('button', { name: '关闭导航菜单', exact: true }));
     }
-    await activate(page.getByRole('link', { name: 'Sth · 返回首页' }));
+    if (size === 'desktop') {
+      await activate(page.getByRole('link', { name: 'Sth 首页', exact: true }));
+    } else {
+      await activate(page.getByRole('link', { name: 'Sth 首页', exact: true }));
+    }
     await page.waitForURL(url => url.pathname === '/' && !url.search);
     await page.locator('[data-today-page]').waitFor();
-    // 「今天」不挂资产馆侧栏：从「我的作品」进入资产馆，再打开旧版作品总览。
-    await activate(page.locator('[data-today-section="projects"]').getByRole('button', { name: '打开资产馆：雾港来信', exact: true }));
-    await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('projectId') === project.projectId);
-    await page.locator('[data-vault-page]').waitFor();
-    if (size === 'mobile') await activate(page.getByRole('button', { name: '打开导航菜单' }));
-    await activate(page.getByRole('button', { name: '更多工具', exact: true }));
-    await activate(page.getByRole('menuitem', { name: '作品总览', exact: true }));
-    await page.waitForURL('**/home');
-    await page.getByText(/已就绪 \d \/ 5 步/).waitFor();
-    await page.getByRole('button', { name: '进入工作台：雾港来信' }).waitFor();
     await screenshot(page, size, 'v2-home-cards');
-    await activate(page.getByRole('button', { name: '进入工作台：雾港来信' }));
+    await activate(page.locator('[data-today-section="projects"]').getByRole('button', { name: '打开作品：雾港来信', exact: true }));
     await page.getByLabel('作品简介', { exact: true }).waitFor();
 
     // A project switch preserves unsaved world edits and selects the new identity.
     await page.getByLabel('作品简介', { exact: true }).fill('尚未保存的世界简介');
-    await activate(page.getByRole('button', { name: '新建作品', exact: true }));
+    if (size === 'desktop') {
+      await activate(page.locator('[data-studio-sidebar]').getByRole('button', { name: '新建作品', exact: true }));
+    } else {
+      await activate(page.getByRole('button', { name: '全局导航', exact: true }));
+      await activate(page.getByRole('dialog', { name: '工作区导航' }).getByRole('button', { name: '新建作品', exact: true }));
+    }
     await dialog.getByLabel('作品名称').fill('第二个世界');
     const second = await operation(page, 'project.create', () => dialog.getByLabel('作品名称').press('Enter'));
     await page.waitForURL(`**/projects/${second.projectId}?step=world`);
-    await page.getByLabel('切换作品').selectOption(project.projectId);
+    if (size === 'mobile') await activate(page.getByRole('button', { name: '全局导航', exact: true }));
+    await activate(page.getByRole('button', { name: '雾港来信', exact: true }));
+    await page.waitForURL(url => url.pathname === projectPath);
+    const backToWorldNav = await openNav();
+    await activate(backToWorldNav.getByRole('button', { name: '世界与画风', exact: true }));
     await page.getByLabel('作品简介', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('作品简介', { exact: true }).inputValue(), '尚未保存的世界简介');
     await activate(page.getByRole('button', { name: '还原', exact: true }));
@@ -315,21 +336,18 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
         return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44) ? [{ text: el.textContent, width: r.width, height: r.height }] : [];
       }));
       assert.deepEqual(small, [], 'phone controls are at least 44px');
-      assert.ok(await nav.evaluate(el => {
-        const row = el.getBoundingClientRect();
-        const buttons = [...el.querySelectorAll('button')].map(b => b.getBoundingClientRect());
-        return buttons.length === 6 && el.scrollWidth <= el.clientWidth + 1 && Math.abs(row.bottom - innerHeight) < 2
-          && buttons.every(b => b.top === buttons[0].top && b.left >= 0 && b.right <= innerWidth);
-      }), 'all six mobile tabs fit the bottom row without scrolling');
+      await activate(page.getByRole('button', { name: '全局导航', exact: true }));
+      const mobileDrawer = page.getByRole('dialog', { name: '工作区导航' });
+      assert.equal(await mobileDrawer.getByRole('navigation', { name: '作品审阅流程' }).getByRole('button').count(), 6);
+      await activate(mobileDrawer.getByRole('button', { name: '全部记录', exact: true }));
+    } else {
+      await assertFitsViewport(page);
+      await activate(page.locator('[data-studio-sidebar]').getByRole('button', { name: '全部记录', exact: true }));
     }
     await assertFitsViewport(page);
-    await activate(page.getByRole('button', { name: '更多工具', exact: true }));
-    assert.equal(await page.getByRole('menuitem').count(), 8);
-    await activate(page.getByRole('menuitem', { name: '最近写过（旧版写作页）', exact: true }));
-    await page.waitForURL('**/recent');
-    await page.getByRole('heading', { name: '最近写过', exact: true }).waitFor();
-    if (size === 'mobile') await activate(page.getByRole('button', { name: '返回资料库', exact: true }));
-    await activate(page.getByRole('link', { name: '← 返回工作台' }));
+    await page.waitForURL('**/diaries');
+    await page.locator('[data-records-page]').waitFor();
+    await activate(page.getByRole('link', { name: 'Sth 首页', exact: true }));
     await page.waitForURL(url => url.pathname === '/' && !url.search);
     await page.locator('[data-today-page]').waitFor();
     assert.equal((await invoke('chapter.read', { chapterId: chapter.chapterId })).sceneCount, 1);

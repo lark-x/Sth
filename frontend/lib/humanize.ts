@@ -33,7 +33,7 @@ export interface HumanizedDiagnostic { title: string, detail: string, actionLabe
 
 export function formatPackDiagnostic(d: PackDiagnostic, context: { projectId?: string, names?: Record<string, string> } = {}): HumanizedDiagnostic {
   const projectId = d.resourceKind === 'project' ? d.resourceId ?? context.projectId : context.projectId
-  const projectHref = projectId ? `/projects/${encodeURIComponent(projectId)}` : '/settings/projects'
+  const projectHref = projectId ? `/projects/${encodeURIComponent(projectId)}` : '/'
   const bibleHref = projectId ? workbenchHref(projectId, 'world') : projectHref
   const overviewHref = bibleHref
   const name = d.resourceId ? context.names?.[`${d.resourceKind}:${d.resourceId}`] ?? context.names?.[d.resourceId] : undefined

@@ -188,7 +188,7 @@ test('阶段四：设置与连接', async t => {
     const text = await page.$eval('[data-media-status]', e => e.textContent.trim());
     assert.equal(text, '尚未配置出图供应商');
     // 入口导航到连接页
-    await page.getByRole('link', { name: /连接/ }).first().click();
+    await page.locator('[data-col="editor"]').getByRole('link', { name: /连接/ }).first().click();
     await page.waitForFunction(() => location.pathname === '/settings/connections', null, { timeout: 5000 });
     await page.locator('[data-col="editor"] .page-title', { hasText: '连接' }).waitFor();
   });
@@ -200,8 +200,8 @@ test('阶段四：设置与连接', async t => {
     // 配对码生成后界面才覆盖全部触控目标：按钮、icon 按钮、只读输入、连接行的撤销
     await page.locator('[data-generate]').click();
     await page.waitForSelector('[data-pairing-code]');
-    const visiblePanes = p => p.$$eval('[data-pane]', els => els.filter(e => !e.inert && e.getBoundingClientRect().width > 0).map(e => e.getAttribute('data-pane')));
-    assert.deepEqual(await visiblePanes(page), ['editor']);
+    const visibleCols = p => p.$$eval('[data-col]', els => els.filter(e => !e.inert && e.getBoundingClientRect().width > 0).map(e => e.getAttribute('data-col')));
+    assert.deepEqual(await visibleCols(page), ['editor']);
     const targets = await page.$$eval('[data-col="editor"] button, [data-col="editor"] a, [data-col="editor"] input', els =>
       els.filter(e => e.getBoundingClientRect().width > 0).map(e => ({ label: e.textContent?.trim() || e.getAttribute('aria-label') || e.tagName, height: e.getBoundingClientRect().height })));
     assert.ok(targets.length >= 4, `触控目标应覆盖生成/刷新/撤销/输入，实际 ${targets.length} 个`);

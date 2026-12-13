@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { ApiError, describe, invoke } from '../api/invoke'
 import { editorWrites } from '../api/editor-writes'
+import { registerLeaveGuard } from '../navigation/guards'
 import type { ImageAsset, PackCheck, ProfileDraft, ProjectProfile } from './project-types'
 
 const storageKey = 'sth.profileDrafts'
@@ -108,3 +109,10 @@ export async function checkPack(id: string) {
   catch (error) { PROJECTS.checkError[id] = describe(error) }
   finally { PROJECTS.checking[id] = false }
 }
+
+registerLeaveGuard({
+  id: 'project-profile',
+  isDirty: hasUnsaved,
+  discard: discardAllDrafts,
+  allowTransition: from => from.name === 'projects',
+})

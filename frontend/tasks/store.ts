@@ -2,6 +2,7 @@
 import { reactive } from 'vue'
 import { UncertainError, describe, invoke, loggedPending, onceLogged, pendingWritesDelete, pendingWritesLoad, pendingWritesSet } from '../api/invoke'
 import type { BatchDetail, ExternalDetail, ExternalDocument, JobDetail, ListResult, TaskItem } from './types'
+import type { GenerationDetail, GenerationPrompt, GenerationResult } from './generation-types'
 
 export const TASKS = reactive({
   items: [] as TaskItem[],
@@ -45,8 +46,9 @@ export function setTaskKind(kind?: TaskItem['kind']) {
 }
 
 export function taskHrefToId(href: string) {
-  const id = href.split('/').filter(Boolean).pop() ?? href
-  return decodeURIComponent(id.replace(/\/prompt$|\/result$/, ''))
+  const clean = href.split('?')[0]!.replace(/\/(?:prompt|result)$/, '')
+  const id = clean.split('/').filter(Boolean).pop() ?? clean
+  return decodeURIComponent(id)
 }
 
 let detailSeq = 0
@@ -56,7 +58,10 @@ export const TASK_DETAIL = reactive({
   error: '' as string,
   media: null as JobDetail | null,
   batch: null as BatchDetail | null,
-  writing: null as unknown | null,
+  writing: null as GenerationDetail | null,
+  writingSub: 'detail' as 'detail' | 'prompt' | 'result',
+  writingPrompt: null as GenerationPrompt | null,
+  writingResult: null as GenerationResult | null,
   research: null as ExternalDetail | null,
   /** 研究正文分页：按文档续读拼接（external.get 的 docId+nextOffset）。key 是 docId。 */
   researchPages: reactive({} as Record<string, { body: string, nextOffset?: number, totalChars: number, title: string, origin: string, loading: boolean, error?: string }>),
@@ -74,6 +79,9 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
   TASK_DETAIL.media = null
   TASK_DETAIL.batch = null
   TASK_DETAIL.writing = null
+  TASK_DETAIL.writingSub = 'detail'
+  TASK_DETAIL.writingPrompt = null
+  TASK_DETAIL.writingResult = null
   TASK_DETAIL.research = null
   for (const key of Object.keys(TASK_DETAIL.researchPages)) delete TASK_DETAIL.researchPages[key]
   try {
@@ -85,8 +93,30 @@ export async function loadTaskDetail(kind: TaskItem['kind'], href: string) {
       const result = await invoke<BatchDetail>('generation.batches.get', { batchId: id })
       if (mine === detailSeq) TASK_DETAIL.batch = result
     } else if (kind === 'writing') {
-      const result = await invoke<unknown>('generations.get', { generationId: id })
-      if (mine === detailSeq) TASK_DETAIL.writing = result
+      const cleanPath = href.split('?')[0]!
+      if (cleanPath.endsWith('/prompt')) {
+        const result = await invoke<GenerationPrompt>('generations.prompt', { generationId: id })
+        if (mine === detailSeq) {
+          TASK_DETAIL.writingSub = 'prompt'
+          TASK_DETAIL.writingPrompt = result
+        }
+      } else if (cleanPath.endsWith('/result')) {
+        const detail = await invoke<GenerationDetail>('generations.get', { generationId: id })
+        const res = detail.result?.resultId
+          ? await invoke<GenerationResult>('generations.result.get', { resultId: detail.result.resultId })
+          : null
+        if (mine === detailSeq) {
+          TASK_DETAIL.writingSub = 'result'
+          TASK_DETAIL.writing = detail
+          TASK_DETAIL.writingResult = res
+        }
+      } else {
+        const result = await invoke<GenerationDetail>('generations.get', { generationId: id })
+        if (mine === detailSeq) {
+          TASK_DETAIL.writingSub = 'detail'
+          TASK_DETAIL.writing = result
+        }
+      }
     } else {
       const result = await invoke<ExternalDetail>('external.get', { jobId: id })
       if (mine === detailSeq) TASK_DETAIL.research = result

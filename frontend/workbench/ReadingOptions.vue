@@ -15,7 +15,7 @@ const groups = [
     </DialogTrigger>
     <DialogContent class="max-h-[90dvh] overflow-auto bg-paper">
       <DialogTitle>主题与排版</DialogTitle>
-      <DialogDescription>保存在此浏览器。字号、宽度与行距用于正文。</DialogDescription>
+      <DialogDescription>同步保存在当前工作区。字号、宽度与行距用于正文。</DialogDescription>
       <fieldset v-for="[field, label, choices] in groups" :key="field">
         <legend class="mb-2 text-ui font-medium">{{ label }}</legend>
         <div class="flex flex-wrap gap-2">

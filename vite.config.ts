@@ -37,5 +37,18 @@ export default defineConfig({
     emptyOutDir: true,
     assetsDir: 'vue',
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replaceAll('\\', '/');
+          if (!normalized.includes('/node_modules/')) return;
+          if (/\/node_modules\/(vue|@vue\/|@vueuse\/)/.test(normalized)) return 'vendor-vue';
+          if (/\/node_modules\/(prosemirror-[^/]+|orderedmap|rope-sequence|w3c-keyname)\//.test(normalized)) return 'vendor-editor';
+          if (/\/node_modules\/(reka-ui|vue-sonner|clsx|tailwind-merge|class-variance-authority)\//.test(normalized)) {
+            return 'vendor-ui';
+          }
+        },
+      },
+    },
   },
 });

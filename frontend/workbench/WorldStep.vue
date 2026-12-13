@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { ArrowRight } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
@@ -38,8 +41,8 @@ const masterIds = computed(() => draft.styleBible.masterAssetIds ?? parentBible.
 const parentOptions = computed(() => LIBRARY.projects.filter(project => project.projectId !== props.projectId))
 const parentName = computed(() => LIBRARY.projects.find(project => project.projectId === draft.parentProjectId)?.title
   ?? parent.value?.title ?? profile.value?.parentChain?.find(project => project.projectId === draft.parentProjectId)?.title ?? '上级作品')
-const selectClass = 'h-11 w-full min-w-0 rounded-md border border-input bg-paper px-3 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/45 disabled:opacity-50 sm:h-9 sm:text-ui coarse:h-11'
-const disclosureClass = 'cursor-pointer rounded-sm py-3 text-ui text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45'
+const selectClass = 'h-11 w-full min-w-0 rounded-lg border border-line bg-paper px-3 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 sm:h-9 sm:text-ui coarse:h-11'
+const disclosureClass = 'cursor-pointer rounded-sm py-3 text-ui text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
 let hydrating = false
 let loadSequence = 0
 
@@ -164,76 +167,97 @@ function revealInvalidField(event: Event) {
 </script>
 
 <template>
-  <form ref="form" class="min-w-0 space-y-6" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit" @invalid.capture="revealInvalidField">
+  <form ref="form" class="mx-auto min-w-0 max-w-5xl space-y-8" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit" @invalid.capture="revealInvalidField">
     <header class="flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0 space-y-1">
-        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">① 世界与画风</h2>
-        <p role="status" class="text-meta" :class="dirty || saveState === 'uncertain' || saveState === 'conflict' ? 'text-brand' : 'text-ink-2'">{{ saveStatus }}</p>
+        <h2 :id="`${uid}-heading`" class="text-title font-bold tracking-tight text-ink">世界与画风</h2>
+        <p role="status" class="text-meta" :class="dirty || saveState === 'uncertain' || saveState === 'conflict' ? 'text-brand' : 'text-ink-3'">{{ saveStatus }}</p>
       </div>
       <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <Button type="submit" variant="default" class="text-ui" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
-        <Button type="button" variant="ghost" class="text-ui" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
-        <Button type="button" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal text-ui sm:min-h-9 coarse:min-h-11" @click="emit('nextStep')">下一步：审阅人物与地点<ArrowRight class="size-4" aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="sm" class="rounded-full text-ui" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
+        <Button type="submit" variant="default" size="sm" class="rounded-full px-4 font-semibold text-ui" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
       </div>
     </header>
 
     <p v-if="!ready" class="text-ui text-ink-2">正在恢复草稿并读取作品设定…</p>
-    <div v-else-if="loadError || !profile" class="space-y-3 rounded-lg border border-line bg-paper p-5">
+    <div v-else-if="loadError || !profile" class="space-y-3 rounded-xl border border-line bg-side p-5">
       <p role="alert" class="text-ui text-brand">{{ loadError || PROJECTS.error[projectId] || '作品设定没有读出来。' }}</p>
-      <Button type="button" variant="outline" class="text-ui" @click="refreshProfile">重新读取设定</Button>
+      <Button type="button" variant="outline" size="sm" class="text-ui" @click="refreshProfile">重新读取设定</Button>
     </div>
     <template v-else>
-      <div v-if="restored" role="status" class="flex flex-wrap items-center gap-2 rounded-lg bg-side px-4 py-3 text-ui text-ink-2">
+      <div v-if="restored" role="status" class="flex flex-wrap items-center gap-2 rounded-xl bg-side px-4 py-3 text-ui text-ink-2">
         <span>{{ stale ? '已恢复未保存草稿，但服务器修订已推进。你的输入仍保留，请核对后处理。' : '已恢复上次未保存的草稿。' }}</span>
         <Button v-if="saveState !== 'conflict'" variant="ghost" size="sm" @click="restore">丢弃本地草稿</Button>
       </div>
       <div v-if="PROJECTS.state[projectId] === 'error'" class="space-y-2">
         <p role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }} 当前仍保留已读内容和本地改动。</p>
-        <Button type="button" variant="outline" class="text-ui" @click="refreshProfile">重新读取设定</Button>
+        <Button type="button" variant="outline" size="sm" class="text-ui" @click="refreshProfile">重新读取设定</Button>
       </div>
-      <div v-if="saveState === 'conflict'" role="alert" class="space-y-3 rounded-lg border border-line bg-paper p-5">
+      <div v-if="saveState === 'conflict'" role="alert" class="space-y-3 rounded-xl border border-line bg-side p-5">
         <h3 class="text-ui font-semibold text-brand">作品设定在别处改过了</h3>
         <p class="text-ui leading-relaxed text-ink-2">你的改动仍保留在这里。保留后请再点「保存修改」，或改用最新版本。</p>
         <div class="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" class="text-ui" :disabled="!PROJECTS.conflict[projectId]" @click="resolveConflict('mine')">保留我的改动</Button>
-          <Button type="button" variant="ghost" class="text-ui" :disabled="!PROJECTS.conflict[projectId]" @click="resolveConflict('theirs')">改用最新版本</Button>
-          <Button v-if="!PROJECTS.conflict[projectId]" type="button" variant="outline" class="text-ui" @click="loadConflict(projectId)">重新读取最新版本</Button>
+          <Button type="button" variant="outline" size="sm" class="text-ui" :disabled="!PROJECTS.conflict[projectId]" @click="resolveConflict('mine')">保留我的改动</Button>
+          <Button type="button" variant="ghost" size="sm" class="text-ui" :disabled="!PROJECTS.conflict[projectId]" @click="resolveConflict('theirs')">改用最新版本</Button>
+          <Button v-if="!PROJECTS.conflict[projectId]" type="button" variant="outline" size="sm" class="text-ui" @click="loadConflict(projectId)">重新读取最新版本</Button>
         </div>
       </div>
       <p v-if="saveState === 'uncertain'" class="text-ui text-brand">保存结果尚未确认。再次保存会先核对回执，当前改动不会丢失。</p>
       <p v-else-if="PROJECTS.error[projectId] && PROJECTS.state[projectId] !== 'error'" role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }}</p>
 
-      <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-6">
+      <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-5">
         <legend class="sr-only">作品档案与视觉设定</legend>
-        <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-basic`">
-          <h3 :id="`${uid}-basic`" class="text-head font-medium text-ink">作品基本档案</h3>
-          <div class="space-y-1.5">
-            <label :for="`${uid}-summary`" class="block text-ui text-ink-2">作品简介</label>
-            <Textarea :id="`${uid}-summary`" v-model="draft.summary" name="summary" rows="3" :maxlength="100000" placeholder="这个世界讲述什么故事？" class="bg-paper text-body sm:text-ui" />
+        <section class="atelier-card min-w-0 space-y-5 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-basic`">
+          <h3 :id="`${uid}-basic`" class="text-head font-semibold tracking-tight text-ink">作品基本档案</h3>
+          <div class="atelier-inset space-y-1.5 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25">
+            <label :for="`${uid}-summary`" class="block text-meta font-medium text-ink-2">作品简介</label>
+            <Textarea :id="`${uid}-summary`" v-model="draft.summary" name="summary" rows="3" :maxlength="100000" placeholder="这个世界讲述什么故事？" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" />
           </div>
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div class="min-w-0 space-y-1.5">
-              <label :for="`${uid}-kind`" class="block text-ui text-ink-2">作品类型</label>
-              <select :id="`${uid}-kind`" v-model="draft.kind" name="kind" :class="selectClass"><option v-for="(label, kind) in PROJECT_KIND_LABEL" :key="kind" :value="kind">{{ label }}</option></select>
+              <label :for="`${uid}-kind`" class="block text-meta font-medium text-ink-2">作品类型</label>
+              <DropdownMenu :modal="false">
+                <DropdownMenuTrigger as-child>
+                  <Button :id="`${uid}-kind`" type="button" variant="outline" class="w-full justify-between bg-side/50 font-normal">
+                    <span class="truncate">{{ PROJECT_KIND_LABEL[draft.kind] }}</span>
+                    <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" class="w-56 bg-paper">
+                  <DropdownMenuRadioGroup v-model="draft.kind" aria-label="作品类型">
+                    <DropdownMenuRadioItem v-for="(label, kind) in PROJECT_KIND_LABEL" :key="kind" :value="kind">{{ label }}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div class="min-w-0 space-y-1.5">
-              <label :for="`${uid}-parent`" class="block text-ui text-ink-2">上级作品（母宇宙）</label>
-              <select :id="`${uid}-parent`" v-model="draft.parentProjectId" name="parentProjectId" :class="selectClass">
-                <option value="">无上级作品</option>
-                <option v-if="draft.parentProjectId && !parentOptions.some(project => project.projectId === draft.parentProjectId)" :value="draft.parentProjectId">{{ parentName }}</option>
-                <option v-for="project in parentOptions" :key="project.projectId" :value="project.projectId">{{ project.title }}</option>
-              </select>
+              <label :for="`${uid}-parent`" class="block text-meta font-medium text-ink-2">上级作品（母宇宙）</label>
+              <DropdownMenu :modal="false">
+                <DropdownMenuTrigger as-child>
+                  <Button :id="`${uid}-parent`" type="button" variant="outline" class="w-full justify-between bg-side/50 font-normal">
+                    <span class="truncate">{{ draft.parentProjectId ? parentName : '无上级作品' }}</span>
+                    <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" class="max-h-64 w-64 overflow-y-auto bg-paper">
+                  <DropdownMenuRadioGroup v-model="draft.parentProjectId" aria-label="上级作品">
+                    <DropdownMenuRadioItem value="">无上级作品</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem v-if="draft.parentProjectId && !parentOptions.some(project => project.projectId === draft.parentProjectId)" :value="draft.parentProjectId">{{ parentName }}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem v-for="project in parentOptions" :key="project.projectId" :value="project.projectId">{{ project.title }}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <div v-if="LIBRARY.state === 'error'" class="space-y-2">
             <p class="text-meta text-ink-2">上级作品列表暂时未能读取，当前选择已保留。</p>
             <Button type="button" variant="outline" size="sm" class="text-ui" @click="loadLibrary().catch(() => {})">重新读取作品列表</Button>
           </div>
-          <details class="border-t border-line">
+          <details class="border-t border-line pt-1">
             <summary :class="disclosureClass">高级导出设置（导出代号）</summary>
             <div class="space-y-2 pt-2">
-              <label :for="`${uid}-slug`" class="block text-ui text-ink-2">导出代号（可选）</label>
-              <p :id="`${uid}-slug-hint`" class="text-meta text-ink-2">以英文字母开头，可含小写字母、数字、短横线和下划线，最多 64 个字符。</p>
+              <label :for="`${uid}-slug`" class="block text-meta font-medium text-ink-2">导出代号（可选）</label>
+              <p :id="`${uid}-slug-hint`" class="text-meta text-ink-3">以英文字母开头，可含小写字母、数字、短横线和下划线，最多 64 个字符。</p>
               <div class="flex flex-wrap gap-2">
                 <Input :id="`${uid}-slug`" v-model="draft.slug" name="slug" pattern="[a-z][a-z0-9_\-]{0,63}" :maxlength="64" autocapitalize="none" autocorrect="off" :spellcheck="false" :aria-describedby="`${uid}-slug-hint`" placeholder="如 cedar-ford" class="min-w-0 flex-1 basis-40 bg-paper text-body sm:text-ui" />
                 <Button type="button" variant="outline" class="text-ui" @click="draft.slug = generateSlug(profile.title)">自动生成</Button>
@@ -242,24 +266,28 @@ function revealInvalidField(event: Event) {
           </details>
         </section>
 
-        <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-bible`">
-          <div class="space-y-2">
-            <h3 :id="`${uid}-bible`" class="text-head font-medium text-ink">视觉圣经</h3>
+        <section class="atelier-card min-w-0 space-y-5 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-bible`">
+          <div class="space-y-1.5">
+            <h3 :id="`${uid}-bible`" class="text-head font-semibold tracking-tight text-ink">视觉圣经</h3>
             <p class="text-ui leading-relaxed text-ink-2">定下这个世界的审美、时代材质、色板与禁止项，供下游画图模型严格遵守；留空项自动沿用上级母宇宙。</p>
           </div>
           <div v-if="draft.parentProjectId && PROJECTS.state[draft.parentProjectId] === 'error'" class="space-y-2">
             <p class="text-meta text-ink-2">上级视觉设定暂时未能读取；保存仍会按上级设定继承。</p>
-            <Button type="button" variant="outline" size="sm" class="text-ui" @click="loadProfile(draft.parentProjectId)">重新读取上级设定</Button>
+            <Button type="button" variant="outline" size="sm" class="rounded-full text-ui" @click="loadProfile(draft.parentProjectId)">重新读取上级设定</Button>
           </div>
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div v-for="field in BIBLE_FIELDS" :key="field.key" class="min-w-0 space-y-1.5">
-              <label :for="`${uid}-${field.key}`" class="block text-ui font-medium text-ink-2">{{ field.label }}</label>
-              <p :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-2">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>
-              <Textarea :id="`${uid}-${field.key}`" :name="field.key" :model-value="bibleText[field.key] ?? ''" rows="3" :maxlength="field.array ? undefined : 100000" :aria-describedby="`${uid}-${field.key}-hint`" class="bg-paper text-body sm:text-ui" @update:model-value="value => setBible(field.key, value, field.array)" />
-              <Button v-if="draft.styleBible[field.key] !== undefined" type="button" variant="ghost" size="sm" class="text-meta text-ink-2" :aria-label="`恢复沿用上级：${field.label}`" @click="inherit(field.key)">恢复沿用上级</Button>
+            <div
+              v-for="field in BIBLE_FIELDS"
+              :key="field.key"
+              class="atelier-inset min-w-0 space-y-1.5 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25"
+            >
+              <label :for="`${uid}-${field.key}`" class="block text-meta font-semibold text-ink-2">{{ field.label }}</label>
+              <p v-if="field.array || inheritedHint(field.key)" :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-3">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>
+              <Textarea :id="`${uid}-${field.key}`" :name="field.key" :model-value="bibleText[field.key] ?? ''" rows="3" :maxlength="field.array ? undefined : 100000" :aria-describedby="field.array || inheritedHint(field.key) ? `${uid}-${field.key}-hint` : undefined" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" @update:model-value="value => setBible(field.key, value, field.array)" />
+              <Button v-if="draft.styleBible[field.key] !== undefined" type="button" variant="ghost" size="sm" class="min-h-11 px-1.5 py-0.5 text-meta text-ink-2 sm:min-h-7 sm:h-auto" :aria-label="`恢复沿用上级：${field.label}`" @click="inherit(field.key)">恢复沿用上级</Button>
             </div>
           </div>
-          <details v-if="profile.parentChain?.length" class="border-t border-line">
+          <details v-if="profile.parentChain?.length" class="border-t border-line pt-1">
             <summary :class="disclosureClass">合并后的最终视觉圣经</summary>
             <p class="my-2 break-words text-meta text-ink-2">{{ profile.parentChain.map(project => project.title).join(' → ') }} → {{ profile.title }} · 已保存版本{{ dirty ? '（当前改动保存后更新）' : '' }}</p>
             <dl class="space-y-4 py-2" data-resolved-bible>
@@ -271,17 +299,19 @@ function revealInvalidField(event: Event) {
           </details>
         </section>
 
-        <section class="min-w-0 space-y-4 rounded-lg border border-line bg-paper p-5" :aria-labelledby="`${uid}-masters`">
-          <h3 :id="`${uid}-masters`" class="text-head font-medium text-ink">视觉母图画廊</h3>
+        <section class="atelier-card min-w-0 space-y-4 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-masters`">
+          <h3 :id="`${uid}-masters`" class="text-head font-semibold tracking-tight text-ink">视觉母图画廊</h3>
           <AssetPickerUpload v-if="masterIds.length < 16 && saveState !== 'conflict'" :key="projectId" mode="picker" kind="image" label="上传或选择视觉母图" :exclude-ids="masterIds" @select="addMasterAsset" />
           <p v-else-if="masterIds.length >= 16" class="text-meta text-ink-2">已选 16 张视觉母图，移除一张后可以继续添加。</p>
           <p v-if="draft.styleBible.masterAssetIds === undefined && masterIds.length" class="text-meta text-ink-2">当前沿用「{{ parentName }}」的视觉母图，添加或移除后将使用本作品的选择。</p>
-          <ul v-if="masterIds.length" role="list" aria-label="已选视觉母图" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul v-if="masterIds.length" role="list" aria-label="已选视觉母图" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <li v-for="(id, index) in masterIds" :key="id" class="min-w-0 space-y-2">
-              <img v-if="!failedImages.includes(id)" :src="assetContentHref(id)" :alt="assetName(id, index)" loading="lazy" class="aspect-square w-full rounded-md bg-side object-contain" @error="failedImages.push(id)" />
-              <div v-else class="flex aspect-square items-center justify-center rounded-md bg-side p-3 text-center text-meta text-ink-2">预览暂时不可用</div>
-              <p class="break-all text-ui text-ink-2">{{ assetName(id, index) }}</p>
-              <Button type="button" variant="ghost" size="sm" class="text-ui" :aria-label="`移除：${assetName(id, index)}`" @click="removeMasterAsset(id)">移除</Button>
+              <img v-if="!failedImages.includes(id)" :src="assetContentHref(id)" :alt="assetName(id, index)" loading="lazy" class="aspect-square w-full rounded-xl border border-line bg-side object-contain" @error="failedImages.push(id)" />
+              <div v-else class="flex aspect-square items-center justify-center rounded-xl border border-line bg-side p-3 text-center text-meta text-ink-2">预览暂时不可用</div>
+              <div class="flex items-center justify-between gap-2">
+                <p class="min-w-0 truncate text-meta text-ink-2">{{ assetName(id, index) }}</p>
+                <Button type="button" variant="ghost" size="sm" class="shrink-0 text-meta text-ink-2" :aria-label="`移除：${assetName(id, index)}`" @click="removeMasterAsset(id)">移除</Button>
+              </div>
             </li>
           </ul>
           <p v-else class="text-ui text-ink-2">还没有视觉母图。上传一张参考图，为后续创作定下画面基调。</p>
