@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { StoryPack } from '../src/export/contracts.ts';
 import { contentDigest } from '../src/export/pack-builder.ts';
-import { setup } from './m2-fixture.ts';
+import { client, setup } from './m2-fixture.ts';
 
 type Ref = { noteId: string; revision: number };
 
@@ -53,4 +53,32 @@ test('story packs include the records woven into a project, and record-free pack
   const { contentSha256, validation: _validation, counts: _counts, ...content } = pack;
   assert.equal(contentSha256, contentDigest(content));
   assert.deepEqual(snapshot(), pack, 'deterministic');
+});
+
+test('assistant draft, author edit and adoption retain the selected citations after a newer candidate drops them', t => {
+  const { run, project, db } = setup(t);
+  const assistant = client(db, 'harness:assistant');
+  const projectId = project('听潮');
+  const { chapterId } = run<{ chapterId: string }>('chapter.create', { projectId, title: '风信' });
+  const { sceneId } = run<{ sceneId: string }>('chapter.scene.create', { chapterId, title: '码头' });
+  const { noteId } = run<Ref>('diary.create', { body: '水面有光。' });
+  const records = [{ noteId, revision: 1 }];
+  assert.throws(() => run('scene.revise', { sceneId, expectedChapterId: 'another', expectedRevision: 1, records }),
+    { code: 'scene_chapter_conflict' });
+  const { draftId } = assistant.run<{ draftId: string }>('draft.create', {
+    sceneId, sceneRevision: 1, title: '夜航', body: '光芒浮动。', records,
+  });
+  run('draft.revise', { draftId, expectedRevision: 1, body: '塔下浮动着点点银光。' });
+  run('scene.adopt', { sceneId, expectedRevision: 1, draftId, draftRevision: 2 });
+  assistant.run('draft.revise', { draftId, expectedRevision: 2, body: '潮水退了。', records: [] });
+  run('diary.revise', { noteId, expectedRevision: 1, body: '月光。' });
+  type Links = { items: { revision: number; current: boolean; adopted?: true; projectId: string }[] };
+  const links = run<Links>('diary.backlinks', { noteId }).items;
+  assert.deepEqual(links.map(b => [b.revision, b.current, b.adopted, b.projectId]), [[2, false, true, projectId], [1, false, undefined, projectId]]);
+  assert.deepEqual(run('diary.list', { unusedOnly: true }), { items: [] });
+  const { story } = run<StoryPack>('export.pack.snapshot', { projectId });
+  assert.equal(story.records?.[0]?.body, '水面有光。');
+  assert.equal(story.chapters[0]!.scenes[0]!.adoptedDraft?.body, '塔下浮动着点点银光。');
+  run('scene.adopt', { sceneId, expectedRevision: 2, draftId, draftRevision: 3 });
+  assert.equal(run<{items: Ref[]}>('diary.list', { unusedOnly: true }).items[0]?.noteId, noteId);
 });

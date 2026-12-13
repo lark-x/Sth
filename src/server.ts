@@ -9,10 +9,12 @@ import { discoverOperations } from './core/discovery.ts';
 import { workspaceOperations, workspaceResourcePaths, workspaceSchemaVersion } from './workspace.ts';
 import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './jobs/index.ts';
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
-import { maxAssetBytes, readAssetBinary, readAssetMetadata } from './assets/index.ts';
+import { maxAssetBytes, readAssetRange, readAssetMetadata } from './assets/index.ts';
 import { recordProvenanceWrite } from './provenance/recorder.ts';
 import { serveReadable } from './export/readable-http.ts';
 import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.ts';
+import { createWebEvents } from './web-events.ts';
+import { readWebPreferences, writeWebPreferences } from './web-preferences.ts';
 import { createWebSessionHandlers, sessionMode, shouldChallengeBasic, validBasicAuth } from './web-session.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
@@ -66,8 +68,10 @@ function serveAsset(db: DatabaseSync, assetId: string, req: IncomingMessage, res
     }
     res.setHeader('Content-Range', `bytes ${start}-${end}/${byteLength}`);
   }
-  res.writeHead(requestedRange ? 206 : 200, { 'Content-Length': end - start + 1 });
-  res.end(req.method === 'HEAD' ? undefined : readAssetBinary(db, assetId).bytes.subarray(start, end + 1));
+  const length = end - start + 1;
+  const bytes = req.method === 'HEAD' ? undefined : readAssetRange(db, assetId, start, length);
+  res.writeHead(requestedRange ? 206 : 200, { 'Content-Length': length });
+  res.end(bytes);
 }
 
 function json(res: ServerResponse, data: unknown, status = 200) {
@@ -99,14 +103,18 @@ export interface ServerSettings extends NetworkSettings {
 }
 
 export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
-  const operations = new Operations(db, workspaceOperations, { onWrite: recordProvenanceWrite });
+  const events = createWebEvents();
+  const operations = new Operations(db, workspaceOperations, {
+    onWrite: recordProvenanceWrite,
+    onCommit: event => events.broadcastWrite(event),
+  });
   const descriptors = operations.catalog().operations;
   const catalog = (query: unknown) => ({ ...discoverOperations(descriptors, query), resourcePaths: workspaceResourcePaths });
   const remoteOrigins = networkOrigins(settings);
   const passwordDigest = createHash('sha256').update(settings.webPassword ?? '').digest();
   const ownerDigest = createHash('sha256').update('sth:' + (settings.webPassword ?? '')).digest();
   const sessions = createWebSessionHandlers(db, passwordDigest, settings.publicOrigin);
-  return createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
+  const server = createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     // WebKit needs the same-origin referrer policy to send Origin on owner API posts.
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -192,6 +200,13 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
           res.writeHead(200, { 'Content-Type': image.contentType, 'Content-Length': image.byteLength, ETag: `"${image.sha256}"` });
           return res.end(req.method === 'GET' ? image.bytes : undefined);
         }
+        if (req.method === 'GET' && path === '/api/web/events') return events.subscribe(req, res);
+        if (req.method === 'GET' && path === '/api/web/preferences') return json(res, readWebPreferences(db));
+        if (req.method === 'PUT' && path === '/api/web/preferences') {
+          const saved = writeWebPreferences(db, await body(req));
+          events.broadcastPreferences();
+          return json(res, saved);
+        }
         if (req.method === 'GET' && path === '/api/web/catalog') return json(res, catalog(Object.fromEntries(url.searchParams)));
         if (req.method === 'GET' && path === '/api/web/connections') return json(res, listConnections(db));
         if (req.method === 'POST') {
@@ -215,4 +230,12 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
       }
     }
   });
+  const originalClose = server.close.bind(server);
+  server.close = ((cb?: (err?: Error) => void) => {
+    events.closeAll();
+    server.closeIdleConnections();
+    return originalClose(cb);
+  }) as typeof server.close;
+  server.on('close', () => events.closeAll());
+  return server;
 }

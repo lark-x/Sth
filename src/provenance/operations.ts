@@ -2,6 +2,7 @@ import { Type } from '@sinclair/typebox';
 import { defineOperation } from '../core/index.ts';
 import { listProvenanceActivity, setProvenanceReview } from './recorder.ts';
 import { searchWorkspace } from './search.ts';
+import { todayOperation } from './today.ts';
 import { provenanceEventSchema, provenanceStateSchema, resourceKindSchema, reviewStatusSchema, strict } from './schema.ts';
 
 const id = Type.String({ minLength: 1, maxLength: 128, pattern: '^[^\\u0000\\uD800-\\uDFFF]+$' });
@@ -43,4 +44,5 @@ export const provenanceOperations = [
     outputSchema: Type.Object({ items: Type.Array(searchItem), total: count }, strict),
     run: (input, { db }) => searchWorkspace(db, input),
   }),
+  todayOperation,
 ];

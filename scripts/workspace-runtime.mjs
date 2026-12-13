@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import {
   WorkspaceError, bindHost as storeBindHost, clearRuntime, listWorkspaces, readWorkspace,
-  registerConnection, registerLocal, validateName, validatePort, withRegistry, workspaceHome,
+  registerConnection, registerLocal, validateName, validatePort, watchWorkspace, withRegistry, workspaceHome,
 } from './workspace-store.mjs';
 
 const daemonPath = fileURLToPath(new URL('./workspace-daemon.mjs', import.meta.url));
@@ -174,7 +174,9 @@ export async function startWorkspace(options = {}) {
   const logPath = join(dirname(workspace.dataDir), 'service.log');
   let log;
   let spawnError;
+  let monitor;
   try {
+    monitor = watchWorkspace(home, workspace.id, attempt);
     log = await open(logPath, 'a', 0o600);
     const launch = () => {
       const child = spawn(process.execPath, [daemonPath, home, workspace.id, String(requestedPort), attempt, String(deadline)], {
@@ -186,8 +188,8 @@ export async function startWorkspace(options = {}) {
     launch();
     while (Date.now() < deadline) {
       if (spawnError) throw new WorkspaceError('spawn_failed', '无法启动 Node 工作区进程。', '确认 Node 可执行文件和安装目录仍可访问。', { systemCode: spawnError.code });
-      const record = readWorkspace({ home, id: workspace.id });
-      const progress = withRegistry(home, db => db.prepare('SELECT state,error FROM attempts WHERE id=?').get(attempt));
+      const progress = monitor.read();
+      const { record } = progress;
       if (progress?.state === 'failed') {
         const failure = JSON.parse(progress.error);
         throw new WorkspaceError(failure.code, failure.message, failure.hint, failure.details);
@@ -211,12 +213,13 @@ export async function startWorkspace(options = {}) {
     }
     // A timed out attempt cannot later publish a ready service. The daemon also
     // checks this deadline after imports and before recording readiness.
-    const record = readWorkspace({ home, id: workspace.id });
+    const { record } = monitor.read();
     if (record.runtime?.generation === attempt && await identify(record.runtime)) {
       await requestJson(record.runtime.origin + controlPath + '/stop', { method: 'POST', headers: { authorization: `Bearer ${record.runtime.controlToken}` } });
     }
     throw new WorkspaceError('startup_timeout', '工作区未在启动时限内就绪。', '用 status 和 doctor 检查实例，查看 service.log 后重试。', { logPath });
   } finally {
+    monitor?.close();
     await log?.close().catch(() => {});
     withRegistry(home, db => db.prepare('DELETE FROM attempts WHERE id=?').run(attempt));
   }
@@ -234,12 +237,17 @@ export async function stopWorkspace(options = {}) {
   const response = await requestJson(runtime.origin + controlPath + '/stop', { method: 'POST', headers: { authorization: `Bearer ${runtime.controlToken}` } });
   if (!response.ok) throw new WorkspaceError('stop_failed', '工作区没有接受停止请求。', '运行 doctor 检查实例状态后重试。');
   const deadline = Date.now() + (options.startupTimeout ?? 15000);
-  while (Date.now() < deadline) {
-    const current = readWorkspace({ ...options, id: workspace.id });
-    if (!current.runtime || current.runtime.generation !== runtime.generation) {
-      return { ...publicWorkspace(current), state: current.runtime?.phase ?? 'stopped', healthy: false, owned: false };
+  const monitor = watchWorkspace(options.home, workspace.id);
+  try {
+    while (Date.now() < deadline) {
+      const { record: current } = monitor.read();
+      if (!current.runtime || current.runtime.generation !== runtime.generation) {
+        return { ...publicWorkspace(current), state: current.runtime?.phase ?? 'stopped', healthy: false, owned: false };
+      }
+      await delay(75);
     }
-    await delay(75);
+  } finally {
+    monitor.close();
   }
   throw new WorkspaceError('stop_timeout', '工作区仍在等待后台任务结束。', '稍后重试 status，停止完成前不要手动删除数据文件。');
 }

@@ -56,6 +56,14 @@ export function readAssetBinary(db: DatabaseSync, assetId: string) {
   return { ...metadataFor(row), bytes: Buffer.from(row.bytes as Uint8Array) };
 }
 
+/** Fetch only the requested bytes into JavaScript, including for short audio seeks. */
+export function readAssetRange(db: DatabaseSync, assetId: string, start: number, length: number): Uint8Array {
+  const row = db.prepare('SELECT substr(bytes, ?, ?) AS chunk FROM workspace_assets WHERE asset_id = ?')
+    .get(start + 1, length, assetId);
+  if (!row) return missing();
+  return row.chunk as Uint8Array;
+}
+
 export const assetOperations = [
   defineOperation({ id: 'asset.import', effect: 'write',
     description: 'Import an immutable image (PNG, JPEG, GIF, WebP) or audio file (WAV, MP3, Ogg Opus/Vorbis, FLAC). Provide canonical base64 without a data URL, up to 8 MiB decoded. Identical bytes reuse the first asset. Use its assetId in character entry blocks.',

@@ -4399,6 +4399,16 @@
             "maxLength": 128,
             "type": "string"
           },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
           "sourcePins": {
             "maxItems": 20,
             "uniqueItems": true,
@@ -4499,6 +4509,16 @@
             "minLength": 1,
             "maxLength": 128,
             "type": "string"
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
           },
           "character": {
             "additionalProperties": false,
@@ -4664,6 +4684,16 @@
             "maxLength": 128,
             "type": "string"
           },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
           "character": {
             "additionalProperties": false,
             "type": "object",
@@ -4759,7 +4789,7 @@
     },
     {
       "id": "diary.list",
-      "description": "List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (scenes, candidate drafts or character entries). Use limit and offset to get more records.",
+      "description": "List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId, unassignedOnly (universal pool), unusedOnly / usedOnly, tag, or clusterId.",
       "effect": "read",
       "inputSchema": {
         "additionalProperties": false,
@@ -4770,8 +4800,25 @@
             "maxLength": 128,
             "type": "string"
           },
+          "unassignedOnly": {
+            "type": "boolean"
+          },
           "unusedOnly": {
             "type": "boolean"
+          },
+          "usedOnly": {
+            "type": "boolean"
+          },
+          "tag": {
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
           },
           "limit": {
             "minimum": 1,
@@ -4843,6 +4890,16 @@
                   "minLength": 1,
                   "maxLength": 128,
                   "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
                 },
                 "character": {
                   "additionalProperties": false,
@@ -5070,6 +5127,16 @@
             "maxLength": 128,
             "type": "string"
           },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
           "character": {
             "additionalProperties": false,
             "type": "object",
@@ -5166,7 +5233,7 @@
     },
     {
       "id": "diary.backlinks",
-      "description": "List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.",
+      "description": "List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. adopted marks an exact draft revision currently selected by its scene, including older revisions. projectId denotes current chapter placement. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.",
       "effect": "read",
       "inputSchema": {
         "additionalProperties": false,
@@ -5268,6 +5335,15 @@
                 },
                 "current": {
                   "type": "boolean"
+                },
+                "adopted": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
                 }
               }
             }
@@ -5276,6 +5352,1720 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.organize",
+      "description": "Organize a record by moving it between the universal brain-dump pool (projectId: null) and a specific project (projectId), and/or replacing its tags.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId",
+          "title",
+          "body",
+          "revision",
+          "href"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "untitled": {
+            "const": true,
+            "type": "boolean"
+          },
+          "body": {
+            "maxLength": 100000,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "diaryDate": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "href": {
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "character": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "characterId",
+              "name",
+              "revision"
+            ],
+            "properties": {
+              "characterId": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 300,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "revision": {
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              }
+            }
+          },
+          "sourcePins": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sourceId",
+                "revision",
+                "excerpt",
+                "href"
+              ],
+              "properties": {
+                "sourceId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "range": {
+                  "additionalProperties": false,
+                  "description": "Zero-based, half-open UTF-16 code unit range in the exact source revision body.",
+                  "type": "object",
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "start": {
+                      "minimum": 0,
+                      "maximum": 100000,
+                      "type": "integer"
+                    },
+                    "end": {
+                      "minimum": 0,
+                      "maximum": 100000,
+                      "type": "integer"
+                    }
+                  }
+                },
+                "href": {
+                  "maxLength": 2048,
+                  "pattern": "^/[A-Za-z0-9][A-Za-z0-9_./%?=&#~+@:-]*$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "interaction": {
+        "resultLink": {
+          "hrefField": "href",
+          "labelField": "title",
+          "revisionField": "revision"
+        }
+      }
+    },
+    {
+      "id": "diary.organize-batch",
+      "description": "Atomically assign records to a project (null returns them to the pool) and/or append tags. Check each content revision and previous project, preserving concurrent tags. Does not edit the text or cite records.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "notes"
+        ],
+        "properties": {
+          "notes": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "expectedRevision",
+                "expectedProjectId"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "expectedRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "expectedProjectId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "addTags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteIds"
+        ],
+        "properties": {
+          "noteIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.tags.list",
+      "description": "List record tags ordered by usage count, optionally filtered by projectId or unassignedOnly.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "unassignedOnly": {
+            "type": "boolean"
+          },
+          "limit": {
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "tag",
+                "count"
+              ],
+              "properties": {
+                "tag": {
+                  "type": "string"
+                },
+                "count": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.link.save",
+      "description": "Create or update an undirected link between two records with an optional reason. Author links save as confirmed; AI harness links save as suggested without overriding confirmed or dismissed links.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId",
+          "targetNoteId"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "targetNoteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "linkId",
+          "noteAId",
+          "noteBId",
+          "status",
+          "reason",
+          "actorKind",
+          "actorLabel",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "linkId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noteAId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noteBId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "confirmed",
+                "type": "string"
+              },
+              {
+                "const": "suggested",
+                "type": "string"
+              },
+              {
+                "const": "dismissed",
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "actorKind": {
+            "anyOf": [
+              {
+                "const": "human",
+                "type": "string"
+              },
+              {
+                "const": "harness",
+                "type": "string"
+              }
+            ]
+          },
+          "actorLabel": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.link.respond",
+      "description": "Confirm or dismiss a suggested or existing record link.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "linkId",
+          "status"
+        ],
+        "properties": {
+          "linkId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "confirmed",
+                "type": "string"
+              },
+              {
+                "const": "dismissed",
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "linkId",
+          "noteAId",
+          "noteBId",
+          "status",
+          "reason",
+          "actorKind",
+          "actorLabel",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "linkId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noteAId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noteBId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "confirmed",
+                "type": "string"
+              },
+              {
+                "const": "suggested",
+                "type": "string"
+              },
+              {
+                "const": "dismissed",
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "actorKind": {
+            "anyOf": [
+              {
+                "const": "human",
+                "type": "string"
+              },
+              {
+                "const": "harness",
+                "type": "string"
+              }
+            ]
+          },
+          "actorLabel": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.link.remove",
+      "description": "Delete a record link.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "linkId"
+        ],
+        "properties": {
+          "linkId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "linkId",
+          "removed"
+        ],
+        "properties": {
+          "linkId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "removed": {
+            "const": true,
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.related",
+      "description": "Read confirmed links, AI-suggested links, clusters, and explainable auto-discovered related records (via shared characters/entities, tags, clusters, and distinctive terms) for a record.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 1,
+            "maximum": 30,
+            "default": 12,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId",
+          "confirmed",
+          "suggested",
+          "autoRelated",
+          "clusters"
+        ],
+        "properties": {
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "linkId",
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "status",
+                "reason",
+                "actorKind",
+                "actorLabel",
+                "updatedAt"
+              ],
+              "properties": {
+                "linkId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "const": "confirmed",
+                      "type": "string"
+                    },
+                    {
+                      "const": "suggested",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "actorKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "actorLabel": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "suggested": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "linkId",
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "status",
+                "reason",
+                "actorKind",
+                "actorLabel",
+                "updatedAt"
+              ],
+              "properties": {
+                "linkId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "const": "confirmed",
+                      "type": "string"
+                    },
+                    {
+                      "const": "suggested",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "actorKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "actorLabel": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "autoRelated": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "score",
+                "reasons"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "score": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "reasons": {
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "clusters": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "clusterId",
+                "title",
+                "summary",
+                "revision",
+                "itemCount",
+                "actorKind",
+                "actorLabel",
+                "createdAt",
+                "updatedAt"
+              ],
+              "properties": {
+                "clusterId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "summary": {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "itemCount": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "actorKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "actorLabel": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.cluster.list",
+      "description": "List story clusters (碎片故事团), optionally filtered by projectId, unassignedOnly, or containing a noteId.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "unassignedOnly": {
+            "type": "boolean"
+          },
+          "noteId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "default": 0,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "clusterId",
+                "title",
+                "summary",
+                "revision",
+                "itemCount",
+                "actorKind",
+                "actorLabel",
+                "createdAt",
+                "updatedAt"
+              ],
+              "properties": {
+                "clusterId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "summary": {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "itemCount": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "actorKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "actorLabel": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.cluster.read",
+      "description": "Read a story cluster and its ordered record items.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "title",
+          "summary",
+          "revision",
+          "itemCount",
+          "actorKind",
+          "actorLabel",
+          "createdAt",
+          "updatedAt",
+          "items"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "itemCount": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "actorKind": {
+            "anyOf": [
+              {
+                "const": "human",
+                "type": "string"
+              },
+              {
+                "const": "harness",
+                "type": "string"
+              }
+            ]
+          },
+          "actorLabel": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "position",
+                "note",
+                "used",
+                "addedAt"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "position": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "note": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.cluster.create",
+      "description": "Create a story cluster (故事团 / 线索堆) optionally bound to a project and initial records.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noteIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "title",
+          "summary",
+          "revision",
+          "itemCount",
+          "actorKind",
+          "actorLabel",
+          "createdAt",
+          "updatedAt",
+          "items"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "itemCount": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "actorKind": {
+            "anyOf": [
+              {
+                "const": "human",
+                "type": "string"
+              },
+              {
+                "const": "harness",
+                "type": "string"
+              }
+            ]
+          },
+          "actorLabel": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "position",
+                "note",
+                "used",
+                "addedAt"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "position": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "note": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.cluster.revise",
+      "description": "Revise a story cluster title, summary, project scope, or member records using expectedRevision (supports full noteIds replacement or incremental addNoteIds/removeNoteIds).",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "expectedRevision"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "noteIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          "addNoteIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          "removeNoteIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "title",
+          "summary",
+          "revision",
+          "itemCount",
+          "actorKind",
+          "actorLabel",
+          "createdAt",
+          "updatedAt",
+          "items"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "itemCount": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "actorKind": {
+            "anyOf": [
+              {
+                "const": "human",
+                "type": "string"
+              },
+              {
+                "const": "harness",
+                "type": "string"
+              }
+            ]
+          },
+          "actorLabel": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "title",
+                "excerpt",
+                "revision",
+                "href",
+                "position",
+                "note",
+                "used",
+                "addedAt"
+              ],
+              "properties": {
+                "noteId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 300,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "projectId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "tags": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "position": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "note": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diary.cluster.delete",
+      "description": "Dissolve a story cluster without deleting its member records.",
+      "effect": "write",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "expectedRevision"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clusterId",
+          "deleted"
+        ],
+        "properties": {
+          "clusterId": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "deleted": {
+            "const": true,
+            "type": "boolean"
           }
         }
       }
@@ -14191,7 +15981,7 @@
     },
     {
       "id": "scene.revise",
-      "description": "Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.",
+      "description": "Revise scene context using the current revision as expectedRevision. Optionally guard placement with expectedChapterId. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -14210,6 +16000,11 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "type": "integer"
+          },
+          "expectedChapterId": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
           },
           "title": {
             "maxLength": 300,
@@ -55423,6 +57218,322 @@
           },
           "total": {
             "minimum": 0,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "workspace.today",
+      "description": "Read Today overview in one query: newest unseen AI/discuss review items, unused records, and projects with profile summaries and aggregated scene/canon progress counts.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "reviewLimit": {
+            "minimum": 1,
+            "maximum": 50,
+            "default": 12,
+            "type": "integer"
+          },
+          "recordLimit": {
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10,
+            "type": "integer"
+          },
+          "projectLimit": {
+            "minimum": 1,
+            "maximum": 50,
+            "default": 12,
+            "type": "integer"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reviewItems",
+          "unusedRecords",
+          "projects",
+          "totalProjects"
+        ],
+        "properties": {
+          "reviewItems": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "resourceKind",
+                "resourceId",
+                "title",
+                "createdByKind",
+                "createdByLabel",
+                "createdAt",
+                "lastEditedByKind",
+                "lastEditedByLabel",
+                "lastEditedAt",
+                "hasHumanEdit",
+                "hasHarnessEdit",
+                "coAuthored",
+                "reviewStatus"
+              ],
+              "properties": {
+                "resourceKind": {
+                  "anyOf": [
+                    {
+                      "const": "project",
+                      "type": "string"
+                    },
+                    {
+                      "const": "character",
+                      "type": "string"
+                    },
+                    {
+                      "const": "entity",
+                      "type": "string"
+                    },
+                    {
+                      "const": "chapter",
+                      "type": "string"
+                    },
+                    {
+                      "const": "scene",
+                      "type": "string"
+                    },
+                    {
+                      "const": "draft",
+                      "type": "string"
+                    },
+                    {
+                      "const": "decision",
+                      "type": "string"
+                    },
+                    {
+                      "const": "question",
+                      "type": "string"
+                    },
+                    {
+                      "const": "fact",
+                      "type": "string"
+                    },
+                    {
+                      "const": "asset",
+                      "type": "string"
+                    },
+                    {
+                      "const": "source",
+                      "type": "string"
+                    },
+                    {
+                      "const": "diary",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "resourceId": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "createdByKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    },
+                    {
+                      "const": "legacy",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "createdByLabel": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "lastEditedByKind": {
+                  "anyOf": [
+                    {
+                      "const": "human",
+                      "type": "string"
+                    },
+                    {
+                      "const": "harness",
+                      "type": "string"
+                    },
+                    {
+                      "const": "legacy",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "lastEditedByLabel": {
+                  "type": "string"
+                },
+                "lastEditedAt": {
+                  "type": "string"
+                },
+                "lastRevision": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "hasHumanEdit": {
+                  "type": "boolean"
+                },
+                "hasHarnessEdit": {
+                  "type": "boolean"
+                },
+                "coAuthored": {
+                  "type": "boolean"
+                },
+                "reviewStatus": {
+                  "anyOf": [
+                    {
+                      "const": "unseen_ai",
+                      "type": "string"
+                    },
+                    {
+                      "const": "human_draft",
+                      "type": "string"
+                    },
+                    {
+                      "const": "discuss",
+                      "type": "string"
+                    },
+                    {
+                      "const": "reviewed",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "reviewNote": {
+                  "type": "string"
+                },
+                "reviewUpdatedAt": {
+                  "type": "string"
+                },
+                "reviewUpdatedByLabel": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unusedRecords": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "noteId",
+                "title",
+                "body",
+                "revision",
+                "href"
+              ],
+              "properties": {
+                "noteId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "untitled": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "diaryDate": {
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "projectId",
+                "title",
+                "summary",
+                "counts"
+              ],
+              "properties": {
+                "projectId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "counts": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "scenes",
+                    "adoptedScenes",
+                    "pendingDecisions",
+                    "openQuestions"
+                  ],
+                  "properties": {
+                    "scenes": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "adoptedScenes": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "pendingDecisions": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "openQuestions": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "totalProjects": {
+            "minimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           }
         }

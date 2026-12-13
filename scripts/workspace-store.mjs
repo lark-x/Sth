@@ -83,8 +83,35 @@ function decode(row, db) {
     origin: row.origin, port: row.port, createdAt: row.created_at,
     runtime: row.runtime ? JSON.parse(row.runtime) : null,
     lastError: row.last_error ? JSON.parse(row.last_error) : null,
-    hosts: db.prepare('SELECT name FROM hosts WHERE workspace_id=? ORDER BY name').all(row.id).map(host => host.name),
+    hosts: row.bindings ? JSON.parse(row.bindings) : db.prepare('SELECT name FROM hosts WHERE workspace_id=? ORDER BY name').all(row.id).map(host => host.name),
   };
+}
+
+// Lifecycle waits share one read-only connection. A single SELECT sees the workspace,
+// host bindings and attempt together, then releases its snapshot before any network I/O.
+export function watchWorkspace(home, id, attempt = null) {
+  const db = new DatabaseSync(join(workspaceHome(home), 'registry.sqlite'), { readOnly: true });
+  try {
+    db.exec('PRAGMA busy_timeout=5000');
+    if (db.prepare('PRAGMA application_id').get().application_id !== applicationId ||
+        db.prepare('PRAGMA user_version').get().user_version !== 1) {
+      throw new WorkspaceError('invalid_registry', '工作区登记库不兼容。');
+    }
+    const query = db.prepare(`SELECT w.*, a.state, a.error,
+      (SELECT json_group_array(name ORDER BY name) FROM hosts WHERE workspace_id=w.id) AS bindings
+      FROM workspaces w LEFT JOIN attempts a ON a.workspace_id=w.id AND a.id=? WHERE w.id=?`);
+    return {
+      read() {
+        const row = query.get(attempt, id);
+        if (!row) throw new WorkspaceError('workspace_not_found', '未找到等待中的工作区。');
+        return { record: decode(row, db), state: row.state, error: row.error };
+      },
+      close() { db.close(); },
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 export function readWorkspace(options = {}) {

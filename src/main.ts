@@ -33,5 +33,10 @@ server.listen(port, host, () => {
   if (address && typeof address !== 'string') console.log(`Sth ready at http://127.0.0.1:${address.port}`);
   if (network.lanOrigin) console.log(`Sth LAN at ${network.lanOrigin} (web user: sth)`);
 });
-process.once('SIGTERM', () => server.close());
-process.once('SIGINT', () => server.close());
+function shutdown() {
+  server.close();
+  server.closeIdleConnections();
+  setTimeout(() => server.closeAllConnections(), 500).unref();
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

@@ -1,8 +1,9 @@
+import type { SQLInputValue } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Type, type TSchema } from '@sinclair/typebox';
 import { defineOperation, OperationError } from '../core/index.ts';
-import { LinkedSourcePinsSchema, SourcePinsSchema } from '../sources/contracts.ts';
+import { SourcePinsSchema } from '../sources/contracts.ts';
 import {
   adoptionEntries, authorEntries, authorFields, character, characterBacklink, characterName, characterSummary, resourceKind,
 } from './character-contracts.ts';
@@ -10,6 +11,9 @@ import { adoptCharacterEntries, prepareCharacterEntries, readCharacterBacklinks 
 import { projectProfileOperations } from './project-profile.ts';
 import { projectInventoryOperations } from './project-inventory.ts';
 import { readRecordBacklinks } from './record-pins.ts';
+import { diarySchema, diaryTagsSchema, tagSchema } from './record-studio-contracts.ts';
+import { normalizeTagKey, writeDiaryTags } from './record-studio-storage.ts';
+import { recordStudioOperations } from './record-studio.ts';
 import {
   assertStorableText, currentCharacters, diaryDetails, diaryRecencyOrder, diaryUsedSql, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
@@ -38,11 +42,7 @@ const pagination = {
 };
 
 const project = Type.Object({ projectId: id, title }, strict);
-const diary = Type.Object({
-  noteId: id, title, untitled: Type.Optional(Type.Literal(true)), body: text, diaryDate: Type.Optional(diaryDate), revision, href: Type.String(), projectId,
-  character: Type.Optional(Type.Object(characterSummary, strict)),
-  sourcePins: Type.Optional(LinkedSourcePinsSchema),
-}, strict);
+const diary = diarySchema;
 
 function itemList<T extends TSchema>(item: T) {
   return Type.Object({ items: Type.Array(item, { maxItems: maxLimit }) }, strict);
@@ -183,6 +183,7 @@ export const libraryOperations = [
     interaction: { localDateField: 'diaryDate', resultLink },
     inputSchema: Type.Object({
       title: optionalDiaryTitle, body: text, diaryDate: optionalDiaryDate, characterId: Type.Optional(id), expectedCharacterRevision: Type.Optional(revision), projectId,
+      tags: Type.Optional(diaryTagsSchema),
       sourcePins: Type.Optional(SourcePinsSchema),
     }, strict),
     outputSchema: diary,
@@ -212,6 +213,7 @@ export const libraryOperations = [
       db.prepare(`INSERT INTO library_diaries (note_id, project_id, character_id, character_revision)
         VALUES (?, ?, ?, ?)`).run(noteId, projectId ?? null, input.characterId ?? null, input.expectedCharacterRevision ?? null);
       writeDiaryRevision(db, { ...input, noteId, revision: 1, title: (input.title ?? '').trim(), diaryDate: input.diaryDate ?? '', projectId });
+      if (input.tags?.length) writeDiaryTags(db, noteId, input.tags);
       return readDiary(db, noteId);
     },
   }),
@@ -223,12 +225,54 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.list', effect: 'read',
-    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId or omit it to include all projects and personal records. Set unusedOnly to list only records that no current story content references yet (scenes, candidate drafts or character entries). Use limit and offset to get more records.',
-    inputSchema: Type.Object({ projectId, unusedOnly: Type.Optional(Type.Boolean()), ...pagination }, strict), outputSchema: itemList(diary),
-    run({ projectId, unusedOnly = false, limit = defaultLimit, offset = 0 }, { db }) {
-      const where = `${projectId === undefined ? '' : 'AND d.project_id = ?'} ${unusedOnly ? `AND NOT ${diaryUsedSql}` : ''}`;
-      const parameters = projectId === undefined ? [] : [projectId];
-      const rows = db.prepare(`${diaryDetails} ${where} ORDER BY ${diaryRecencyOrder} LIMIT ? OFFSET ?`)
+    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId, unassignedOnly (universal pool), unusedOnly / usedOnly, tag, or clusterId.',
+    inputSchema: Type.Object({
+      projectId,
+      unassignedOnly: Type.Optional(Type.Boolean()),
+      unusedOnly: Type.Optional(Type.Boolean()),
+      usedOnly: Type.Optional(Type.Boolean()),
+      tag: Type.Optional(tagSchema),
+      clusterId: Type.Optional(id),
+      ...pagination,
+    }, strict),
+    outputSchema: itemList(diary),
+    run({ projectId, unassignedOnly = false, unusedOnly = false, usedOnly = false, tag, clusterId, limit = defaultLimit, offset = 0 }, { db }) {
+      if (projectId !== undefined && unassignedOnly) {
+        throw new OperationError(400, 'diary_filter_conflict', 'Cannot combine projectId with unassignedOnly.');
+      }
+      if (unusedOnly && usedOnly) {
+        throw new OperationError(400, 'diary_filter_conflict', 'Cannot combine unusedOnly with usedOnly.');
+      }
+      const conditions: string[] = [];
+      const parameters: SQLInputValue[] = [];
+      let clusterJoin = '';
+      if (clusterId !== undefined) {
+        if (!db.prepare('SELECT 1 FROM record_clusters WHERE cluster_id = ?').get(clusterId)) {
+          throw new OperationError(404, 'record_cluster_not_found', `Cluster ${clusterId} was not found.`);
+        }
+        clusterJoin = 'JOIN record_cluster_items ci ON ci.cluster_id = ? AND ci.note_id = d.note_id';
+        parameters.push(clusterId);
+      }
+      if (projectId !== undefined) {
+        conditions.push('d.project_id = ?');
+        parameters.push(projectId);
+      } else if (unassignedOnly) {
+        conditions.push('d.project_id IS NULL');
+      }
+      if (unusedOnly) {
+        conditions.push(`NOT ${diaryUsedSql}`);
+      } else if (usedOnly) {
+        conditions.push(`${diaryUsedSql}`);
+      }
+      if (tag !== undefined) {
+        assertStorableText(tag);
+        conditions.push('EXISTS (SELECT 1 FROM library_diary_tags t WHERE t.note_id = d.note_id AND t.tag_key = ?)');
+        parameters.push(normalizeTagKey(tag));
+      }
+      const where = conditions.length ? `AND ${conditions.join(' AND ')}` : '';
+      const orderBy = clusterId !== undefined ? 'ci.position ASC, d.note_id ASC' : diaryRecencyOrder;
+      const baseQuery = clusterJoin ? diaryDetails.replace('JOIN library_diary_revisions', `${clusterJoin} JOIN library_diary_revisions`) : diaryDetails;
+      const rows = db.prepare(`${baseQuery} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
         .all(...parameters, limit, offset) as DiaryRow[];
       return { items: rows.map(row => toDiary(db, row)) };
     },
@@ -261,16 +305,18 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.backlinks', effect: 'read',
-    description: 'List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.',
+    description: 'List the scenes, candidate drafts and character entries that cite a record (diary entry or quick note). current is true when the citation is in the latest revision of that scene, draft or character. adopted marks an exact draft revision currently selected by its scene, including older revisions. projectId denotes current chapter placement. Filter by the cited record revision, or set currentOnly to return only current citations. Page with limit and nextOffset.',
     inputSchema: Type.Object({ noteId: id, revision: Type.Optional(revision), currentOnly: Type.Optional(Type.Boolean()), ...pagination }, strict),
     outputSchema: Type.Object({
       items: Type.Array(Type.Object({
         kind: Type.Union([Type.Literal('scene'), Type.Literal('draft'), Type.Literal('character')]),
         id, revision, title: Type.String({ maxLength: 300 }), href: Type.String(), recordRevision: revision,
         excerpt: Type.Optional(Type.String()), current: Type.Boolean(),
+        adopted: Type.Optional(Type.Literal(true)), projectId: Type.Optional(id),
       }, strict), { maxItems: maxLimit }),
       nextOffset: Type.Optional(Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })),
     }, strict),
     run: (input, { db }) => readRecordBacklinks(db, input),
   }),
+  ...recordStudioOperations,
 ];

@@ -51,7 +51,12 @@ test('imported audio survives a new connection, handles browser Range and dedupl
   const range = await fetch(origin + asset.href, { headers: { range: 'bytes=8-11' } });
   assert.equal(range.status, 206); assert.equal(range.headers.get('content-range'), `bytes 8-11/${bytes.length}`);
   assert.equal(await range.text(), 'WAVE');
-  assert.equal((await fetch(origin + asset.href, { headers: { range: 'bytes=-3' } })).headers.get('content-length'), '3');
+  const tail = await fetch(origin + asset.href, { headers: { range: 'bytes=-3' } });
+  assert.equal(tail.headers.get('content-length'), '3');
+  assert.deepEqual(Buffer.from(await tail.arrayBuffer()), bytes.subarray(-3));
+  const finalByte = await fetch(origin + asset.href, { headers: { range: 'bytes=' + (bytes.length - 1) + '-9999999' } });
+  assert.equal(finalByte.status, 206);
+  assert.deepEqual(Buffer.from(await finalByte.arrayBuffer()), bytes.subarray(-1));
   assert.equal((await fetch(origin + asset.href, { headers: { range: 'bytes=2000000-' } })).status, 416);
 });
 

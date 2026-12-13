@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, realpath, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +35,8 @@ interface CliResult {
 }
 
 async function fixture(t: TestContext) {
-  const directory = await mkdtemp(join(tmpdir(), 'sth-onboarding-'));
+  const tempRoot = await realpath(tmpdir());
+  const directory = await mkdtemp(join(tempRoot, 'sth-onboarding-'));
   const homes = new Set<string>();
   const home = join(directory, '本机 配置');
   const cwd = join(directory, '用户 工作目录');
@@ -75,7 +76,7 @@ async function fixture(t: TestContext) {
     }
     await rm(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
-  return { directory, home, cwd, cli };
+  return { directory, home, cwd, cli, raw: (args: string[]) => runCli(args, {}, home) };
 }
 
 async function successful(result: Promise<CliResult>) {
@@ -176,7 +177,7 @@ test('first create persists outside the clone and ignores legacy bind/data envir
   assert(state.dataDir.startsWith(f.home));
   // A constrained worktree run may explicitly put TEMP beneath the clone. The
   // isolated configured home must still win over the application's default data path.
-  if (!tmpdir().startsWith(root)) assert(!state.dataDir.startsWith(root));
+  if (!f.directory.startsWith(root)) assert(!state.dataDir.startsWith(root));
   assert(!state.dataDir.startsWith(join(root, '.data')));
   assert(!state.dataDir.startsWith(f.cwd));
   assert.match(state.workspaceUri, /^sth:\/\/workspace\/[a-f\d-]{36}$/);
@@ -250,6 +251,27 @@ test('concurrent first creation elects exactly one daemon and retains every host
   assert.deepEqual(state.hosts, ['codex', 'hermes', 'mcp']);
   const list = await successful(f.cli(['list']));
   assert.equal(list.workspaces.length, 1);
+});
+
+test('raw CLI contention: concurrent create and stop cycles without crash retries', async t => {
+  const f = await fixture(t);
+  const rounds = Number(process.env.STH_CLI_STRESS_ROUNDS ?? 2);
+  assert.ok(Number.isSafeInteger(rounds) && rounds > 0 && rounds <= 1000);
+  const hosts = ['alpha', 'beta', 'gamma'];
+  const workspace = '并发工作区';
+  // Register the fixture for cleanup even when a child process terminates abruptly.
+  await successful(f.cli(['list']));
+  for (let i = 0; i < rounds; i++) {
+    const results = await Promise.all(hosts.map(host => f.raw(['create', workspace, '--host', host, '--port', '0'])));
+    for (const result of results) {
+      assert.equal(result.code, 0, `round ${i + 1} exit 0x${(result.code >>> 0).toString(16)}: ${result.stderr}`);
+      assert.ok(result.value.healthy);
+    }
+    assert.equal(new Set(results.map(r => r.value.pid)).size, 1);
+    const stopped = await successful(f.raw(['stop', '--workspace', workspace]));
+    assert.equal(stopped.state, 'stopped');
+    assert.deepEqual(stopped.hosts, hosts);
+  }
 });
 
 test('independent named workspaces have separate ports and data', async t => {

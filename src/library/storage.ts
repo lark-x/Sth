@@ -4,6 +4,7 @@ import type { SourcePin } from '../sources/contracts.ts';
 import { readSourcePins, writeSourcePins } from '../sources/pins.ts';
 import type { CharacterBlock, CharacterEntry } from './character-contracts.ts';
 import { characterEntryMetaDDL } from './character-entry-meta.ts';
+import { readDiaryTags, recordStudioDDL } from './record-studio-storage.ts';
 
 /**
  * 稿件最近编辑表。记录列表按它排序，所以随资料库一起建表；
@@ -54,7 +55,11 @@ export const diaryUsedSql = `(EXISTS (SELECT 1 FROM library_character_entry_bloc
     AND b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id))
   OR EXISTS (SELECT 1 FROM record_pins p WHERE p.note_id = d.note_id AND (
     (p.owner_kind = 'scene' AND p.owner_revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = p.owner_id))
-    OR (p.owner_kind = 'draft' AND p.owner_revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = p.owner_id)))))`;
+    OR (p.owner_kind = 'draft' AND (
+      p.owner_revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = p.owner_id)
+      OR EXISTS (SELECT 1 FROM story_drafts dft JOIN story_scene_revisions live ON live.scene_id = dft.scene_id
+        WHERE dft.draft_id = p.owner_id AND live.revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = dft.scene_id)
+          AND live.adopted_draft_id = p.owner_id AND live.adopted_draft_revision = p.owner_revision))))))`;
 
 export const libraryDDL = `
 CREATE TABLE IF NOT EXISTS library_projects (
@@ -128,7 +133,7 @@ CREATE INDEX IF NOT EXISTS library_characters_by_project ON library_characters(p
 CREATE INDEX IF NOT EXISTS library_character_revisions_by_name ON library_character_revisions(name_key, character_id);
 CREATE INDEX IF NOT EXISTS library_diary_revisions_by_date ON library_diary_revisions(diary_date DESC, note_id);
 CREATE INDEX IF NOT EXISTS library_diaries_by_project ON library_diaries(project_id, note_id);
-` + characterEntryMetaDDL + manuscriptActivityDDL + recordPinsDDL;
+` + characterEntryMetaDDL + manuscriptActivityDDL + recordPinsDDL + recordStudioDDL;
 
 const characterRevisions = `
   SELECT c.character_id, c.project_id, r.name, r.name_key, r.persona, r.revision
@@ -251,6 +256,7 @@ function diaryHref(noteId: string, revision?: number) {
 }
 
 export function toDiary(db: DatabaseSync, row: DiaryRow, historical = false) {
+  const tags = readDiaryTags(db, row.note_id);
   return {
     noteId: row.note_id,
     title: row.title,
@@ -260,6 +266,7 @@ export function toDiary(db: DatabaseSync, row: DiaryRow, historical = false) {
     revision: row.revision,
     href: diaryHref(row.note_id, historical ? row.revision : undefined),
     ...(row.project_id === null ? {} : { projectId: row.project_id }),
+    ...(tags.length === 0 ? {} : { tags }),
     ...(row.character_id === null ? {} : {
       character: { characterId: row.character_id, name: displayCharacterName(row.character_name), revision: row.character_revision },
     }),

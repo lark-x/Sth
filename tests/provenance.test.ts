@@ -386,3 +386,37 @@ test('personal API and MCP discovery expose provenance operations and preserve c
     assert.ok(discovery.structuredContent.operations.some((op: { id: string }) => op.id === id));
   }
 });
+
+test('workspace.today aggregates review items, unused records, and batched project progress counts', t => {
+  const { run, review } = setup(t);
+  const { projectId } = run('project.create', { title: '汐风渡' }, 'web:owner');
+  run('project.profile.revise', { projectId, expectedRevision: 0, summary: '潮汐与守灯人' }, 'web:owner');
+  const { chapterId } = run('chapter.create', { projectId, title: '第一章' }, 'web:owner');
+  const s1 = run<{ sceneId: string; revision: number }>('chapter.scene.create', { chapterId, title: '初雾' }, 'web:owner');
+  const s2 = run<{ sceneId: string; revision: number }>('chapter.scene.create', { chapterId, title: '回港' }, 'web:owner');
+  const draft = run<{ draftId: string; revision: number }>('draft.create', { sceneId: s1.sceneId, sceneRevision: s1.revision, title: '初稿', body: '雾散了。' });
+  run('scene.adopt', { sceneId: s1.sceneId, expectedRevision: s1.revision, draftId: draft.draftId, draftRevision: draft.revision }, 'web:owner');
+  run('decision.propose', { projectId, title: '守灯规矩', body: '满潮不渡。' });
+  run('question.save', { projectId, title: '信是谁寄的？', body: '署名被海风吹糊了。' });
+
+  const used = run<{ noteId: string; revision: number }>('diary.create', { title: '已编入日记', body: '船灯亮了。' }, 'web:owner');
+  const unused = run<{ noteId: string }>('diary.create', { title: '未编入日记', body: '码头的绳结。' }, 'web:owner');
+  run('scene.revise', { sceneId: s2.sceneId, expectedRevision: s2.revision, records: [{ noteId: used.noteId, revision: used.revision }] }, 'web:owner');
+  review('scene', s2.sceneId, 'discuss', '补一段对话');
+
+  const today = run<{
+    reviewItems: ProvenanceState[];
+    unusedRecords: Array<{ noteId: string }>;
+    projects: Array<{ projectId: string; summary: string; counts: { scenes: number; adoptedScenes: number; pendingDecisions: number; openQuestions: number } }>;
+    totalProjects: number;
+  }>('workspace.today', {}, 'web:owner');
+
+  assert.equal(today.totalProjects, 1);
+  assert.deepEqual(today.unusedRecords.map(item => item.noteId), [unused.noteId]);
+  assert.ok(today.reviewItems.some(item => item.resourceId === draft.draftId && item.reviewStatus === 'unseen_ai'));
+  assert.ok(today.reviewItems.some(item => item.resourceId === s2.sceneId && item.reviewStatus === 'discuss'));
+  const summary = today.projects.find(item => item.projectId === projectId);
+  assert.ok(summary);
+  assert.equal(summary.summary, '潮汐与守灯人');
+  assert.deepEqual(summary.counts, { scenes: 2, adoptedScenes: 1, pendingDecisions: 1, openQuestions: 1 });
+});

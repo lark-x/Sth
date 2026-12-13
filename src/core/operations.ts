@@ -50,6 +50,8 @@ export interface OperationWriteEvent {
   result: unknown;
 }
 
+export type OperationCommitEvent = Omit<OperationWriteEvent, 'db'>;
+
 export interface OperationDefinition<Input extends TSchema, Output extends TSchema> {
   readonly id: OperationDescriptor['id'];
   readonly description: OperationDescriptor['description'];
@@ -115,11 +117,20 @@ export class Operations {
   private readonly findReceipt: StatementSync;
   private readonly insertReceipt: StatementSync;
   private readonly onWrite?: (event: OperationWriteEvent) => void;
+  private readonly onCommit?: (event: OperationCommitEvent) => void;
 
   /** Execute operationsDDL on the database before constructing the registry. */
-  constructor(db: DatabaseSync, operations: readonly Operation[], options?: { onWrite?: (event: OperationWriteEvent) => void }) {
+  constructor(
+    db: DatabaseSync,
+    operations: readonly Operation[],
+    options?: {
+      onWrite?: (event: OperationWriteEvent) => void;
+      onCommit?: (event: OperationCommitEvent) => void;
+    },
+  ) {
     this.db = db;
     this.onWrite = options?.onWrite;
+    this.onCommit = options?.onCommit;
     for (const { id, description, effect, inputSchema, outputSchema, interaction, run } of operations) {
       const descriptor = { id, description, effect, inputSchema, outputSchema, ...(interaction === undefined ? {} : { interaction }) };
       if (!Value.Check(OperationDescriptorSchema, descriptor)
@@ -231,6 +242,19 @@ export class Operations {
         }
       }
       this.db.exec('COMMIT');
+      if (!transientRead && operation.effect === 'write' && this.onCommit) {
+        try {
+          this.onCommit({
+            namespace,
+            operationId,
+            stepId,
+            input: normalizedInput as Record<string, unknown>,
+            result,
+          });
+        } catch {
+          /* Post-commit listeners never fail an already-committed operation. */
+        }
+      }
       return { operationId, stepId, replayed: false, result };
     } catch (error) {
       if (this.db.isTransaction) this.db.exec('ROLLBACK');

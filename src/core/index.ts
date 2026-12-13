@@ -5,6 +5,7 @@ export {
   Operations,
   operationsDDL,
   type Operation,
+  type OperationCommitEvent,
   type OperationContext,
   type OperationDefinition,
   type OperationWriteEvent,

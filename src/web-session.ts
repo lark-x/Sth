@@ -154,6 +154,7 @@ export function createWebSessionHandlers(db: DatabaseSync, passwordDigest: Buffe
 }
 
 export function shouldChallengeBasic(req: IncomingMessage): boolean {
+  if ((req.headers.accept ?? '').includes('text/event-stream')) return false;
   const mode = req.headers['sec-fetch-mode'];
   const destination = req.headers['sec-fetch-dest'];
   const clientHeader = req.headers['x-sth-web-client'];

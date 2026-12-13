@@ -50,30 +50,36 @@ export function readRecordPins(db: DatabaseSync, owner: RecordPinOwner): LinkedR
 
 type BacklinkRow = {
   kind: 'scene' | 'draft' | 'character'; id: string; revision: number; title: string;
-  record_revision: number; excerpt: string | null; current: 0 | 1;
+  record_revision: number; excerpt: string | null; current: 0 | 1; adopted: number | null; project_id: string | null;
 };
 
 const backlinkQuery = `
-SELECT * FROM (
+SELECT links.*, chapter.project_id FROM (
   SELECT 'scene' AS kind, p.owner_id AS id, p.owner_revision AS revision, r.title AS title, p.note_revision AS record_revision,
-    p.excerpt AS excerpt, (p.owner_revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = p.owner_id)) AS current
+    p.excerpt AS excerpt, (p.owner_revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = p.owner_id)) AS current,
+    p.owner_id AS scene_id, 0 AS adopted
   FROM record_pins p JOIN story_scene_revisions r ON r.scene_id = p.owner_id AND r.revision = p.owner_revision
   WHERE p.owner_kind = 'scene' AND p.note_id = $noteId
   UNION ALL
   SELECT 'draft', p.owner_id, p.owner_revision, r.title, p.note_revision, p.excerpt,
-    (p.owner_revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = p.owner_id))
+    (p.owner_revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = p.owner_id)), r.scene_id,
+    (s.adopted_draft_id = r.draft_id AND s.adopted_draft_revision = r.revision)
   FROM record_pins p JOIN story_draft_revisions r ON r.draft_id = p.owner_id AND r.revision = p.owner_revision
+  JOIN story_scene_revisions s ON s.scene_id = r.scene_id
+    AND s.revision = (SELECT MAX(revision) FROM story_scene_revisions WHERE scene_id = r.scene_id)
   WHERE p.owner_kind = 'draft' AND p.note_id = $noteId
   UNION ALL
   SELECT DISTINCT 'character', b.character_id, b.character_revision, COALESCE(NULLIF(c.name, ''), '未命名角色'), b.resource_revision,
     json_extract(b.block_json, '$.excerpt'),
-    (b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id))
+    (b.character_revision = (SELECT MAX(revision) FROM library_character_revisions WHERE character_id = b.character_id)), NULL, 0
   FROM library_character_entry_blocks b
     JOIN library_character_revisions c ON c.character_id = b.character_id AND c.revision = b.character_revision
   WHERE b.resource_kind = 'diary' AND b.resource_id = $noteId
-)
+) AS links
+LEFT JOIN story_chapter_scenes placement ON placement.scene_id = links.scene_id
+LEFT JOIN story_chapters chapter ON chapter.chapter_id = placement.chapter_id
 WHERE ($revision IS NULL OR record_revision = $revision) AND ($currentOnly = 0 OR current = 1)
-ORDER BY current DESC, kind, id, revision DESC LIMIT $limit OFFSET $offset`;
+ORDER BY current DESC, adopted IS 1 DESC, kind, id, links.revision DESC, record_revision, excerpt LIMIT $limit OFFSET $offset`;
 
 const backlinkHref = (kind: BacklinkRow['kind'], id: string, revision: number) =>
   `/${kind === 'scene' ? 'scenes' : kind === 'draft' ? 'drafts' : 'characters'}/${encodeURIComponent(id)}?revision=${revision}`;
@@ -91,6 +97,8 @@ export function readRecordBacklinks(db: DatabaseSync, options: {
   const items = rows.slice(0, limit).map(row => ({
     kind: row.kind, id: row.id, revision: row.revision, title: row.title, href: backlinkHref(row.kind, row.id, row.revision),
     recordRevision: row.record_revision, ...(row.excerpt === null ? {} : { excerpt: row.excerpt }), current: row.current === 1,
+    ...(row.adopted ? { adopted: true as const } : {}),
+    ...(row.project_id ? { projectId: row.project_id } : {}),
   }));
   return rows.length > limit ? { items, nextOffset: offset + limit } : { items };
 }

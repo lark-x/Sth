@@ -220,15 +220,18 @@ export const storyOperations = [
   }),
   defineOperation({
     id: 'scene.revise', effect: 'write',
-    description: 'Revise scene context using the current revision as expectedRevision. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.',
+    description: 'Revise scene context using the current revision as expectedRevision. Optionally guard placement with expectedChapterId. Omitted fields are preserved. Null clears time or place. Supplied characters, sources, records or entities arrays replace previous pins; [] clears them. The adopted draft stays at its selected version.',
     interaction: linkInteraction,
     inputSchema: Type.Object({
-      ...sceneIdentity, ...expectedRevision, title: Type.Optional(title), time: clearableDetail, place: clearableDetail, ...contextPins,
+      ...sceneIdentity, ...expectedRevision, expectedChapterId: Type.Optional(id), title: Type.Optional(title), time: clearableDetail, place: clearableDetail, ...contextPins,
     }, strict), outputSchema: scene,
-    run({ sceneId, expectedRevision, title, time, place, characters, sources, records, entities }, { db }) {
+    run({ sceneId, expectedRevision, expectedChapterId, title, time, place, characters, sources, records, entities }, { db }) {
       assertText(title, time, place);
       const current = readScene(db, sceneId);
       requireRevision('scene', current.revision, expectedRevision);
+      if (expectedChapterId !== undefined && current.placement?.chapterId !== expectedChapterId) {
+        throw new OperationError(409, 'scene_chapter_conflict', 'The scene has moved. Recheck the chapter.');
+      }
       const previous = sceneContext(current);
       const nextRecords = records ?? previous.records ?? [];
       const context = {

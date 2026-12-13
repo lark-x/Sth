@@ -14,8 +14,10 @@ import { migrateStoryFacts } from './story/fact-schema.ts';
 import { manuscriptEvidenceDDL } from './generation/evidence-contracts.ts';
 import { manuscriptDDL } from './manuscripts.ts';
 import { recordPinsDDL } from './library/storage.ts';
+import { recordStudioDDL } from './library/record-studio-storage.ts';
 import { migrateProvenance } from './provenance/schema.ts';
 import { migrateWebSessions } from './web-session.ts';
+import { migrateWebPreferences } from './web-preferences.ts';
 
 const applicationId = 0x53746831;
 export const dataDir = () => resolve(process.env.STH_DATA_DIR || fileURLToPath(new URL('../.data', import.meta.url)));
@@ -43,6 +45,7 @@ export function openDatabase(directory = dataDir()) {
     db.exec(manuscriptEvidenceDDL);
     db.exec(manuscriptDDL);
     db.exec(recordPinsDDL);
+    db.exec(recordStudioDDL);
     migrateProjectProfiles(db);
     migrateEntities(db);
     migrateSceneEntityPins(db);
@@ -50,6 +53,7 @@ export function openDatabase(directory = dataDir()) {
     migrateStoryFacts(db);
     migrateProvenance(db);
     migrateWebSessions(db);
+    migrateWebPreferences(db);
     db.exec('COMMIT; PRAGMA journal_mode=WAL');
     return db;
   } catch (error) {

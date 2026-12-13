@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -23,12 +23,14 @@ export const problem = (statusCode: number, code: string) => ({ name: 'Operation
 export const invalid = problem(400, 'operation_invalid_input');
 
 export function temporaryDirectory(t: TestContext, close: () => void = () => {}) {
-  const directory = mkdtempSync(join(tmpdir(), 'sth-m2-'));
+  // macOS exposes /var via a symlink. Use the real temporary root without relaxing CLI link checks.
+  const tempRoot = realpathSync(tmpdir());
+  const directory = mkdtempSync(join(tempRoot, 'sth-m2-'));
   t.after(() => {
     close();
-    assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
+    assert.equal(dirname(resolve(directory)), tempRoot);
     // tmpdir may intentionally be an isolated .pai directory in an independent worktree.
-    assert.match(resolve(directory).slice(resolve(tmpdir()).length + 1), /^sth-m2-[a-z0-9]+$/i);
+    assert.match(resolve(directory).slice(tempRoot.length + 1), /^sth-m2-[a-z0-9]+$/i);
     rmSync(directory, { recursive: true, force: true });
   });
   return directory;

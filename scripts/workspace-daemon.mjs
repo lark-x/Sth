@@ -35,9 +35,15 @@ async function shutdown(failure = null) {
       }
     }
     try {
+      try { app?.close(); } catch { /* app is not directly listening; triggers SSE teardown */ }
       if (server?.listening) {
         await new Promise(resolve => {
-          server.close(resolve);
+          const force = setTimeout(() => server.closeAllConnections(), 500);
+          force.unref();
+          server.close(() => {
+            clearTimeout(force);
+            resolve();
+          });
           server.closeIdleConnections();
         });
       }
