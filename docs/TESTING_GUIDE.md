@@ -2,7 +2,7 @@
 
 先拿一份真的能打开的测试稿练手。把「十点。船没来。」改成「十一点。船还是没来。」，保存后刷新，再打开修订 1。你要看到当前稿是新原文、修订 1 是旧原文，两者指向同一份稿。以后测角色、资料、候选稿和任务，也问自己三个问题。刚才改了什么？哪条记录写进去了？下一次打开会读到什么？
 
-本文适用于 `feat/frontend-rebuild` 的 Vue 工作区。命令按 Windows PowerShell 7 和项目要求的 Node.js 24.15+ 编写。用自动化跑可重复的时序问题，用隔离网页做操作验收，用测试账号或真实设备补外部集成。运行记录见 [历史交付验收](ACCEPTANCE.md)。
+本文适用于 当前 Vue 工作台。命令按 Windows PowerShell 7 和项目要求的 Node.js 24.15+ 编写。用自动化跑可重复的时序问题，用隔离网页做操作验收，用测试账号或真实设备补外部集成。运行记录见 [历史交付验收](ACCEPTANCE.md)。
 
 想从基础学起，或练习 AI 链路和模型质量评测，可以从 [Sth 测试学习与实战手册](TESTING_WORKBOOK.md) 开始。
 
@@ -149,20 +149,20 @@ foreach ($sthRevision in 1, 2) {
 | --- | --- | --- | --- |
 | 日记、正文、候选稿 | 新建和修订，刷新、重开深链接、看历史，输入中文、空行和粘贴正文 | 同一条记录产生预期修订，当前与历史原文逐字读回，历史页只读 | [读写页](../tests/browser/writing.test.mjs) · [稿件库](../tests/manuscripts.test.ts) |
 | 丢弃与在途保存 | 发出 A，服务已处理但先扣住响应，再输入 B，选择丢弃后放出 A | 只出现 A 的写请求，重新读回 A，B 没有落库 | [读写页](../tests/browser/writing.test.mjs) |
-| 角色、资料、生成定义 | 创建成功后丢掉响应与第一次回执，随后恢复网络并刷新；另一次恢复后制造版本冲突 | 回原 ID，原创建请求只对应一条记录；冲突页读真实 ID，草稿可保存成下一版 | [创建和回执回归](../tests/browser/round5-fixes.test.mjs) · [角色和资料](../tests/browser/characters-sources.test.mjs) |
-| 章内建幕与排序 | 在已有 51 幕的章追加；模拟归章写入失败；另测请求落库后刷新 | 新幕排在章末，旧顺序完整；失败时场景、章修订和回执一起回滚；恢复时打开原幕 | [浏览器数据正确性](../tests/browser/p1-correctness.test.mjs) · [故事事务](../tests/story.test.ts) |
+| 角色、资料、生成定义 | 创建成功后丢掉响应与第一次回执，随后恢复网络并刷新；另一次恢复后制造版本冲突 | 回原 ID，原创建请求只对应一条记录；冲突页读真实 ID，草稿可保存成下一版 | [当前角色操作入口](../tests/browser/v2-workbench.test.mjs) |
+| 章内建幕与排序 | 在已有 51 幕的章追加；模拟归章写入失败；另测请求落库后刷新 | 新幕排在章末，旧顺序完整；失败时场景、章修订和回执一起回滚；恢复时打开原幕 | [章节编辑](../tests/browser/phase4-authoring.test.mjs) · [故事事务](../tests/story.test.ts) |
 | 比稿、采用、IF、多视角 | 对比两个候选，采用指定修订，随后改该候选；再从历史节点另开 IF | 采用仍指向选中版本；主线与 IF 隔离；视角提示词引用正确版本、证据和可知事件 | [故事](../tests/story.test.ts) · [叙事](../tests/narrative.test.ts) · [生成上下文](../tests/story-generation-context.test.ts) |
 | 资料引用、研究、归档 | 对同一句的两处出现分别引用；修订源资料；归档外部检索结果 | 引用仍读原修订与原范围；当前/历史反链能反查；归档读回正文及来源 | [资料](../tests/sources.test.ts) · [反链](../tests/research-impact.test.ts) · [外部研究](../tests/external-research.test.ts) |
-| 对照稿和出图任务 | 批次入库但响应挂起时刷新；先后操作任务 A、B，再切回 A；分别测试失败、取消与核对 | 刷新恢复原批次；A/B 独立持锁和保留回执；任务状态、已产出结果及失败原因与 API 一致 | [批次恢复](../tests/browser/round5-fixes.test.mjs) · [任务详情](../tests/browser/stage6-coverage.test.mjs) · [生成](../tests/generation.test.ts) · [媒体任务](../tests/jobs.test.ts) |
+| 对照稿和出图任务 | 批次入库但响应挂起时刷新；先后操作任务 A、B，再切回 A；分别测试失败、取消与核对 | 刷新恢复原批次；A/B 独立持锁和保留回执；任务状态、已产出结果及失败原因与 API 一致 | [任务详情](../tests/browser/tasks.test.mjs) · [生成](../tests/generation.test.ts) · [媒体任务](../tests/jobs.test.ts) |
 | 网页读与写回执 | 用新 stepId 连续读取同一大正文，观察 `transient: true`；另外重放写入 | 普通网页读取新增 0 条回执；原写入按原 stepId 可读回和重放 | [操作核心](../tests/core.test.ts) |
-| 导航与移动端 | 从首页直达深链接、前进后退、Esc 返回、键盘选择；在 1280×800、768×1024、390×844、320×640 检查 | 选中、焦点、滚动、筛选参数与具体目标一致；窄屏触控可编辑和保存 | [导航](../tests/browser/navigation.test.mjs) · [视口](../tests/browser/stage5-viewports.test.mjs) |
+| 导航与移动端 | 从首页直达深链接、前进后退、Esc 返回、键盘选择；在 1280×800、768×1024、390×844、320×640 检查 | 选中、焦点、滚动、筛选参数与具体目标一致；窄屏触控可编辑和保存 | [导航](../tests/browser/phase1-consolidation.test.mjs) · [视口](../tests/browser/today.test.mjs) |
 | 配对、重启与旧库 | 专用连接让助手写一篇带标记日记，网页打开；重启再读；撤销后重试该连接；旧库副本升级 | ID、历史、连接、回执和媒体在重启或升级后可读；撤销的凭据失效；网页与助手读到同一数据 | [HTTP 服务](../tests/service.test.ts) · [备份](../tests/backup.test.ts) · [工作区](../tests/onboarding-workspace.test.ts) · [适配器验收](../adapters/README.md) |
 
 ### 如何稳定复现丢响应
 
 在 Playwright 用 `page.route` 只拦目标操作，先让 `route.fetch()` 发出真实请求并读到成功结果，再扣住或丢掉交给页面的响应。这样你知道服务器已经有记录。要进入「结果未确认」，还要拦第一次回执查询，然后开放后续查询。模拟「请求从未发出」时，在调用 `route.fetch()` 之前中止。两条路径分别核对回执、实体数量和修订。
 
-并发案例用事件或 Promise 闸门停在明确步骤。先等待目标请求发出、响应落库或 UI 进入预期状态，再放行另一条操作。读回断言等准确 ID 或正文出现。固定等几秒只适合验证特定计时窗口，例如等过防抖后确认 B 始终未发出。 [已落库批次的刷新测试](../tests/browser/round5-fixes.test.mjs) · [丢弃时冻结保存](../tests/browser/writing.test.mjs)
+并发案例用事件或 Promise 闸门停在明确步骤。先等待目标请求发出、响应落库或 UI 进入预期状态，再放行另一条操作。读回断言等准确 ID 或正文出现。固定等几秒只适合验证特定计时窗口，例如等过防抖后确认 B 始终未发出。 [记录响应顺序与回执恢复](../tests/browser/writing.test.mjs)
 
 ## 运行自动化
 
@@ -171,7 +171,7 @@ foreach ($sthRevision in 1, 2) {
 ```powershell
 npm run build
 node --test tests/core.test.ts tests/story.test.ts
-node --test --test-concurrency=1 --test-name-pattern='丢弃时冻结|章内新幕后刷新|刷新后用创建回执|恢复新建资料|批次已入库但响应挂起|任务 A 与 B' tests/browser/writing.test.mjs tests/browser/round5-fixes.test.mjs tests/browser/stage6-coverage.test.mjs
+node --test --test-concurrency=1 --test-name-pattern='冲突保护|多选记录|历史引用|跨页检索|Android' tests/browser/writing.test.mjs
 ```
 
 浏览器测试直接用已构建的页面。只改测试时直接重跑对应文件即可。按名称过滤嵌套用例时，留意父测试是否命中，最后核对实际执行用例名和计数。单独看某个流程的接口形状时可用 `node scripts/contract.ts chapter.scene.create`。
@@ -200,6 +200,8 @@ node scripts/architecture-baseline.mjs --check --skip-build
 移动 WebKit 用例在 `tests/mobile/`，需安装 WebKit 后单独运行 `node --test tests/mobile/webkit.test.mjs`。本分支的独立复核能打开配对后的日记，随后在等待旧版「编辑」链接时超时。用例需要按当前编辑入口更新，或由手工 WebKit / 实际手机补验。 [移动 WebKit 用例](../tests/mobile/webkit.test.mjs)
 
 ## 备份恢复和数据库读回
+
+`node --test tests/backup.test.ts tests/maintenance.test.ts tests/assets.test.ts` 在临时目录验证备份拒绝覆盖、旧库升级、连接与回执、长文定稿、历史引用和大音频字节。维护用例打印本机耗时，供同一机器比较。实际恢复前保留原库和原快照，使用独立空目录核验。
 
 手工验收服务运行中，在另一个终端将 `STH_DATA_DIR` 指到第一个终端打印的测试目录。用备份命令生成一份新的快照，再把快照放进另一份空目录。相同命令也适合在受控升级演练中检查旧库备份。
 
@@ -261,7 +263,15 @@ db.close();
 
 2026-12-11 定位到的现象：`node scripts/workspace.mjs create` 在 Windows（Node 24.15.0）上约有 0.4% 的概率以 `3221226505`（`0xC0000409`）退出，stdout 和 stderr 都为空，Windows 事件日志和 CrashDumps 也没有记录。`status` 和 `stop` 各压测 2000 多次，一次都没出现。在 `main` 上同样能复现，跟业务改动无关。
 
-已经排除的原因：用 `fs/promises` 打开 `service.log`（改成同步打开后照样崩）、把日志句柄传给子进程（改成 `stdio: 'ignore'` 后照样崩），以及 Node 拉起 detached 子进程本身（不含 Sth 代码的最小脚本跑了 2400 次，没有崩）。给 SQLite 调用加同步打点后不再崩，所以怀疑跟时序有关。目前最可疑的是：守护进程启动时，CLI 每 75ms 用 `BEGIN IMMEDIATE` 开关一次 `registry.sqlite`，和守护进程并发写同一个库。这一点还没有验证。
+已经排除的原因：用 `fs/promises` 打开 `service.log`（改成同步打开后照样崩）、把日志句柄传给子进程（改成 `stdio: 'ignore'` 后照样崩），以及 Node 拉起 detached 子进程本身（不含 Sth 代码的最小脚本跑了 2400 次，没有崩）。给 SQLite 调用加同步打点后不再崩，所以怀疑跟时序有关。旧版在守护进程启动时每 75ms 打开登记库并申请写锁。当前版本在生命周期等待期间复用一个只读连接。每次查询读完就释放快照，不跨网络请求持有事务。这项改动减少了竞争，Windows 的崩溃根因仍需定位。
+
+以下 PowerShell 专项直接调用 CLI，不走测试夹具的崩溃重试。每轮并发启动三个客户端，核对进程和绑定后停止。先运行 20 轮冒烟测试，再在 Windows 上增加到 1000 轮，保存系统、Node 版本以及退出码。
+
+```powershell
+$env:STH_CLI_STRESS_ROUNDS = '20'
+node --test --test-name-pattern='raw CLI contention' tests/onboarding-workspace.test.ts
+Remove-Item Env:STH_CLI_STRESS_ROUNDS
+```
 
 临时处理：进程崩溃后无法在内部重试，所以由调用方重试一次。`tests/onboarding-workspace.test.ts` 的 `cli()` 和 `adapters/hermes_plugin/workspace_cli.py` 的 `_run_cli()` 只在退出码为 `0xC0000409` 且没有任何输出时重试；测试会用 `t.diagnostic` 记一条 `retrying once`。重复执行 create 是安全的：同名工作区复用原来的登记，已在运行的守护进程直接认领，主机绑定用的是 upsert。
 

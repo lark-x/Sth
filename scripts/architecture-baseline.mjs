@@ -127,7 +127,7 @@ import ast, io, json, sys, tokenize
 def inspect(text):
     tree = ast.parse(text)
     imports, scopes = [], [dict(name='<module>', line=1, score=0)]
-    branches = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Match, ast.ExceptHandler, ast.IfExp)
+    branches = tuple(t for t in (ast.If, ast.For, ast.AsyncFor, ast.While, getattr(ast, 'Match', None), ast.ExceptHandler, ast.IfExp) if t)
     functions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
     def visit(node, depth, scope):

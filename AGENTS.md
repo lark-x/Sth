@@ -5,7 +5,9 @@
 Sth 是开源的 AI 协作创作工具：作者随手记录，AI 助手把记录写进故事，作者在电脑或手机网页上阅读、修改、采用、拍板，最终导出一部完整作品（正文、设定、记录、配图）。网页、Hermes 私聊和 MCP 客户端共用同一套后端操作。**产品定位、核心循环和页面结构以 `PRODUCT.md` 为准。**
 
 - 后端：Node.js 24.15+，TypeScript 直接运行（`src/main.ts`），SQLite（默认 `.data/sth.sqlite`），默认只监听本机回环地址（容器模式 `STH_CONTAINER=1` 时监听 `0.0.0.0`），默认端口 9321。
-- 前端：Vue 3 + Vite + shadcn-vue + Tailwind v4，源码在 `frontend/`，`web/` 只剩 `index.html` 和站点图标。五阶段前端重建已于 2026-12-01 完成；按 `PRODUCT.md` 的「首页今天 + 作品页」结构重组中：首页「今天」（`/`）、记录编入与反向引用、读写页最后编辑者、旧类型页移出导航已合入 `main`；作品页六个标签（含素材画廊）和「打开作品」进入作品页在分支 `feat/project-page` 完成。剩下：「章节与正文」直接编辑采用稿、把资产馆其余分类并入作品页、精简全局入口，见 `PRODUCT.md`「Evidence on Hand」。
+- 前端：Vue 3 + Vite + shadcn-vue + Tailwind v4。首页「今天」和作品页共用工作台。记录工作室、全站搜索和旧地址迁移见 `docs/HANDOFF.md`。源码在 `frontend/`，静态入口在 `web/`。
+
+- Android：`android/` 独立 Gradle 工程，Kotlin + Compose + WebView。固定 HTTPS 域名、签名和测试见 `docs/ANDROID.md`。没有正式域名时只构建调试包。网页接入点在 `frontend/api/android.ts`。可选增强版还通过 `frontend/api/mobile-sync.ts` 补交速记。标准版和增强版要分别跑构建、单测与 lint。
 - 适配器：`adapters/hermes_plugin`、`adapters/mcp`。
 
 ## 构建与开发命令
@@ -16,6 +18,8 @@ Sth 是开源的 AI 协作创作工具：作者随手记录，AI 助手把记录
 npm ci
 npm start                 # 需要时先构建前端，然后启动服务
 npm run dev               # Vite 开发服务器
+npm run test:frontend     # Vitest
+npm run contract:types:check
 npm run typecheck         # tsc + vue-tsc
 npm test                  # node:test（会先 build）
 npm run test:browser      # 浏览器回归（会先 build）
@@ -30,12 +34,11 @@ node scripts/architecture-baseline.mjs --check
 - 前端调用后端统一走 `POST /api/web/invoke`，参数带 `operationId` 和 `stepId`。契约说明见 `docs/FRONTEND_BACKEND.md`。字段形状以 `node scripts/contract.ts` 的输出为准。
 - `tests/`：后端用 `node:test`；`tests/browser/` 是浏览器回归（`harness.mjs` 起隔离服务，`writing-fixture.mjs` 经接口造读写页数据）。
 - `frontend/` 目录（按功能切分）：
-  - `main.ts`、`App.vue`：四栏外壳、全局按键、焦点双向同步、命令面板、采用确认框。
-  - `theme.css`：唯一的主题文件（token、正文排版）。
-  - `api/`：`invoke.ts` 调后端（stepId、receipt 恢复、错误分类），`types.ts` 是读写页用到的后端结构。
-  - `library/`：资料库数据（作品、章、固定入口）和资料库栏。
-  - `writing/`：`docs.ts` 数据缓存，`store.ts` 状态与动作（保存、冲突、采用、导航），`text.ts` 纯文本与段落互转，列表和正文组件。
-  - `panel/`：本稿面板七个视图及其数据。
+  - `App.vue`、`layouts/`、`navigation/`、`router.ts` 管工作台、路由、旧地址和离开确认。
+  - `theme.css` 定义主题与正文排版。当前布局以 `DESIGN.md` 顶部 v4 为准。
+  - `api/` 管调用、生成的操作类型、分页、缓存和实时事件。改契约后执行 `node docs/api/generate.mjs` 和 `npm run contract:types`。
+  - `today/`、`records/`、`workbench/` 分别管首页、全部记录、作品六个模块。正文写入在 `workbench/story-store.ts`，纯文本编辑器在 `writing/prosemirror-plain.ts`。
+
   - `components/ui/`：shadcn-vue 组件源码。`build-if-needed.mjs`、`node-runtime.mjs` 是服务端启动用的，不是界面代码。
 
 ## 前端重建（2026-11 起）
@@ -60,7 +63,7 @@ node scripts/architecture-baseline.mjs --check
 ## 测试与验证要求
 
 - 改后端：`npm run typecheck` 和 `npm test`。
-- 改前端：再加 `npm run test:browser`。交互改动要有 Playwright 键盘流程回归。视觉改动要截图并亲眼看过（Windows 上可用 `chromium.launch({ channel: 'msedge' })`）。
+- 改前端：再加 `npm run test:frontend` 和 `npm run test:browser`。交互改动要有 Playwright 键盘流程回归。视觉改动要截图并亲眼看过（Windows 上可用 `chromium.launch({ channel: 'msedge' })`）。
 - 结构变化：先跑 `node scripts/architecture-baseline.mjs --check`，确认差异是预期的再 `--write`。
 
 ## 提交规则
