@@ -156,6 +156,9 @@ try {
   if (error?.message?.startsWith('STH_BIND_ADDRESS requires')) failure = {
     code: 'invalid_bind_address', message: '非本机端口发布需要配置入口和网页密码。', hint: '设置 STH_LAN_ORIGIN 或 STH_PUBLIC_ORIGIN，以及 STH_WEB_PASSWORD。',
   };
+  if (error?.message?.startsWith('STH_ANDROID_ASSETLINKS_FILE')) failure = {
+    code: 'invalid_android_assetlinks', message: 'Android 站点关联文件无效或不可读。', hint: '请让 STH_ANDROID_ASSETLINKS_FILE 指向由 apk-info.mjs 生成的普通 JSON 数组文件（<= 16 KiB），或取消该变量。',
+  };
   console.error(JSON.stringify({ at: new Date().toISOString(), error: failure }));
   await shutdown(ownsLease ? failure : null);
   setAttempt(home, attempt, failure.code === 'workspace_busy' ? 'busy' : 'failed', failure);

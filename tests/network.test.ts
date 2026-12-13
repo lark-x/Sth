@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../src/database.ts';
@@ -101,4 +101,88 @@ test('LAN host allowlist, owner auth, pairing and revision conflicts share one w
   assert.equal((await call('/api/v1/personal-operations/invoke', input, bearer)).value.replayed, true);
   assert.equal((await call(`/api/web/connections/${claim.value.connectionId}/revoke`, {}, owner)).status, 200);
   assert.equal((await call('/api/v1/personal-operations/catalog', {}, bearer)).status, 401);
+});
+
+test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-known/assetlinks.json anonymously', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'sth-assetlinks-test-'));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+
+  const validPath = join(dir, 'assetlinks.json');
+  const validPayload = [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: 'io.github.larkx.sth', sha256_cert_fingerprints: ['AA:BB'] },
+  }];
+  await writeFile(validPath, JSON.stringify(validPayload));
+
+  const parsed = networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: validPath });
+  assert.equal(parsed.androidAssetLinksJson, JSON.stringify(validPayload, null, 2) + '\n');
+
+  const missingPath = join(dir, 'missing.json');
+  assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: missingPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+
+  const nonArrayPath = join(dir, 'obj.json');
+  await writeFile(nonArrayPath, JSON.stringify({ notAnArray: true }));
+  assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: nonArrayPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+
+  const oversizedPath = join(dir, 'big.json');
+  await writeFile(oversizedPath, JSON.stringify([{ pad: 'x'.repeat(20_000) }]));
+  assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: oversizedPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+
+  const symlinkPath = join(dir, 'link.json');
+  await symlink(validPath, symlinkPath);
+  assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: symlinkPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+
+  const httpCall = (targetPort: number, path: string, method = 'GET', host = 'sth.example.test') =>
+    new Promise<{ status: number; contentType: string | undefined; setCookie: string[] | undefined; body: string }>((resolve, reject) => {
+      const req = request(`http://127.0.0.1:${targetPort}${path}`, { method, headers: { host } }, res => {
+        const chunks: Buffer[] = [];
+        res.on('data', chunk => chunks.push(Buffer.from(chunk)));
+        res.on('end', () => resolve({
+          status: res.statusCode!,
+          contentType: res.headers['content-type'],
+          setCookie: res.headers['set-cookie'],
+          body: Buffer.concat(chunks).toString('utf8'),
+        }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  // Without androidAssetLinksJson, /.well-known/assetlinks.json returns 404.
+  const db = openDatabase(dir);
+  t.after(() => db.close());
+  const plainServer = createApp(db, { publicOrigin: 'https://sth.example.test', webPassword: 'fixture' });
+  plainServer.listen(0, '127.0.0.1');
+  await once(plainServer, 'listening');
+  t.after(() => new Promise<void>(resolve => { plainServer.close(() => resolve()); plainServer.closeAllConnections(); }));
+  const plainPort = (plainServer.address() as { port: number }).port;
+  assert.equal((await httpCall(plainPort, '/.well-known/assetlinks.json')).status, 404);
+
+  // With androidAssetLinksJson configured, anonymous GET/HEAD return 200 JSON without auth while /api/web/* stays 401.
+  const app = createApp(db, {
+    publicOrigin: 'https://sth.example.test',
+    webPassword: 'fixture',
+    androidAssetLinksJson: parsed.androidAssetLinksJson,
+  });
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => new Promise<void>(resolve => { app.close(() => resolve()); app.closeAllConnections(); }));
+  const port = (app.address() as { port: number }).port;
+
+  const getRes = await httpCall(port, '/.well-known/assetlinks.json');
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.contentType, 'application/json; charset=utf-8');
+  assert.equal(getRes.setCookie, undefined);
+  assert.deepEqual(JSON.parse(getRes.body), validPayload);
+
+  const headRes = await httpCall(port, '/.well-known/assetlinks.json', 'HEAD');
+  assert.equal(headRes.status, 200);
+  assert.equal(headRes.contentType, 'application/json; charset=utf-8');
+  assert.equal(headRes.body, '');
+
+  const catalogRes = await httpCall(port, '/api/web/catalog');
+  assert.equal(catalogRes.status, 401);
+
+  const untrustedRes = await httpCall(port, '/.well-known/assetlinks.json', 'GET', 'evil.test');
+  assert.equal(untrustedRes.status, 403);
 });

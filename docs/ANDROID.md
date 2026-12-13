@@ -29,7 +29,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## 让助手链接打开应用
 
-将正式关联文件放到站点的 `/.well-known/assetlinks.json`。通过反向代理为该单独路径返回 200 和 application/json，无需登录、无重定向。保持工作区内容和其他接口的认证。参见 Android [应用链接声明](https://developer.android.com/training/app-links/add-applinks)、[网站关联](https://developer.android.com/training/app-links/configure-assetlinks)和[验证步骤](https://developer.android.com/training/app-links/verify-applinks)。
+将正式关联文件放到站点的 `/.well-known/assetlinks.json`。可以通过反向代理为该单独路径返回 200 和 application/json，也可以在 Sth 服务端设置 `STH_ANDROID_ASSETLINKS_FILE=/path/to/assetlinks.json` 直接匿名托管该文件（仍需在 Cloudflare Access 等前置认证中为 `/.well-known/assetlinks.json` 配置 Bypass，确保无登录、无重定向）。保持工作区内容和其他接口的认证。参见 Android [应用链接声明](https://developer.android.com/training/app-links/add-applinks)、[网站关联](https://developer.android.com/training/app-links/configure-assetlinks)和[验证步骤](https://developer.android.com/training/app-links/verify-applinks)。
 
 Android 12 及以上可执行以下检查，重新验证后等待系统处理完成。
 

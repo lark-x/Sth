@@ -155,6 +155,11 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
       const url = new URL(rawPath, origin);
       const path = url.pathname;
       if (req.method === 'GET' && path === '/api/health') return json(res, { name: 'Sth', status: 'ok', schemaVersion: workspaceSchemaVersion });
+      if ((req.method === 'GET' || req.method === 'HEAD') && path === '/.well-known/assetlinks.json' && settings.androidAssetLinksJson) {
+        const payload = Buffer.from(settings.androidAssetLinksJson, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': payload.byteLength });
+        return res.end(req.method === 'GET' ? payload : undefined);
+      }
       if (path.startsWith(personal)) {
         if (req.method !== 'POST') fail(405, 'method', '此操作需要 POST 请求。');
         const action = path.slice(personal.length);

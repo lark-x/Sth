@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "inputSha256": "ac9ba63121e0ae9325932b9dcc23190295b6058cc78c3f7de52bed5e8f77c49f",
+  "inputSha256": "cd45e0c2307f0056067c70d61679f73650794ccf715ddb7fd1dd911f4043e687",
   "inputs": [
     {
       "file": "package.json",
@@ -119,7 +119,7 @@
         "files": 126
       },
       "scripts/source/mjs": {
-        "bytes": 211887,
+        "bytes": 212209,
         "complexity": 12,
         "dependencies": 12,
         "duplicates": 12,
@@ -147,7 +147,7 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 782768,
+        "bytes": 784587,
         "complexity": 101,
         "dependencies": 101,
         "duplicates": 101,
@@ -161,7 +161,7 @@
         "files": 20
       },
       "tests/test/ts": {
-        "bytes": 733230,
+        "bytes": 737495,
         "complexity": 56,
         "dependencies": 56,
         "duplicates": 56,
@@ -5419,8 +5419,8 @@
       "file": "scripts/workspace-daemon.mjs",
       "kind": "source",
       "format": "mjs",
-      "bytes": 8402,
-      "sha256": "0930deabc17af1414766cffecf6507f11b2825479247fa02dfb092daf839d6eb",
+      "bytes": 8724,
+      "sha256": "67fc708c2dd52777ac44e317b07d14e1c8440ab9abcb3eb955f5d4aae36d46c3",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5428,13 +5428,13 @@
       ],
       "complexity": {
         "functions": 17,
-        "total": 56,
-        "max": 30,
+        "total": 58,
+        "max": 32,
         "hotspots": [
           {
             "name": "<module>",
             "line": 1,
-            "score": 30
+            "score": 32
           },
           {
             "name": "<anonymous>",
@@ -6899,17 +6899,17 @@
       "file": "src/network.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 2524,
-      "sha256": "3eb0e5d923b22aa6d86be51ff1e2d841f91346200402b8e76776a1c8a523ee26",
+      "bytes": 3931,
+      "sha256": "b47bc874955af64b566ff834add40b58a8f8934d797cfbbe9df1b86f8e3b4244",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 7,
-        "total": 28,
-        "max": 10,
+        "functions": 9,
+        "total": 42,
+        "max": 11,
         "hotspots": []
       }
     },
@@ -7041,8 +7041,8 @@
       "file": "src/server.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 16237,
-      "sha256": "b90fde92965ce601c400a1e7ac95e5065d68388c781358ddf74e839d32c6071c",
+      "bytes": 16649,
+      "sha256": "0456f323e6fa5106366af81fd75c2098d970077eacc0a53aa5cd4e858ac62d28",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7050,8 +7050,8 @@
       ],
       "complexity": {
         "functions": 16,
-        "total": 189,
-        "max": 131,
+        "total": 195,
+        "max": 137,
         "hotspots": [
           {
             "name": "serveAsset",
@@ -7061,7 +7061,7 @@
           {
             "name": "<anonymous>",
             "line": 139,
-            "score": 131
+            "score": 137
           }
         ]
       }
@@ -8819,15 +8819,15 @@
       "file": "tests/network.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 7902,
-      "sha256": "f51578181774a05dfe0fab6cfcf14fb89edec3978ee0accb8df1de57a7f6fcf5",
+      "bytes": 12167,
+      "sha256": "8578edf2f9096538606d501d3f6952e9344385227baff7b428beba2e4447c28b",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 18,
+        "functions": 36,
         "total": 12,
         "max": 5,
         "hotspots": []
