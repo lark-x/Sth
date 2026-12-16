@@ -146,33 +146,38 @@ onUnmounted(() => {
         :immersive="immersive"
         @status-change="activeConnections = $event"
       >
-        <WorkbenchShell
-          v-if="isWorkbench && route.name === 'projects'"
-          v-model:immersive="immersive"
-          :project-id="route.id"
-          :initial-step="route.step"
-        />
-        <TodayPage
-          v-else-if="route.name === 'today'"
-          class="min-h-0 flex-1"
-          :active-connections="activeConnections"
-          @open-ai-connect="studioShell?.openAi()"
-          @create-project="openCreation('project')"
-        />
-        <RecordsPage v-else-if="route.name === 'records'" :id="route.id" :revision="route.revision" />
-        <div v-else-if="route.name === 'tasks'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
-        </div>
-        <div v-else-if="route.name === 'settings'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <SettingsPage :path="route.path" :project-id="route.projectId" />
-        </div>
-        <LegacyRedirectPage
-          v-else-if="route.name === 'legacy-resource'"
-          :kind="route.kind"
-          :id="route.id"
-          :revision="route.revision"
-        />
-        <NotFoundPage v-else :display-path="route.name === 'not-found' ? route.displayPath : ''" />
+        <Transition name="view-fade" mode="out-in">
+          <WorkbenchShell
+            v-if="isWorkbench && route.name === 'projects'"
+            :key="`project-${route.id}`"
+            v-model:immersive="immersive"
+            :project-id="route.id"
+            :initial-step="route.step"
+          />
+          <TodayPage
+            v-else-if="route.name === 'today'"
+            key="today"
+            class="min-h-0 flex-1"
+            :active-connections="activeConnections"
+            @open-ai-connect="studioShell?.openAi()"
+            @create-project="openCreation('project')"
+          />
+          <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" />
+          <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
+          </div>
+          <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <SettingsPage :path="route.path" :project-id="route.projectId" />
+          </div>
+          <LegacyRedirectPage
+            v-else-if="route.name === 'legacy-resource'"
+            :key="`legacy-${route.kind}-${route.id}`"
+            :kind="route.kind"
+            :id="route.id"
+            :revision="route.revision"
+          />
+          <NotFoundPage v-else key="not-found" :display-path="route.name === 'not-found' ? route.displayPath : ''" />
+        </Transition>
       </StudioShell>
 
       <CreateDialog v-if="creationLoaded" @close="finishLibraryCreation" />

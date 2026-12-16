@@ -2,7 +2,7 @@
 
 ## 当前工作台
 
-布局和视觉以 [DESIGN.md 顶部 v4](../DESIGN.md) 为准，内容顺序以 [PRODUCT.md](../PRODUCT.md) 为准。首页按速记、待我过目、未编入记录、我的作品排列。进入作品后，在六个模块间切换。桌面用一条上下文侧栏，手机用单行顶栏与抽屉，触控目标至少 44px。作品清单和画廊按作品隔离。切换筛选条件不可展示其他范围的结果。
+布局、字体尺度、材质动效与控件规范以 [DESIGN.md 顶部 v5](../DESIGN.md) 为准（沿用 v4 单一动态左侧栏骨架），内容顺序以 [PRODUCT.md](../PRODUCT.md) 为准。首页按速记、待我过目、未编入记录、我的作品排列。进入作品后，在六个模块间切换。桌面用一条上下文侧栏，手机用单行顶栏与抽屉，触控目标至少 44px（`< 40rem` 移动端及粗指针设备）。作品清单和画廊按作品隔离，切换筛选条件不可展示其他范围的结果。
 
 下文 v2 和旧读写页仅作历史参考。仍须遵守 token、通用组件、CSP、键盘与焦点、版本冲突和回执规则。
 
@@ -65,18 +65,19 @@
 - 颜色、字号都必须走 token，`.vue` 中不写十六进制色值，也不写 `text-[13px]` 这类任意值。图表需要的配色也在主题文件中定义并注明用途。
 - token 定义在 `frontend/theme.css`，这是唯一的主题文件。取值表见 `DESIGN.md`「视觉方向」。
 - shadcn 的语义变量（`--background`、`--primary`、`--accent`、`--ring` 等）全部映射到 Sth 的 token，不另设一套颜色。
-- 字号档位：`text-cap` 11px、`text-meta` 12px、`text-ui` 14px、`text-row` 15px、`text-head` 20px、`text-title` 32px、`text-body` 17px（行高 1.9）。需要新档位时先改 `DESIGN.md`，再加 token。
+- 字号档位（v5 双轨缩放）：`text-cap` 11px、`text-meta` 12px、`text-ui` 13px（`< 40rem` 为 14px）、`text-row` 14px、`text-excerpt` 12.5px、`text-head` 15.5px、`.page-title` 22px、`text-title` 26px（`< 40rem` 为 22px）、正文 `text-body` 16.5px（行高 1.85）。需要新档位时先改 `DESIGN.md`，再加 token。
 - 栏宽：资料库 236px、文稿列表 300px、本稿面板 340px，正文行宽 36em。
 - 断点只用 `40rem`、`64rem`、`80rem`、`96rem`。旧代码里的 `640px`、`1050px`、`35rem`、`47.5rem` 等都是反面案例。
-- 自检命令，应该没有输出：
+- 自检命令，两项均应无匹配：
 
   ```sh
-  rg -n "#[0-9a-fA-F]{3,8}\b|text-\[[0-9.]+px\]" frontend --glob '*.vue' --glob '!dist/**'
+  grep -rnE "#[0-9a-fA-F]{3,8}\b|text-\[[0-9.]+px\]" frontend --include='*.vue' --exclude-dir=dist
+  grep -rnE "<(details|select)\b|type=\"checkbox\"" frontend --include='*.vue' --exclude-dir=atelier --exclude-dir=dist
   ```
 
 ## 组件
 
-- 通用控件一律用 `components/ui` 下的 shadcn-vue 组件：Button、DropdownMenu、Tabs、Tooltip、Dialog、AlertDialog、Command、ScrollArea、Progress、Sonner 等。领域代码里不写原生 `<button>`，也不手写 hover、焦点、尺寸样式。列表行这种带选择语义的容器可以是 `div role="option"`，前提是语义齐全。
+- 通用控件一律复用 `components/ui` 下的 shadcn-vue 组件（Button、DropdownMenu、Tabs、Tooltip、Dialog、AlertDialog、Command、ScrollArea 封装、Progress、Sonner 等）与 `components/atelier` 下的五类精工控件（`AtelierDisclosure`、`AtelierCheckbox`、`AtelierSwitch`、`AtelierSegmented`、`AtelierSelect`）。领域代码里不直接写原生 `<details>`、`<select>`、`type="checkbox"` 或手写尺寸/阴影覆盖；仅列表选择等语义容器按需补充 ARIA。
 - 组件源码可以改，改的是全站风格（比如焦点圈），在提交说明里写明。
 - v2 复用同一个作品工作台壳层，在五步内切换并保持作品身份；旧四栏读写页的焦点和路由能力保留给兼容入口，不要求新工作台套用旧四栏布局。
 - 业务状态（当前稿、编辑中、未保存、采用记录、任务）放在 store，组件只读状态、调动作。
@@ -202,3 +203,9 @@ node scripts/architecture-baseline.mjs --check   # 0 一致，1 过期，2 采�
 - 用户拍板一个新决定，当天写进「用户已拍板的决定」和 `DESIGN.md`。
 - 修掉一个交互缺陷，如果原因是规则没写清，就把规则补进「交互模型」。如果是换个项目也会踩的坑，写进 `FRONTEND_PLAYBOOK.md`。
 - 本文件和代码不一致时，先确认哪个是对的，再改另一个。不要让两者长期不一致。
+
+## v4.1 客户端升级补充约定
+
+- **令牌拆分**：常规主操作按钮使用深墨 `--primary`；聚焦环、当前页高亮与关键决策点使用 `--accent-brand`（禁止回写十六进制或 `text-[..px]`）。
+- **抽屉与浮层**：移动端或宽浮层抽屉必须使用 `.atelier-drawer`（高不透明度表面 + 轻量模糊）并保证底部安全区留白（正文阅读容器加 `pb-36`，避免与 `[data-mobile-toolbar]` 重叠）。
+- **表单人机分层**：高频人工创作与拍板控件直接呈现并保持 WYSIWYG 直改；低频工程/导出参数（`slug`、导出标识、高级视觉圣经、CLI 导出命令）一律置于可展开 `<details>`，保持界面像桌面/移动原生客户端一样克制。

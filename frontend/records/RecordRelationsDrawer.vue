@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 碎片「关联与线索」按需抽屉：桌面固定右侧微透抽屉，移动端化作底部滑升玻璃 Sheet。
 import { computed, onMounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { Check, Copy, Link2, Plus, Search, Sparkles, Unlink, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const { navigate } = useRouter()
+const wide = useMediaQuery('(min-width: 64rem)')
 
 const linkPickerOpen = ref(false)
 const pickerQuery = ref('')
@@ -161,24 +163,29 @@ async function copyAnalyzePrompt() {
 </script>
 
 <template>
-  <div v-if="open" class="contents" @keydown.escape="emit('close')">
-    <button
-      type="button"
-      aria-label="关闭关联与线索"
-      class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs lg:hidden"
-      @click="emit('close')"
-    />
+  <div class="contents" @keydown.escape="emit('close')">
+    <Transition name="view-fade">
+      <button
+        v-if="open"
+        type="button"
+        aria-label="关闭关联与线索"
+        class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs lg:hidden"
+        @click="emit('close')"
+      />
+    </Transition>
 
-    <aside
-      aria-label="关联与线索"
-      data-record-relations-drawer
-      class="atelier-sheet fixed inset-x-0 bottom-0 z-40 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line pb-safe lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-76 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:border-line lg:bg-side/85 lg:pb-0 lg:shadow-none lg:backdrop-blur-none xl:w-96"
-    >
+    <Transition :name="wide ? 'drawer-right' : 'sheet-up'">
+      <aside
+        v-if="open"
+        aria-label="关联与线索"
+        data-record-relations-drawer
+        class="atelier-drawer fixed inset-x-0 bottom-0 z-40 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line pb-safe lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-76 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:border-line lg:bg-side/85 lg:pb-0 lg:shadow-none lg:backdrop-blur-none xl:w-96"
+      >
       <div class="mx-auto mt-2.5 h-1 w-10 rounded-full bg-input lg:hidden" aria-hidden="true" />
 
       <div class="flex flex-none items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div class="flex items-center gap-2">
-          <Link2 class="size-4 text-primary" aria-hidden="true" />
+          <Link2 class="size-4 text-accent-brand" aria-hidden="true" />
           <h2 class="text-row font-semibold text-ink">关联与线索</h2>
         </div>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭关联与线索面板" class="min-h-11 min-w-11 rounded-full sm:min-h-8 sm:min-w-8" @click="emit('close')">
@@ -205,12 +212,12 @@ async function copyAnalyzePrompt() {
           <!-- 1. AI 关联建议 -->
           <section v-if="suggested.length" aria-label="AI 关联建议" class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="flex items-center gap-1.5 text-cap font-semibold tracking-wide text-primary">
+              <h3 class="flex items-center gap-1.5 text-cap font-semibold tracking-wide text-accent-brand">
                 <Sparkles class="size-3.5" aria-hidden="true" />AI 关联建议 ({{ suggested.length }})
               </h3>
             </div>
             <ul role="list" class="space-y-2.5">
-              <li v-for="item in suggested" :key="item.linkId" class="space-y-2 rounded-2xl border border-primary/25 bg-accent-brand-soft/45 p-3">
+              <li v-for="item in suggested" :key="item.linkId" class="space-y-2 rounded-2xl border border-accent-brand/25 bg-accent-brand-soft/45 p-3">
                 <div class="flex items-start justify-between gap-2">
                   <a
                     :href="item.href"
@@ -256,7 +263,7 @@ async function copyAnalyzePrompt() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                class="min-h-11 rounded-full px-2.5 text-meta text-primary sm:min-h-7"
+                class="min-h-11 rounded-lg px-2.5 text-meta text-accent-brand sm:min-h-7"
                 @click="linkPickerOpen = !linkPickerOpen"
               >
                 <Plus class="size-3.5" aria-hidden="true" />{{ linkPickerOpen ? '收起' : '关联其他碎片' }}
@@ -381,7 +388,7 @@ async function copyAnalyzePrompt() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                class="min-h-11 rounded-full px-2.5 text-meta text-primary sm:min-h-7"
+                class="min-h-11 rounded-lg px-2.5 text-meta text-accent-brand sm:min-h-7"
                 @click="emit('openCreateCluster')"
               >
                 <Plus class="size-3.5" aria-hidden="true" />新建故事团
@@ -445,7 +452,11 @@ async function copyAnalyzePrompt() {
               class="min-h-11 w-full rounded-full sm:min-h-8"
               @click="copyAnalyzePrompt"
             >
-              <Copy class="size-3.5" aria-hidden="true" />{{ copiedAi ? '已复制梳理指令' : '复制给 AI：梳理相关碎片' }}
+              <Transition name="icon-pop" mode="out-in">
+                <Check v-if="copiedAi" key="done" class="size-3.5 text-accent-brand" aria-hidden="true" />
+                <Copy v-else key="copy" class="size-3.5" aria-hidden="true" />
+              </Transition>
+              <span>{{ copiedAi ? '已复制梳理指令' : '复制给 AI：梳理相关碎片' }}</span>
             </Button>
             <div v-if="copyFallback" role="alert" class="space-y-1 rounded-xl border border-line bg-paper p-2.5">
               <p class="text-cap text-brand">无法写入剪贴板，请手动复制：</p>
@@ -455,5 +466,6 @@ async function copyAnalyzePrompt() {
         </template>
       </div>
     </aside>
+    </Transition>
   </div>
 </template>

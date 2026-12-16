@@ -95,7 +95,7 @@ function onRevokeOpen(v: boolean) {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-canvas text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-28 sm:px-8 sm:pt-8 md:pb-16">
+      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-32 sm:px-8 sm:pt-8 md:pb-16">
         <header class="flex items-center gap-2">
           <Button
             variant="ghost"
@@ -127,7 +127,7 @@ function onRevokeOpen(v: boolean) {
         </header>
 
         <!-- 配对码 -->
-        <section class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6" aria-labelledby="pairing-cap">
+        <section class="atelier-surface-group space-y-4 p-4 sm:p-6" aria-labelledby="pairing-cap">
           <div>
             <h2 id="pairing-cap" class="text-cap font-semibold tracking-wide text-ink-3">配对新助手</h2>
             <p class="mt-2 text-ui leading-7 text-ink-2">在 Hermes、Codex 或 Antigravity 里运行下面的命令，把这个工作区接到助手里。码 10 分钟内有效，用一次就作废；重新生成会让上一个码失效。</p>
@@ -143,7 +143,10 @@ function onRevokeOpen(v: boolean) {
               <Tooltip>
                 <TooltipTrigger as-child>
                   <Button variant="ghost" size="icon-sm" :aria-label="SETTINGS.copied === 'ok' ? '已复制' : '复制连接命令'" class="rounded-full text-ink-2" @click="copyCommand">
-                    <Check v-if="SETTINGS.copied === 'ok'" class="size-4" /><Copy v-else class="size-4" />
+                    <Transition name="icon-pop" mode="out-in">
+                      <Check v-if="SETTINGS.copied === 'ok'" key="copied" class="size-4 text-accent-brand" />
+                      <Copy v-else key="copy" class="size-4" />
+                    </Transition>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{{ SETTINGS.copied === 'ok' ? '已复制' : '复制命令' }}</TooltipContent>
@@ -159,7 +162,7 @@ function onRevokeOpen(v: boolean) {
                   readonly
                   :value="command"
                   aria-label="连接命令"
-                  class="h-11 w-full select-all rounded-xl border border-input bg-paper px-3 font-mono text-ui sm:h-9"
+                  class="h-11 w-full select-all rounded-lg border border-input bg-paper px-3 font-mono text-ui sm:h-9"
                   @focus="selectFallback"
                   @click="selectFallback"
                 >
@@ -172,7 +175,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 有效连接 -->
-        <section class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6" aria-labelledby="active-cap">
+        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="active-cap">
           <h2 id="active-cap" class="text-cap font-semibold tracking-wide text-ink-3">有效连接</h2>
           <div v-if="SETTINGS.connectionsState === 'loading' && !SETTINGS.connections.length" role="status" class="space-y-2.5">
             <span class="sr-only">正在读取…</span>
@@ -204,7 +207,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 撤销记录 -->
-        <section v-if="revoked.length" class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6" aria-labelledby="revoked-cap">
+        <section v-if="revoked.length" class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="revoked-cap">
           <h2 id="revoked-cap" class="text-cap font-semibold tracking-wide text-ink-3">撤销记录</h2>
           <ul class="divide-y divide-line">
             <li v-for="c in revoked" :key="c.connectionId" class="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
@@ -217,7 +220,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 出图供应商 -->
-        <section class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6" aria-labelledby="media-cap">
+        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="media-cap">
           <h2 id="media-cap" class="text-cap font-semibold tracking-wide text-ink-3">出图供应商</h2>
           <div v-if="SETTINGS.mediaState === 'loading' && !SETTINGS.media" role="status" class="space-y-2">
             <span class="sr-only">正在读取…</span>
@@ -232,18 +235,18 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 安装与连接帮助 -->
-        <section class="atelier-card space-y-3 rounded-3xl p-5 sm:p-6" aria-labelledby="help-cap">
+        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="help-cap">
           <h2 id="help-cap" class="text-cap font-semibold tracking-wide text-ink-3">安装与连接</h2>
-          <dl class="space-y-4 text-ui leading-7 text-ink-2">
-            <div class="atelier-inset rounded-2xl p-3.5">
+          <dl class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-side/40 text-ui leading-7 text-ink-2">
+            <div class="p-3.5">
               <dt class="font-semibold text-ink">Hermes</dt>
               <dd class="mt-0.5 text-ink-2">在 Hermes 私聊里发送 <code class="rounded-md bg-paper px-1.5 py-0.5 font-mono text-meta ring-1 ring-line">sth personal connect 连接码</code>，或把连接命令交给 Hermes 插件。</dd>
             </div>
-            <div class="atelier-inset rounded-2xl p-3.5">
+            <div class="p-3.5">
               <dt class="font-semibold text-ink">Codex</dt>
               <dd class="mt-0.5 text-ink-2">在 Codex 终端里运行 <code class="rounded-md bg-paper px-1.5 py-0.5 font-mono text-meta ring-1 ring-line">sth personal connect 连接码</code>，连接会保存为 MCP 客户端。</dd>
             </div>
-            <div class="atelier-inset rounded-2xl p-3.5">
+            <div class="p-3.5">
               <dt class="font-semibold text-ink">Antigravity</dt>
               <dd class="mt-0.5 text-ink-2">在 Antigravity 的 MCP 配置里加入 Sth，再用上面的连接码完成配对。</dd>
             </div>
@@ -253,7 +256,7 @@ function onRevokeOpen(v: boolean) {
     </ScrollArea>
 
     <AlertDialog :open="revokeOpen" @update:open="onRevokeOpen">
-      <AlertDialogContent v-if="SETTINGS.revokeTarget" class="gap-5 rounded-3xl sm:max-w-[420px]">
+      <AlertDialogContent v-if="SETTINGS.revokeTarget" class="gap-5 rounded-2xl sm:max-w-[420px]">
         <AlertDialogHeader>
           <AlertDialogTitle class="text-head">撤销「{{ SETTINGS.revokeTarget.clientName }}」的连接？</AlertDialogTitle>
           <AlertDialogDescription class="text-meta leading-relaxed">撤销后这个助手立刻连不上本工作区，需要重新生成连接码再配对。撤销记录会保留在列表里。</AlertDialogDescription>

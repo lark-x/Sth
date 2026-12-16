@@ -1,6 +1,21 @@
 # Sth 写作界面设计
 
-## 2026-12-12 Apple Atelier (v4) 苹果原生精工工作台（用户拍板）
+## 2026-12-15 v5 Literary Atelier × Native Craft（用户拍板定型）
+
+**本节在保留 v4 桌面单一动态语境侧栏与三主题底色体系的前提下，引入客户端级光学字体尺度、材质层级与阻尼物理动效，使 Web 与移动端呈现出温润、可信的文学桌面工坊质感，而不简单照搬通用系统模板。**
+
+- **自托管 Inter + 双轨光学字号系统**：
+  - 本地集成 `@fontsource-variable/inter`（Vite 离线打包 `.woff2`，声明 `"Inter Local"`），搭配 `"SF Pro Text", "Segoe UI Variable", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI"`，确保 Windows / macOS / 移动端拥有统一锐利的西文数字与中文混排表现，同时零外链依赖与零 CSP 放宽。
+  - **控制面与阅读面双轨解耦**：控件层收紧为光学客户端比例（`--text-cap` 11px、`--text-meta` 12px、`--text-ui` 桌面 13px / `< 40rem` 移动 14px、`--text-row` 14px、`--text-excerpt` 12.5px、`--text-head` 15.5px、`.page-title` 22px、`--text-title` 桌面 26px / 移动 22px）；正文保持文学书页呼吸感（`--text-body` 默认 16.5px / 行高 1.85，配合 `data-size` 的 `small` 15.5px / `large` 20px / `xl` 23px）。
+- **材质分层与原生精工控件（`frontend/components/atelier/`）**：
+  - 引入 `.atelier-surface-group`（发丝细边框分组卡与列表容器）、`.atelier-dock`（高饱和磨砂底栏，桌面与手机端 `pb-32` 净空防止内容粘连）、以及带微弱顶部高光梯度与按压回弹的按钮材质（`.atelier-btn-primary` / `.atelier-btn-outline` / `.atelier-btn-accent`）。
+  - 全站淘汰浏览器原生 `<details>`、`<select>` 与 `<input type="checkbox">`，统一由 `AtelierDisclosure`（CSS `grid-template-rows` 顺滑展开且支持表单 `@invalid.capture` 自动揭露）、`AtelierCheckbox`、`AtelierSwitch`、`AtelierSegmented`（CSSOM `translate3d` 滑动激活滑块，遵守 `style-src 'self'`）和 `AtelierSelect`（基于 Reka `DropdownMenu`）承接。
+- **阻尼物理学动效与无缝转场**：
+  - 定义 `--ease-out-expo`、`--ease-spring` 与 `--ease-press`，以 Vue `<Transition>` 驱动主路由视图切换（`view-fade`）、桌面侧抽屉（`drawer-left` / `drawer-right`）、移动端底部面板（`sheet-up`）、内联表单揭露（`inline-reveal`）及复制/状态反馈（`icon-pop`）；主题切换通过 `html.theme-transitioning` 触发 260ms 色彩平滑过渡，全面遵循 `prefers-reduced-motion: reduce`。
+- **卡片交互克制与聚焦编辑**：
+  - 首页「我的作品」与画廊卡片移除底部冗余独立黑块按钮，整卡直接可点并附带书脊微倾与矢量图标导引，仅保留「继续阅读」上下文捷径；人物与设定页将英雄标题合入单行无边框直接编辑框并消除层层嵌套框；碎片工作室将关联线索与状态筛查归拢到清晰单行操作条。
+
+## 历史参考：2026-12-12 Apple Atelier (v4) 苹果原生精工工作台
 
 **本节在保留 `PRODUCT.md` 核心循环与共享操作契约的前提下，将工作室界面从“线框后台双侧栏”重构为经过双端原型验证的 Apple Atelier（苹果原生精工风）工作台。**
 
@@ -191,3 +206,9 @@ Outline 使用 React。Sth 继续用现有 Vue 3 与业务接口实现这些界�
 视觉验收使用 1280×800、768×1024、390×844、320×640。主代理亲自查看完整中文正文、候选切换、历史提示、采用状态、比稿、非空依据、空态、保存冲突与恢复截图。首页和表单也使用相同设计规则。
 
 视觉验收记录正文空间、导航范围、摘要可辨识度、字体实际呈现、控件一致性与跨页连续性。操作验收记录读写、版本、来源、返回和恢复。两项均达到本文件要求后，前端阶段才可标记完成。真实 iOS 与 WKWebView 继续按后续设备阶段记录。
+
+## v4.1 客户端视觉与人机分层收口（2026-12）
+
+- **单主强调色与沉稳按钮**：主按钮（`--primary`）切换为高对比深墨（浅色 `#181a20` / 纸色 `#26201a` / 深色 `#eef1f7`），常规提交按钮不再大面积亮蓝抢眼；唯一品牌高亮 `--accent-brand`（浅色 `#2f5bea` / 纸色 `#9a5532` / 深色 `#6f97ff`）仅用于激活导航、聚焦环、文字链接、拍板确认及 AI 变更标记。禁用/无修改的保存按钮降调展示。
+- **表面层级与克制圆角**：卡片统一 `rounded-2xl` 配合 1px 发丝边框和轻量阴影；内嵌控件 `rounded-lg` / `rounded-xl`；悬浮抽屉统一使用高不透明 `.atelier-drawer` 防止正文透底。
+- **人机协作渐进披露**：默认展示作者直觉编写与拍板字段（WorldStep 四项核心视觉圣经、Facts 适用范围/说明/值、StoryStep 立即直改上下文），将低频或主要由 Harness/MCP 维护的技术字段（StyleBible 其余四项、导出代号 `slug`、`Facts` 导出标识与值类型、离线 CLI 故事包命令）收入默认折叠 `<details>`；「全部记录」加入防抖自动保存；「今天」桌面 ≥ `64rem` 采用双栏看板并保持手机与 DOM 顺序 `['note', 'review', 'records', 'projects']` 一致。

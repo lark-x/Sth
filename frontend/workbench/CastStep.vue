@@ -5,6 +5,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { ArrowLeft, PanelLeft } from '@lucide/vue'
 import { assetContentHref } from '../api/assets'
 import { STUDIO_SHELL } from '../layouts/studio-state'
+import { AtelierDisclosure, AtelierSelect } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Textarea } from '../components/ui/textarea'
@@ -43,7 +44,7 @@ const detailShown = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
 const failedSelection = ref<{ kind: CastKind; id: string }>()
-const more = ref<HTMLDetailsElement>()
+const moreOpen = ref(false)
 const relationKind = ref<RelationKind>('located_in')
 const relationTarget = ref('')
 const assetNames = reactive<Record<string, string>>({})
@@ -67,7 +68,7 @@ const status = computed(() => {
 })
 const saveDisabled = computed(() => !editor.value || blocked.value || editor.value.relationPending || (!dirty.value && !editor.value.write.uncertain))
 const heroPortrait = computed(() => cardModel.value?.visualRefAssetIds.find(id => !mediaErrors[id]))
-const selectClass = 'h-11 w-full min-w-0 rounded-xl border border-line bg-side px-3 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 sm:h-9 sm:text-ui coarse:h-11'
+const kindOptions = computed(() => Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label })))
 const inScope = (item: CastDocument) => item.projectId === props.projectId || (includePersonal.value && !item.projectId)
 const scopedCharacters = computed(() => characters.value.filter(inScope))
 const scopedEntities = computed(() => entities.value.filter(inScope))
@@ -93,6 +94,17 @@ const roster = computed(() => {
 })
 const newDrafts = computed(() => Object.values(castEditors).filter(e => e.projectId === props.projectId && e.kind === tab.value && !e.id))
 const entityChoices = computed(() => entities.value.filter(item => inScope(item) && item.entityId !== editor.value?.id))
+const parentOptions = computed(() => {
+  const currentId = editor.value?.form.parentEntityId
+  const list = [{ value: '', label: '无上级实体' }]
+  if (currentId && !entityChoices.value.some(item => item.entityId === currentId)) {
+    list.push({ value: currentId, label: nameOf(currentId) })
+  }
+  for (const item of entityChoices.value) {
+    list.push({ value: item.entityId, label: `${item.name} · ${KIND_LABEL[item.kind]}` })
+  }
+  return list
+})
 const references = computed(() => (cardModel.value ? entriesToCardModel(cardModelToEntries(cardModel.value)).references : []))
 const refKey = (block: ReferenceValue) => JSON.stringify([block.kind, block.id, block.revision])
 const historyHref = computed(() => (editor.value?.id ? `/${editor.value.kind === 'character' ? 'characters' : 'entities'}/${encodeURIComponent(editor.value.id)}` : ''))
@@ -153,7 +165,7 @@ function selectCached(e: CastEditor, show = true) {
   selectedKey.value = e.key; tab.value = e.kind; detailShown.value = show
   detailLoading.value = false; detailError.value = ''; failedSelection.value = undefined
   relationTarget.value = ''
-  if (show) focusPart('detail-title')
+  if (show && !desktop.value) focusPart('detail-title')
   if (e.kind === 'entity' && e.id) void loadRelations(e)
   if (e.write.conflict && !e.write.latest) void loadCastConflict(e, castHooks(e))
 }
@@ -210,7 +222,7 @@ async function save() {
   if (!e.form.name.trim()) { e.write.error = '请填写名称。'; focusPart('name'); return }
   if (e.kind === 'entity' && e.form.slug && !/^[a-z][a-z0-9_-]{0,63}$/.test(e.form.slug)) {
     e.write.error = '导出代号应以小写字母开头，可含数字、短横线或下划线，最多 64 个字符。'
-    if (more.value) more.value.open = true
+    moreOpen.value = true
     focusPart('slug'); return
   }
   const ok = await saveCastEditor(e, castHooks(e))
@@ -249,8 +261,8 @@ function addNote() {
 
 function removeNote(index: number) { cardModel.value?.notes.splice(index, 1); focusPart('add-note') }
 
-function toggleWip(note: CardMediaModel['notes'][number], event: Event) {
-  note.isWip = (event.target as HTMLInputElement).checked
+function toggleWip(note: CardMediaModel['notes'][number], checked: boolean) {
+  note.isWip = checked
   if (note.isWip) note.exportPolicy = 'exclude'
   else if (note.exportPolicy === 'exclude') delete note.exportPolicy
 }
@@ -292,7 +304,6 @@ async function changeRelation(action: 'add' | 'remove', toEntityId = relationTar
 }
 
 function composingEnter(event: KeyboardEvent) { if (event.isComposing && event.key === 'Enter') event.preventDefault() }
-function revealInvalid(event: Event) { if (more.value?.contains(event.target as Node)) more.value.open = true }
 
 watch(castEditors, persistEditors, { deep: true })
 watch(includePersonal, () => { void loadRoster() })
@@ -310,7 +321,7 @@ watch(() => [props.projectId, props.focusKind, props.focusId] as const, async ([
     if (draft) selectCached(draft, false)
   }
 }, { immediate: true })
-watch(() => editor.value?.key, () => { if (more.value) more.value.open = false })
+watch(() => editor.value?.key, () => { moreOpen.value = false })
 watch(() => editor.value?.form.parentEntityId, async id => {
   if (!id || entities.value.some(item => item.entityId === id)) return
   try { entityNames[id] = (await invoke<Entity>('entity.read', { entityId: id })).name }
@@ -363,7 +374,7 @@ onBeforeUnmount(() => {
     </Teleport>
 
     <section class="scroll-sth min-h-0 min-w-0 flex-1 overflow-y-auto bg-canvas" aria-label="角色与设定工作台" :class="detailShown ? 'block' : 'hidden lg:block'">
-      <div class="mx-auto max-w-5xl space-y-5 px-4 py-6 pb-24 sm:px-8 sm:py-8">
+      <div class="mx-auto max-w-5xl space-y-5 px-4 py-6 pb-32 sm:px-8 sm:py-8 lg:pb-12">
         <div class="flex items-center justify-between gap-2">
           <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui lg:hidden" @click="backToList">
             <ArrowLeft class="size-4" aria-hidden="true" />返回列表
@@ -373,104 +384,100 @@ onBeforeUnmount(() => {
           </Button>
         </div>
         <p v-if="detailLoading" role="status" class="py-8 text-ui text-ink-2">正在读取内容…</p>
-        <div v-else-if="detailError" class="atelier-card space-y-3 rounded-3xl p-5">
+        <div v-else-if="detailError" class="atelier-card space-y-3 rounded-2xl p-5">
           <p role="alert" class="text-ui text-brand">{{ detailError }}</p>
-          <Button v-if="failedSelection" type="button" variant="outline" size="sm" class="rounded-full text-ui" @click="selectItem(failedSelection.kind, failedSelection.id)">重新读取内容</Button>
+          <Button v-if="failedSelection" type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="selectItem(failedSelection.kind, failedSelection.id)">重新读取内容</Button>
         </div>
 
-        <form v-else-if="editor && cardModel" :key="editor.key" aria-label="编辑角色与设定" class="min-w-0 space-y-5" @submit.prevent="save" @keydown="composingEnter" @invalid.capture="revealInvalid">
-          <header class="atelier-card flex flex-wrap items-center gap-5 rounded-3xl p-5 sm:p-6">
-            <img
-              v-if="heroPortrait"
-              :src="assetContentHref(heroPortrait)"
-              alt=""
-              class="h-28 w-22 shrink-0 rounded-2xl border border-line object-cover shadow-xs sm:h-32 sm:w-26"
-              @error="mediaErrors[heroPortrait] = true"
-            />
-            <span
-              v-else
-              aria-hidden="true"
-              class="atelier-inset flex h-28 w-22 shrink-0 items-center justify-center rounded-2xl text-title font-bold text-primary sm:h-32 sm:w-26"
-            >
-              {{ (editor.form.name || (editor.kind === 'character' ? '角' : '设')).slice(0, 1) }}
-            </span>
+        <form v-else-if="editor && cardModel" :key="editor.key" aria-label="编辑角色与设定" class="min-w-0 space-y-4" @submit.prevent="save" @keydown="composingEnter">
+          <section class="atelier-surface-group overflow-hidden">
+            <header class="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+              <div class="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4">
+                <img
+                  v-if="heroPortrait"
+                  :src="assetContentHref(heroPortrait)"
+                  alt=""
+                  class="h-16 w-16 shrink-0 rounded-2xl border border-line object-cover shadow-xs sm:h-20 sm:w-20"
+                  @error="mediaErrors[heroPortrait] = true"
+                />
+                <span
+                  v-else
+                  aria-hidden="true"
+                  class="atelier-inset flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-title font-bold text-accent-brand sm:h-20 sm:w-20"
+                >
+                  {{ (editor.form.name || (editor.kind === 'character' ? '角' : '设')).slice(0, 1) }}
+                </span>
 
-            <div class="min-w-0 flex-1 space-y-1.5">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                  <h2 :id="`${uid}-detail-title`" tabindex="-1" class="break-words text-title font-bold tracking-tight text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
-                    {{ editor.form.name || (editor.kind === 'character' ? '新建角色' : '新建设定') }}
-                  </h2>
-                  <p role="status" class="mt-0.5 text-meta font-medium" :class="dirty || editor.write.uncertain || editor.write.conflict ? 'text-brand' : 'text-ink-3'">{{ status }}</p>
-                </div>
-                <div class="flex shrink-0 flex-wrap items-center gap-2">
-                  <Button type="button" variant="ghost" size="sm" class="rounded-full text-ui" :disabled="!dirty || blocked || editor.write.uncertain || editor.relationPending" @click="revert">还原</Button>
-                  <Button type="submit" variant="default" size="sm" class="rounded-full px-4 font-semibold text-ui" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <label :for="`${uid}-name`" class="sr-only">名称（必填）</label>
+                  <Input
+                    :id="`${uid}-name`"
+                    v-model="editor.form.name"
+                    name="name"
+                    required
+                    maxlength="300"
+                    :placeholder="editor.kind === 'character' ? '输入角色名称' : '输入设定名称'"
+                    class="h-auto min-h-11 rounded-none border-0 bg-transparent px-0 py-0 text-title font-bold tracking-tight text-ink shadow-none focus-visible:ring-0"
+                  />
+                  <p role="status" class="text-meta font-medium" :class="dirty || editor.write.uncertain || editor.write.conflict ? 'text-brand' : 'text-ink-3'">{{ status }}</p>
+                  <p v-if="editor.document && !editor.document.projectId" class="text-meta text-ink-3">跨作品内容 · 修改会用于所有引用它的作品</p>
+                  <p v-else-if="editor.document?.projectId && editor.document.projectId !== projectId" class="text-meta text-ink-3">继承或引用自所属作品 · 修改将同步更新原作品条目</p>
                 </div>
               </div>
-              <p v-if="editor.form.intro" class="line-clamp-2 text-ui text-ink-2">{{ editor.form.intro }}</p>
-              <div v-if="editor.restored" role="status" class="mt-2 flex flex-wrap items-center gap-2 text-ui text-ink-2">
-                <span>{{ editor.write.conflict ? '已恢复未保存草稿，基础修订已过期。你的输入仍保留。' : '已恢复上次未保存的草稿。' }}</span>
-                <Button type="button" variant="ghost" size="sm" @click="revert">丢弃本地草稿</Button>
+
+              <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" class="min-h-11 min-w-11 rounded-lg text-ui sm:min-h-8 sm:min-w-0" :disabled="!dirty || blocked || editor.write.uncertain || editor.relationPending" @click="revert">还原</Button>
+                <Button type="submit" :variant="dirty || editor.write.uncertain ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-lg px-4 font-semibold text-ui sm:min-h-8" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
               </div>
-              <p v-if="editor.document && !editor.document.projectId" class="text-meta text-ink-3">跨作品内容 · 修改会用于所有引用它的作品</p>
-              <p v-else-if="editor.document?.projectId && editor.document.projectId !== projectId" class="text-meta text-ink-3">继承或引用自所属作品 · 修改将同步更新原作品条目</p>
-              <p v-if="editor.write.error" role="alert" class="text-ui text-brand">{{ editor.write.error }}</p>
+            </header>
+
+            <div v-if="editor.restored" role="status" class="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-side px-3 py-2 text-ui text-ink-2 sm:mx-6">
+              <span>{{ editor.write.conflict ? '已恢复未保存草稿，基础修订已过期。你的输入仍保留。' : '已恢复上次未保存的草稿。' }}</span>
+              <Button type="button" variant="ghost" size="sm" class="min-h-11 sm:min-h-8" @click="revert">丢弃本地草稿</Button>
             </div>
-          </header>
+            <p v-if="editor.write.error" role="alert" class="px-4 pb-2 text-ui text-brand sm:px-6">{{ editor.write.error }}</p>
 
-          <div v-if="editor.write.conflict" role="alert" class="atelier-card space-y-3 rounded-3xl border-brand/40 p-5">
+            <div :inert="blocked" class="divide-y divide-line border-t border-line">
+              <div v-if="editor.kind === 'entity'" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <label :for="`${uid}-kind`" class="text-meta font-medium text-ink-2">设定类型</label>
+                <div class="w-full sm:w-52">
+                  <AtelierSelect :id="`${uid}-kind`" v-model="editor.form.kind" :options="kindOptions" aria-label="设定类型" />
+                </div>
+              </div>
+              <div class="space-y-1.5 px-4 py-3.5 sm:px-6">
+                <label :for="`${uid}-intro`" class="block text-meta font-medium text-ink-2">{{ editor.kind === 'character' ? '人物简介' : '一句话设定简介' }}</label>
+                <Textarea :id="`${uid}-intro`" v-model="editor.form.intro" name="intro" rows="3" maxlength="100000" class="rounded-none border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" :placeholder="editor.kind === 'character' ? '这个人是谁，有什么重要特征？' : '它是什么，在故事里有什么作用？'" />
+              </div>
+            </div>
+          </section>
+
+          <div v-if="editor.write.conflict" role="alert" class="atelier-surface-group space-y-3 border-brand/40 p-5">
             <p class="text-ui text-ink">这项内容已在别处更新{{ editor.write.latest ? `到修订 ${editor.write.latest.revision}` : '' }}。你的改动仍保留在这里。</p>
             <div class="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" class="h-auto min-h-11 whitespace-normal rounded-full text-ui" :disabled="!editor.write.latest || editor.write.saving" @click="keepMine">保留我的改动（以新版为基线再保存）</Button>
-              <Button type="button" variant="ghost" size="sm" class="rounded-full text-ui" :disabled="!editor.write.latest || editor.write.saving" @click="takeLatest">改用最新版本</Button>
-              <Button v-if="!editor.write.latest" type="button" variant="outline" size="sm" class="rounded-full text-ui" :disabled="editor.write.readingLatest" @click="loadCastConflict(editor, castHooks(editor))">{{ editor.write.readingLatest ? '正在读取…' : '重新读取最新版本' }}</Button>
+              <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="!editor.write.latest || editor.write.saving" @click="takeLatest">改用最新版本</Button>
+              <Button v-if="!editor.write.latest" type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="editor.write.readingLatest" @click="loadCastConflict(editor, castHooks(editor))">{{ editor.write.readingLatest ? '正在读取…' : '重新读取最新版本' }}</Button>
             </div>
           </div>
 
-          <div :inert="blocked" class="min-w-0 space-y-5">
-            <section class="atelier-card space-y-4 rounded-3xl p-5 sm:p-6">
-              <h3 class="text-head font-semibold tracking-tight text-ink">基本档案</h3>
-              <div class="grid min-w-0 gap-4" :class="editor.kind === 'entity' ? 'sm:grid-cols-2' : ''">
-                <div class="min-w-0 space-y-1.5">
-                  <label :for="`${uid}-name`" class="block text-meta font-medium text-ink-2">名称（必填）</label>
-                  <Input :id="`${uid}-name`" v-model="editor.form.name" name="name" required maxlength="300" class="h-11 rounded-xl bg-side text-body sm:h-9 sm:text-ui coarse:h-11" placeholder="填写名称" />
-                </div>
-                <div v-if="editor.kind === 'entity'" class="min-w-0 space-y-1.5">
-                  <label :for="`${uid}-kind`" class="block text-meta font-medium text-ink-2">类型</label>
-                  <select :id="`${uid}-kind`" v-model="editor.form.kind" name="kind" :class="selectClass">
-                    <option v-for="(label, value) in KIND_LABEL" :key="value" :value="value">{{ label }}</option>
-                  </select>
-                </div>
-              </div>
-              <div class="atelier-inset space-y-1.5 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25">
-                <label :for="`${uid}-intro`" class="block text-meta font-medium text-ink-2">{{ editor.kind === 'character' ? '人物简介' : '一句话设定简介' }}</label>
-                <Textarea :id="`${uid}-intro`" v-model="editor.form.intro" name="intro" rows="4" maxlength="100000" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" :placeholder="editor.kind === 'character' ? '这个人是谁，有什么重要特征？' : '它是什么，在故事里有什么作用？'" />
-              </div>
-            </section>
-
+          <div :inert="blocked" class="min-w-0 space-y-4">
             <CastMediaSection :uid="uid" :editor-key="editor.key" :card-model="cardModel" :asset-names="assetNames" :media-errors="mediaErrors" @add-visual-ref="addVisualRef" @add-voice-ref="addVoiceRef" />
-            <CastNotesRelationsSection v-model:relation-kind="relationKind" v-model:relation-target="relationTarget" :uid="uid" :editor="editor" :card-model="cardModel" :dirty="dirty" :select-class="selectClass" :entity-choices="entityChoices" :name-of="nameOf" @add-note="addNote" @remove-note="removeNote" @toggle-wip="toggleWip" @change-relation="changeRelation" @reload-relations="loadRelations" />
+            <CastNotesRelationsSection v-model:relation-kind="relationKind" v-model:relation-target="relationTarget" :uid="uid" :editor="editor" :card-model="cardModel" :dirty="dirty" :entity-choices="entityChoices" :name-of="nameOf" @add-note="addNote" @remove-note="removeNote" @toggle-wip="toggleWip" @change-relation="changeRelation" @reload-relations="loadRelations" />
 
-            <details ref="more" class="atelier-card min-w-0 rounded-3xl p-5 sm:p-6">
-              <summary class="min-h-11 cursor-pointer rounded-sm py-1 text-ui font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/30">更多与导出选项</summary>
-              <div class="mt-4 space-y-5">
+            <AtelierDisclosure v-model:open="moreOpen" title="更多与导出选项" class="atelier-surface-group p-4 sm:p-6">
+              <div class="space-y-5 pt-2">
                 <template v-if="editor.kind === 'entity'">
                   <div class="space-y-1.5">
                     <label :for="`${uid}-slug`" class="block text-meta font-medium text-ink-2">导出代号</label>
                     <div class="flex flex-wrap items-center gap-2">
-                      <Input :id="`${uid}-slug`" v-model="editor.form.slug" name="slug" maxlength="64" pattern="[a-z][a-z0-9_\-]{0,63}" autocapitalize="none" :spellcheck="false" placeholder="例如 north-harbor" class="h-11 min-w-0 flex-1 basis-40 rounded-xl text-body sm:h-9 sm:text-ui coarse:h-11" :aria-describedby="`${uid}-slug-hint`" />
-                      <Button type="button" variant="outline" size="sm" class="rounded-full text-ui" :disabled="!editor.form.name.trim()" @click="editor.form.slug = generateSlug(editor.form.name, editor.form.kind)">自动生成</Button>
+                      <Input :id="`${uid}-slug`" v-model="editor.form.slug" name="slug" maxlength="64" pattern="[a-z][a-z0-9_\-]{0,63}" autocapitalize="none" :spellcheck="false" placeholder="例如 north-harbor" class="h-11 min-w-0 flex-1 basis-40 rounded-lg text-body sm:h-9 sm:text-ui coarse:h-11" :aria-describedby="`${uid}-slug-hint`" />
+                      <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" :disabled="!editor.form.name.trim()" @click="editor.form.slug = generateSlug(editor.form.name, editor.form.kind)">自动生成</Button>
                     </div>
                     <p :id="`${uid}-slug-hint`" class="text-meta text-ink-3">以小写字母开头，可含数字、短横线或下划线，最多 64 个字符。</p>
                   </div>
                   <div class="space-y-1.5">
                     <label :for="`${uid}-parent`" class="block text-meta font-medium text-ink-2">上级实体</label>
-                    <select :id="`${uid}-parent`" v-model="editor.form.parentEntityId" name="parentEntityId" :class="selectClass">
-                      <option value="">无上级实体</option>
-                      <option v-if="editor.form.parentEntityId && !entityChoices.some(item => item.entityId === editor!.form.parentEntityId)" :value="editor.form.parentEntityId">{{ nameOf(editor.form.parentEntityId) }}</option>
-                      <option v-for="item in entityChoices" :key="item.entityId" :value="item.entityId">{{ item.name }} · {{ KIND_LABEL[item.kind] }}</option>
-                    </select>
+                    <AtelierSelect :id="`${uid}-parent`" v-model="editor.form.parentEntityId" :options="parentOptions" aria-label="上级实体" />
                   </div>
                 </template>
                 <div class="space-y-3">
@@ -484,15 +491,15 @@ onBeforeUnmount(() => {
                     </li>
                   </ul>
                 </div>
-                <Button v-if="historyHref" as-child variant="outline" size="sm" class="rounded-full text-ui"><a :href="historyHref">查看完整历史修订</a></Button>
+                <Button v-if="historyHref" as-child variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8"><a :href="historyHref">查看完整历史修订</a></Button>
               </div>
-            </details>
+            </AtelierDisclosure>
           </div>
         </form>
-        <div v-else class="atelier-card space-y-3 rounded-3xl px-6 py-12 text-center">
+        <div v-else class="atelier-card space-y-3 rounded-2xl px-6 py-12 text-center">
           <h2 class="text-head font-semibold tracking-tight text-ink">审阅角色与设定</h2>
           <p class="text-ui text-ink-2">从左侧名单选择一项，直接修改档案、补充参考素材与笔记；也可以新建一条。</p>
-          <Button type="button" variant="outline" size="sm" class="rounded-full text-ui" @click="createItem">{{ tab === 'character' ? '新建角色' : '新建设定' }}</Button>
+          <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="createItem">{{ tab === 'character' ? '新建角色' : '新建设定' }}</Button>
         </div>
       </div>
     </section>

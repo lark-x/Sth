@@ -181,14 +181,14 @@ function dateLabel(value: string) {
   <Dialog :open="open" @update:open="emit('update:open', $event)">
     <DialogContent
       :show-close-button="false"
-      class="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-line bg-paper p-0 shadow-none sm:max-w-2xl"
+      class="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-line bg-paper p-0 sm:max-w-2xl"
       @open-auto-focus="rememberTrigger"
       @close-auto-focus="restoreFocus"
     >
       <DialogHeader class="flex-none border-b border-line px-5 py-4 text-left">
         <div class="flex items-center justify-between gap-3">
           <DialogTitle as="h1" class="text-head font-semibold text-ink">连接 AI 助手</DialogTitle>
-          <DialogClose as-child><Button variant="ghost" class="text-ui">关闭</Button></DialogClose>
+          <DialogClose as-child><Button variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8">关闭</Button></DialogClose>
         </div>
         <DialogDescription class="text-ui leading-relaxed text-ink-2">在熟悉的 AI 对话里创作，设定、角色与草稿会写入同一个 Sth 工作区。</DialogDescription>
       </DialogHeader>
@@ -198,17 +198,20 @@ function dateLabel(value: string) {
           <section>
             <h2 class="text-row font-semibold text-ink">配对新助手</h2>
             <p class="mt-2 text-ui leading-relaxed text-ink-2">连接码 10 分钟内有效，仅可使用一次。重新生成会让上一个码失效；配对成功后的连接长期有效，直到你主动撤销。</p>
-            <Button variant="default" class="mt-4 text-ui" :disabled="codeBusy" :aria-busy="codeBusy" @click="generateCode">
+            <Button variant="default" class="mt-4 min-h-11 rounded-full px-4 text-ui sm:min-h-9" :disabled="codeBusy" :aria-busy="codeBusy" @click="generateCode">
               <Link2 class="size-4" aria-hidden="true" />{{ codeBusy ? '正在生成连接码…' : '生成 10 分钟连接码' }}
             </Button>
             <p v-if="codeError" role="alert" class="mt-2 text-ui text-brand">{{ codeError }}</p>
-            <div v-if="code" class="mt-4 rounded-lg border border-line bg-side p-4">
-              <label :for="`${uid}-code`" class="text-meta text-ink-2">本次连接码</label>
+            <div v-if="code" class="atelier-inset mt-4 rounded-xl p-4">
+              <label :for="`${uid}-code`" class="text-meta font-medium text-ink-2">本次连接码</label>
               <div class="mt-2 flex flex-wrap items-center gap-3">
-                <Input :id="`${uid}-code`" :model-value="code.code" readonly class="min-w-0 flex-1 bg-paper font-mono text-head tracking-widest sm:text-head" :aria-describedby="`${uid}-expiry`" @focus="selectText" @click="selectText" />
-                <Button variant="outline" class="text-ui" :disabled="!remainingSeconds || copies.code === 'pending'" @click="copyText('code', code.code)">
-                  <Check v-if="copies.code === 'ok'" class="size-4" aria-hidden="true" /><Copy v-else class="size-4" aria-hidden="true" />
-                  {{ copies.code === 'ok' ? '已复制' : '复制连接码' }}
+                <Input :id="`${uid}-code`" :model-value="code.code" readonly class="min-w-0 flex-1 rounded-lg bg-paper font-mono text-head tracking-widest sm:text-head" :aria-describedby="`${uid}-expiry`" @focus="selectText" @click="selectText" />
+                <Button variant="outline" class="min-h-11 rounded-lg px-4 text-ui sm:min-h-9" :disabled="!remainingSeconds || copies.code === 'pending'" @click="copyText('code', code.code)">
+                  <Transition name="icon-pop" mode="out-in">
+                    <Check v-if="copies.code === 'ok'" key="copied" class="size-4 text-accent-brand" aria-hidden="true" />
+                    <Copy v-else key="copy" class="size-4" aria-hidden="true" />
+                  </Transition>
+                  <span>{{ copies.code === 'ok' ? '已复制' : '复制连接码' }}</span>
                 </Button>
               </div>
               <p :id="`${uid}-expiry`" class="mt-2 text-meta" :class="remainingSeconds ? 'text-ink-2' : 'text-brand'">
@@ -221,7 +224,7 @@ function dateLabel(value: string) {
           <section>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-row font-semibold text-ink">{{ connectionsLoaded ? active.length ? `AI 已连接 (${active.length})` : '未连接 AI' : 'AI 助手连接状态' }}</h2>
-              <Button variant="ghost" class="text-ui" :disabled="connectionsBusy" @click="refreshConnections">{{ connectionsBusy ? '正在读取…' : '刷新状态' }}</Button>
+              <Button variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="connectionsBusy" @click="refreshConnections">{{ connectionsBusy ? '正在读取…' : '刷新状态' }}</Button>
             </div>
             <div v-if="connectionsError" role="status" class="mt-2 text-ui text-brand">
               {{ connectionsError }}。请刷新状态重试。{{ connectionsLoaded ? '下面保留上次读取的连接。' : '' }}
@@ -234,18 +237,24 @@ function dateLabel(value: string) {
                 <p class="mt-1 text-meta text-ink-2">连接于 <time :datetime="connection.createdAt">{{ dateLabel(connection.createdAt) }}</time></p>
               </li>
             </ul>
-            <Button as="a" href="/settings/connections" variant="ghost" class="mt-2 text-ui">管理连接与撤销权限</Button>
+            <Button as="a" href="/settings/connections" variant="ghost" size="sm" class="mt-2 min-h-11 rounded-full text-ui sm:min-h-8">管理连接与撤销权限</Button>
           </section>
 
-          <section class="rounded-lg border border-line bg-paper p-5">
+          <section class="atelier-surface-group p-5">
             <h2 class="text-row font-semibold text-ink">可直接复制给 AI 的开场指令</h2>
             <p class="mt-2 break-words text-meta text-ink-2">完成配对后，在 AI 对话里发送。当前作品：{{ projectTitle }}</p>
             <div v-for="prompt in prompts" :key="prompt.id" class="mt-5">
               <h3 class="text-ui font-medium text-ink">{{ prompt.title }}</h3>
-              <Textarea v-if="copies[prompt.id] === 'fallback'" :id="`${uid}-${prompt.id}`" :model-value="prompt.text" readonly :aria-label="`${prompt.title}指令，可全选复制`" class="mt-2 bg-paper text-body shadow-none sm:text-ui" @focus="selectText" @click="selectText" />
+              <Textarea v-if="copies[prompt.id] === 'fallback'" :id="`${uid}-${prompt.id}`" :model-value="prompt.text" readonly :aria-label="`${prompt.title}指令，可全选复制`" class="mt-2 rounded-lg bg-paper text-body shadow-none sm:text-ui" @focus="selectText" @click="selectText" />
               <p v-else class="mt-2 select-all break-words text-ui leading-7 text-ink-2">{{ prompt.text }}</p>
               <div class="mt-3 flex flex-wrap items-center gap-3">
-                <Button variant="outline" class="text-ui" :aria-label="`复制指令：${prompt.title}`" :disabled="copies[prompt.id] === 'pending'" @click="copyText(prompt.id, prompt.text)"><Copy class="size-4" aria-hidden="true" />复制指令</Button>
+                <Button variant="outline" size="sm" class="min-h-11 rounded-lg px-4 text-ui sm:min-h-8" :aria-label="`复制指令：${prompt.title}`" :disabled="copies[prompt.id] === 'pending'" @click="copyText(prompt.id, prompt.text)">
+                  <Transition name="icon-pop" mode="out-in">
+                    <Check v-if="copies[prompt.id] === 'ok'" key="copied" class="size-4 text-accent-brand" aria-hidden="true" />
+                    <Copy v-else key="copy" class="size-4" aria-hidden="true" />
+                  </Transition>
+                  <span>{{ copies[prompt.id] === 'ok' ? '已复制' : '复制指令' }}</span>
+                </Button>
                 <span role="status" class="text-meta text-ink-2">{{ copies[prompt.id] === 'ok' ? '已复制' : copies[prompt.id] === 'fallback' ? '剪贴板不可用，请在上方文本框中全选复制。' : '' }}</span>
               </div>
             </div>

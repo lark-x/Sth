@@ -60,7 +60,7 @@ const mediaLabel = computed(() => {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-canvas text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-28 sm:px-8 sm:pt-8 md:pb-16">
+      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-32 sm:px-8 sm:pt-8 md:pb-16">
         <header class="flex items-center justify-between gap-3">
           <h1 class="page-title min-w-0 flex-1 truncate tracking-tight text-ink">设置</h1>
         </header>
@@ -68,13 +68,13 @@ const mediaLabel = computed(() => {
         <!-- 连接与供应商分组卡 -->
         <section aria-labelledby="connections-cap" class="space-y-2.5">
           <h2 id="connections-cap" class="px-1 text-cap font-semibold tracking-wide text-ink-3">连接与服务</h2>
-          <div class="atelier-card divide-y divide-line overflow-hidden rounded-3xl">
+          <div class="atelier-surface-group divide-y divide-line overflow-hidden">
             <a
               href="/settings/connections"
               class="group flex min-h-11 items-center gap-3.5 px-4 py-3.5 outline-none transition hover:bg-sel-paper/70 active:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45 sm:px-5"
               @click.prevent="navigate('/settings/connections')"
             >
-              <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-brand-soft text-primary" aria-hidden="true">
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-brand-soft text-accent-brand" aria-hidden="true">
                 <Link2 class="size-4" />
               </span>
               <div class="min-w-0 flex-1">
@@ -103,7 +103,7 @@ const mediaLabel = computed(() => {
         <!-- 访问入口分组卡 -->
         <section v-if="showOriginsSection" class="space-y-2.5" aria-labelledby="origins-cap" data-origins-section>
           <h2 id="origins-cap" class="px-1 text-cap font-semibold tracking-wide text-ink-3">访问入口</h2>
-          <div class="atelier-card divide-y divide-line overflow-hidden rounded-3xl">
+          <div class="atelier-surface-group divide-y divide-line overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
               <p class="min-w-0 flex-1 text-ui text-ink-2" data-current-origin>
                 当前通过{{ currentOriginLabel }}访问<span v-if="currentOriginAddress" class="break-all text-ink-3"> · {{ currentOriginAddress }}</span>
@@ -144,7 +144,7 @@ const mediaLabel = computed(() => {
                 </div>
                 <p class="break-all text-meta text-ink-3">{{ item.origin }}</p>
               </div>
-              <span v-if="ORIGINS.current === item.kind" class="rounded-full bg-accent-brand-soft px-2.5 py-1 text-meta font-medium text-primary">当前使用</span>
+              <span v-if="ORIGINS.current === item.kind" class="rounded-full bg-accent-brand-soft px-2.5 py-1 text-meta font-medium text-accent-brand">当前使用</span>
               <Button
                 v-else
                 type="button"
@@ -167,14 +167,14 @@ const mediaLabel = computed(() => {
         <!-- 关于卡片 -->
         <section class="space-y-2.5" aria-labelledby="about-cap">
           <h2 id="about-cap" class="px-1 text-cap font-semibold tracking-wide text-ink-3">关于</h2>
-          <div class="atelier-card rounded-3xl p-5 sm:p-6">
+          <div class="atelier-surface-group p-5 sm:p-6">
             <p class="text-ui leading-7 text-ink-2">Sth 在本机运行，作品、角色、日记与任务都保存在这台机器上。助手通过连接码配对后才能访问；网页和助手看到的是同一个工作区。</p>
           </div>
         </section>
 
         <!-- 账户与退出卡片 -->
         <section v-if="AUTH.mode === 'session'" class="space-y-2">
-          <div class="atelier-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:px-5 sm:py-4">
+          <div class="atelier-surface-group flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5 sm:py-4">
             <div class="min-w-0 flex-1">
               <p class="text-ui font-medium text-ink">会话登录</p>
               <p class="text-meta text-ink-3">退出后会清除当前浏览器的工作区登录状态。</p>

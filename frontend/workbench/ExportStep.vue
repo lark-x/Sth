@@ -4,6 +4,7 @@ import ProjectInventoryPanel from './ProjectInventoryPanel.vue'
 import { usePackCommand } from '../export/pack-command'
 import { computed, useId, watch } from 'vue'
 import { ArrowRight, Check, Circle, Copy } from '@lucide/vue'
+import { AtelierDisclosure, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { formatPackDiagnostic } from '../lib/humanize'
 import { PROJECTS, checkPack } from '../settings/projects'
@@ -70,101 +71,118 @@ function readinessLabel(complete: boolean | undefined) {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-6" data-export-step>
+  <div class="min-w-0 space-y-5" data-export-step>
     <ReadableExport :project-id="projectId" />
     <ProjectInventoryPanel :project-id="projectId" @go-step="(step, target) => emit('goStep', step as Step, target)" />
-    <details open class="atelier-card space-y-5 rounded-3xl p-5 sm:p-6" data-machine-export>
-      <summary class="cursor-pointer rounded-md py-1 text-ui font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">机器故事包与 CLI 导出</summary>
-    <section class="min-w-0 space-y-5 border-t border-line pt-6" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
+
+    <section class="atelier-surface-group space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">导出</h2>
-        <Button type="button" variant="default" class="rounded-full text-ui" :disabled="checking || !projectId" @click="checkPack(projectId)">{{ checking ? '正在体检…' : '重新体检' }}</Button>
+        <div class="space-y-1">
+          <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">发布就绪与体检</h2>
+          <p class="text-ui text-ink-2">按已保存的故事与素材检查；点击任一项即可跳转到对应模块补全。</p>
+        </div>
+        <Button type="button" variant="default" size="sm" class="min-h-11 rounded-full px-4 text-ui sm:min-h-8" :disabled="checking || !projectId" @click="checkPack(projectId)">{{ checking ? '正在体检…' : '重新体检' }}</Button>
       </header>
-      <div class="space-y-2">
-        <h3 class="text-ui font-semibold text-ink">发布就绪总览</h3>
-        <p class="text-ui leading-relaxed text-ink-2">按已保存的故事与素材检查。点击任一项，继续在当前作品中补全内容。</p>
-        <p v-if="checking" role="status" class="text-ui text-ink-2">正在检查作品、稿件和素材…</p>
-        <p v-else-if="checkError" role="alert" class="text-ui text-brand">{{ checkError }} 可点击「重新体检」再试。</p>
-        <p v-else-if="!projectId" role="alert" class="text-ui text-brand">尚未选择作品。</p>
-      </div>
-      <div v-if="hasLocalChanges" class="space-y-2">
+      <p v-if="checking" role="status" class="text-ui text-ink-2">正在检查作品、稿件和素材…</p>
+      <p v-else-if="checkError" role="alert" class="text-ui text-brand">{{ checkError }} 可点击「重新体检」再试。</p>
+      <p v-else-if="!projectId" role="alert" class="text-ui text-brand">尚未选择作品。</p>
+
+      <div v-if="hasLocalChanges" class="space-y-2 rounded-xl border border-line bg-side/50 p-3.5">
         <p class="text-meta text-brand">世界与画风还有未保存或待确认的改动；本次体检只包含已保存内容。</p>
-        <Button type="button" variant="outline" size="sm" class="text-ui" @click="emit('goStep', 'world')">返回保存修改</Button>
+        <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="emit('goStep', 'world')">返回保存修改</Button>
       </div>
+
       <ul role="list" aria-label="发布就绪清单" class="divide-y divide-line">
         <li v-for="item in readiness" :key="item.key">
-          <Button type="button" variant="ghost" class="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 py-3 text-left text-ui" @click="emit('goStep', item.step, item.target)">
-            <Check v-if="item.complete" class="size-4 text-ink-2" aria-hidden="true" />
-            <Circle v-else class="size-4 text-ink-2" aria-hidden="true" />
+          <Button type="button" variant="ghost" class="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 py-2.5 text-left text-ui" @click="emit('goStep', item.step, item.target)">
+            <Check v-if="item.complete" class="size-4 text-accent-brand" aria-hidden="true" />
+            <Circle v-else class="size-4 text-ink-3" aria-hidden="true" />
             <span class="min-w-0 flex-1 break-words">{{ item.label }}</span>
             <span class="shrink-0 text-meta text-ink-2">{{ readinessLabel(item.complete) }}</span>
-            <ArrowRight class="size-4 text-ink-2" aria-hidden="true" />
+            <ArrowRight class="size-4 text-ink-3" aria-hidden="true" />
           </Button>
         </li>
       </ul>
-      <dl class="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-5 sm:grid-cols-4" aria-label="故事包内容统计" data-pack-result>
+
+      <dl class="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-4 sm:grid-cols-4" aria-label="故事包内容统计" data-pack-result>
         <div v-for="(label, key) in counts" :key="key" :data-pack-count="key" class="min-w-0 space-y-1">
           <dt class="text-meta text-ink-2">{{ label }}</dt>
           <dd class="text-head font-medium tabular-nums text-ink">{{ result ? result.counts[key] : '—' }}<span v-if="!result" class="sr-only">尚无体检结果</span></dd>
         </div>
       </dl>
+
+      <section class="min-w-0 space-y-4 border-t border-line pt-5" :aria-labelledby="`${uid}-diagnostics`" :aria-busy="checking">
+        <h3 :id="`${uid}-diagnostics`" class="text-ui font-semibold text-ink">体检诊断与一键修复</h3>
+        <p v-if="checking" class="text-ui text-ink-2">正在核对诊断项…</p>
+        <p v-else-if="!result" class="text-ui text-ink-2">{{ checkError ? '本次体检未完成，重新体检后显示诊断。' : '体检完成后，这里会列出需要补充的内容。' }}</p>
+        <template v-else>
+          <div v-if="!result.validation.errors.length && !result.validation.warnings.length" role="status" class="atelier-inset flex items-start gap-3 rounded-xl p-4 text-ui leading-relaxed text-ink-2">
+            <Check class="mt-0.5 size-5 shrink-0 text-accent-brand" aria-hidden="true" />
+            <p>体检全部通过，已达到导出标准。</p>
+          </div>
+          <p v-else role="status" class="text-ui text-ink-2">{{ result.validation.errors.length }} 项需要修复，{{ result.validation.warnings.length }} 项建议补充。点击「去补充」即可定位到对应步骤。</p>
+          <template v-for="group in diagnosticGroups" :key="group.kind">
+            <section v-if="group.items.length" class="space-y-2.5" :data-diagnostics="group.kind">
+              <h4 class="text-ui font-semibold" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ group.label }}</h4>
+              <ul role="list" class="divide-y divide-line">
+                <li v-for="(item, index) in group.items" :key="`${item.diagnostic.code}:${item.diagnostic.resourceId ?? ''}:${index}`" class="flex flex-wrap items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+                  <div class="min-w-0 flex-1 basis-48 space-y-1">
+                    <h5 class="break-words text-ui font-medium" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ item.title }}</h5>
+                    <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ item.detail }}</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-4" aria-hidden="true" /></Button>
+                </li>
+              </ul>
+            </section>
+          </template>
+        </template>
+      </section>
     </section>
 
-    <section class="min-w-0 space-y-5 border-t border-line pt-8" :aria-labelledby="`${uid}-diagnostics`" :aria-busy="checking">
-      <h3 :id="`${uid}-diagnostics`" class="text-head font-medium text-ink">体检诊断与一键修复</h3>
-      <p v-if="checking" class="text-ui text-ink-2">正在核对诊断项…</p>
-      <p v-else-if="!result" class="text-ui text-ink-2">{{ checkError ? '本次体检未完成，重新体检后显示诊断。' : '体检完成后，这里会列出需要补充的内容。' }}</p>
-      <template v-else>
-        <div v-if="!result.validation.errors.length && !result.validation.warnings.length" role="status" class="flex items-start gap-3 rounded-md bg-side p-4 text-ui leading-relaxed text-ink-2">
-          <Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          <p>体检全部通过，已达到导出标准。</p>
-        </div>
-        <p v-else role="status" class="text-ui text-ink-2">{{ result.validation.errors.length }} 项需要修复，{{ result.validation.warnings.length }} 项建议补充。点击「去补充」即可定位到对应步骤。</p>
-        <template v-for="group in diagnosticGroups" :key="group.kind">
-          <section v-if="group.items.length" class="space-y-3" :data-diagnostics="group.kind">
-            <h4 class="text-ui font-semibold" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ group.label }}</h4>
-            <ul role="list" class="divide-y divide-line">
-              <li v-for="(item, index) in group.items" :key="`${item.diagnostic.code}:${item.diagnostic.resourceId ?? ''}:${index}`" class="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
-                <div class="min-w-0 flex-1 basis-48 space-y-1.5">
-                  <h5 class="break-words text-ui font-medium" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ item.title }}</h5>
-                  <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ item.detail }}</p>
-                </div>
-                <Button type="button" variant="outline" class="text-ui" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-4" aria-hidden="true" /></Button>
-              </li>
-            </ul>
-          </section>
-        </template>
+    <AtelierDisclosure
+      data-machine-export
+      title="机器故事包与 CLI 导出"
+      class="atelier-surface-group p-4 sm:p-6"
+      summary-class="text-ui font-semibold text-ink"
+    >
+      <template #summary-extra>
+        <code v-if="result" class="shrink-0 rounded-md bg-side px-2 py-0.5 font-mono text-cap font-normal text-ink-3" :data-content-sha="result.contentSha256">SHA {{ result.contentSha256.slice(0, 10) }}…</code>
       </template>
-    </section>
-
-    <section class="min-w-0 space-y-4 border-t border-line pt-8" :aria-labelledby="`${uid}-export`">
-      <h3 :id="`${uid}-export`" class="text-head font-medium text-ink">离线导出故事包</h3>
-      <div class="min-w-0 space-y-2">
-        <h4 class="text-ui font-medium text-ink-2">导出包校验指纹</h4>
-        <template v-if="result">
-          <code class="block break-all font-mono text-meta text-ink-2" :data-content-sha="result.contentSha256">{{ result.contentSha256.slice(0, 16) }}…{{ result.contentSha256.slice(-8) }}</code>
-          <details>
-            <summary class="cursor-pointer rounded-sm py-3 text-meta text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">查看完整校验指纹</summary>
-            <code class="mt-2 block select-all break-all font-mono text-meta text-ink-2">{{ result.contentSha256 }}</code>
-          </details>
-        </template>
-        <p v-else class="text-meta text-ink-2">{{ checking ? '体检完成后显示校验指纹。' : '重新体检后生成校验指纹。' }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="导出运行方式">
-        <Button type="button" :variant="commandMode === 'docker' ? 'default' : 'outline'" class="text-ui" :aria-pressed="commandMode === 'docker'" @click="commandMode = 'docker'">Docker 容器（9321）</Button>
-        <Button type="button" :variant="commandMode === 'local' ? 'default' : 'outline'" class="text-ui" :aria-pressed="commandMode === 'local'" @click="commandMode = 'local'">本机源码目录</Button>
-      </div>
-      <p class="text-ui leading-relaxed text-ink-2">{{ commandMode === 'docker'
-        ? '在运行工作区的电脑上进入 Compose 目录。先执行第一行，成功生成故事包后，再执行第二行复制到本机 story-pack 文件夹。'
-        : '在运行此工作区的电脑上进入 Sth 源码目录，执行以下命令，故事包将保存在 story-pack 文件夹中。' }}</p>
-      <p v-if="result?.validation.errors.length" class="text-meta text-brand">体检仍有错误，请先修复再运行导出命令。</p>
-      <code v-if="command" class="block select-all whitespace-pre-wrap break-all rounded-md bg-side p-4 font-mono text-meta leading-7 text-ink-2" data-export-command>{{ command }}</code>
-      <p v-else class="text-ui text-ink-2">当前作品编号无法安全用于终端命令，请重新选择作品。</p>
-      <div class="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" class="text-ui" :disabled="!command" @click="copyCommand"><Copy class="size-4" aria-hidden="true" />复制命令</Button>
-        <p role="status" class="text-meta text-ink-2">{{ copied }}</p>
-      </div>
-    </section>
-    </details>
+      <section class="min-w-0 space-y-4 border-t border-line pt-4" :aria-labelledby="`${uid}-export`">
+        <h3 :id="`${uid}-export`" class="text-ui font-semibold text-ink">离线导出故事包</h3>
+        <div class="min-w-0 space-y-2">
+          <h4 class="text-meta font-medium text-ink-2">导出包校验指纹</h4>
+          <template v-if="result">
+            <code class="block select-all break-all rounded-lg bg-side px-3 py-2 font-mono text-meta text-ink-2">{{ result.contentSha256 }}</code>
+          </template>
+          <p v-else class="text-meta text-ink-2">{{ checking ? '体检完成后显示校验指纹。' : '重新体检后生成校验指纹。' }}</p>
+        </div>
+        <AtelierSegmented
+          v-model="commandMode"
+          aria-label="导出运行方式"
+          size="xs"
+          :options="[
+            { value: 'docker', label: 'Docker 容器（9321）' },
+            { value: 'local', label: '本机源码目录' },
+          ] as const"
+        />
+        <p class="text-ui leading-relaxed text-ink-2">{{ commandMode === 'docker'
+          ? '在运行工作区的电脑上进入 Compose 目录。先执行第一行，成功生成故事包后，再执行第二行复制到本机 story-pack 文件夹。'
+          : '在运行此工作区的电脑上进入 Sth 源码目录，执行以下命令，故事包将保存在 story-pack 文件夹中。' }}</p>
+        <p v-if="result?.validation.errors.length" class="text-meta text-brand">体检仍有错误，请先修复再运行导出命令。</p>
+        <code v-if="command" class="block select-all whitespace-pre-wrap break-all rounded-xl bg-side p-4 font-mono text-meta leading-7 text-ink-2" data-export-command>{{ command }}</code>
+        <p v-else class="text-ui text-ink-2">当前作品编号无法安全用于终端命令，请重新选择作品。</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" :disabled="!command" @click="copyCommand">
+            <Transition name="icon-pop" mode="out-in">
+              <Check v-if="copied" key="copied" class="size-4 text-accent-brand" aria-hidden="true" />
+              <Copy v-else key="copy" class="size-4" aria-hidden="true" />
+            </Transition>
+            <span>复制命令</span>
+          </Button>
+          <p role="status" class="text-meta text-ink-2">{{ copied }}</p>
+        </div>
+      </section>
+    </AtelierDisclosure>
   </div>
 </template>

@@ -21,7 +21,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="atelier-card space-y-6 rounded-3xl p-5 sm:p-6">
+  <section class="atelier-surface-group space-y-6 p-4 sm:p-6">
     <h3 class="text-head font-semibold tracking-tight text-ink">视觉与声音参考</h3>
     <div class="space-y-3">
       <h4 class="text-ui font-medium text-ink">视觉参考图</h4>
@@ -39,16 +39,16 @@ const emit = defineEmits<{
           <p v-else class="rounded-2xl bg-side p-4 text-ui text-ink-2">参考图暂时无法预览，引用仍保留。</p>
           <div class="flex min-w-0 items-center gap-2">
             <span class="min-w-0 flex-1 break-words text-meta text-ink-2">{{ assetNames[id] || `参考图 ${index + 1}` }}</span>
-            <Button type="button" variant="ghost" class="rounded-full text-ui" :aria-label="`移除参考图 ${index + 1}`" @click="cardModel.visualRefAssetIds.splice(index, 1)">移除</Button>
+            <Button type="button" variant="ghost" class="min-h-11 min-w-11 rounded-full text-ui sm:min-h-8 sm:min-w-0" :aria-label="`移除参考图 ${index + 1}`" @click="cardModel.visualRefAssetIds.splice(index, 1)">移除</Button>
           </div>
         </li>
       </ul>
     </div>
 
-    <div class="atelier-inset space-y-2 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25">
+    <div class="space-y-2 border-t border-line pt-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <label :for="`${uid}-appearance`" class="block text-meta font-semibold text-ink-2">外貌 / 材质硬约束</label>
-        <span class="rounded-full bg-accent-brand-soft px-2.5 py-0.5 text-cap font-medium text-primary">传给生图模型</span>
+        <span class="rounded-full bg-accent-brand-soft px-2.5 py-0.5 text-cap font-medium text-accent-brand">传给生图模型</span>
       </div>
       <p :id="`${uid}-appearance-help`" class="text-meta text-ink-3">写明绝对不能画错的特征（发色、服饰、材质、体态），将自动传给画图模型。</p>
       <Textarea
@@ -57,7 +57,7 @@ const emit = defineEmits<{
         name="appearance"
         rows="4"
         maxlength="100000"
-        class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui"
+        class="rounded-xl border-line bg-side/50 text-body focus-visible:bg-paper sm:text-ui"
         :aria-describedby="`${uid}-appearance-help`"
         placeholder="例如：左眼下有一颗痣，始终佩戴旧银耳环。"
       />
@@ -70,7 +70,7 @@ const emit = defineEmits<{
         <li v-for="(id, index) in cardModel.voiceRefAssetIds" :key="id" class="atelier-inset min-w-0 space-y-2 rounded-2xl p-3">
           <div class="flex items-center gap-2">
             <span class="min-w-0 flex-1 break-words text-ui text-ink-2">{{ assetNames[id] || `声音参考 ${index + 1}` }}</span>
-            <Button type="button" variant="ghost" class="rounded-full text-ui" :aria-label="`移除声音参考 ${index + 1}`" @click="cardModel.voiceRefAssetIds.splice(index, 1)">移除</Button>
+            <Button type="button" variant="ghost" class="min-h-11 min-w-11 rounded-full text-ui sm:min-h-8 sm:min-w-0" :aria-label="`移除声音参考 ${index + 1}`" @click="cardModel.voiceRefAssetIds.splice(index, 1)">移除</Button>
           </div>
           <audio
             controls

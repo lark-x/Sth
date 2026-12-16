@@ -5,6 +5,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { ArrowLeft, Check, Columns2, PanelLeft, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AtelierSegmented } from '../components/atelier'
 import type { Scene } from '../../src/story/contracts.ts'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged } from '../api/invoke'
 import type { Chapter, Draft, PlanSummary } from '../api/types'
@@ -127,6 +128,15 @@ const saveStatus = computed(() => {
 })
 const evidenceRevision = computed(() => buffer.value?.server?.sceneRevision ?? active.value?.scene?.revision)
 const versionLabel = (s: StoryScene, b: StoryBuffer) => `版本 ${s.buffers.indexOf(b) + 1}`
+const versionOptions = computed(() => {
+  const s = active.value
+  if (!s) return []
+  return s.buffers.map(entry => ({
+    value: entry.key,
+    label: versionLabel(s, entry),
+    badge: isAdopted(s, entry) && !bodyDirty(entry) ? '定稿' : bodyDirty(entry) ? '未存' : undefined,
+  }))
+})
 function adoptedLabel(s: StoryScene, scene: Scene) {
   if (!scene.adopted) return '尚未采用任何版本'
   const b = s.buffers.find(entry => entry.server?.draftId === scene.adopted!.draftId && entry.server.revision === scene.adopted!.revision)
@@ -389,12 +399,12 @@ onBeforeUnmount(() => {
         aria-label="章节与正文编辑器"
         :aria-busy="active?.loading"
       >
-        <!-- 桌面端唯一悬浮毛玻璃控制胶囊（零双栏、零堆叠横条） -->
+        <!-- 桌面端单条贴顶精工控制栏（零双栏、零堆叠折行） -->
         <div
           v-if="desktop && !immersive"
-          class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 pt-3.5 pb-2"
+          class="atelier-glass sticky top-0 z-20 flex min-h-11 flex-nowrap items-center justify-between gap-2 border-b border-line px-4 py-1.5 lg:px-6"
         >
-          <div class="atelier-pill flex min-w-0 flex-wrap items-center gap-2 rounded-full px-3 py-1">
+          <div class="flex min-w-0 items-center gap-2">
             <Button
               v-if="!STUDIO_SHELL.sidebarOpen"
               type="button"
@@ -402,46 +412,52 @@ onBeforeUnmount(() => {
               size="icon-sm"
               aria-label="展开目录"
               title="展开侧栏与目录 (⌘\)"
-              class="rounded-full text-ink-3 hover:text-ink"
+              class="shrink-0 rounded-lg text-ink-3 hover:text-ink"
               @click="STUDIO_SHELL.openSidebar()"
             >
               <PanelLeft class="size-4" aria-hidden="true" />
             </Button>
-            <span v-if="active && buffer" :id="`${uid}-save-status`" role="status" class="text-meta text-ink-3">{{ saveStatus }}</span>
-            <div v-if="active && buffer?.server" class="flex flex-wrap items-center gap-1.5 text-meta text-ink-2" data-story-revision>
-              <span class="rounded-full bg-chip px-2 py-0.5 text-cap font-semibold text-ink">{{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}</span>
+            <div v-if="active && buffer?.server" class="flex min-w-0 items-center gap-1.5 text-meta text-ink-2" data-story-revision>
+              <span class="shrink-0 rounded-md px-2 py-0.5 text-cap font-semibold" :class="adopted ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink'">
+                {{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}
+              </span>
               <ActivityDialog :key="buffer.key" :project-id="projectId" :draft="buffer.server" :can-review="clean && !adopted && !buffer.historical" />
-              <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" />
+              <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" class="truncate" :class="drawerOpen ? 'hidden' : 'hidden lg:block'" />
             </div>
+            <span v-if="active && buffer" :id="`${uid}-save-status`" role="status" class="shrink-0 text-cap text-ink-3">{{ saveStatus }}</span>
           </div>
 
-          <div v-if="active?.loaded && active.scene && buffer" class="atelier-pill flex flex-wrap items-center gap-1 rounded-full p-1">
+          <div v-if="active?.loaded && active.scene && buffer" class="flex shrink-0 items-center gap-1">
             <template v-if="active.buffers.length >= 2">
-              <div class="atelier-seg flex flex-wrap gap-0.5 rounded-full" role="group" aria-label="正文版本">
-                <Button
-                  v-for="entry in active.buffers"
-                  :key="entry.key"
-                  variant="ghost"
-                  size="sm"
-                  class="min-h-7 rounded-full px-2.5 text-meta"
-                  :class="entry.key === active.selected ? 'bg-paper font-semibold text-ink shadow-xs' : 'text-ink-2 hover:bg-transparent'"
-                  :aria-pressed="entry.key === active.selected"
+              <div class="scroll-sth max-w-60 overflow-x-auto">
+                <AtelierSegmented
+                  :model-value="active.selected"
+                  :options="versionOptions"
+                  aria-label="正文版本"
+                  size="xs"
                   :disabled="locked"
-                  @click="switchVersion(entry.key)"
-                >
-                  <Check v-if="isAdopted(active, entry) && !bodyDirty(entry)" aria-hidden="true" class="size-3.5" />{{ versionLabel(active, entry) }}<span v-if="bodyDirty(entry)" class="sr-only">，有未保存改动</span>
-                </Button>
+                  @update:model-value="switchVersion"
+                />
               </div>
-              <Button variant="ghost" size="sm" class="rounded-full text-meta" :class="compare ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'" :aria-pressed="compare" :disabled="locked" @click="toggleCompare">
+              <Button variant="ghost" size="sm" class="shrink-0 rounded-lg px-2 text-meta" :class="compare ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'" :aria-pressed="compare" :disabled="locked" @click="toggleCompare">
                 <Columns2 class="size-3.5" aria-hidden="true" />{{ compare ? '结束对比' : '并排对比' }}
               </Button>
             </template>
 
-            <Button variant="ghost" size="sm" class="rounded-full text-meta text-ink-2" :disabled="locked || active.titleWrite.saving || buffer.write.saving || active.titleWrite.conflict || buffer.write.conflict" @click="saveActive">保存</Button>
-            <Button :id="`${uid}-settings`" variant="ghost" size="sm" class="rounded-full text-meta" :class="drawerOpen ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="`${uid}-drawer`" @click="toggleDrawer">本幕设定</Button>
-            <Button variant="ghost" size="sm" class="rounded-full text-meta text-ink-2" :disabled="locked || compare || drawerOpen" @click="toggleImmersive">专注写作</Button>
-            <span v-if="adopted" class="inline-flex items-center gap-1 rounded-full bg-prov-ai-soft px-3 py-1 text-meta font-semibold text-prov-ai"><Check class="size-3.5" aria-hidden="true" />已定稿</span>
-            <Button v-else variant="default" size="sm" class="rounded-full px-3.5 font-semibold" :disabled="!clean || locked" @click="openAdoption()">{{ preparing ? '正在核对…' : '定稿采用' }}</Button>
+            <Button
+              :variant="clean ? 'ghost' : 'outline'"
+              size="sm"
+              class="shrink-0 rounded-lg px-2.5 text-meta transition-colors"
+              :class="clean ? 'text-ink-3 hover:text-ink' : 'border-accent-brand/40 bg-paper font-medium text-accent-brand shadow-xs'"
+              :disabled="locked || active.titleWrite.saving || buffer.write.saving || active.titleWrite.conflict || buffer.write.conflict"
+              @click="saveActive"
+            >
+              {{ active.titleWrite.saving || buffer.write.saving ? '保存中…' : clean ? '已保存' : '保存' }}
+            </Button>
+            <Button :id="`${uid}-settings`" variant="ghost" size="sm" class="shrink-0 rounded-lg px-2 text-meta" :class="drawerOpen ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="`${uid}-drawer`" @click="toggleDrawer">本幕设定</Button>
+            <Button variant="ghost" size="sm" class="shrink-0 rounded-lg px-2 text-meta text-ink-2" :disabled="locked || compare || drawerOpen" @click="toggleImmersive">专注写作</Button>
+            <span v-if="adopted" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-prov-ai-soft px-2.5 py-1 text-meta font-semibold text-prov-ai"><Check class="size-3.5" aria-hidden="true" />已定稿</span>
+            <Button v-else variant="default" size="sm" class="shrink-0 rounded-lg px-3 font-medium" :disabled="!clean || locked" @click="openAdoption()">{{ preparing ? '正在核对…' : '定稿采用' }}</Button>
           </div>
         </div>
 
@@ -450,33 +466,42 @@ onBeforeUnmount(() => {
           <strong class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ active?.title }}</strong>
           <span v-if="active && buffer" :id="`${uid}-save-status`" role="status" class="text-meta text-ink-3">{{ saveStatus }}</span>
           <ReadingOptions />
-          <Button variant="outline" size="sm" class="rounded-full" @click="toggleImmersive">退出专注</Button>
+          <Button variant="outline" size="sm" class="rounded-lg" @click="toggleImmersive">退出专注</Button>
         </div>
 
-        <!-- 手机端正文区上方极简状态行（将 80% 以上空间还给写作正文） -->
-        <div v-else class="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 px-4 py-1.5">
-          <div v-if="active && buffer?.server" class="flex flex-wrap items-center gap-1.5 text-meta text-ink-2" data-story-revision>
-            <span class="rounded-full px-2 py-0.5 text-cap font-semibold" :class="adopted ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink'">
-              {{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}
-            </span>
-            <span v-if="adopted" class="inline-flex items-center gap-0.5 rounded-full bg-prov-ai-soft px-2 py-0.5 text-cap font-semibold text-prov-ai"><Check class="size-3" aria-hidden="true" />已定稿</span>
-            <ActivityDialog :key="buffer.key" :project-id="projectId" :draft="buffer.server" :can-review="clean && !adopted && !buffer.historical" />
-            <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" />
+        <!-- 手机端正文区上方极简两阶状态条（不折乱、零重复胶囊） -->
+        <div v-else class="space-y-1 border-b border-line/60 bg-paper px-4 py-2">
+          <div v-if="active && buffer?.server" class="space-y-1" data-story-revision>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="shrink-0 rounded-md px-2 py-0.5 text-cap font-semibold" :class="adopted ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink'">
+                  {{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}
+                </span>
+                <span v-if="adopted" class="inline-flex shrink-0 items-center gap-0.5 text-cap font-medium text-prov-ai"><Check class="size-3" aria-hidden="true" />已定稿</span>
+              </div>
+              <ActivityDialog :key="buffer.key" :project-id="projectId" :draft="buffer.server" :can-review="clean && !adopted && !buffer.historical" />
+            </div>
+            <div class="flex items-center justify-between gap-2 text-cap text-ink-3">
+              <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" class="min-w-0 truncate" />
+              <span v-if="active && buffer" :id="`${uid}-save-status`" role="status" class="ml-auto shrink-0">{{ saveStatus }}</span>
+            </div>
           </div>
-          <span v-if="active && buffer" :id="`${uid}-save-status`" role="status" class="ml-auto text-meta text-ink-3">{{ saveStatus }}</span>
+          <div v-else-if="active && buffer" class="flex justify-end">
+            <span :id="`${uid}-save-status`" role="status" class="text-cap text-ink-3">{{ saveStatus }}</span>
+          </div>
         </div>
 
-        <!-- 正文纸面画布：桌面使用浮升纸卡，手机保持无缝全幅读写纸面 -->
-        <div class="flex flex-1 flex-col px-4 pt-4 pb-32 md:px-6 md:pt-1 md:pb-6 lg:px-8">
+        <!-- 正文纸面画布：桌面使用精工浮升纸面，手机保持无缝全幅读写并留足底栏净空 -->
+        <div class="flex flex-1 flex-col px-4 pt-4 pb-36 md:px-6 md:pt-4 md:pb-8 lg:px-8">
           <div
             class="mx-auto flex w-full flex-1 flex-col"
             :class="[
-              desktop ? 'atelier-card rounded-3xl px-8 py-8 lg:px-12 lg:py-10' : '',
+              desktop ? 'atelier-card rounded-2xl px-8 py-8 lg:px-12 lg:py-10' : '',
               compare ? 'max-w-7xl' : 'atelier-paper-frame',
             ]"
           >
             <div class="flex w-full flex-1 flex-col space-y-5" :class="compare ? '' : 'reader-measure'">
-              <div v-if="actionError" role="alert" class="rounded-2xl border border-line bg-side p-4 text-ui text-brand">{{ actionError }}</div>
+              <div v-if="actionError" role="alert" class="rounded-xl border border-line bg-side p-4 text-ui text-brand">{{ actionError }}</div>
               <p v-if="notice" role="status" class="text-ui text-ink-2">{{ notice }}</p>
 
               <div v-if="!active" class="space-y-3 py-12">
@@ -487,7 +512,7 @@ onBeforeUnmount(() => {
                 <p v-if="active.loading && !active.loaded" role="status" class="py-8 text-ui text-ink-2">正在读取本幕…</p>
                 <div v-if="active.error" class="space-y-2 py-4">
                   <p role="alert" class="text-ui text-brand">{{ active.error }}</p>
-                  <Button variant="outline" size="sm" class="rounded-full" :disabled="active.loading" @click="refreshActiveScene()">重新读取本幕</Button>
+                  <Button variant="outline" size="sm" class="rounded-lg" :disabled="active.loading" @click="refreshActiveScene()">重新读取本幕</Button>
                 </div>
                 <template v-if="active.loaded && active.scene && buffer">
                   <div v-if="!immersive" class="space-y-1.5 border-b border-line/70 pb-4">
@@ -498,7 +523,7 @@ onBeforeUnmount(() => {
                       :maxlength="300"
                       :readonly="locked || active.titleWrite.conflict"
                       placeholder="无标题场景"
-                      class="h-auto rounded-none border-0 bg-transparent px-0 py-1 text-head font-bold tracking-tight shadow-none focus-visible:ring-0 sm:text-title"
+                      class="h-auto rounded-none border-0 bg-transparent px-0 py-1 text-title font-bold tracking-tight shadow-none focus-visible:ring-0"
                       :aria-invalid="!!active.titleWrite.error"
                       :aria-describedby="active.titleWrite.error ? `${uid}-title-error` : undefined"
                       @update:model-value="editTitle(active, $event)"
@@ -517,7 +542,7 @@ onBeforeUnmount(() => {
                     </p>
                   </div>
 
-                  <div v-if="active.titleWrite.error || active.titleWrite.conflict" class="space-y-3 rounded-2xl border border-line bg-side p-4">
+                  <div v-if="active.titleWrite.error || active.titleWrite.conflict" class="space-y-3 rounded-xl border border-line bg-side p-4">
                     <p :id="`${uid}-title-error`" role="alert" class="text-ui text-brand">{{ active.titleWrite.error || '标题有冲突，你的改动已保留。' }}</p>
                     <template v-if="active.titleWrite.conflict">
                       <p v-if="active.titleWrite.latest" class="break-words text-ui text-ink-2">最新标题：{{ active.titleWrite.latest.title }}（场景修订 {{ active.titleWrite.latest.revision }}）</p>
@@ -529,7 +554,7 @@ onBeforeUnmount(() => {
                     </template>
                   </div>
 
-                  <div v-if="buffer.write.conflict" class="space-y-3 rounded-2xl border border-line bg-side p-4">
+                  <div v-if="buffer.write.conflict" class="space-y-3 rounded-xl border border-line bg-side p-4">
                     <p :id="`${uid}-body-conflict`" role="alert" class="text-ui text-brand">{{ buffer.write.error || '正文有冲突，你的改动仍保留在编辑区。' }}</p>
                     <template v-if="buffer.write.latest">
                       <p class="text-meta text-ink-2">最新版本 · 修订 {{ buffer.write.latest.revision }}</p>
@@ -541,7 +566,7 @@ onBeforeUnmount(() => {
                       <Button v-if="!buffer.write.latest" variant="ghost" size="sm" :disabled="buffer.write.readingLatest" @click="readLatestBody(active, buffer)">{{ buffer.write.readingLatest ? '读取中…' : '重新读取最新版本' }}</Button>
                     </div>
                   </div>
-                  <div v-else-if="buffer.write.error" class="space-y-2 rounded-2xl border border-line bg-side p-4">
+                  <div v-else-if="buffer.write.error" class="space-y-2 rounded-xl border border-line bg-side p-4">
                     <p :id="`${uid}-body-error`" role="alert" class="text-ui text-brand">{{ buffer.write.error }}</p>
                     <Button variant="outline" size="sm" :disabled="buffer.write.saving" @click="saveStoryBody(active, buffer)">{{ buffer.write.uncertain ? '核对保存结果' : '重试保存' }}</Button>
                   </div>
@@ -549,18 +574,18 @@ onBeforeUnmount(() => {
                   <div v-if="compare && comparison && compareDiff" :id="`${uid}-compare`" tabindex="-1" class="space-y-4 outline-none">
                     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="选择对照版本">
                       <span class="text-ui text-ink-2">对照</span>
-                      <Button v-for="entry in active.buffers.filter(b => b.key !== active?.selected)" :key="entry.key" variant="outline" size="sm" class="rounded-full" :aria-pressed="comparisonKey === entry.key" @click="comparisonKey = entry.key">{{ versionLabel(active, entry) }}</Button>
+                      <Button v-for="entry in active.buffers.filter(b => b.key !== active?.selected)" :key="entry.key" variant="outline" size="sm" class="rounded-lg" :aria-pressed="comparisonKey === entry.key" @click="comparisonKey = entry.key">{{ versionLabel(active, entry) }}</Button>
                       <span class="ml-auto text-meta text-ink-2" data-diff-summary>{{ compareDiffSummary }}</span>
-                      <Button type="button" variant="outline" size="sm" class="rounded-full" :aria-pressed="highlightDiff" @click="highlightDiff = !highlightDiff">{{ highlightDiff ? '高亮差异' : '纯净对比' }}</Button>
+                      <Button type="button" variant="outline" size="sm" class="rounded-lg" :aria-pressed="highlightDiff" @click="highlightDiff = !highlightDiff">{{ highlightDiff ? '高亮差异' : '纯净对比' }}</Button>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
                       <article v-for="(entry, index) in [buffer, comparison]" :key="entry.key" class="min-w-0 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <h3 class="text-row font-semibold">{{ versionLabel(active, entry) }}</h3>
-                          <Button variant="outline" size="sm" class="rounded-full" :disabled="!entry.server || bodyDirty(entry) || entry.write.saving || entry.write.conflict || entry.write.uncertain || locked || isAdopted(active, entry)" @click="openAdoption(entry)">{{ isAdopted(active, entry) && !bodyDirty(entry) ? '已采用此版' : '采用此版' }}</Button>
+                          <Button variant="outline" size="sm" class="rounded-lg" :disabled="!entry.server || bodyDirty(entry) || entry.write.saving || entry.write.conflict || entry.write.uncertain || locked || isAdopted(active, entry)" @click="openAdoption(entry)">{{ isAdopted(active, entry) && !bodyDirty(entry) ? '已采用此版' : '采用此版' }}</Button>
                         </div>
                         <p class="text-meta text-ink-2">{{ bodyDirty(entry) ? '含未保存改动 · 只读对比' : `修订 ${entry.server?.revision ?? '尚未保存'} · 只读对比` }}</p>
-                        <div tabindex="0" :aria-label="`${versionLabel(active, entry)}正文，只读`" class="min-h-64 rounded-2xl border border-line bg-side/40 p-4 text-body focus-visible:outline-2 focus-visible:outline-ring">
+                        <div tabindex="0" :aria-label="`${versionLabel(active, entry)}正文，只读`" class="min-h-64 rounded-xl border border-line bg-side/40 p-4 text-body focus-visible:outline-2 focus-visible:outline-ring">
                           <TextDiffView
                             :paragraphs="index === 0 ? compareDiff.leftParagraphs : compareDiff.rightParagraphs"
                             :highlight="highlightDiff"
@@ -589,11 +614,11 @@ onBeforeUnmount(() => {
                     <p v-if="!buffer.body" class="text-meta text-ink-3">开始写下这一幕…</p>
                   </div>
 
-                  <!-- 安静文档底栏 -->
-                  <div v-if="!immersive" class="mt-auto flex flex-wrap items-center gap-2 border-t border-line/70 pt-4">
-                    <Button v-if="buffer.server" variant="outline" size="sm" class="rounded-full" :disabled="locked || !clean" @click="alternateVersion"><Plus aria-hidden="true" />新建对照版本</Button>
+                  <!-- 安静文档底栏（移动端单行紧凑排布，配合 pb-36 绝不遮挡） -->
+                  <div v-if="!immersive" data-story-footer class="mt-auto flex flex-wrap items-center gap-1 border-t border-line/70 pt-3">
+                    <Button v-if="buffer.server" variant="outline" size="sm" class="min-h-11 rounded-lg px-2.5 text-meta sm:min-h-8" :disabled="locked || !clean" @click="alternateVersion"><Plus class="size-3.5" aria-hidden="true" />新建对照版本</Button>
                     <DocumentExport v-if="buffer.server" :target="{ target: 'document', kind: 'draft', id: buffer.server.draftId, revision: buffer.server.revision }" :dirty="bodyDirty(buffer) || buffer.write.saving" />
-                    <Button variant="ghost" size="sm" class="ml-auto rounded-full text-ink-2" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
+                    <Button variant="ghost" size="sm" class="ml-auto min-h-11 rounded-lg px-2.5 text-meta text-ink-2 sm:min-h-8" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
                   </div>
                 </template>
               </template>
@@ -608,7 +633,7 @@ onBeforeUnmount(() => {
         data-mobile-toolbar
         class="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex justify-center pb-safe-inset"
       >
-        <div class="atelier-pill pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-full p-1">
+        <div class="atelier-dock pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-full p-1">
           <Button type="button" variant="ghost" size="sm" class="min-h-11 flex-1 rounded-full px-2 text-meta" :disabled="locked" @click="returnToTree">
             <ArrowLeft class="size-3.5" aria-hidden="true" />目录
           </Button>
@@ -618,7 +643,7 @@ onBeforeUnmount(() => {
             variant="ghost"
             size="sm"
             class="min-h-11 flex-1 rounded-full px-2 text-meta font-semibold"
-            :class="mobileSheetOpen ? 'bg-accent-brand-soft text-primary' : 'text-ink'"
+            :class="mobileSheetOpen ? 'bg-accent-brand-soft text-accent-brand' : 'text-ink'"
             aria-label="版本与操作"
             :aria-expanded="mobileSheetOpen"
             @click="mobileSheetOpen = !mobileSheetOpen"
@@ -632,7 +657,7 @@ onBeforeUnmount(() => {
             variant="ghost"
             size="sm"
             class="min-h-11 flex-1 rounded-full px-2 text-meta"
-            :class="drawerOpen ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink'"
+            :class="drawerOpen ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink'"
             :disabled="locked"
             :aria-expanded="drawerOpen"
             :aria-controls="`${uid}-drawer`"
@@ -655,19 +680,23 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 手机端版本切换与操作 Bottom Sheet -->
-      <div v-if="!desktop && mobileSheetOpen && active?.loaded && active.scene && buffer" class="contents">
+      <Transition name="view-fade">
         <button
+          v-if="!desktop && mobileSheetOpen && active?.loaded && active.scene && buffer"
           type="button"
           aria-label="关闭版本与操作"
-          class="atelier-anim-fade fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs"
+          class="fixed inset-0 z-30 bg-ink/30 backdrop-blur-xs"
           @click="mobileSheetOpen = false"
         />
+      </Transition>
+      <Transition name="sheet-up">
         <div
+          v-if="!desktop && mobileSheetOpen && active?.loaded && active.scene && buffer"
           ref="mobileSheetEl"
           role="dialog"
           aria-modal="true"
           aria-label="版本与操作"
-          class="atelier-sheet atelier-anim-sheet fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe"
+          class="atelier-drawer fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe"
           @touchstart.passive="onSheetTouchStart"
           @touchend.passive="onSheetTouchEnd"
         >
@@ -680,21 +709,15 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="space-y-3">
-            <div v-if="active.buffers.length >= 2" class="atelier-seg flex flex-wrap gap-1" role="group" aria-label="正文版本">
-              <Button
-                v-for="entry in active.buffers"
-                :key="entry.key"
-                variant="ghost"
-                size="sm"
-                class="min-h-11 flex-1 rounded-lg text-meta"
-                :class="entry.key === active.selected ? 'bg-paper font-semibold text-ink shadow-xs' : 'text-ink-2'"
-                :aria-pressed="entry.key === active.selected"
-                :disabled="locked"
-                @click="switchVersion(entry.key)"
-              >
-                <Check v-if="isAdopted(active, entry) && !bodyDirty(entry)" aria-hidden="true" class="size-3.5" />{{ versionLabel(active, entry) }}
-              </Button>
-            </div>
+            <AtelierSegmented
+              v-if="active.buffers.length >= 2"
+              :model-value="active.selected"
+              :options="versionOptions"
+              aria-label="正文版本"
+              full-width
+              :disabled="locked"
+              @update:model-value="switchVersion"
+            />
 
             <div class="flex flex-col gap-2">
               <span v-if="adopted" class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-prov-ai-soft text-ui font-semibold text-prov-ai">
@@ -715,10 +738,11 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-      </div>
+      </Transition>
 
       <StorySettingsDrawer
-        v-if="drawerOpen && active?.scene"
+        v-if="active?.scene"
+        :open="drawerOpen"
         v-model:tab="drawerTab"
         v-model:selected-plan="selectedPlan"
         :uid="uid"

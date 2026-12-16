@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { AtelierSegmented, AtelierSwitch } from '../components/atelier'
 import { Button } from '../components/ui/button'
-import { Check, Download } from '@lucide/vue'
+import { Download } from '@lucide/vue'
 import { computed } from 'vue'
 import { downloadUrl, preferences, useProjectExport } from './store'
 
@@ -10,32 +11,41 @@ const inlineUrl = computed(() => prepared.value && preferences.format === 'html'
 </script>
 
 <template>
-  <section class="min-w-0 space-y-5 rounded-lg border border-line bg-paper p-5" aria-label="可读导出" data-readable-export :aria-busy="busy || downloading">
+  <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" aria-label="可读导出" data-readable-export :aria-busy="busy || downloading">
+    <div class="space-y-1.5">
+      <h2 class="page-title text-ink">下载到本机</h2>
+      <p class="text-ui text-ink-2">把已保存的作品带走，离线阅读、继续编辑或打印。</p>
+    </div>
     <div class="space-y-2">
-      <h2 class="text-head font-semibold text-ink">下载到本机</h2>
-      <p class="text-ui leading-relaxed text-ink-2">把已保存的作品带走，离线阅读、继续编辑或打印。</p>
+      <p class="text-meta font-medium text-ink-2">导出内容</p>
+      <AtelierSegmented
+        v-model="preferences.preset"
+        aria-label="导出内容"
+        :options="[
+          { value: 'book-text', label: '作品全册·文字版' },
+          { value: 'manuscript', label: '纯正文书稿' },
+        ] as const"
+      />
+      <p class="text-meta leading-relaxed text-ink-3">{{ preferences.preset === 'book-text' ? '包含简介、风格、角色与设定、分作用域的决定与事实、已采用正文和 IF 分支概览。' : '按章节顺序收录精确已采用的正文，以简洁分隔符分场。未采用候选不会补入正文。' }}</p>
     </div>
-    <div class="space-y-2" role="group" aria-label="导出内容">
-      <p class="text-ui font-medium text-ink">导出内容</p>
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" class="min-h-11 whitespace-normal text-ui" :class="{ 'bg-sel-paper-strong': preferences.preset === 'book-text' }" :aria-pressed="preferences.preset === 'book-text'" @click="preferences.preset = 'book-text'">作品全册·文字版</Button>
-        <Button variant="outline" class="min-h-11 text-ui" :class="{ 'bg-sel-paper-strong': preferences.preset === 'manuscript' }" :aria-pressed="preferences.preset === 'manuscript'" @click="preferences.preset = 'manuscript'">纯正文书稿</Button>
-      </div>
-      <p class="text-meta leading-relaxed text-ink-2">{{ preferences.preset === 'book-text' ? '包含简介、风格、角色与设定、分作用域的决定与事实、已采用正文和 IF 分支概览。' : '按章节顺序收录精确已采用的正文，以简洁分隔符分场。未采用候选不会补入正文。' }}</p>
+    <div class="space-y-2">
+      <p class="text-meta font-medium text-ink-2">文件格式</p>
+      <AtelierSegmented
+        v-model="preferences.format"
+        aria-label="文件格式"
+        :options="[
+          { value: 'md', label: 'Markdown (.md)' },
+          { value: 'html', label: '阅读打印版 (.html)' },
+        ] as const"
+      />
     </div>
-    <div class="space-y-2" role="group" aria-label="文件格式">
-      <p class="text-ui font-medium text-ink">文件格式</p>
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" class="min-h-11 text-ui" :class="{ 'bg-sel-paper-strong': preferences.format === 'md' }" :aria-pressed="preferences.format === 'md'" @click="preferences.format = 'md'">Markdown (.md)</Button>
-        <Button variant="outline" class="min-h-11 text-ui" :class="{ 'bg-sel-paper-strong': preferences.format === 'html' }" :aria-pressed="preferences.format === 'html'" @click="preferences.format = 'html'">阅读打印版 (.html)</Button>
-      </div>
+    <div class="border-t border-line pt-4">
+      <AtelierSwitch
+        v-model="preferences.includeMissingList"
+        label="在文末附带未采用场景清单"
+        aria-label="在文末附带未采用场景清单"
+      />
     </div>
-    <Button variant="ghost" class="h-auto min-h-11 max-w-full justify-start gap-2.5 whitespace-normal rounded-md border border-line px-3 text-left text-ui hover:bg-sel-paper" :aria-pressed="preferences.includeMissingList" @click="preferences.includeMissingList = !preferences.includeMissingList">
-      <span aria-hidden="true" class="flex size-4 shrink-0 items-center justify-center rounded-sm border"
-        :class="preferences.includeMissingList ? 'border-ink bg-ink text-paper' : 'border-input bg-paper'">
-        <Check v-if="preferences.includeMissingList" class="size-3" stroke-width="3" aria-hidden="true" />
-      </span>在文末附带未采用场景清单<span class="text-meta text-ink-2">{{ preferences.includeMissingList ? '已开启' : '未开启' }}</span>
-    </Button>
     <div class="space-y-2 border-t border-line pt-4" aria-live="polite">
       <p v-if="busy" role="status" class="text-ui text-ink-2">正在准备本次收录内容…</p>
       <template v-else-if="prepared">
@@ -49,9 +59,9 @@ const inlineUrl = computed(() => prepared.value && preferences.format === 'html'
       <p v-if="status" role="status" class="text-meta text-ink-2">{{ status }}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <Button class="h-auto min-h-11 w-full whitespace-normal text-ui sm:w-auto" :disabled="busy || downloading || !prepared" @click="download"><Download class="size-4" aria-hidden="true" />{{ downloading ? '正在下载…' : preferences.format === 'md' ? '下载 Markdown' : '下载阅读打印版 HTML' }}</Button>
-      <a v-if="inlineUrl" :href="inlineUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-input bg-paper px-4 py-2 text-ui font-medium text-ink outline-none hover:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45 sm:w-auto">在新标签页打开阅读 / 打印</a>
-      <Button variant="ghost" class="min-h-11 text-ui" :disabled="busy || downloading" @click="refresh">刷新导出预览</Button>
+      <Button class="h-auto min-h-11 w-full whitespace-normal rounded-lg px-5 text-ui sm:w-auto sm:min-h-9" :disabled="busy || downloading || !prepared" @click="download"><Download class="size-4" aria-hidden="true" />{{ downloading ? '正在下载…' : preferences.format === 'md' ? '下载 Markdown' : '下载阅读打印版 HTML' }}</Button>
+      <a v-if="inlineUrl" :href="inlineUrl" target="_blank" rel="noopener" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-input bg-paper px-4 py-2 text-ui font-medium text-ink outline-none hover:bg-sel-paper focus-visible:ring-2 focus-visible:ring-ring/45 sm:w-auto sm:min-h-9">在新标签页打开阅读 / 打印</a>
+      <Button variant="ghost" class="min-h-11 rounded-lg text-ui sm:min-h-9" :disabled="busy || downloading" @click="refresh">刷新导出预览</Button>
     </div>
   </section>
 </template>

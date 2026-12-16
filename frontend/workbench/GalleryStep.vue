@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 作品页「素材画廊」标签（PRODUCT.md）：按作品隔离状态，承接素材检索、归属筛选、上传、大图预览、设封面与审阅。
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { ChevronDown, Music2, Upload } from '@lucide/vue'
+import { ChevronDown, Maximize2, Music2, Upload } from '@lucide/vue'
+import { AtelierSegmented } from '@/components/atelier'
 import { ASSET_ACCEPT, assetContentHref, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import { getProjectInventory, getWorkspaceAssets } from '../api/query-cache'
@@ -63,9 +64,16 @@ const state = reactive({
 const mediaFilter = ref<MediaFilter>('all')
 const sourceFilter = ref<SourceFilter>('all')
 const search = ref('')
+const scopeOptions = [
+  { value: 'all', label: '所有归属' },
+  { value: 'project', label: '本作品' },
+  { value: 'pool', label: '公共池' },
+  { value: 'character', label: '人物参考' },
+  { value: 'entity', label: '地点与物品' },
+] as const
+
 const scope = ref('all')
-const previewId = ref('')
-const inspectedId = ref('')
+const activeAssetId = ref('')
 const reviewNote = ref('')
 const reviewBusy = ref(false)
 const reviewError = ref('')
@@ -119,8 +127,7 @@ watch(
     state.provenanceById = {}
     state.events = []
     state.error = ''
-    previewId.value = ''
-    inspectedId.value = ''
+    activeAssetId.value = ''
     scope.value = 'all'
     search.value = ''
     mediaFilter.value = 'all'
@@ -212,19 +219,19 @@ const items = computed(() => {
 })
 
 const images = computed(() => items.value.filter(item => item.kind === 'image'))
-const preview = computed(() => images.value.find(item => item.assetId === previewId.value))
-const previewOpen = computed({ get: () => !!preview.value, set: open => { if (!open) previewId.value = '' } })
-
-const inspected = computed(() => allItems.value.find(item => item.assetId === inspectedId.value))
-const inspectorOpen = computed({ get: () => !!inspected.value, set: open => { if (!open) inspectedId.value = '' } })
-const inspectedEvents = computed(() => state.events.filter(e => e.resourceId === inspectedId.value))
+const activeItem = computed(() => allItems.value.find(item => item.assetId === activeAssetId.value))
+const lightboxOpen = computed({
+  get: () => !!activeItem.value,
+  set: open => { if (!open) activeAssetId.value = '' },
+})
+const activeEvents = computed(() => state.events.filter(e => e.resourceId === activeAssetId.value))
 
 const projectItemCount = computed(() => state.inventory?.counts.projectAssets ?? projectAssetIds.value.size)
 const poolItemCount = computed(() => state.inventory?.counts.workspaceAssets ?? Math.max(0, allItems.value.length - projectItemCount.value))
 const canUpload = computed(() => !!props.projectId && !uploading.value)
 
-function openInspector(assetId: string) {
-  inspectedId.value = assetId
+function openLightbox(assetId: string) {
+  activeAssetId.value = assetId
   reviewNote.value = state.provenanceById[assetId]?.reviewNote ?? ''
   reviewError.value = ''
   reviewMessage.value = ''
@@ -233,20 +240,20 @@ function openInspector(assetId: string) {
 function slide(offset: number) {
   const list = images.value
   if (!list.length) return
-  const index = list.findIndex(item => item.assetId === previewId.value)
-  previewId.value = list[(index + offset + list.length) % list.length]?.assetId ?? ''
+  const index = list.findIndex(item => item.assetId === activeAssetId.value)
+  const nextId = list[(index + offset + list.length) % list.length]?.assetId ?? ''
+  if (nextId) openLightbox(nextId)
 }
 
 function makeCover(assetId: string) {
   if (!props.projectId || !assetId) return
   chooseCover(props.projectId, assetId)
   uploadMessage.value = '已设为本浏览器的作品封面。'
-  previewId.value = ''
-  inspectedId.value = ''
+  activeAssetId.value = ''
 }
 
 async function submitReview(status: ReviewStatus) {
-  const asset = inspected.value
+  const asset = activeItem.value
   if (!asset || reviewBusy.value) return
   const projectId = props.projectId
   reviewBusy.value = true
@@ -338,8 +345,7 @@ function dropFiles(event: DragEvent) {
 }
 function openOwner(owner: InventoryAssetOwner) {
   if (!owner.id || (owner.kind !== 'character' && owner.kind !== 'entity')) return
-  previewId.value = ''
-  inspectedId.value = ''
+  activeAssetId.value = ''
   navigate(workbenchHref(props.projectId, 'cast', { resourceKind: owner.kind, resourceId: owner.id }))
 }
 </script>
@@ -348,101 +354,114 @@ function openOwner(owner: InventoryAssetOwner) {
   <section
     data-gallery-step
     aria-labelledby="gallery-step-title"
-    class="min-w-0 space-y-5"
+    class="relative min-w-0 space-y-4"
     @dragenter.prevent="dragEnter"
     @dragover.prevent="dragOver"
     @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
     @drop.prevent="dropFiles"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 id="gallery-step-title" class="text-head font-semibold text-ink">素材画廊</h2>
-      <div role="group" aria-label="按修改来源筛选" class="atelier-seg flex flex-wrap gap-0.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <h2 id="gallery-step-title" class="page-title text-ink">素材画廊</h2>
         <Button
-          v-for="filter in sourceFilters"
-          :key="filter.value"
-          variant="ghost"
+          type="button"
+          variant="default"
           size="sm"
-          class="min-h-11 rounded-lg px-3 text-meta font-medium md:min-h-7"
-          :class="sourceFilter === filter.value ? 'bg-paper text-ink shadow-xs' : 'text-ink-2 hover:bg-transparent'"
-          :aria-pressed="sourceFilter === filter.value"
-          @click="sourceFilter = filter.value"
+          class="min-h-11 rounded-lg px-4 text-ui sm:min-h-8"
+          :disabled="!canUpload"
+          :aria-busy="uploading"
+          @click="fileInput?.click()"
         >
-          {{ filter.label }}
+          <Upload class="size-3.5" aria-hidden="true" />{{ uploading ? '正在上传…' : '上传素材' }}
         </Button>
       </div>
+      <AtelierSegmented
+        v-model="sourceFilter"
+        :options="sourceFilters"
+        aria-label="按修改来源筛选"
+        size="xs"
+      />
+    </div>
+
+    <div v-if="dragDepth > 0" class="rounded-2xl border-2 border-dashed border-accent-brand bg-accent-brand-soft px-5 py-6 text-center text-ui font-medium text-accent-brand">
+      松开即可上传图片或音频到工作区
     </div>
 
     <div v-if="state.error" role="alert" class="flex flex-wrap items-center gap-2">
       <p class="text-ui text-brand">{{ state.error }}</p>
-      <Button type="button" variant="ghost" class="min-h-11 sm:min-h-9" @click="loadGallery(projectId)">重新读取</Button>
+      <Button type="button" variant="ghost" class="min-h-11 rounded-full sm:min-h-9" @click="loadGallery(projectId)">重新读取</Button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Input v-model="search" type="search" class="min-h-11 min-w-0 rounded-xl bg-paper text-base sm:max-w-xs sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
-      <select v-model="scope" class="h-11 rounded-xl border border-line bg-paper px-3 text-base sm:h-10 sm:text-ui" aria-label="素材归属">
-        <option value="all">所有归属</option>
-        <option value="project">本作品</option>
-        <option value="pool">公共池</option>
-        <option value="character">人物参考</option>
-        <option value="entity">地点与物品</option>
-      </select>
-      <span class="text-meta text-ink-2">{{ items.length }} 项</span>
+      <Input v-model="search" type="search" class="min-h-11 min-w-0 flex-1 rounded-lg bg-paper text-base sm:max-w-xs sm:min-h-9 sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
+      <DropdownMenu :modal="false">
+        <DropdownMenuTrigger as-child>
+          <Button type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink sm:min-h-9" aria-label="素材归属">
+            <span>{{ scopeOptions.find(opt => opt.value === scope)?.label ?? '所有归属' }}</span>
+            <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" class="bg-paper">
+          <DropdownMenuRadioGroup v-model="scope" aria-label="素材归属">
+            <DropdownMenuRadioItem v-for="opt in scopeOptions" :key="opt.value" :value="opt.value" class="min-h-11 text-ui sm:min-h-9">{{ opt.label }}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu :modal="false">
+        <DropdownMenuTrigger as-child>
+          <Button type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink sm:min-h-9" aria-label="筛选媒体类型">
+            <span>{{ mediaFilters.find(filter => filter.key === mediaFilter)?.label }} · 本作品 {{ projectItemCount }} / 公共池 {{ poolItemCount }}</span>
+            <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" class="bg-paper">
+          <DropdownMenuRadioGroup v-model="mediaFilter">
+            <DropdownMenuRadioItem v-for="filter in mediaFilters" :key="filter.key" :value="filter.key" class="min-h-11 text-ui sm:min-h-9">{{ filter.label }}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <span class="text-meta tabular-nums text-ink-3">{{ items.length }} 项</span>
     </div>
 
-    <!-- Lightbox 大图预览 -->
-    <Dialog v-model:open="previewOpen">
-      <DialogContent class="max-h-[95dvh] overflow-auto bg-paper sm:max-w-5xl" @keydown.left.prevent="slide(-1)" @keydown.right.prevent="slide(1)">
-        <template v-if="preview">
-          <DialogTitle class="break-words pr-8">{{ preview.name }}</DialogTitle>
-          <DialogDescription>{{ preview.ownerLabel }} · {{ images.findIndex(i => i.assetId === previewId) + 1 }} / {{ images.length }}</DialogDescription>
-          <img :src="preview.href" :alt="preview.name" class="max-h-[62dvh] w-full rounded-md bg-side object-contain" />
-          <div class="flex flex-wrap gap-2">
-            <Button v-if="images.length > 1" variant="outline" @click="slide(-1)">上一张</Button>
-            <Button v-if="images.length > 1" variant="outline" @click="slide(1)">下一张</Button>
-            <Button @click="makeCover(preview.assetId)">设为封面</Button>
-          </div>
-          <div v-if="preview.owners.length" class="flex flex-wrap items-center gap-2 text-ui text-ink-2">
-            <span>关联</span>
-            <template v-for="(owner, i) in preview.owners" :key="i">
-              <Button v-if="owner.id && (owner.kind === 'character' || owner.kind === 'entity')" variant="outline" size="sm" @click="openOwner(owner)">{{ owner.label }}</Button>
-              <span v-else>{{ owner.label }}</span>
-            </template>
-          </div>
-        </template>
-      </DialogContent>
-    </Dialog>
-
-    <!-- 素材详情与审阅弹窗 -->
-    <Dialog v-model:open="inspectorOpen">
-      <DialogContent class="max-h-[92dvh] overflow-y-auto bg-paper sm:max-w-xl">
-        <template v-if="inspected">
-          <DialogTitle class="break-words pr-8">{{ inspected.name }}</DialogTitle>
-          <DialogDescription>{{ inspected.ownerLabel }} · {{ inspected.contentType || inspected.kind }}</DialogDescription>
-          <img v-if="inspected.kind === 'image'" :src="inspected.href" :alt="inspected.name" class="max-h-64 w-full rounded-md bg-side object-contain" />
-          <audio v-else controls preload="metadata" :src="inspected.href" class="w-full" />
+    <!-- 统一 Lightbox 大图预览与素材审阅弹窗 -->
+    <Dialog v-model:open="lightboxOpen">
+      <DialogContent class="max-h-[94dvh] overflow-y-auto bg-paper sm:max-w-4xl" @keydown.left.prevent="slide(-1)" @keydown.right.prevent="slide(1)">
+        <template v-if="activeItem">
+          <DialogTitle class="break-words pr-8">{{ activeItem.name }}</DialogTitle>
+          <DialogDescription>
+            {{ activeItem.ownerLabel }}
+            <template v-if="activeItem.kind === 'image' && images.length"> · {{ Math.max(1, images.findIndex(i => i.assetId === activeAssetId) + 1) }} / {{ images.length }}</template>
+            <template v-if="activeItem.contentType"> · {{ activeItem.contentType }}</template>
+          </DialogDescription>
+          <img v-if="activeItem.kind === 'image'" :src="activeItem.href" :alt="activeItem.name" class="max-h-[54dvh] w-full rounded-xl bg-side object-contain" />
+          <audio v-else controls preload="metadata" :src="activeItem.href" class="w-full" />
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <ProvenanceBadge :state="inspected.provenance" :compact="false" />
-            <Button v-if="inspected.kind === 'image'" variant="outline" size="sm" @click="makeCover(inspected.assetId)">设为封面</Button>
+            <div class="flex flex-wrap items-center gap-2">
+              <Button v-if="activeItem.kind === 'image' && images.length > 1" variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="slide(-1)">上一张</Button>
+              <Button v-if="activeItem.kind === 'image' && images.length > 1" variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="slide(1)">下一张</Button>
+              <Button v-if="activeItem.kind === 'image'" variant="default" size="sm" class="min-h-11 rounded-full px-4 sm:min-h-8" @click="makeCover(activeItem.assetId)">设为封面</Button>
+            </div>
+            <ProvenanceBadge :state="activeItem.provenance" :compact="false" />
           </div>
-          <div v-if="inspected.owners.length" class="flex flex-wrap items-center gap-2 text-ui text-ink-2">
-            <span>所属：</span>
-            <template v-for="(owner, i) in inspected.owners" :key="i">
-              <Button v-if="owner.id && (owner.kind === 'character' || owner.kind === 'entity')" variant="outline" size="sm" @click="openOwner(owner)">{{ owner.label }}</Button>
+          <div v-if="activeItem.owners.length" class="flex flex-wrap items-center gap-2 text-ui text-ink-2">
+            <span>关联：</span>
+            <template v-for="(owner, i) in activeItem.owners" :key="i">
+              <Button v-if="owner.id && (owner.kind === 'character' || owner.kind === 'entity')" variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="openOwner(owner)">{{ owner.label }}</Button>
               <span v-else>{{ owner.label }}</span>
             </template>
           </div>
           <section class="space-y-2 border-t border-line pt-4">
-            <label for="gallery-review-note" class="block text-ui font-medium text-ink">审阅与备注</label>
-            <Textarea id="gallery-review-note" v-model="reviewNote" rows="2" class="text-base sm:text-ui" placeholder="可选审阅意见，退回讨论时留给助手查看" />
+            <label for="gallery-review-note" class="block text-meta font-medium text-ink-2">审阅与备注</label>
+            <Textarea id="gallery-review-note" v-model="reviewNote" rows="2" class="rounded-lg text-base sm:text-ui" placeholder="可选审阅意见，退回讨论时留给助手查看" />
             <div class="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" :disabled="reviewBusy" @click="submitReview('discuss')">标记待讨论</Button>
-              <Button type="button" class="min-h-11 sm:min-h-9" :disabled="reviewBusy" @click="submitReview('reviewed')">标记已阅</Button>
+              <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" :disabled="reviewBusy" @click="submitReview('discuss')">标记待讨论</Button>
+              <Button type="button" size="sm" class="min-h-11 rounded-full px-4 sm:min-h-8" :disabled="reviewBusy" @click="submitReview('reviewed')">标记已阅</Button>
             </div>
             <p v-if="reviewError" role="alert" class="text-ui text-brand">{{ reviewError }}</p>
             <p v-else-if="reviewMessage" role="status" class="text-ui text-ink-2">{{ reviewMessage }}</p>
           </section>
-          <ul v-if="inspectedEvents.length" class="divide-y divide-line border-t border-line pt-2 text-meta text-ink-2">
-            <li v-for="ev in inspectedEvents" :key="ev.eventId" class="py-2">
+          <ul v-if="activeEvents.length" class="divide-y divide-line border-t border-line pt-2 text-meta text-ink-2">
+            <li v-for="ev in activeEvents" :key="ev.eventId" class="py-2">
               <p class="text-ink">{{ ev.summary }}</p>
               <p>{{ ev.actorLabel }} · {{ formatRelativeTime(ev.createdAt) }}</p>
             </li>
@@ -456,51 +475,39 @@ function openOwner(owner: InventoryAssetOwner) {
     <ul v-if="uploadErrors.length" role="alert" class="space-y-1 text-ui text-brand">
       <li v-for="(message, index) in uploadErrors" :key="index" class="break-words">{{ message }}</li>
     </ul>
-    <p v-if="!items.length" class="text-ui leading-relaxed text-ink-2">
-      {{ state.loading ? '正在整理素材…' : state.error ? '部分素材暂未加载，请刷新后再查看。' : scope !== 'all' || search.trim() || mediaFilter !== 'all' || sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}
-    </p>
 
-    <ul role="list" class="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <li class="space-y-3">
-        <Button
-          type="button"
-          variant="ghost"
-          class="flex h-auto min-h-44 w-full flex-col items-center justify-center gap-3 whitespace-normal rounded-xl border border-dashed px-5 py-8 text-center sm:h-auto coarse:h-auto"
-          :class="dragDepth > 0 ? 'border-ink-3 bg-sel-paper text-ink' : 'border-line bg-side/30 text-ink-2 hover:border-ink-3/70 hover:bg-side/70'"
-          :disabled="!canUpload"
-          :aria-busy="uploading"
-          @click="fileInput?.click()"
-        >
-          <Upload class="size-5" aria-hidden="true" />
-          <span class="text-ui font-medium">{{ uploading ? '正在上传…' : dragDepth > 0 ? '松开即可上传' : '拖入或上传图片 / 音频' }}</span>
-          <span class="text-meta font-normal text-ink-2">可一次选择多个文件 · 每个不超过 8 MiB</span>
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger as-child>
-            <Button variant="ghost" size="sm" class="min-h-11 w-full justify-between text-meta font-normal text-ink-2" aria-label="筛选媒体类型">
-              {{ mediaFilters.find(filter => filter.key === mediaFilter)?.label }} · 本作品 {{ projectItemCount }} / 公共池 {{ poolItemCount }}
-              <ChevronDown aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" class="bg-paper">
-            <DropdownMenuRadioGroup v-model="mediaFilter">
-              <DropdownMenuRadioItem v-for="filter in mediaFilters" :key="filter.key" :value="filter.key" class="min-h-11 text-ui">{{ filter.label }}</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </li>
-      <li v-for="item in items" :key="item.assetId" class="atelier-card group min-w-0 overflow-hidden rounded-2xl transition hover:-translate-y-0.5 motion-reduce:transition-none">
+    <div v-if="!items.length" class="atelier-card rounded-2xl border border-dashed border-line p-6 text-center sm:p-10">
+      <p class="text-ui text-ink-2">
+        {{ state.loading ? '正在整理素材…' : state.error ? '部分素材暂未加载，请刷新后再查看。' : scope !== 'all' || search.trim() || mediaFilter !== 'all' || sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}
+      </p>
+      <Button
+        v-if="!state.loading"
+        type="button"
+        variant="outline"
+        class="mt-4 min-h-11 rounded-full px-5 sm:min-h-9"
+        :disabled="!canUpload"
+        @click="fileInput?.click()"
+      >
+        <Upload class="size-4" aria-hidden="true" />上传图片或音频（每个不超过 8 MiB）
+      </Button>
+    </div>
+
+    <ul v-else role="list" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <li v-for="item in items" :key="item.assetId" class="atelier-surface-group group min-w-0 overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none">
         <Button
           v-if="item.kind === 'image'"
           type="button"
           variant="ghost"
-          class="block h-auto w-full min-w-0 overflow-hidden rounded-none p-0 text-left whitespace-normal focus-visible:ring-inset sm:h-auto coarse:h-auto"
+          class="block h-auto w-full min-w-0 overflow-hidden rounded-none p-0 text-left whitespace-normal hover:bg-transparent focus-visible:ring-inset sm:h-auto coarse:h-auto"
           :aria-label="`查看素材：${item.name}`"
-          @click="openInspector(item.assetId)"
+          @click="openLightbox(item.assetId)"
         >
-          <span class="flex aspect-[4/3] items-center justify-center overflow-hidden bg-side">
-            <img v-if="!failedImages.has(item.assetId)" :src="item.href" :alt="item.name" width="800" height="600" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="failedImages.add(item.assetId)" />
+          <span class="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-side">
+            <img v-if="!failedImages.has(item.assetId)" :src="item.href" :alt="item.name" width="800" height="600" loading="lazy" decoding="async" class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" @error="failedImages.add(item.assetId)" />
             <span v-else class="px-5 text-center text-meta font-normal text-ink-2">图片暂未加载，点开查看素材详情</span>
+            <span aria-hidden="true" class="atelier-pill pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-cap font-medium text-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+              <Maximize2 class="size-3" />查看
+            </span>
           </span>
           <span class="block space-y-2 p-4">
             <span class="flex min-w-0 items-baseline justify-between gap-2">
@@ -510,14 +517,13 @@ function openOwner(owner: InventoryAssetOwner) {
             <ProvenanceBadge :state="item.provenance" compact hide-legacy />
           </span>
         </Button>
-        <Button v-if="item.kind === 'image'" variant="ghost" class="min-h-11 w-full border-t border-line text-ui" :aria-label="`大图预览：${item.name}`" @click="previewId = item.assetId">大图预览</Button>
         <template v-else>
           <Button
             type="button"
             variant="ghost"
             class="flex h-auto w-full min-w-0 flex-col items-start gap-5 rounded-none p-4 text-left whitespace-normal focus-visible:ring-inset sm:h-auto coarse:h-auto"
             :aria-label="`查看素材：${item.name}`"
-            @click="openInspector(item.assetId)"
+            @click="openLightbox(item.assetId)"
           >
             <Music2 class="size-6 text-ink-3" aria-hidden="true" />
             <span class="block w-full min-w-0 space-y-2">

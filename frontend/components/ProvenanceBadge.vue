@@ -34,8 +34,8 @@ const relativeTime = computed(() => formatRelativeTime(props.state?.lastEditedAt
 
 <template>
   <span v-if="!(hideLegacy && pill.legacy)" class="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-meta text-prov-muted">
-    <Badge variant="outline" class="min-w-0 max-w-full shrink gap-1.5 border-line text-left text-meta font-normal whitespace-normal" :class="tones[pill.tone]">
-      <span aria-hidden="true" class="size-1 shrink-0 rounded-full" :class="dots[pill.tone]" />
+    <Badge variant="outline" class="min-w-0 max-w-full shrink gap-1.5 rounded-md border-line px-2 py-0.5 text-left text-meta font-normal whitespace-normal" :class="tones[pill.tone]">
+      <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full" :class="dots[pill.tone]" />
       <span class="min-w-0 break-words">{{ pill.text }}</span>
     </Badge>
     <template v-if="!compact && state">

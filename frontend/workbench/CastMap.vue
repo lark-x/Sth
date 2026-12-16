@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { AtelierDisclosure, AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
 import { describe, invoke } from '../api/invoke'
@@ -14,6 +15,9 @@ const props = defineProps<{ projectId: string, nodes: Node[], selected?: string 
 const emit = defineEmits<{ select: [kind: Kind, id: string] }>()
 const open = ref(false)
 const selected = ref('')
+const nodeOptions = computed(() =>
+  props.nodes.map(n => ({ value: n.id, label: `${n.name} · ${n.kind === 'character' ? '人物' : '设定'}` })),
+)
 const loading = ref(false)
 const error = ref('')
 const scenes = ref<{ title: string, ids: string[] }[]>([])
@@ -71,9 +75,7 @@ watch(open, async visible => {
     <DialogContent class="max-h-[88dvh] overflow-y-auto bg-paper sm:max-w-2xl">
       <DialogTitle>人物与地点关系图</DialogTitle>
       <DialogDescription>选择中心人物或设定。箭头表示已保存的关系，同场仅表示出现在同一幕。</DialogDescription>
-      <select v-model="selected" aria-label="关系图中心" class="h-11 w-full rounded-md border border-input bg-paper px-3 text-body">
-        <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name }} · {{ n.kind === 'character' ? '人物' : '设定' }}</option>
-      </select>
+      <AtelierSelect v-model="selected" :options="nodeOptions" aria-label="关系图中心" />
       <p v-if="loading" role="status" class="text-ui">正在整理关系…</p>
       <p v-if="error" role="alert" class="text-ui text-brand">{{ error }}</p>
       <div v-if="center && edges.length" class="grid min-w-0 grid-cols-[30%_1fr] items-center">
@@ -83,10 +85,9 @@ watch(open, async visible => {
             <div class="rounded-md border border-line p-3">
               <Button size="sm" variant="link" class="h-auto max-w-full whitespace-normal px-0 break-words" @click="open = false; emit('select', node.kind, node.id)">{{ node.name }}</Button>
               <p v-if="labels.length" class="text-ui">{{ labels.join(' · ') }}</p>
-              <details v-if="shared.length" class="break-words text-meta text-ink-2">
-                <summary class="cursor-pointer">同场 {{ shared.length }} 幕</summary>
-                <p v-for="(s,i) in shared" :key="i">{{ s.title }}</p>
-              </details>
+              <AtelierDisclosure v-if="shared.length" :title="`同场 ${shared.length} 幕`" summary-class="min-h-8 py-1 text-meta font-medium text-ink-2">
+                <p v-for="(s,i) in shared" :key="i" class="text-meta text-ink-2">{{ s.title }}</p>
+              </AtelierDisclosure>
             </div>
           </li>
         </ul>

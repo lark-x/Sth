@@ -31,7 +31,7 @@ let pendingExternalText: string | undefined
 function editorClass(immersive?: boolean): string {
   return immersive
     ? 'prose-sth min-h-[75dvh] w-full flex-1 border-0 bg-transparent p-0 text-body caret-ink outline-none focus-visible:outline-none'
-    : 'prose-sth min-h-96 w-full flex-1 border-0 bg-transparent p-0 text-body caret-ink outline-none focus-visible:outline-none'
+    : 'prose-sth min-h-56 md:min-h-88 w-full flex-1 border-0 bg-transparent p-0 text-body caret-ink outline-none focus-visible:outline-none'
 }
 
 function buildAttributes(): Record<string, string> {

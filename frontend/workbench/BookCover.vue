@@ -7,10 +7,15 @@ const props = defineProps<{ id: string; title: string; compact?: boolean }>()
 const cover = computed(() => coverFor(props.id))
 const unavailable = ref('')
 const gradId = computed(() => `cover-${props.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${props.compact ? 's' : 'f'}`)
+const clothVariant = computed(() => {
+  let hash = 0
+  for (let i = 0; i < props.id.length; i++) hash = (hash * 31 + props.id.charCodeAt(i)) >>> 0
+  return `book-cloth-${hash % 6}`
+})
 </script>
 
 <template>
-  <span aria-hidden="true" class="atelier-book relative block aspect-[3/4] shrink-0 overflow-hidden rounded-lg bg-ink text-paper">
+  <span aria-hidden="true" :class="clothVariant" class="atelier-book relative block aspect-[3/4] shrink-0 overflow-hidden rounded-lg bg-ink text-paper">
     <img v-if="cover && cover !== unavailable" class="size-full object-cover" :src="assetContentHref(cover)" loading="lazy" alt="" @error="unavailable = cover || ''" />
     <svg v-else viewBox="0 0 120 160" class="size-full block">
       <defs>

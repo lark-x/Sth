@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { Check, ChevronDown, Copy } from '@lucide/vue'
+import { AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
@@ -33,6 +34,13 @@ const failedImages = ref<string[]>([])
 const form = ref<HTMLFormElement>()
 const draft = reactive<ProfileDraft>({ kind: 'standalone', slug: '', parentProjectId: '', summary: '', styleBible: {} })
 type BibleKey = Exclude<keyof StyleBible, 'masterAssetIds'>
+const CORE_BIBLE_KEYS = new Set<BibleKey>(['aesthetic', 'paletteKeywords', 'lightingMood', 'negativeConstraints'])
+const coreBibleFields = computed(() => BIBLE_FIELDS.filter(field => CORE_BIBLE_KEYS.has(field.key)))
+const advancedBibleFields = computed(() => BIBLE_FIELDS.filter(field => !CORE_BIBLE_KEYS.has(field.key)))
+const hasAdvancedBible = computed(() =>
+  advancedBibleFields.value.some(field => Boolean(bibleText[field.key]?.trim()) || Boolean(inheritedHint(field.key))),
+)
+const bibleCopied = ref(false)
 // Keep separators while typing array fields; normalizing the displayed value would eat Enter/comma.
 const bibleText = reactive<Partial<Record<BibleKey, string>>>({})
 const parent = computed(() => PROJECTS.profiles[draft.parentProjectId])
@@ -155,34 +163,40 @@ async function resolveConflict(choice: 'mine' | 'theirs') {
   await nextTick()
   form.value?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true })
 }
+async function copyBiblePrompt() {
+  const title = profile.value?.title || '本作品'
+  const lines = [
+    `请依据《${title}》的视觉圣经与画风约束生成或校验画面设定，如需调整请调用 project.profile.revise：`,
+    ...BIBLE_FIELDS.map(field => `- ${field.label}：${bibleText[field.key]?.trim() || inheritedHint(field.key) || '（待补充）'}`),
+  ]
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'))
+    bibleCopied.value = true
+    setTimeout(() => { bibleCopied.value = false }, 2200)
+  } catch { /* clipboard unavailable */ }
+}
 function stopImeSubmit(event: KeyboardEvent) {
   if (event.key === 'Enter' && event.isComposing) event.preventDefault()
-}
-function revealInvalidField(event: Event) {
-  const control = event.target
-  if (!(control instanceof HTMLElement)) return
-  const disclosure = control.closest('details')
-  if (disclosure) disclosure.open = true
 }
 </script>
 
 <template>
-  <form ref="form" class="mx-auto min-w-0 max-w-5xl space-y-8" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit" @invalid.capture="revealInvalidField">
+  <form ref="form" class="mx-auto min-w-0 max-w-5xl space-y-8" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit">
     <header class="flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0 space-y-1">
-        <h2 :id="`${uid}-heading`" class="text-title font-bold tracking-tight text-ink">世界与画风</h2>
+        <h2 :id="`${uid}-heading`" class="page-title text-ink">世界与画风</h2>
         <p role="status" class="text-meta" :class="dirty || saveState === 'uncertain' || saveState === 'conflict' ? 'text-brand' : 'text-ink-3'">{{ saveStatus }}</p>
       </div>
       <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <Button type="button" variant="ghost" size="sm" class="rounded-full text-ui" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
-        <Button type="submit" variant="default" size="sm" class="rounded-full px-4 font-semibold text-ui" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
+        <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
+        <Button type="submit" :variant="dirty || saveState === 'uncertain' ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-full px-4 font-semibold text-ui sm:min-h-8" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
       </div>
     </header>
 
     <p v-if="!ready" class="text-ui text-ink-2">正在恢复草稿并读取作品设定…</p>
-    <div v-else-if="loadError || !profile" class="space-y-3 rounded-xl border border-line bg-side p-5">
+    <div v-else-if="loadError || !profile" class="atelier-card space-y-3 rounded-2xl p-5">
       <p role="alert" class="text-ui text-brand">{{ loadError || PROJECTS.error[projectId] || '作品设定没有读出来。' }}</p>
-      <Button type="button" variant="outline" size="sm" class="text-ui" @click="refreshProfile">重新读取设定</Button>
+      <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="refreshProfile">重新读取设定</Button>
     </div>
     <template v-else>
       <div v-if="restored" role="status" class="flex flex-wrap items-center gap-2 rounded-xl bg-side px-4 py-3 text-ui text-ink-2">
@@ -207,9 +221,9 @@ function revealInvalidField(event: Event) {
 
       <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-5">
         <legend class="sr-only">作品档案与视觉设定</legend>
-        <section class="atelier-card min-w-0 space-y-5 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-basic`">
+        <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-basic`">
           <h3 :id="`${uid}-basic`" class="text-head font-semibold tracking-tight text-ink">作品基本档案</h3>
-          <div class="atelier-inset space-y-1.5 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25">
+          <div class="space-y-1.5 rounded-xl border border-line bg-side/40 p-3.5 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20">
             <label :for="`${uid}-summary`" class="block text-meta font-medium text-ink-2">作品简介</label>
             <Textarea :id="`${uid}-summary`" v-model="draft.summary" name="summary" rows="3" :maxlength="100000" placeholder="这个世界讲述什么故事？" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" />
           </div>
@@ -218,7 +232,7 @@ function revealInvalidField(event: Event) {
               <label :for="`${uid}-kind`" class="block text-meta font-medium text-ink-2">作品类型</label>
               <DropdownMenu :modal="false">
                 <DropdownMenuTrigger as-child>
-                  <Button :id="`${uid}-kind`" type="button" variant="outline" class="w-full justify-between bg-side/50 font-normal">
+                  <Button :id="`${uid}-kind`" type="button" variant="outline" class="min-h-11 w-full justify-between rounded-lg bg-paper font-normal sm:min-h-9">
                     <span class="truncate">{{ PROJECT_KIND_LABEL[draft.kind] }}</span>
                     <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
                   </Button>
@@ -234,7 +248,7 @@ function revealInvalidField(event: Event) {
               <label :for="`${uid}-parent`" class="block text-meta font-medium text-ink-2">上级作品（母宇宙）</label>
               <DropdownMenu :modal="false">
                 <DropdownMenuTrigger as-child>
-                  <Button :id="`${uid}-parent`" type="button" variant="outline" class="w-full justify-between bg-side/50 font-normal">
+                  <Button :id="`${uid}-parent`" type="button" variant="outline" class="min-h-11 w-full justify-between rounded-lg bg-paper font-normal sm:min-h-9">
                     <span class="truncate">{{ draft.parentProjectId ? parentName : '无上级作品' }}</span>
                     <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
                   </Button>
@@ -251,44 +265,88 @@ function revealInvalidField(event: Event) {
           </div>
           <div v-if="LIBRARY.state === 'error'" class="space-y-2">
             <p class="text-meta text-ink-2">上级作品列表暂时未能读取，当前选择已保留。</p>
-            <Button type="button" variant="outline" size="sm" class="text-ui" @click="loadLibrary().catch(() => {})">重新读取作品列表</Button>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="loadLibrary().catch(() => {})">重新读取作品列表</Button>
           </div>
-          <details class="border-t border-line pt-1">
-            <summary :class="disclosureClass">高级导出设置（导出代号）</summary>
+          <AtelierDisclosure title="高级导出设置（导出代号）" class="border-t border-line pt-2" summary-class="text-ui font-medium text-ink-2">
             <div class="space-y-2 pt-2">
               <label :for="`${uid}-slug`" class="block text-meta font-medium text-ink-2">导出代号（可选）</label>
               <p :id="`${uid}-slug-hint`" class="text-meta text-ink-3">以英文字母开头，可含小写字母、数字、短横线和下划线，最多 64 个字符。</p>
               <div class="flex flex-wrap gap-2">
-                <Input :id="`${uid}-slug`" v-model="draft.slug" name="slug" pattern="[a-z][a-z0-9_\-]{0,63}" :maxlength="64" autocapitalize="none" autocorrect="off" :spellcheck="false" :aria-describedby="`${uid}-slug-hint`" placeholder="如 cedar-ford" class="min-w-0 flex-1 basis-40 bg-paper text-body sm:text-ui" />
-                <Button type="button" variant="outline" class="text-ui" @click="draft.slug = generateSlug(profile.title)">自动生成</Button>
+                <Input :id="`${uid}-slug`" v-model="draft.slug" name="slug" pattern="[a-z][a-z0-9_\-]{0,63}" :maxlength="64" autocapitalize="none" autocorrect="off" :spellcheck="false" :aria-describedby="`${uid}-slug-hint`" placeholder="如 cedar-ford" class="min-w-0 flex-1 basis-40 rounded-lg bg-paper text-body sm:text-ui" />
+                <Button type="button" variant="outline" class="min-h-11 rounded-lg text-ui sm:min-h-9" @click="draft.slug = generateSlug(profile.title)">自动生成</Button>
               </div>
             </div>
-          </details>
+          </AtelierDisclosure>
         </section>
 
-        <section class="atelier-card min-w-0 space-y-5 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-bible`">
-          <div class="space-y-1.5">
-            <h3 :id="`${uid}-bible`" class="text-head font-semibold tracking-tight text-ink">视觉圣经</h3>
-            <p class="text-ui leading-relaxed text-ink-2">定下这个世界的审美、时代材质、色板与禁止项，供下游画图模型严格遵守；留空项自动沿用上级母宇宙。</p>
+        <section class="atelier-surface-group min-w-0 space-y-4 p-4 sm:p-6" :aria-labelledby="`${uid}-masters`">
+          <h3 :id="`${uid}-masters`" class="text-head font-semibold tracking-tight text-ink">视觉母图画廊</h3>
+          <AssetPickerUpload v-if="masterIds.length < 16 && saveState !== 'conflict'" :key="projectId" mode="picker" kind="image" label="上传或选择视觉母图" :exclude-ids="masterIds" @select="addMasterAsset" />
+          <p v-else-if="masterIds.length >= 16" class="text-meta text-ink-2">已选 16 张视觉母图，移除一张后可以继续添加。</p>
+          <p v-if="draft.parentProjectId && draft.styleBible.masterAssetIds === undefined && masterIds.length" class="text-meta text-ink-2">当前沿用「{{ parentName }}」的视觉母图，添加或移除后将使用本作品的选择。</p>
+          <ul v-if="masterIds.length" role="list" aria-label="已选视觉母图" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <li v-for="(id, index) in masterIds" :key="id" class="min-w-0 space-y-2">
+              <img v-if="!failedImages.includes(id)" :src="assetContentHref(id)" :alt="assetName(id, index)" loading="lazy" class="aspect-square w-full rounded-xl border border-line bg-side object-contain" @error="failedImages.push(id)" />
+              <div v-else class="flex aspect-square items-center justify-center rounded-xl border border-line bg-side p-3 text-center text-meta text-ink-2">预览暂时不可用</div>
+              <div class="flex items-center justify-between gap-2">
+                <p class="min-w-0 truncate text-meta text-ink-2">{{ assetName(id, index) }}</p>
+                <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-full text-meta text-ink-2 sm:min-h-8" :aria-label="`移除：${assetName(id, index)}`" @click="removeMasterAsset(id)">移除</Button>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="text-ui text-ink-2">还没有视觉母图。上传一张参考图，为后续创作定下画面基调。</p>
+          <Button v-if="draft.parentProjectId && draft.styleBible.masterAssetIds !== undefined" type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-meta text-ink-2 sm:min-h-8" @click="inherit('masterAssetIds')">恢复沿用上级母图</Button>
+          <div v-if="PROJECTS.assetsError" class="space-y-2">
+            <p class="text-meta text-ink-2">部分图片名称未能读取，仍可查看或上传母图。</p>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="loadAssets">重新读取图片名称</Button>
+          </div>
+        </section>
+
+        <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-bible`">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <h3 :id="`${uid}-bible`" class="text-head font-semibold tracking-tight text-ink">视觉圣经</h3>
+              <p class="text-ui leading-relaxed text-ink-2">定下这个世界的审美、色调与禁止项，供生图和排版遵循{{ draft.parentProjectId ? '；留空项自动沿用上级母宇宙' : '' }}。</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 shrink-0 rounded-lg text-ui sm:min-h-8" @click="copyBiblePrompt">
+              <Transition name="icon-pop" mode="out-in">
+                <Check v-if="bibleCopied" key="copied" class="size-3.5 text-accent-brand" aria-hidden="true" />
+                <Copy v-else key="copy" class="size-3.5" aria-hidden="true" />
+              </Transition>
+              <span>{{ bibleCopied ? '已复制指令' : '复制画风指令给 AI' }}</span>
+            </Button>
           </div>
           <div v-if="draft.parentProjectId && PROJECTS.state[draft.parentProjectId] === 'error'" class="space-y-2">
             <p class="text-meta text-ink-2">上级视觉设定暂时未能读取；保存仍会按上级设定继承。</p>
-            <Button type="button" variant="outline" size="sm" class="rounded-full text-ui" @click="loadProfile(draft.parentProjectId)">重新读取上级设定</Button>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="loadProfile(draft.parentProjectId)">重新读取上级设定</Button>
           </div>
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             <div
-              v-for="field in BIBLE_FIELDS"
+              v-for="field in coreBibleFields"
               :key="field.key"
-              class="atelier-inset min-w-0 space-y-1.5 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25"
+              class="min-w-0 space-y-1.5 rounded-xl border border-line bg-side/40 p-4 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20"
             >
               <label :for="`${uid}-${field.key}`" class="block text-meta font-semibold text-ink-2">{{ field.label }}</label>
               <p v-if="field.array || inheritedHint(field.key)" :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-3">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>
-              <Textarea :id="`${uid}-${field.key}`" :name="field.key" :model-value="bibleText[field.key] ?? ''" rows="3" :maxlength="field.array ? undefined : 100000" :aria-describedby="field.array || inheritedHint(field.key) ? `${uid}-${field.key}-hint` : undefined" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" @update:model-value="value => setBible(field.key, value, field.array)" />
-              <Button v-if="draft.styleBible[field.key] !== undefined" type="button" variant="ghost" size="sm" class="min-h-11 px-1.5 py-0.5 text-meta text-ink-2 sm:min-h-7 sm:h-auto" :aria-label="`恢复沿用上级：${field.label}`" @click="inherit(field.key)">恢复沿用上级</Button>
+              <Textarea :id="`${uid}-${field.key}`" :name="field.key" :model-value="bibleText[field.key] ?? ''" rows="3" :maxlength="field.array ? undefined : 100000" :aria-describedby="field.array || inheritedHint(field.key) ? `${uid}-${field.key}-hint` : undefined" class="rounded-none border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" @update:model-value="value => setBible(field.key, value, field.array)" />
+              <Button v-if="draft.parentProjectId && draft.styleBible[field.key] !== undefined" type="button" variant="ghost" size="sm" class="min-h-11 px-1.5 py-0.5 text-meta text-ink-2 sm:min-h-7 sm:h-auto" :aria-label="`恢复沿用上级：${field.label}`" @click="inherit(field.key)">恢复沿用上级</Button>
             </div>
           </div>
-          <details v-if="profile.parentChain?.length" class="border-t border-line pt-1">
-            <summary :class="disclosureClass">合并后的最终视觉圣经</summary>
+          <AtelierDisclosure :default-open="hasAdvancedBible" title="更多世界观细节（时代文化、建筑材质、构图与备注）" class="border-t border-line pt-2" summary-class="text-ui font-medium text-ink-2">
+            <div class="grid grid-cols-1 gap-3.5 pt-2 md:grid-cols-2">
+              <div
+                v-for="field in advancedBibleFields"
+                :key="field.key"
+                class="min-w-0 space-y-1.5 rounded-xl border border-line bg-side/40 p-4 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20"
+              >
+                <label :for="`${uid}-${field.key}`" class="block text-meta font-semibold text-ink-2">{{ field.label }}</label>
+                <p v-if="field.array || inheritedHint(field.key)" :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-3">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>
+                <Textarea :id="`${uid}-${field.key}`" :name="field.key" :model-value="bibleText[field.key] ?? ''" rows="3" :maxlength="field.array ? undefined : 100000" :aria-describedby="field.array || inheritedHint(field.key) ? `${uid}-${field.key}-hint` : undefined" class="rounded-none border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" @update:model-value="value => setBible(field.key, value, field.array)" />
+                <Button v-if="draft.parentProjectId && draft.styleBible[field.key] !== undefined" type="button" variant="ghost" size="sm" class="min-h-11 px-1.5 py-0.5 text-meta text-ink-2 sm:min-h-7 sm:h-auto" :aria-label="`恢复沿用上级：${field.label}`" @click="inherit(field.key)">恢复沿用上级</Button>
+              </div>
+            </div>
+          </AtelierDisclosure>
+          <AtelierDisclosure v-if="profile.parentChain?.length" title="合并后的最终视觉圣经" class="border-t border-line pt-2" summary-class="text-ui font-medium text-ink-2">
             <p class="my-2 break-words text-meta text-ink-2">{{ profile.parentChain.map(project => project.title).join(' → ') }} → {{ profile.title }} · 已保存版本{{ dirty ? '（当前改动保存后更新）' : '' }}</p>
             <dl class="space-y-4 py-2" data-resolved-bible>
               <div v-for="(value, key) in profile.resolvedStyleBible" :key="key">
@@ -296,30 +354,7 @@ function revealInvalidField(event: Event) {
                 <dd class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ key === 'masterAssetIds' ? (value as string[]).map((id, index) => assetName(id, index)).join('、') || '空' : display(value) || '空' }}</dd>
               </div>
             </dl>
-          </details>
-        </section>
-
-        <section class="atelier-card min-w-0 space-y-4 rounded-3xl p-5 sm:p-6" :aria-labelledby="`${uid}-masters`">
-          <h3 :id="`${uid}-masters`" class="text-head font-semibold tracking-tight text-ink">视觉母图画廊</h3>
-          <AssetPickerUpload v-if="masterIds.length < 16 && saveState !== 'conflict'" :key="projectId" mode="picker" kind="image" label="上传或选择视觉母图" :exclude-ids="masterIds" @select="addMasterAsset" />
-          <p v-else-if="masterIds.length >= 16" class="text-meta text-ink-2">已选 16 张视觉母图，移除一张后可以继续添加。</p>
-          <p v-if="draft.styleBible.masterAssetIds === undefined && masterIds.length" class="text-meta text-ink-2">当前沿用「{{ parentName }}」的视觉母图，添加或移除后将使用本作品的选择。</p>
-          <ul v-if="masterIds.length" role="list" aria-label="已选视觉母图" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <li v-for="(id, index) in masterIds" :key="id" class="min-w-0 space-y-2">
-              <img v-if="!failedImages.includes(id)" :src="assetContentHref(id)" :alt="assetName(id, index)" loading="lazy" class="aspect-square w-full rounded-xl border border-line bg-side object-contain" @error="failedImages.push(id)" />
-              <div v-else class="flex aspect-square items-center justify-center rounded-xl border border-line bg-side p-3 text-center text-meta text-ink-2">预览暂时不可用</div>
-              <div class="flex items-center justify-between gap-2">
-                <p class="min-w-0 truncate text-meta text-ink-2">{{ assetName(id, index) }}</p>
-                <Button type="button" variant="ghost" size="sm" class="shrink-0 text-meta text-ink-2" :aria-label="`移除：${assetName(id, index)}`" @click="removeMasterAsset(id)">移除</Button>
-              </div>
-            </li>
-          </ul>
-          <p v-else class="text-ui text-ink-2">还没有视觉母图。上传一张参考图，为后续创作定下画面基调。</p>
-          <Button v-if="draft.styleBible.masterAssetIds !== undefined" type="button" variant="ghost" size="sm" class="text-meta text-ink-2" @click="inherit('masterAssetIds')">恢复沿用上级母图</Button>
-          <div v-if="PROJECTS.assetsError" class="space-y-2">
-            <p class="text-meta text-ink-2">部分图片名称未能读取，仍可查看或上传母图。</p>
-            <Button type="button" variant="outline" size="sm" class="text-ui" @click="loadAssets">重新读取图片名称</Button>
-          </div>
+          </AtelierDisclosure>
         </section>
       </fieldset>
     </template>

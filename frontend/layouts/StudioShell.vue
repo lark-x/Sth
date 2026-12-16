@@ -4,13 +4,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   ArrowLeft, Check, ChevronDown, Compass, Download, FileText, Globe, Image as ImageIcon, Images, Link2,
-  ListTodo, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Scale,
+  ListTodo, Menu, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Scale,
   Search, Settings, Sun, Users, Wifi, X,
 } from '@lucide/vue'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Kbd } from '../components/ui/kbd'
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
@@ -70,9 +70,6 @@ function openSidebar() {
 const activeProject = computed(() =>
   props.activeProjectId ? LIBRARY.projects.find(item => item.projectId === props.activeProjectId) : undefined,
 )
-const otherProjects = computed(() =>
-  LIBRARY.projects.filter(item => item.projectId !== props.activeProjectId),
-)
 const normalizedStep = computed(() => (props.activeProjectId ? workbenchStep(props.activeStep) : undefined))
 const showDesktopSidebar = computed(() => desktop.value && !props.immersive && !sidebarCollapsed.value)
 
@@ -110,13 +107,9 @@ const primaryNav = [
 
 const pageHeading = computed(() => {
   switch (props.route.name) {
-    case 'today': return '今天'
-    case 'records': return '全部记录'
-    case 'tasks': return props.route.kind === 'research' ? '研究预设' : '任务'
-    case 'settings': return '设置与连接'
     case 'legacy-resource': return '历史归档'
     case 'not-found': return '未找到页面'
-    default: return ''
+    default: return 'Sth'
   }
 })
 
@@ -248,14 +241,14 @@ defineExpose({
       data-studio-sidebar
       class="atelier-glass flex w-64 shrink-0 select-none flex-col border-r border-line"
     >
-      <div class="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2">
+      <div class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
         <a
           href="/"
           aria-label="Sth 首页"
-          class="flex min-h-9 items-center gap-2.5 rounded-xl px-1.5 text-row font-semibold tracking-tight text-ink transition hover:bg-sel-side focus-visible:outline-2 focus-visible:outline-ring"
+          class="flex min-h-8 items-center gap-2 rounded-lg px-1.5 text-row font-semibold tracking-tight text-ink transition hover:bg-sel-side focus-visible:outline-2 focus-visible:outline-ring"
           @click.prevent="go('/')"
         >
-          <span class="flex size-6 items-center justify-center rounded-lg bg-primary text-meta font-bold text-primary-foreground">S</span>
+          <span class="flex size-6 items-center justify-center rounded-md bg-accent-brand text-meta font-bold text-accent-brand-ink">S</span>
           <span>Sth</span>
         </a>
         <Button
@@ -271,16 +264,16 @@ defineExpose({
         </Button>
       </div>
 
-      <div class="px-3.5 pb-2.5">
+      <div class="px-3 pt-2.5 pb-2">
         <button
           type="button"
           data-global-search-trigger
           aria-label="全站搜索"
-          class="atelier-inset flex h-8 w-full items-center gap-2 rounded-xl px-2.5 text-meta text-ink-3 transition hover:border-input hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+          class="atelier-inset flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-meta text-ink-3 transition hover:border-input hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
           @click="openSearch()"
         >
           <Search class="size-3.5 shrink-0" aria-hidden="true" />
-          <span class="min-w-0 flex-1 text-left">搜索作品、人物或记录…</span>
+          <span class="min-w-0 flex-1 text-left">搜索或跳转…</span>
           <Kbd class="text-cap">⌘K</Kbd>
         </button>
       </div>
@@ -292,18 +285,18 @@ defineExpose({
             v-for="item in primaryNav"
             :key="item.id"
             type="button"
-            class="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-ui transition focus-visible:outline-2 focus-visible:outline-ring"
-            :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
+            class="flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-ui transition focus-visible:outline-2 focus-visible:outline-ring"
+            :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
             :aria-current="route.name === item.id ? 'page' : undefined"
             @click="go(item.path)"
           >
-            <component :is="item.icon" class="size-4 shrink-0" :class="route.name === item.id ? 'text-primary' : 'text-ink-3'" aria-hidden="true" />
+            <component :is="item.icon" class="size-4 shrink-0" :class="route.name === item.id ? 'text-accent-brand' : 'text-ink-3'" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
           </button>
         </nav>
 
-        <section aria-label="我的作品" class="space-y-2">
-          <div class="flex items-center justify-between px-3">
+        <section aria-label="我的作品" class="space-y-1.5">
+          <div class="flex items-center justify-between px-2.5">
             <span class="text-cap font-semibold tracking-wide text-ink-3">我的书架</span>
             <Button
               type="button"
@@ -311,23 +304,23 @@ defineExpose({
               size="icon-xs"
               aria-label="新建作品"
               title="新建作品"
-              class="text-primary hover:bg-accent-brand-soft"
+              class="text-accent-brand hover:bg-accent-brand-soft"
               @click="openNewProject"
             >
               <Plus class="size-3.5" aria-hidden="true" />
             </Button>
           </div>
 
-          <p v-if="!LIBRARY.projects.length && LIBRARY.state === 'loading'" class="px-3 py-1 text-meta text-ink-3">读取中…</p>
-          <p v-else-if="!LIBRARY.projects.length" class="px-3 py-1 text-meta text-ink-3">还没有作品</p>
-          <ul v-else role="list" class="space-y-1">
+          <p v-if="!LIBRARY.projects.length && LIBRARY.state === 'loading'" class="px-2.5 py-1 text-meta text-ink-3">读取中…</p>
+          <p v-else-if="!LIBRARY.projects.length" class="px-2.5 py-1 text-meta text-ink-3">还没有作品</p>
+          <ul v-else role="list" class="space-y-0.5">
             <li v-for="project in LIBRARY.projects" :key="project.projectId">
               <button
                 type="button"
-                class="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-ui text-ink-2 transition hover:bg-sel-side hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+                class="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-ui text-ink-2 transition hover:bg-sel-side hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
                 @click="go(workbenchHref(project.projectId, 'story'))"
               >
-                <BookCover :id="project.projectId" :title="project.title" compact class="w-6 rounded-sm" />
+                <BookCover :id="project.projectId" :title="project.title" compact class="w-5 rounded-xs" />
                 <span class="min-w-0 flex-1 truncate font-medium text-ink">{{ project.title }}</span>
               </button>
             </li>
@@ -335,9 +328,9 @@ defineExpose({
         </section>
       </div>
 
-      <!-- 模式 B：作品语境（就地变形为当前作品切换器 + 6 板块 + Teleport 章节/人物槽） -->
+      <!-- 模式 B：作品语境（就地变形为作品下拉切换器 + 6 板块 + Teleport 章节/人物槽） -->
       <div v-else class="flex min-h-0 flex-1 flex-col px-2.5 py-1">
-        <div class="flex items-center justify-between gap-1 px-1 pb-2">
+        <div class="flex items-center justify-between gap-1 px-0.5 pb-1.5">
           <button
             type="button"
             class="inline-flex min-h-7 items-center gap-1 rounded-lg px-2 text-meta font-medium text-ink-2 transition hover:bg-sel-side hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
@@ -364,7 +357,7 @@ defineExpose({
               size="icon-xs"
               aria-label="新建作品"
               title="新建作品"
-              class="text-primary hover:bg-accent-brand-soft"
+              class="text-accent-brand hover:bg-accent-brand-soft"
               @click="openNewProject"
             >
               <Plus class="size-3.5" aria-hidden="true" />
@@ -372,41 +365,71 @@ defineExpose({
           </div>
         </div>
 
-        <div v-if="activeProject" class="atelier-inset flex items-center gap-2.5 rounded-2xl px-2.5 py-2">
-          <BookCover :id="activeProject.projectId" :title="activeProject.title" compact class="w-7 rounded-sm" />
-          <span class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ activeProject.title }}</span>
-        </div>
+        <DropdownMenu v-if="activeProject" :modal="false">
+          <DropdownMenuTrigger as-child>
+            <button
+              type="button"
+              aria-label="切换作品"
+              class="atelier-inset flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition hover:border-input hover:bg-paper focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <BookCover :id="activeProject.projectId" :title="activeProject.title" compact class="w-6 rounded-xs" />
+              <span class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ activeProject.title }}</span>
+              <ChevronDown class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" class="w-60 rounded-xl bg-paper p-1.5">
+            <DropdownMenuItem
+              v-for="project in LIBRARY.projects"
+              :key="project.projectId"
+              class="flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-ui"
+              :class="project.projectId === activeProjectId ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'"
+              @select="go(workbenchHref(project.projectId, 'story'))"
+            >
+              <BookCover :id="project.projectId" :title="project.title" compact class="w-5 rounded-xs" />
+              <span class="min-w-0 flex-1 truncate">{{ project.title }}</span>
+              <Check v-if="project.projectId === activeProjectId" class="size-3.5 shrink-0 text-accent-brand" aria-hidden="true" />
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem class="flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-ui text-ink-2" @select="coverOpen = true">
+              <ImageIcon class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+              <span>更换封面</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem class="flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-ui text-accent-brand" @select="openNewProject">
+              <Plus class="size-3.5 shrink-0" aria-hidden="true" />
+              <span>新建作品</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        <div v-if="otherProjects.length" class="scroll-sth mt-1.5 flex max-h-16 flex-wrap gap-1 overflow-y-auto px-0.5">
-          <button
-            v-for="project in otherProjects"
-            :key="project.projectId"
-            type="button"
-            class="max-w-full truncate rounded-lg bg-chip px-2 py-0.5 text-cap font-medium text-ink-2 transition hover:bg-sel-side-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
-            @click="go(workbenchHref(project.projectId, 'story'))"
-          >
-            {{ project.title }}
-          </button>
-        </div>
-
-        <nav aria-label="作品审阅流程" class="mt-2.5 grid grid-cols-2 gap-1">
+        <nav aria-label="作品审阅流程" class="mt-2.5 space-y-0.5">
           <button
             v-for="section in projectSections"
             :key="section.id"
             type="button"
             :aria-current="normalizedStep === section.id ? 'step' : undefined"
-            class="flex min-h-8 items-center justify-between gap-1 rounded-xl px-2.5 py-1 text-left text-meta transition focus-visible:outline-2 focus-visible:outline-ring"
+            class="group flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-ui transition-[background-color,color,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
             :class="
               normalizedStep === section.id
-                ? 'bg-accent-brand-soft font-semibold text-primary'
+                ? 'bg-accent-brand-soft font-semibold text-accent-brand'
                 : 'text-ink-2 hover:bg-sel-side hover:text-ink'
             "
             @click="go(workbenchHref(activeProjectId, section.id))"
           >
-            <span class="min-w-0 truncate">{{ section.label }}</span>
+            <span
+              aria-hidden="true"
+              class="h-3.5 w-0.5 shrink-0 rounded-full transition-colors duration-150"
+              :class="normalizedStep === section.id ? 'bg-accent-brand' : 'bg-transparent'"
+            />
+            <component
+              :is="section.icon"
+              class="size-3.5 shrink-0 transition-colors"
+              :class="normalizedStep === section.id ? 'text-accent-brand' : 'text-ink-3 group-hover:text-ink-2'"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ section.label }}</span>
             <span
               v-if="section.id === 'canon' && pendingDecisionCount(activeProjectId) > 0"
-              class="shrink-0 rounded-full bg-paper px-1.5 text-cap font-semibold tabular-nums text-primary"
+              class="shrink-0 rounded-full bg-paper px-1.5 py-0.5 text-cap font-semibold tabular-nums text-accent-brand shadow-xs"
               :aria-label="`${pendingDecisionCount(activeProjectId)} 条待确认提案`"
             >
               {{ pendingDecisionCount(activeProjectId) }}
@@ -417,14 +440,14 @@ defineExpose({
         <div
           id="studio-context-slot"
           :ref="setContextSlot"
-          class="scroll-sth mt-2.5 min-h-0 flex-1 overflow-y-auto border-t border-line pt-2.5"
+          class="scroll-sth mt-2 min-h-0 flex-1 overflow-y-auto border-t border-line pt-2"
         />
       </div>
 
-      <footer class="space-y-1 border-t border-line p-2.5">
+      <footer class="space-y-0.5 border-t border-line p-2">
         <button
           type="button"
-          class="flex min-h-8 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-meta text-ink-2 transition hover:bg-sel-side hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+          class="flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-meta text-ink-2 transition hover:bg-sel-side hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
           @click="aiOpen = true"
         >
           <span class="size-2 shrink-0 rounded-full" :class="activeConnections ? 'bg-prov-ai' : 'bg-ink-3'" aria-hidden="true" />
@@ -439,7 +462,7 @@ defineExpose({
           :data-origin-target="originSwitchUrl"
           :aria-label="originSwitchTitle"
           :title="originSwitchTitle"
-          class="min-h-8 w-full justify-start gap-2 rounded-xl px-2.5 text-meta font-medium text-ink-2 hover:bg-sel-side hover:text-ink"
+          class="min-h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-meta font-medium text-ink-2 hover:bg-sel-side hover:text-ink"
           @click="handleOriginSwitch"
         >
           <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
@@ -449,8 +472,8 @@ defineExpose({
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-meta transition focus-visible:outline-2 focus-visible:outline-ring"
-            :class="route.name === 'settings' ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
+            class="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-meta transition focus-visible:outline-2 focus-visible:outline-ring"
+            :class="route.name === 'settings' ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
             :aria-current="route.name === 'settings' ? 'page' : undefined"
             @click="go('/settings')"
           >
@@ -463,21 +486,22 @@ defineExpose({
     </aside>
 
     <!-- 移动端抽屉式导航 -->
-    <div
-      v-if="!desktop && mobileNavOpen && !immersive"
-      role="dialog"
-      aria-modal="true"
-      aria-label="工作区导航"
-      class="fixed inset-0 z-50 flex"
-    >
+    <Transition name="view-fade">
       <button
+        v-if="!desktop && mobileNavOpen && !immersive"
         type="button"
         aria-label="关闭导航"
-        class="atelier-anim-fade fixed inset-0 bg-ink/25 backdrop-blur-xs"
+        class="fixed inset-0 z-50 bg-ink/35 backdrop-blur-xs"
         @click="mobileNavOpen = false"
       />
+    </Transition>
+    <Transition name="drawer-left">
       <aside
-        class="atelier-glass atelier-anim-drawer relative z-10 flex h-full w-76 max-w-[86vw] select-none flex-col border-r border-line pt-safe safe-top-base-3 pb-safe"
+        v-if="!desktop && mobileNavOpen && !immersive"
+        role="dialog"
+        aria-modal="true"
+        aria-label="工作区导航"
+        class="atelier-drawer fixed inset-y-0 left-0 z-50 flex h-full w-76 max-w-[86vw] select-none flex-col border-r border-line pt-safe safe-top-base-3 pb-safe"
         @touchstart.passive="onDrawerTouchStart"
         @touchend.passive="onDrawerTouchEnd"
       >
@@ -488,7 +512,7 @@ defineExpose({
             class="flex min-h-11 items-center gap-2.5 px-1.5 text-row font-semibold text-ink"
             @click.prevent="go('/')"
           >
-            <span class="flex size-7 items-center justify-center rounded-lg bg-primary text-meta font-bold text-primary-foreground">S</span>
+            <span class="flex size-7 items-center justify-center rounded-lg bg-accent-brand text-meta font-bold text-accent-brand-ink">S</span>
             <span>Sth</span>
           </a>
           <Button type="button" variant="ghost" size="icon" aria-label="关闭导航菜单" @click="mobileNavOpen = false">
@@ -503,10 +527,10 @@ defineExpose({
               :key="item.id"
               type="button"
               class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-ui transition active:scale-[0.97] motion-reduce:active:scale-100"
-              :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
+              :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
               @click="go(item.path)"
             >
-              <component :is="item.icon" class="size-4 shrink-0" :class="route.name === item.id ? 'text-primary' : 'text-ink-3'" aria-hidden="true" />
+              <component :is="item.icon" class="size-4 shrink-0" :class="route.name === item.id ? 'text-accent-brand' : 'text-ink-3'" aria-hidden="true" />
               <span>{{ item.label }}</span>
             </button>
           </nav>
@@ -514,7 +538,7 @@ defineExpose({
           <section aria-label="移动端作品列表" class="space-y-2">
             <div class="flex items-center justify-between px-3">
               <span class="text-cap font-semibold tracking-wide text-ink-3">我的作品</span>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="新建作品" class="text-primary" @click="openNewProject">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="新建作品" class="text-accent-brand" @click="openNewProject">
                 <Plus class="size-4" aria-hidden="true" />
               </Button>
             </div>
@@ -523,35 +547,41 @@ defineExpose({
                 <button
                   type="button"
                   class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 text-left text-ui transition"
-                  :class="activeProjectId === project.projectId ? 'font-semibold text-primary' : 'text-ink'"
+                  :class="activeProjectId === project.projectId ? 'font-semibold text-accent-brand' : 'text-ink'"
                   @click="go(workbenchHref(project.projectId, 'story'))"
                 >
-                  <BookCover :id="project.projectId" :title="project.title" compact class="w-6 rounded-sm" />
+                  <BookCover :id="project.projectId" :title="project.title" compact class="w-6 rounded-xs" />
                   <span class="min-w-0 flex-1 truncate">{{ project.title }}</span>
                 </button>
 
                 <nav
                   v-if="project.projectId === activeProjectId || LIBRARY.projects.length === 1"
                   :aria-label="project.projectId === activeProjectId ? '作品审阅流程' : `${project.title}导航`"
-                  class="mt-1.5 grid grid-cols-2 gap-1 border-t border-line pt-1.5"
+                  class="mt-1.5 space-y-0.5 border-t border-line pt-1.5"
                 >
                   <button
                     v-for="section in projectSections"
                     :key="section.id"
                     type="button"
                     :aria-current="project.projectId === activeProjectId && normalizedStep === section.id ? 'step' : undefined"
-                    class="flex min-h-11 items-center justify-between gap-1.5 rounded-xl px-2.5 text-left text-meta transition"
+                    class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-ui transition active:scale-[0.985] motion-reduce:active:scale-100"
                     :class="
                       project.projectId === activeProjectId && normalizedStep === section.id
-                        ? 'bg-accent-brand-soft font-semibold text-primary'
+                        ? 'bg-accent-brand-soft font-semibold text-accent-brand'
                         : 'text-ink-2 hover:bg-sel-side'
                     "
                     @click="go(workbenchHref(project.projectId, section.id))"
                   >
-                    <span class="min-w-0 truncate">{{ section.label }}</span>
+                    <component
+                      :is="section.icon"
+                      class="size-4 shrink-0"
+                      :class="project.projectId === activeProjectId && normalizedStep === section.id ? 'text-accent-brand' : 'text-ink-3'"
+                      aria-hidden="true"
+                    />
+                    <span class="min-w-0 flex-1 truncate">{{ section.label }}</span>
                     <span
                       v-if="section.id === 'canon' && pendingDecisionCount(project.projectId) > 0"
-                      class="shrink-0 rounded-full bg-paper px-1.5 text-cap font-semibold tabular-nums text-primary"
+                      class="shrink-0 rounded-full bg-paper px-1.5 py-0.5 text-cap font-semibold tabular-nums text-accent-brand"
                       :aria-label="`${pendingDecisionCount(project.projectId)} 条待确认提案`"
                     >
                       {{ pendingDecisionCount(project.projectId) }}
@@ -561,20 +591,10 @@ defineExpose({
 
                 <div v-if="project.projectId === activeProjectId" class="mt-1.5 flex flex-wrap items-center gap-1 border-t border-line pt-1.5">
                   <ActivityDialog :project-id="project.projectId" />
-                  <Dialog v-model:open="coverOpen">
-                    <DialogTrigger as-child>
-                      <Button variant="ghost" size="sm" aria-label="更换封面" class="min-h-11 gap-1.5 text-ink-2">
-                        <ImageIcon class="size-4" aria-hidden="true" />
-                        <span>更换封面</span>
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent class="max-h-[90dvh] overflow-auto bg-paper">
-                      <DialogTitle>作品封面</DialogTitle>
-                      <DialogDescription>封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
-                      <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
-                      <Button variant="ghost" @click="applyCover('')">恢复默认封面</Button>
-                    </DialogContent>
-                  </Dialog>
+                  <Button variant="ghost" size="sm" aria-label="更换封面" class="min-h-11 gap-1.5 text-ink-2" @click="mobileNavOpen = false; coverOpen = true">
+                    <ImageIcon class="size-4" aria-hidden="true" />
+                    <span>更换封面</span>
+                  </Button>
                 </div>
               </li>
             </ul>
@@ -615,22 +635,22 @@ defineExpose({
           </button>
         </footer>
       </aside>
-    </div>
+    </Transition>
 
     <!-- 右侧主工作区 -->
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
-      <!-- 顶栏：桌面极简上下文条；手机端严格单行不折行（pt-safe safe-top-base-3 + 全部按钮 >= 44px） -->
+      <!-- 顶栏：桌面 48px 窗口齐平栏；手机端单行清爽无多余图标，保证作品名完整可读 -->
       <header
         :class="
           immersive
             ? 'hidden'
             : desktop && !sidebarCollapsed && !activeProjectId
               ? 'hidden'
-              : 'atelier-glass flex min-h-12 flex-none select-none items-center justify-between gap-1 border-b border-line px-2 pb-2 pt-safe safe-top-base-3 md:min-h-12 md:px-5 md:py-0'
+              : 'atelier-glass flex min-h-12 flex-none select-none items-center justify-between gap-1 border-b border-line px-1.5 pb-1.5 pt-safe safe-top-base-3 md:h-12 md:min-h-12 md:px-5 md:py-0'
         "
         aria-label="工作台顶栏"
       >
-        <div class="flex min-w-0 flex-1 items-center gap-1 md:gap-2">
+        <div class="flex min-w-0 flex-1 items-center gap-0.5 md:gap-2">
           <Button
             v-if="!desktop"
             id="studio-mobile-nav-btn"
@@ -666,7 +686,7 @@ defineExpose({
             class="shrink-0"
             @click.prevent="go('/')"
           >
-            <span class="flex size-6 items-center justify-center rounded-lg bg-primary text-meta font-bold text-primary-foreground">S</span>
+            <span class="flex size-6 items-center justify-center rounded-md bg-accent-brand text-meta font-bold text-accent-brand-ink">S</span>
           </Button>
 
           <div v-if="activeProjectId" class="flex min-w-0 flex-1 items-center gap-1.5 text-ui md:gap-2">
@@ -679,54 +699,57 @@ defineExpose({
                 <button
                   type="button"
                   aria-label="切换作品模块"
-                  class="flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-xl px-2 text-left text-ui font-semibold text-ink transition hover:bg-sel-side active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:hidden"
+                  class="flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-lg px-1.5 text-left text-ui font-semibold text-ink transition hover:bg-sel-side active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:hidden"
                 >
                   <span class="min-w-0 truncate">{{ activeProject?.title ?? '当前作品' }}</span>
-                  <span class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-meta font-medium text-ink-2">{{ currentStepShort }}</span>
+                  <span class="shrink-0 text-meta font-normal text-ink-3">· {{ currentStepShort }}</span>
                   <ChevronDown class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" class="w-56 rounded-2xl bg-paper p-1.5">
+              <DropdownMenuContent align="start" class="w-56 rounded-xl bg-paper p-1.5">
                 <DropdownMenuItem
                   v-for="section in projectSections"
                   :key="section.id"
-                  class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-ui"
-                  :class="normalizedStep === section.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'"
+                  class="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-ui"
+                  :class="normalizedStep === section.id ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'"
                   @select="go(workbenchHref(activeProjectId, section.id))"
                 >
-                  <component :is="section.icon" class="size-4 shrink-0" :class="normalizedStep === section.id ? 'text-primary' : 'text-ink-3'" aria-hidden="true" />
+                  <component :is="section.icon" class="size-4 shrink-0" :class="normalizedStep === section.id ? 'text-accent-brand' : 'text-ink-3'" aria-hidden="true" />
                   <span class="min-w-0 flex-1 truncate">{{ section.label }}</span>
                   <span
                     v-if="section.id === 'canon' && pendingDecisionCount(activeProjectId) > 0"
-                    class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-cap font-semibold tabular-nums text-primary"
+                    class="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-cap font-semibold tabular-nums text-accent-brand"
                   >
                     {{ pendingDecisionCount(activeProjectId) }}
                   </span>
-                  <Check v-else-if="normalizedStep === section.id" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <Check v-else-if="normalizedStep === section.id" class="size-4 shrink-0 text-accent-brand" aria-hidden="true" />
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <span v-else class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ pageHeading }}</span>
+          <span v-else class="min-w-0 flex-1 truncate text-ui font-semibold text-ink-2">{{ pageHeading }}</span>
         </div>
 
         <div class="flex shrink-0 items-center gap-0.5 md:gap-1.5">
           <template v-if="desktop && activeProjectId">
             <ActivityDialog :project-id="activeProjectId" />
-            <Dialog v-model:open="coverOpen">
-              <DialogTrigger as-child>
-                <Button variant="ghost" size="sm" aria-label="更换封面" class="gap-1.5 text-ink-2">
-                  <ImageIcon class="size-4" aria-hidden="true" />
-                  <span>更换封面</span>
+            <DropdownMenu :modal="false">
+              <DropdownMenuTrigger as-child>
+                <Button variant="ghost" size="icon-sm" aria-label="作品更多操作" title="作品更多操作" class="text-ink-2 hover:text-ink">
+                  <MoreHorizontal class="size-4" aria-hidden="true" />
                 </Button>
-              </DialogTrigger>
-              <DialogContent class="max-h-[90dvh] overflow-auto bg-paper">
-                <DialogTitle>作品封面</DialogTitle>
-                <DialogDescription>封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
-                <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
-                <Button variant="ghost" @click="applyCover('')">恢复默认封面</Button>
-              </DialogContent>
-            </Dialog>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-44 rounded-xl bg-paper p-1.5">
+                <DropdownMenuItem class="flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-ui" @select="coverOpen = true">
+                  <ImageIcon class="size-4 text-ink-3" aria-hidden="true" />
+                  <span>更换封面</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem class="flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-ui" @select="aiOpen = true">
+                  <Link2 class="size-4 text-ink-3" aria-hidden="true" />
+                  <span>配对 AI 助手</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </template>
 
           <ReadingOptions v-if="!desktop || sidebarCollapsed" />
@@ -783,13 +806,13 @@ defineExpose({
         data-mobile-toolbar
         class="pointer-events-none fixed inset-x-4 bottom-3 z-30 flex select-none justify-center pb-safe-inset"
       >
-        <div class="atelier-pill pointer-events-auto flex w-full max-w-sm items-center gap-1 rounded-full p-1">
+        <div class="atelier-dock pointer-events-auto flex w-full max-w-sm items-center gap-1 rounded-full p-1">
           <button
             v-for="item in primaryNav"
             :key="item.id"
             type="button"
-            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium transition active:scale-[0.97] motion-reduce:active:scale-100"
-            :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-primary' : 'text-ink-2'"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-meta font-medium transition duration-150 active:scale-[0.97] motion-reduce:active:scale-100"
+            :class="route.name === item.id ? 'bg-accent-brand-soft font-semibold text-accent-brand shadow-xs' : 'text-ink-2'"
             @click="go(item.path)"
           >
             <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />
@@ -807,6 +830,15 @@ defineExpose({
         </div>
       </nav>
     </div>
+
+    <Dialog v-model:open="coverOpen">
+      <DialogContent class="max-h-[90dvh] overflow-auto bg-paper">
+        <DialogTitle>作品封面</DialogTitle>
+        <DialogDescription>封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
+        <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
+        <Button variant="ghost" @click="applyCover('')">恢复默认封面</Button>
+      </DialogContent>
+    </Dialog>
 
     <AiConnectDialog v-model:open="aiOpen" :active-project-title="activeProject?.title" @status-change="statusChange" />
   </div>

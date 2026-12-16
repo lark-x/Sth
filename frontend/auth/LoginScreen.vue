@@ -13,13 +13,13 @@ async function submit() {
 
 <template>
   <main class="grid min-h-dvh place-items-center bg-canvas px-4 py-8 pt-safe safe-top-base-8 pb-safe">
-    <section class="atelier-card w-full max-w-sm rounded-3xl p-7 sm:p-8" aria-labelledby="login-title">
+    <section class="atelier-surface-group w-full max-w-sm rounded-3xl p-7 shadow-lg sm:p-8" aria-labelledby="login-title">
       <div class="flex items-center gap-2.5 text-ink">
-        <span class="flex size-7 items-center justify-center rounded-lg bg-primary text-meta font-bold text-primary-foreground" aria-hidden="true">S</span>
+        <span class="flex size-7 items-center justify-center rounded-lg bg-accent-brand text-meta font-bold text-accent-brand-ink" aria-hidden="true">S</span>
         <span class="text-row font-semibold tracking-tight">Sth</span>
       </div>
 
-      <h1 id="login-title" class="mt-5 text-head font-bold tracking-tight text-ink">进入工作区</h1>
+      <h1 id="login-title" class="page-title mt-5 text-ink">进入工作区</h1>
       <p v-if="!AUTH.ready || AUTH.expired" class="mt-2 text-ui text-ink-2">
         {{ AUTH.ready ? '登录状态已失效，请重新登录。' : '正在检查登录状态…' }}
       </p>
@@ -43,7 +43,7 @@ async function submit() {
           />
         </div>
         <p v-if="AUTH.error" role="alert" class="text-ui text-brand">{{ AUTH.error }}</p>
-        <Button class="min-h-11 w-full rounded-full text-ui font-semibold" type="submit" :disabled="AUTH.busy || !password">
+        <Button class="min-h-11 w-full rounded-xl text-ui font-semibold" type="submit" :disabled="AUTH.busy || !password">
           {{ AUTH.busy ? '正在登录…' : '登录' }}
         </Button>
       </form>

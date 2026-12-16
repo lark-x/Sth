@@ -49,13 +49,14 @@
     "test:frontend": "vitest run",
     "test:frontend:watch": "vitest",
     "pretest:browser": "npm run build",
-    "test:browser": "node --test --test-concurrency=1 tests/browser/*.test.mjs"
+    "test:browser": "node --test --test-concurrency=4 tests/browser/*.test.mjs"
   },
   "dependencies": {
     "@sinclair/typebox": "0.34.52",
     "vue": "3.5.46"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
     "@lucide/vue": "1.84.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.2",

@@ -12,7 +12,6 @@ import { all } from '../api/paginate'
 type CharacterChoice = { characterId: string, revision: number, name: string }
 type EntityChoice = EntityPin & { name: string }
 interface SceneContextDraft {
-  title: string
   time: string
   place: string
   characters: CharacterChoice[]
@@ -22,7 +21,6 @@ interface SceneContextState {
   sceneId: string
   scene?: Scene
   draft?: SceneContextDraft
-  editing: boolean
   loading: boolean
   saving: boolean
   uncertain: boolean
@@ -51,7 +49,7 @@ const contexts = reactive<Record<string, SceneContextState>>({})
 const contextLogKey = (sceneId: string) => `scene-context:${sceneId}`
 function contextFor(sceneId: string): SceneContextState {
   contexts[sceneId] ??= {
-    sceneId, editing: false, loading: false, saving: false, uncertain: !!loggedPending(contextLogKey(sceneId)),
+    sceneId, loading: false, saving: false, uncertain: !!loggedPending(contextLogKey(sceneId)),
     error: '', notice: '', conflict: false, conflictLoading: false, characters: [], entities: [],
     targetsLoading: false, targetsError: '', loadTicket: 0, targetTicket: 0,
   }
@@ -59,34 +57,44 @@ function contextFor(sceneId: string): SceneContextState {
 }
 function draftFromScene(scene: Scene): SceneContextDraft {
   return {
-    title: scene.title, time: scene.time ?? '', place: scene.place ?? '',
+    time: scene.time ?? '', place: scene.place ?? '',
     characters: scene.characters.map(({ characterId, revision, name }) => ({ characterId, revision, name })),
     entities: (scene.entities ?? []).map(({ entityId, revision, role, name }) => ({ entityId, revision, role, name })),
   }
 }
+function isContextDirty(state: SceneContextState): boolean {
+  if (!state.scene || !state.draft) return false
+  const base = draftFromScene(state.scene)
+  return JSON.stringify(state.draft) !== JSON.stringify(base)
+}
 async function loadContext(state: SceneContextState, projectId?: string) {
   const ticket = ++state.loadTicket
   state.loading = true
-  if (!state.editing) state.error = ''
+  if (!isContextDirty(state)) state.error = ''
   try {
     const scene = await invoke<Scene>('scene.read', { sceneId: state.sceneId })
     if (ticket !== state.loadTicket) return
+    const dirty = isContextDirty(state)
     // Background reads must not replace the baseline of a local edit.
-    if (!state.editing && !state.saving && !state.uncertain && (!state.scene || scene.revision >= state.scene.revision)) state.scene = scene
-    else if (!state.scene) state.scene = scene
+    if (!dirty && !state.saving && !state.uncertain && (!state.scene || scene.revision >= state.scene.revision)) {
+      state.scene = scene
+      state.draft = draftFromScene(scene)
+    } else if (!state.scene) {
+      state.scene = scene
+      state.draft ??= draftFromScene(scene)
+    }
     await loadContextTargets(state, scene.placement?.projectId ?? projectId)
     if (ticket !== state.loadTicket) return
     const pending = loggedPending(contextLogKey(state.sceneId))
-    if (pending && !state.draft && !state.saving) {
+    if (pending && !dirty && !state.saving) {
       const input = pending.input as SceneRevisionInput
       state.draft = {
-        title: input.title, time: input.time ?? '', place: input.place ?? '',
+        time: input.time ?? '', place: input.place ?? '',
         characters: input.characters.map(pin => ({ ...pin, name: scene.characters.find(c => c.characterId === pin.characterId)?.name
           ?? state.characters.find(c => c.characterId === pin.characterId)?.name ?? '原有角色（名称暂不可用）' })),
         entities: input.entities.map(pin => ({ ...pin, name: scene.entities?.find(e => e.entityId === pin.entityId)?.name
           ?? state.entities.find(e => e.entityId === pin.entityId)?.name ?? '原有实体（名称暂不可用）' })),
       }
-      state.editing = true
     }
   } catch (error) {
     if (ticket === state.loadTicket) state.error = describe(error)
@@ -107,14 +115,10 @@ async function loadContextTargets(state: SceneContextState, projectId?: string) 
     if (ticket === state.targetTicket) state.targetsError = describe(error)
   } finally { if (ticket === state.targetTicket) state.targetsLoading = false }
 }
-function beginContext(state: SceneContextState) {
-  if (!state.scene || state.saving || state.uncertain) return
-  state.draft ??= draftFromScene(state.scene)
-  state.editing = true; state.notice = ''; state.error = ''
-}
-function cancelContext(state: SceneContextState) {
-  if (state.saving || state.uncertain) return
-  state.editing = false; state.draft = undefined; state.conflict = false; state.latest = undefined; state.error = ''
+function resetContext(state: SceneContextState) {
+  if (state.saving || state.uncertain || !state.scene) return
+  state.draft = draftFromScene(state.scene)
+  state.conflict = false; state.latest = undefined; state.error = ''; state.notice = ''
 }
 async function readLatestContext(state: SceneContextState) {
   if (state.conflictLoading) return
@@ -134,6 +138,7 @@ function resolveContext(state: SceneContextState, keepMine: boolean) {
 function toggleCharacter(state: SceneContextState, character: CharacterSummary, checked: boolean) {
   const draft = state.draft
   if (!draft || state.saving || state.uncertain) return
+  state.notice = ''
   if (!checked) { draft.characters = draft.characters.filter(c => c.characterId !== character.characterId); return }
   if (draft.characters.some(c => c.characterId === character.characterId) || draft.characters.length >= 32) return
   draft.characters.push({ characterId: character.characterId, revision: character.revision, name: character.name })
@@ -141,6 +146,7 @@ function toggleCharacter(state: SceneContextState, character: CharacterSummary, 
 function toggleEntity(state: SceneContextState, entity: Entity, checked: boolean) {
   const draft = state.draft
   if (!draft || state.saving || state.uncertain) return
+  state.notice = ''
   if (!checked) { draft.entities = draft.entities.filter(e => e.entityId !== entity.entityId); return }
   if (draft.entities.some(e => e.entityId === entity.entityId) || draft.entities.length >= 32) return
   const role: EntityPin['role'] = entity.kind === 'location' ? 'location' : entity.kind === 'item' ? 'prop'
@@ -155,9 +161,8 @@ async function saveContext(state: SceneContextState): Promise<Scene | undefined>
   if (pending) input = pending.input as SceneRevisionInput
   else {
     if (!draft || !state.scene) return
-    if (!draft.title.trim()) { state.error = '请为这一幕填写标题。'; return }
     input = {
-      sceneId: state.sceneId, expectedRevision: state.scene.revision, title: draft.title.trim(),
+      sceneId: state.sceneId, expectedRevision: state.scene.revision, title: state.scene.title,
       time: draft.time.trim() || null, place: draft.place.trim() || null,
       characters: draft.characters.map(({ characterId, revision }) => ({ characterId, revision })),
       entities: draft.entities.map(({ entityId, revision, role }) => ({ entityId, revision, ...(role ? { role } : {}) })),
@@ -167,7 +172,7 @@ async function saveContext(state: SceneContextState): Promise<Scene | undefined>
   try {
     // Sources are omitted, so scene.revise preserves every existing source pin.
     const { result } = await onceLogged<Scene>(contextLogKey(state.sceneId), pending, 'scene.revise', input)
-    state.scene = result; state.uncertain = false; state.draft = undefined; state.editing = false
+    state.scene = result; state.uncertain = false; state.draft = draftFromScene(result)
     state.notice = '本幕设定已保存。'
     return result
   } catch (error) {
@@ -183,7 +188,7 @@ async function saveContext(state: SceneContextState): Promise<Scene | undefined>
 
 <script setup lang="ts">
 import { computed, nextTick, useId, watch } from 'vue'
-import { ChevronDown, Plus } from '@lucide/vue'
+import { ChevronDown, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -196,6 +201,7 @@ const emit = defineEmits<{ updated: [scene: Scene] }>()
 const uid = useId()
 const state = computed(() => contextFor(props.sceneId))
 const draft = computed(() => state.value.draft)
+const dirty = computed(() => isContextDirty(state.value))
 const locked = computed(() => state.value.saving || state.value.uncertain)
 const roles: { value: NonNullable<EntityPin['role']>, label: string }[] = [
   { value: 'location', label: '地点' }, { value: 'featured', label: '重要出场' },
@@ -208,23 +214,12 @@ watch(() => [props.sceneId, props.projectId] as const, () => { void loadContext(
 watch(() => props.sceneRevision, revision => {
   if (revision === undefined) return
   const current = state.value
-  if (!current.editing && !current.saving && current.scene && current.scene.revision < revision) {
+  if (!isContextDirty(current) && !current.saving && current.scene && current.scene.revision < revision) {
     void loadContext(current, props.projectId)
   }
 })
-async function open() {
-  const owner = state.value
-  if (!owner.scene) await loadContext(owner, props.projectId)
-  if (owner !== state.value) return
-  beginContext(owner)
-  void loadContextTargets(owner, owner.scene?.placement?.projectId ?? props.projectId)
-  await nextTick()
-  document.getElementById(`${uid}-title`)?.focus()
-}
-async function cancel() {
-  cancelContext(state.value)
-  await nextTick()
-  document.getElementById(`${uid}-edit`)?.focus()
+function cancel() {
+  resetContext(state.value)
 }
 async function save() {
   const owner = state.value
@@ -233,99 +228,111 @@ async function save() {
   if (result) emit('updated', result)
   if (owner !== state.value) return
   await nextTick()
-  document.getElementById(result ? `${uid}-edit` : `${uid}-error`)?.focus()
+  if (!result) document.getElementById(`${uid}-error`)?.focus()
 }
-function removeCharacter(id: string) { if (draft.value && !locked.value) draft.value.characters = draft.value.characters.filter(c => c.characterId !== id) }
-function removeEntity(id: string) { if (draft.value && !locked.value) draft.value.entities = draft.value.entities.filter(e => e.entityId !== id) }
+function removeCharacter(id: string) { if (draft.value && !locked.value) { state.value.notice = ''; draft.value.characters = draft.value.characters.filter(c => c.characterId !== id) } }
+function removeEntity(id: string) { if (draft.value && !locked.value) { state.value.notice = ''; draft.value.entities = draft.value.entities.filter(e => e.entityId !== id) } }
 function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && event.isComposing) event.preventDefault() }
 </script>
 
 <template>
-  <section class="min-w-0 text-ink" :aria-labelledby="`${uid}-heading`">
-    <h3 :id="`${uid}-heading`" class="pt-3 pb-2 text-cap font-semibold text-ink-3">本幕设定</h3>
-    <p v-if="state.loading && !state.scene" role="status" class="text-meta text-ink-2">正在读取本幕设定…</p>
-    <template v-if="!state.editing">
-      <dl v-if="state.scene" class="space-y-2 text-ui">
-        <div><dt class="text-ink-2">标题</dt><dd class="break-words">{{ state.scene.title }}</dd></div>
-        <div v-if="state.scene.time"><dt class="text-ink-2">时间</dt><dd class="break-words">{{ state.scene.time }}</dd></div>
-        <div v-if="state.scene.place"><dt class="text-ink-2">地点备注</dt><dd class="break-words">{{ state.scene.place }}</dd></div>
-        <div><dt class="text-ink-2">出场角色</dt><dd class="break-words">{{ state.scene.characters.map(c => c.name).join('、') || '尚未添加' }}</dd></div>
-        <div><dt class="text-ink-2">关联实体</dt><dd class="break-words">{{ state.scene.entities?.map(e => `${e.name}（${roleLabel(e.role)}）`).join('、') || '尚未添加' }}</dd></div>
-      </dl>
-      <Button :id="`${uid}-edit`" type="button" variant="ghost" size="sm" class="mt-2" :disabled="locked || state.loading || !state.scene" :aria-expanded="false" :aria-controls="`${uid}-form`" @click="open">编辑本幕设定</Button>
-    </template>
+  <section class="min-w-0 text-ink" aria-label="时空与出场设定">
+    <p v-if="state.loading && !state.scene" role="status" class="py-2 text-meta text-ink-2">正在读取本幕设定…</p>
 
-    <form v-if="state.editing && draft" :id="`${uid}-form`" class="space-y-4" :aria-labelledby="`${uid}-heading`" :aria-busy="state.saving" @submit.prevent="save" @keydown="stopImeSubmit">
-      <fieldset :disabled="locked" class="min-w-0 space-y-4">
+    <form v-if="draft" :id="`${uid}-form`" class="space-y-4 pt-2" aria-label="直接编辑本幕设定" :aria-busy="state.saving" @submit.prevent="save" @keydown="stopImeSubmit">
+      <fieldset :disabled="locked" class="min-w-0 space-y-3.5">
         <legend class="sr-only">编辑本幕设定</legend>
-        <div class="space-y-1.5">
-          <label :for="`${uid}-title`" class="text-ui text-ink-2">标题</label>
-          <Input :id="`${uid}-title`" v-model="draft.title" name="title" required :maxlength="300" class="bg-paper text-body sm:text-ui" />
+        <div class="atelier-surface-group divide-y divide-line overflow-hidden">
+          <div class="grid grid-cols-[4.25rem_1fr] items-center">
+            <label :for="`${uid}-time`" class="px-3 py-2 text-meta font-medium text-ink-2">时间</label>
+            <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="可选，例如：深秋傍晚" class="h-11 rounded-none border-0 bg-transparent px-3 text-body shadow-none focus-visible:ring-0 sm:h-8 sm:text-ui coarse:h-11" />
+          </div>
+          <div class="grid grid-cols-[4.25rem_1fr] items-center">
+            <label :for="`${uid}-place`" class="px-3 py-2 text-meta font-medium text-ink-2">地点</label>
+            <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="可选，例如：老渡口茶馆" class="h-11 rounded-none border-0 bg-transparent px-3 text-body shadow-none focus-visible:ring-0 sm:h-8 sm:text-ui coarse:h-11" />
+          </div>
         </div>
-        <div class="space-y-1.5">
-          <label :for="`${uid}-time`" class="text-ui text-ink-2">时间（可选）</label>
-          <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="例如：深秋傍晚" class="bg-paper text-body sm:text-ui" />
-        </div>
-        <div class="space-y-1.5">
-          <label :for="`${uid}-place`" class="text-ui text-ink-2">地点备注（可选）</label>
-          <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="例如：老渡口茶馆" class="bg-paper text-body sm:text-ui" />
-        </div>
-        <fieldset class="min-w-0 space-y-2">
-          <legend class="text-ui text-ink-2">出场角色</legend>
-          <ul v-if="draft.characters.length" class="space-y-1">
-            <li v-for="character in draft.characters" :key="character.characterId" class="flex items-start justify-between gap-2">
-              <span class="min-w-0 break-words py-2 text-ui">{{ character.name }}</span>
-              <Button type="button" variant="ghost" size="sm" :aria-label="`移除角色 ${character.name}`" @click="removeCharacter(character.characterId)">移除</Button>
+
+        <fieldset class="min-w-0 space-y-2 border-t border-line pt-3">
+          <div class="flex items-center justify-between gap-2">
+            <legend class="text-meta font-semibold text-ink-2">出场角色</legend>
+            <DropdownMenu :modal="false">
+              <DropdownMenuTrigger as-child>
+                <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg px-2 text-meta text-accent-brand sm:min-h-7" :disabled="locked || state.targetsLoading || !state.characters.length">
+                  <Plus class="size-3.5" aria-hidden="true" />勾选添加角色
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="max-h-64 max-w-72 rounded-xl bg-paper" aria-label="出场角色">
+                <DropdownMenuCheckboxItem v-for="character in state.characters" :key="character.characterId" :model-value="characterSelected(character.characterId)" :disabled="locked || (!characterSelected(character.characterId) && draft.characters.length >= 32)" class="whitespace-normal break-words" @select.prevent @update:model-value="toggleCharacter(state, character, $event === true)">{{ character.name }}</DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <ul v-if="draft.characters.length" class="flex flex-wrap gap-1.5">
+            <li v-for="character in draft.characters" :key="character.characterId" class="inline-flex items-center gap-1 rounded-lg bg-side px-2 py-1 text-meta text-ink ring-1 ring-line">
+              <span class="break-words">{{ character.name }}</span>
+              <span class="text-cap text-ink-3">R{{ character.revision }}</span>
+              <Button type="button" variant="ghost" size="icon-xs" class="min-h-11 min-w-11 sm:min-h-5 sm:min-w-5" :aria-label="`移除角色 ${character.name}`" @click="removeCharacter(character.characterId)">
+                <X class="size-3" aria-hidden="true" />
+              </Button>
             </li>
           </ul>
-          <DropdownMenu :modal="false">
-            <DropdownMenuTrigger as-child><Button type="button" variant="ghost" size="sm" :disabled="locked || state.targetsLoading || !state.characters.length"><Plus class="size-4" aria-hidden="true" />勾选添加角色</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start" class="max-h-64 max-w-72 bg-side" aria-label="出场角色">
-              <DropdownMenuCheckboxItem v-for="character in state.characters" :key="character.characterId" :model-value="characterSelected(character.characterId)" :disabled="locked || (!characterSelected(character.characterId) && draft.characters.length >= 32)" class="whitespace-normal break-words" @select.prevent @update:model-value="toggleCharacter(state, character, $event === true)">{{ character.name }}</DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <p v-if="!state.targetsLoading && !state.characters.length && !state.targetsError" class="text-meta text-ink-2">还没有可选角色，可先在“角色”中创建。</p>
+          <p v-else-if="!state.targetsLoading && !state.characters.length && !state.targetsError" class="text-meta text-ink-3">还没有可选角色，可先在“角色”中创建。</p>
+          <p v-else-if="!draft.characters.length" class="text-meta text-ink-3">尚未添加出场角色。</p>
           <p v-if="draft.characters.length >= 32" class="text-meta text-ink-2">一幕最多添加 32 位角色。</p>
         </fieldset>
-        <fieldset class="min-w-0 space-y-2">
-          <legend class="text-ui text-ink-2">关联地点 / 物品实体</legend>
-          <ul v-if="draft.entities.length" class="space-y-3">
-            <li v-for="entity in draft.entities" :key="entity.entityId" class="min-w-0">
-              <div class="flex items-start justify-between gap-2">
-                <span class="min-w-0 break-words py-2 text-ui">{{ entity.name }}</span>
-                <Button type="button" variant="ghost" size="sm" :aria-label="`移除实体 ${entity.name}`" @click="removeEntity(entity.entityId)">移除</Button>
+
+        <fieldset class="min-w-0 space-y-2 border-t border-line pt-3">
+          <div class="flex items-center justify-between gap-2">
+            <legend class="text-meta font-semibold text-ink-2">关联地点 / 物品</legend>
+            <DropdownMenu :modal="false">
+              <DropdownMenuTrigger as-child>
+                <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg px-2 text-meta text-accent-brand sm:min-h-7" :disabled="locked || state.targetsLoading || !state.entities.length">
+                  <Plus class="size-3.5" aria-hidden="true" />勾选添加实体
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="max-h-64 max-w-72 rounded-xl bg-paper" aria-label="关联实体">
+                <DropdownMenuCheckboxItem v-for="entity in state.entities" :key="entity.entityId" :model-value="entitySelected(entity.entityId)" :disabled="locked || (!entitySelected(entity.entityId) && draft.entities.length >= 32)" class="whitespace-normal break-words" @select.prevent @update:model-value="toggleEntity(state, entity, $event === true)">{{ entity.name }}</DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <ul v-if="draft.entities.length" class="space-y-2">
+            <li v-for="entity in draft.entities" :key="entity.entityId" class="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-side px-2.5 py-1.5 ring-1 ring-line">
+              <div class="min-w-0 flex-1">
+                <span class="block truncate text-meta font-medium text-ink">{{ entity.name }}</span>
+                <DropdownMenu :modal="false">
+                  <DropdownMenuTrigger as-child>
+                    <Button type="button" variant="ghost" size="xs" :disabled="locked" :aria-label="`${entity.name}的用途：${roleLabel(entity.role)}`" class="-ml-1.5 min-h-11 text-cap text-ink-3 sm:min-h-6">
+                      {{ roleLabel(entity.role) }}<ChevronDown class="size-3" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" class="rounded-xl bg-paper">
+                    <DropdownMenuRadioGroup v-model="entity.role" :aria-label="`${entity.name}的用途`">
+                      <DropdownMenuRadioItem v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-              <DropdownMenu :modal="false">
-                <DropdownMenuTrigger as-child><Button type="button" variant="outline" size="sm" :disabled="locked" :aria-label="`${entity.name}的用途：${roleLabel(entity.role)}`" class="bg-side">{{ roleLabel(entity.role) }}<ChevronDown class="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="start" class="bg-side">
-                  <DropdownMenuRadioGroup v-model="entity.role" :aria-label="`${entity.name}的用途`">
-                    <DropdownMenuRadioItem v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button type="button" variant="ghost" size="icon-xs" class="min-h-11 min-w-11 shrink-0 sm:min-h-6 sm:min-w-6" :aria-label="`移除实体 ${entity.name}`" @click="removeEntity(entity.entityId)">
+                <X class="size-3.5" aria-hidden="true" />
+              </Button>
             </li>
           </ul>
-          <DropdownMenu :modal="false">
-            <DropdownMenuTrigger as-child><Button type="button" variant="ghost" size="sm" :disabled="locked || state.targetsLoading || !state.entities.length"><Plus class="size-4" aria-hidden="true" />勾选添加实体</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start" class="max-h-64 max-w-72 bg-side" aria-label="关联实体">
-              <DropdownMenuCheckboxItem v-for="entity in state.entities" :key="entity.entityId" :model-value="entitySelected(entity.entityId)" :disabled="locked || (!entitySelected(entity.entityId) && draft.entities.length >= 32)" class="whitespace-normal break-words" @select.prevent @update:model-value="toggleEntity(state, entity, $event === true)">{{ entity.name }}</DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <p v-if="!state.targetsLoading && !state.entities.length && !state.targetsError" class="text-meta text-ink-2">还没有可选实体，可先创建地点或物品设定。</p>
+          <p v-else-if="!state.targetsLoading && !state.entities.length && !state.targetsError" class="text-meta text-ink-3">还没有可选实体，可先创建地点或物品设定。</p>
+          <p v-else-if="!draft.entities.length" class="text-meta text-ink-3">尚未关联地点或物品。</p>
           <p v-if="draft.entities.length >= 32" class="text-meta text-ink-2">一幕最多关联 32 个实体。</p>
         </fieldset>
-        <p class="text-meta text-ink-2">新添加的角色与实体会固定为当前版本，之后修改原设定不会自动改变这一幕。</p>
+        <p class="text-cap text-ink-3">添加的角色与实体会固定为当前修订，后续修改原设定不会自动改变这一幕。</p>
       </fieldset>
-      <div v-if="state.conflict" class="space-y-3 text-ui text-ink-2">
+
+      <div v-if="state.conflict" class="space-y-3 rounded-xl border border-brand/40 bg-side p-3 text-ui text-ink-2">
         <p v-if="state.conflictLoading" role="status">正在读取最新设定…</p>
         <template v-else-if="state.latest">
-          <p>最新设定</p>
-          <dl class="space-y-1">
-            <div><dt>标题</dt><dd class="break-words">{{ state.latest.title }}</dd></div>
-            <div><dt>时间</dt><dd class="break-words">{{ state.latest.time || '未填写' }}</dd></div>
-            <div><dt>地点备注</dt><dd class="break-words">{{ state.latest.place || '未填写' }}</dd></div>
-            <div><dt>出场角色</dt><dd class="break-words">{{ state.latest.characters.map(c => c.name).join('、') || '无' }}</dd></div>
-            <div><dt>关联实体</dt><dd class="break-words">{{ state.latest.entities?.map(e => `${e.name}（${roleLabel(e.role)}）`).join('、') || '无' }}</dd></div>
+          <p class="font-medium text-ink">最新设定</p>
+          <dl class="space-y-1 text-meta">
+            <div><dt class="inline text-ink-3">时间：</dt><dd class="inline break-words">{{ state.latest.time || '未填写' }}</dd></div>
+            <div><dt class="inline text-ink-3">地点：</dt><dd class="inline break-words">{{ state.latest.place || '未填写' }}</dd></div>
+            <div><dt class="inline text-ink-3">角色：</dt><dd class="inline break-words">{{ state.latest.characters.map(c => c.name).join('、') || '无' }}</dd></div>
+            <div><dt class="inline text-ink-3">实体：</dt><dd class="inline break-words">{{ state.latest.entities?.map(e => `${e.name}（${roleLabel(e.role)}）`).join('、') || '无' }}</dd></div>
           </dl>
           <div class="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" :disabled="locked" @click="resolveContext(state, true)">保留我的改动</Button>
@@ -334,22 +341,26 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         </template>
         <Button v-else type="button" variant="ghost" size="sm" @click="readLatestContext(state)">重新读取最新设定</Button>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <Button type="submit" variant="default" size="sm" :disabled="locked || state.conflict">{{ state.saving ? '正在保存…' : '保存设定' }}</Button>
-        <Button type="button" variant="ghost" :disabled="locked" @click="cancel">取消</Button>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <Button type="submit" :variant="dirty || state.uncertain ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="locked || state.conflict || (!dirty && !state.uncertain)">
+          {{ state.saving ? '正在保存…' : '保存设定' }}
+        </Button>
+        <Button v-if="dirty" type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="locked" @click="cancel">还原</Button>
       </div>
     </form>
+
     <p v-if="state.error" :id="`${uid}-error`" tabindex="-1" role="alert" class="mt-3 text-ui text-brand">{{ state.error }}</p>
     <Button v-if="state.error && !state.scene" type="button" variant="ghost" size="sm" :disabled="state.loading" @click="loadContext(state, projectId)">重新读取设定</Button>
     <div v-if="state.uncertain" class="mt-3 space-y-2">
       <p class="text-meta text-ink-2">先核对上次保存的结果，再继续编辑。</p>
       <Button type="button" variant="outline" size="sm" class="bg-side" :disabled="state.saving" @click="save">{{ state.saving ? '正在核对…' : '核对上次保存结果' }}</Button>
     </div>
-    <div v-if="state.editing && state.targetsError" class="mt-3 space-y-1">
+    <div v-if="state.targetsError" class="mt-3 space-y-1">
       <p role="alert" class="text-meta text-brand">选择列表未能读取：{{ state.targetsError }}</p>
       <Button type="button" variant="ghost" size="sm" :disabled="state.targetsLoading" @click="loadContextTargets(state, state.scene?.placement?.projectId ?? projectId)">重新读取角色与实体</Button>
     </div>
-    <p v-if="state.editing && state.targetsLoading" role="status" class="mt-3 text-meta text-ink-2">正在读取角色与实体…</p>
+    <p v-if="state.targetsLoading" role="status" class="mt-3 text-meta text-ink-2">正在读取角色与实体…</p>
     <p v-if="state.notice" role="status" class="mt-3 text-meta text-ink-2">{{ state.notice }}</p>
   </section>
 </template>

@@ -86,9 +86,19 @@ try {
   }
 } catch { /* Invalid preferences use the defaults. */ }
 
+let themeTimer: ReturnType<typeof setTimeout> | undefined
+
 watch(
   reader,
-  () => {
+  (_next, prev) => {
+    const prevTheme = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined
+    if (prev && prevTheme && prevTheme !== reader.theme && typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-transitioning')
+      clearTimeout(themeTimer)
+      themeTimer = setTimeout(() => {
+        document.documentElement.classList.remove('theme-transitioning')
+      }, 260)
+    }
     Object.assign(document.documentElement.dataset, reader)
     syncThemeMeta(reader.theme)
     store(key, JSON.stringify(reader))

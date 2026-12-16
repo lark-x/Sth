@@ -1,22 +1,32 @@
 <script setup lang="ts">
-// 全站搜索弹窗（Ctrl/Cmd+K 与顶栏入口）：对接 workspace.search，直达作品标签、记录或任务。
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Search } from '@lucide/vue'
+// 全站搜索与客户端命令面板（Ctrl/Cmd+K）：支持 ↑↓/Enter 键盘直达、快捷动作与跨资源筛选。
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { CornerDownLeft, Link2, NotebookPen, Palette, Plus, Search } from '@lucide/vue'
 import { assetContentHref } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import type { ResourceKind, ReviewStatus, SearchItem } from '../api/provenance-types'
+import { openCreation } from '../library/creation'
 import { useRouter } from '../navigation/context'
+import { workbenchHref } from '../router'
+import { reader, themes } from '../workbench/reading'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
-import { workbenchHref } from '../router'
+import { Kbd } from './ui/kbd'
 
 const open = defineModel<boolean>('open', { default: false })
 const { navigate } = useRouter()
 
 type KindChip = { key: string; label: string; kinds?: ResourceKind[] }
 type StatusChip = { key: 'all' | ReviewStatus; label: string }
+interface QuickAction {
+  id: string
+  label: string
+  hint: string
+  icon: typeof Plus
+  run: () => void
+}
 
 const kindChips: KindChip[] = [
   { key: 'all', label: '全部' },
@@ -58,13 +68,74 @@ const loading = ref(false)
 const error = ref('')
 const items = ref<SearchItem[]>([])
 const total = ref(0)
+const selectedIndex = ref(0)
 const inputEl = ref<InstanceType<typeof Input>>()
+const listEl = ref<HTMLElement>()
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
 let disposed = false
 
 const activeKinds = computed(() => kindChips.find(c => c.key === kindKey.value)?.kinds)
+const showQuickActions = computed(() => !query.value.trim() && kindKey.value === 'all' && statusKey.value === 'all')
+
+function cycleTheme() {
+  const order = ['day', 'book', 'night'] as const
+  const current = order.indexOf(reader.theme as (typeof order)[number])
+  reader.theme = order[(current + 1) % order.length] ?? 'day'
+}
+
+const quickActions = computed<QuickAction[]>(() => {
+  if (!showQuickActions.value) return []
+  const themeName = themes[reader.theme as keyof typeof themes] ?? '浅色'
+  return [
+    {
+      id: 'new-note',
+      label: '新建记录',
+      hint: '随手记',
+      icon: NotebookPen,
+      run: () => {
+        open.value = false
+        navigate('/diaries/new')
+      },
+    },
+    {
+      id: 'new-project',
+      label: '新建作品',
+      hint: '书架',
+      icon: Plus,
+      run: () => {
+        open.value = false
+        openCreation('project')
+      },
+    },
+    {
+      id: 'cycle-theme',
+      label: `切换主题（当前：${themeName}）`,
+      hint: '外观',
+      icon: Palette,
+      run: () => {
+        cycleTheme()
+      },
+    },
+    {
+      id: 'connections',
+      label: '管理 AI 连接与配对码',
+      hint: '设置',
+      icon: Link2,
+      run: () => {
+        open.value = false
+        navigate('/settings/connections')
+      },
+    },
+  ]
+})
+
+const totalSelectable = computed(() => quickActions.value.length + items.value.length)
+
+watch([quickActions, items], () => {
+  if (selectedIndex.value >= totalSelectable.value) selectedIndex.value = Math.max(0, totalSelectable.value - 1)
+})
 
 async function runSearch() {
   if (!open.value) return
@@ -82,6 +153,7 @@ async function runSearch() {
     if (disposed || ticket !== seq || !open.value) return
     items.value = result.items
     total.value = result.total
+    selectedIndex.value = 0
   } catch (err) {
     if (disposed || ticket !== seq || !open.value) return
     error.value = describe(err)
@@ -98,14 +170,17 @@ function scheduleSearch(immediate = false) {
 }
 
 watch(open, isOpen => {
-  if (isOpen) scheduleSearch(true)
-  else {
+  if (isOpen) {
+    selectedIndex.value = 0
+    scheduleSearch(true)
+  } else {
     clearTimeout(timer)
     seq++
   }
 }, { immediate: true })
 
 watch([query, kindKey, statusKey], () => {
+  selectedIndex.value = 0
   if (open.value) scheduleSearch(false)
 })
 
@@ -142,6 +217,39 @@ function pick(item: SearchItem) {
   navigate(target)
 }
 
+function moveSelection(delta: number) {
+  const count = totalSelectable.value
+  if (!count) return
+  selectedIndex.value = (selectedIndex.value + delta + count) % count
+  void nextTick(() => {
+    listEl.value?.querySelector<HTMLElement>(`[data-cmd-idx="${selectedIndex.value}"]`)?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+function runSelected() {
+  const idx = selectedIndex.value
+  if (idx < quickActions.value.length) {
+    quickActions.value[idx]?.run()
+    return
+  }
+  const item = items.value[idx - quickActions.value.length]
+  if (item) pick(item)
+}
+
+function onInputKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    moveSelection(1)
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    moveSelection(-1)
+  } else if (event.key === 'Enter' && totalSelectable.value > 0) {
+    event.preventDefault()
+    runSelected()
+  }
+}
+
 function focusInput(event: Event) {
   event.preventDefault()
   ;(inputEl.value?.$el as HTMLInputElement | undefined)?.focus()
@@ -150,50 +258,63 @@ function focusInput(event: Event) {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="flex max-h-[88dvh] flex-col gap-4 overflow-hidden bg-paper sm:max-w-2xl" data-global-search-dialog @open-auto-focus="focusInput">
-      <div class="space-y-1 pr-8">
-        <DialogTitle>全站搜索</DialogTitle>
-        <DialogDescription>查找记录、正文、场景、人物、地点设定、拍板与素材（Ctrl/Cmd + K）</DialogDescription>
-      </div>
+    <DialogContent
+      :show-close-button="false"
+      class="flex max-h-[86dvh] flex-col gap-0 overflow-hidden bg-paper/95 p-0 backdrop-blur-xl sm:max-w-2xl"
+      data-global-search-dialog
+      @open-auto-focus="focusInput"
+    >
+      <DialogTitle class="sr-only">全站搜索与命令面板</DialogTitle>
+      <DialogDescription class="sr-only">查找记录、正文、场景、人物、地点设定、拍板与素材，或执行快捷命令（Ctrl/Cmd + K）</DialogDescription>
 
-      <div class="relative">
-        <Search aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+      <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+        <Search aria-hidden="true" class="size-4 shrink-0 text-ink-3" />
         <Input
           ref="inputEl"
           v-model="query"
           type="search"
           data-global-search-input
           aria-label="全站搜索关键词"
-          placeholder="输入关键词、标题、人名或台词片段…"
-          class="min-h-11 pl-9 text-base sm:text-ui"
+          placeholder="搜索记录、正文、人物、拍板，或选择下方快捷动作…"
+          class="min-h-10 flex-1 border-0 bg-transparent px-1 text-base shadow-none focus-visible:ring-0 sm:text-ui"
+          @keydown="onInputKeydown"
         />
+        <button
+          type="button"
+          aria-label="关闭搜索"
+          class="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-meta text-ink-3 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-ring sm:min-h-7"
+          @click="open = false"
+        >
+          <Kbd class="hidden sm:inline-flex">Esc</Kbd>
+          <span class="sm:hidden">取消</span>
+        </button>
       </div>
 
-      <div class="space-y-2">
-        <div role="group" aria-label="按内容类型筛选" class="flex flex-wrap gap-1">
+      <div class="space-y-1.5 border-b border-line bg-side/50 px-4 py-2">
+        <div role="group" aria-label="按内容类型筛选" class="scroll-sth flex items-center gap-1 overflow-x-auto pb-0.5">
           <Button
             v-for="chip in kindChips"
             :key="chip.key"
             type="button"
             variant="ghost"
             size="sm"
-            class="min-h-11 rounded-md px-2.5 text-meta font-normal sm:min-h-8"
-            :class="kindKey === chip.key ? 'bg-sel-paper text-ink font-medium' : 'text-ink-2'"
+            class="min-h-11 shrink-0 rounded-lg px-2.5 text-meta font-normal transition-colors sm:min-h-7"
+            :class="kindKey === chip.key ? 'bg-paper font-medium text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:bg-sel-side'"
             :aria-pressed="kindKey === chip.key"
             @click="kindKey = chip.key"
           >
             {{ chip.label }}
           </Button>
         </div>
-        <div role="group" aria-label="按审阅状态筛选" class="flex flex-wrap gap-1">
+        <div role="group" aria-label="按审阅状态筛选" class="scroll-sth flex items-center gap-1 overflow-x-auto">
           <Button
             v-for="chip in statusChips"
             :key="chip.key"
             type="button"
             variant="ghost"
             size="sm"
-            class="min-h-11 rounded-md px-2.5 text-meta font-normal sm:min-h-8"
-            :class="statusKey === chip.key ? 'bg-sel-paper text-ink font-medium' : 'text-ink-2'"
+            class="min-h-11 shrink-0 rounded-lg px-2.5 text-cap font-normal transition-colors sm:min-h-7"
+            :class="statusKey === chip.key ? 'bg-accent-brand-soft font-medium text-accent-brand' : 'text-ink-3 hover:text-ink'"
             :aria-pressed="statusKey === chip.key"
             @click="statusKey = chip.key"
           >
@@ -202,39 +323,76 @@ function focusInput(event: Event) {
         </div>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto border-t border-line pt-3">
-        <p v-if="loading" role="status" class="py-4 text-ui text-ink-3">正在搜索工作区…</p>
-        <p v-else-if="error" role="alert" class="py-4 text-ui text-brand">{{ error }}</p>
-        <p v-else-if="!items.length" role="status" class="py-6 text-center text-ui text-ink-2">没有找到匹配的内容，换个关键词或筛选条件试试。</p>
-        <template v-else>
-          <p class="mb-2 text-meta text-ink-3">共找到 {{ total }} 项{{ total > items.length ? `，当前显示前 ${items.length} 项` : '' }}</p>
-          <ul role="list" class="divide-y divide-line">
-            <li v-for="item in items" :key="`${item.resourceKind}:${item.resourceId}`">
-              <a
-                :href="resolveHref(item)"
-                class="flex min-h-11 items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
-                @click.prevent="pick(item)"
+      <div ref="listEl" class="scroll-sth min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
+        <section v-if="quickActions.length" aria-label="快捷动作" class="space-y-1">
+          <p class="px-2 text-cap font-semibold tracking-wide text-ink-3">快捷操作</p>
+          <ul role="list" class="space-y-0.5">
+            <li v-for="(act, idx) in quickActions" :key="act.id">
+              <button
+                type="button"
+                :data-cmd-idx="idx"
+                class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-ui transition sm:min-h-9"
+                :class="selectedIndex === idx ? 'bg-accent-brand-soft text-accent-brand font-medium' : 'text-ink hover:bg-sel-paper'"
+                @mouseenter="selectedIndex = idx"
+                @click="act.run()"
               >
-                <img
-                  v-if="item.thumbnailAssetId"
-                  :src="assetContentHref(item.thumbnailAssetId)"
-                  alt=""
-                  class="size-12 shrink-0 rounded-md bg-side object-cover"
-                  loading="lazy"
-                />
-                <span class="min-w-0 flex-1 space-y-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
-                    <span class="break-words text-ui font-medium text-ink">{{ item.title }}</span>
-                  </span>
-                  <span v-if="item.excerpt" class="line-clamp-2 block break-words text-meta text-ink-2">{{ item.excerpt }}</span>
-                  <ProvenanceBadge v-if="item.provenance" :state="item.provenance" compact hide-legacy />
-                </span>
-              </a>
+                <component :is="act.icon" class="size-4 shrink-0" :class="selectedIndex === idx ? 'text-accent-brand' : 'text-ink-3'" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">{{ act.label }}</span>
+                <span class="shrink-0 text-cap text-ink-3">{{ act.hint }}</span>
+              </button>
             </li>
           </ul>
-        </template>
+        </section>
+
+        <section aria-label="搜索结果" class="space-y-1">
+          <p v-if="loading" role="status" class="px-2 py-4 text-ui text-ink-3">正在搜索工作区…</p>
+          <p v-else-if="error" role="alert" class="px-2 py-4 text-ui text-brand">{{ error }}</p>
+          <p v-else-if="!items.length" role="status" class="px-2 py-6 text-center text-ui text-ink-2">没有找到匹配的内容，换个关键词或筛选条件试试。</p>
+          <template v-else>
+            <p class="px-2 text-cap font-medium text-ink-3">共找到 {{ total }} 项{{ total > items.length ? `，当前显示前 ${items.length} 项` : '' }}</p>
+            <ul role="list" class="divide-y divide-line">
+              <li v-for="(item, index) in items" :key="`${item.resourceKind}:${item.resourceId}`">
+                <a
+                  :href="resolveHref(item)"
+                  :data-cmd-idx="quickActions.length + index"
+                  class="flex min-h-11 items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                  :class="selectedIndex === quickActions.length + index ? 'bg-sel-paper-strong' : 'hover:bg-sel-paper'"
+                  @mouseenter="selectedIndex = quickActions.length + index"
+                  @click.prevent="pick(item)"
+                >
+                  <img
+                    v-if="item.thumbnailAssetId"
+                    :src="assetContentHref(item.thumbnailAssetId)"
+                    alt=""
+                    class="size-11 shrink-0 rounded-lg bg-side object-cover"
+                    loading="lazy"
+                  />
+                  <span class="min-w-0 flex-1 space-y-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="rounded-md bg-chip px-2 py-0.5 text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
+                      <span class="break-words text-ui font-medium text-ink">{{ item.title }}</span>
+                    </span>
+                    <span v-if="item.excerpt" class="line-clamp-2 block break-words text-meta text-ink-2">{{ item.excerpt }}</span>
+                    <ProvenanceBadge v-if="item.provenance" :state="item.provenance" compact hide-legacy />
+                  </span>
+                </a>
+              </li>
+            </ul>
+          </template>
+        </section>
       </div>
+
+      <footer class="hidden items-center justify-between border-t border-line bg-side/40 px-4 py-2 text-cap text-ink-3 sm:flex">
+        <span class="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          <span>选择</span>
+          <span aria-hidden="true">·</span>
+          <Kbd><CornerDownLeft class="size-3" aria-hidden="true" /> Enter</Kbd>
+          <span>打开</span>
+        </span>
+        <span>Sth 命令面板</span>
+      </footer>
     </DialogContent>
   </Dialog>
 </template>

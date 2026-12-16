@@ -2,6 +2,7 @@
 // 作品内容盘点面板（吸收自 VaultInventoryView）：按作品读取全量盘点、缺漏清单与归属统计。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { BookOpen, ChevronDown, FileText, RefreshCw, Scale, Users } from '@lucide/vue'
+import { AtelierSegmented } from '@/components/atelier'
 import { describe } from '../api/invoke'
 import { getProjectInventory } from '../api/query-cache'
 import type { InventoryGap, InventorySceneStatus, ProjectInventory } from '../api/provenance-types'
@@ -137,38 +138,30 @@ const filters: { value: FilterMode; label: string }[] = [
 </script>
 
 <template>
-  <section aria-label="作品内容清单" class="@container min-w-0 space-y-4 rounded-lg border border-line bg-paper p-5" data-inventory-view>
+  <section aria-label="作品内容清单" class="@container atelier-surface-group min-w-0 space-y-4 p-4 sm:p-6" data-inventory-view>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="space-y-1">
-        <h3 class="text-head font-medium text-ink">作品内容盘点</h3>
+        <h3 class="text-head font-semibold text-ink">作品内容盘点</h3>
         <p class="text-meta text-ink-2">一屏核对已定稿进度、继承人物设定、关联记录与待处理缺漏。</p>
       </div>
-      <Button variant="outline" size="sm" class="min-h-11 text-ui md:min-h-9" :disabled="loading" @click="load(projectId, true)">
+      <Button variant="outline" size="sm" class="min-h-11 rounded-lg text-ui md:min-h-8" :disabled="loading" @click="load(projectId, true)">
         <RefreshCw aria-hidden="true" class="size-4" />重新盘点
       </Button>
     </div>
 
-    <div class="flex flex-wrap gap-1" role="group" aria-label="清单筛选">
-      <Button
-        v-for="filter in filters"
-        :key="filter.value"
-        variant="ghost"
-        size="sm"
-        class="min-h-11 rounded-md px-3 text-meta font-normal md:min-h-8"
-        :class="filterMode === filter.value ? 'bg-sel-paper text-ink' : 'text-ink-2'"
-        :aria-pressed="filterMode === filter.value"
-        @click="filterMode = filter.value"
-      >
-        {{ filter.label }}
-      </Button>
-    </div>
+    <AtelierSegmented
+      v-model="filterMode"
+      aria-label="清单筛选"
+      size="xs"
+      :options="filters"
+    />
 
     <p v-if="error" role="alert" class="text-ui text-brand">{{ error }}</p>
     <p v-else-if="loading && !inventory" role="status" class="text-ui text-ink-2">正在盘点作品内容…</p>
 
-    <div v-else-if="inventory" class="space-y-6">
+    <div v-else-if="inventory" class="space-y-5">
       <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4" role="list" aria-label="作品统计摘要">
-        <div v-for="card in summaryCards" :key="card.label" role="listitem" class="min-w-0 rounded-lg border border-line bg-side/40 p-4">
+        <div v-for="card in summaryCards" :key="card.label" role="listitem" class="atelier-inset min-w-0 rounded-xl p-3.5">
           <p class="text-meta text-ink-2">{{ card.label }}</p>
           <p class="mt-1 text-head font-semibold tabular-nums text-ink">{{ card.value }}</p>
           <p v-if="card.detail.length" class="mt-1.5 flex flex-wrap gap-x-2 text-meta text-ink-3">
@@ -188,7 +181,7 @@ const filters: { value: FilterMode; label: string }[] = [
               <p class="break-words text-ui text-ink">{{ gap.title }}</p>
               <p class="text-meta text-ink-3">{{ gap.detail }}</p>
             </div>
-            <Button type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-8" @click="openGap(gap)">去处理</Button>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="openGap(gap)">去处理</Button>
           </li>
         </ul>
       </section>
@@ -199,7 +192,7 @@ const filters: { value: FilterMode; label: string }[] = [
           <ChevronDown class="size-4 text-ink-3 transition-transform" :class="isOpen('chapters') ? '' : '-rotate-90'" aria-hidden="true" />
         </Button>
         <div v-if="isOpen('chapters')" class="space-y-3">
-          <div v-for="chapter in filteredScenes" :key="chapter.chapterId" class="space-y-1.5 rounded-md border border-line bg-side/30 p-3">
+          <div v-for="chapter in filteredScenes" :key="chapter.chapterId" class="space-y-1.5 rounded-xl border border-line bg-side/30 p-3.5">
             <h4 class="text-ui font-medium text-ink">{{ chapter.title }}</h4>
             <ul role="list" class="divide-y divide-line">
               <li v-for="scene in chapter.scenes" :key="scene.sceneId" class="flex flex-wrap items-center justify-between gap-2 py-2">

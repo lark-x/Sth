@@ -9,7 +9,9 @@ import { getWorkspaceToday } from '../api/query-cache'
 import type { ProvenanceState, ResourceKind } from '../api/provenance-types'
 import type { Diary } from '../api/types'
 import ProvenanceBadge from '../components/ProvenanceBadge.vue'
+import { AtelierSegmented } from '../components/atelier'
 import { Button } from '../components/ui/button'
+import { Progress } from '../components/ui/progress'
 import { Textarea } from '../components/ui/textarea'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { formatRelativeTime } from '../lib/time'
@@ -48,7 +50,8 @@ const directPaths: Partial<Record<ResourceKind, string>> = {
   scene: 'scenes',
   draft: 'drafts',
 }
-const todayLabel = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
+const nowDate = new Date()
+const todayLabel = `${new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(nowDate)} · ${new Intl.DateTimeFormat('zh-CN', { weekday: 'long' }).format(nowDate)}`
 
 let disposed = false
 const tickets = { today: 0 }
@@ -173,6 +176,11 @@ function reviewHref(item: ProvenanceState) {
 }
 const statusLabel = (item: ProvenanceState) => (item.reviewStatus === 'discuss' ? '待讨论' : 'AI 新写')
 const editorLabel = (item: ProvenanceState) => (item.lastEditedByKind === 'human' ? '我' : item.lastEditedByLabel)
+function adoptedPercent(projectId: string) {
+  const value = progress[projectId]
+  if (!value || value.scenes <= 0) return 0
+  return Math.round((value.adoptedScenes / value.scenes) * 100)
+}
 
 // ---- 还没编入的记录 ----
 type TodayRecord = Omit<Diary, 'character' | 'sourcePins'>
@@ -273,219 +281,235 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main data-today-page class="min-h-0 flex-1 overflow-y-auto bg-canvas" aria-labelledby="today-title">
-    <div class="mx-auto w-full max-w-5xl space-y-8 px-4 pt-6 pb-28 sm:px-8 sm:pt-10 md:pb-16">
+  <main data-today-page class="scroll-sth min-h-0 flex-1 overflow-y-auto bg-canvas" aria-labelledby="today-title">
+    <div class="mx-auto w-full max-w-6xl space-y-6 px-4 pt-4 pb-32 sm:px-8 sm:pt-8 md:pb-14">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div class="space-y-0.5">
           <p class="text-meta font-medium tracking-wide text-ink-3">{{ todayLabel }}</p>
-          <h1 id="today-title" class="text-title font-bold tracking-tight text-ink">今天</h1>
+          <h1 id="today-title" class="page-title text-ink">今天</h1>
         </div>
-        <Button v-if="!props.activeConnections" type="button" variant="ghost" size="sm" class="atelier-pill rounded-full px-3.5 text-ink-2" @click="emit('openAiConnect')">
+        <Button v-if="!props.activeConnections" type="button" variant="outline" size="sm" class="rounded-lg px-3 text-ink-2" @click="emit('openAiConnect')">
           配对 AI 助手
         </Button>
-        <div v-else class="atelier-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-meta font-medium text-ink-2">
-          <span class="size-2 rounded-full bg-prov-ai" aria-hidden="true" />
-          <span>AI 已就绪</span>
-        </div>
       </header>
 
-      <!-- 随手记一笔（苹果手记悬浮纸卡） -->
-      <section
-        data-today-section="note"
-        class="atelier-card rounded-3xl p-4 transition focus-within:ring-2 focus-within:ring-ring/20 sm:p-6"
-      >
-        <p v-if="mobileSync.pending" role="status" class="mb-2 text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
-        <label for="today-note-input" class="sr-only">随手记一笔</label>
-        <Textarea
-          id="today-note-input"
-          v-model="draft"
-          rows="4"
-          class="min-h-28 resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-body"
-          placeholder="随手记一笔，一句话也行，标题和日期都可以不填…"
-          @keydown="onNoteKey"
-        />
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-          <div class="min-w-0 flex-1">
-            <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
-            <p v-else-if="savedNotice" role="status" class="break-words text-ui text-ink-2">{{ savedNotice }}</p>
-            <p v-else class="hidden text-meta text-ink-3 sm:block">随记归档 · ⌘ / Ctrl + Enter 保存</p>
-          </div>
-          <Button type="button" size="sm" class="min-h-11 rounded-full px-4 font-semibold sm:min-h-8" :disabled="saving || !draft.trim()" @click="saveNote">
-            {{ saving ? '正在保存…' : '记下' }}<ArrowRight class="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </section>
-
-      <!-- 待我过目 & 未编入记录（iOS Grouped Inset 卡） -->
-      <section data-today-section="review" aria-labelledby="today-review" class="space-y-3" :aria-busy="review.state === 'loading'">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="today-review" class="text-head font-semibold tracking-tight text-ink">待我过目</h2>
-          <div v-if="review.items.length" role="group" aria-label="筛选待过目内容" class="atelier-seg flex flex-wrap gap-0.5">
-            <Button
-              v-for="[value, label] in ([['all', '全部'], ['unseen_ai', 'AI 新写'], ['discuss', '待讨论']] as const)"
-              :key="value"
-              type="button"
-              variant="ghost"
-              size="sm"
-              class="min-h-11 rounded-lg px-2.5 text-meta font-medium sm:min-h-7"
-              :class="review.filter === value ? 'bg-paper text-ink shadow-xs' : 'text-ink-2 hover:bg-transparent'"
-              :aria-pressed="review.filter === value"
-              @click="review.filter = value"
-            >
-              {{ label }}
+      <div class="grid grid-cols-1 gap-7 md:grid-cols-[minmax(0,1fr)_21rem] md:items-start">
+        <!-- 随手记一笔（轻量快速录入） -->
+        <section
+          data-today-section="note"
+          class="atelier-surface-group p-3.5 transition duration-200 focus-within:ring-2 focus-within:ring-accent-brand/20 sm:p-4 md:col-start-1"
+        >
+          <p v-if="mobileSync.pending" role="status" class="mb-2 text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
+          <label for="today-note-input" class="sr-only">随手记一笔</label>
+          <Textarea
+            id="today-note-input"
+            v-model="draft"
+            rows="2"
+            class="min-h-16 resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui"
+            placeholder="随手记一笔，一句话也行，标题和日期都可以不填…"
+            @keydown="onNoteKey"
+          />
+          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2.5">
+            <div class="min-w-0 flex-1">
+              <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
+              <p v-else-if="savedNotice" role="status" class="break-words text-meta text-ink-2">{{ savedNotice }}</p>
+              <p v-else class="hidden text-meta text-ink-3 sm:block">随记归档 · ⌘ / Ctrl + Enter 保存</p>
+            </div>
+            <Button type="button" size="sm" class="min-h-11 rounded-lg px-3.5 font-medium sm:min-h-8" :disabled="saving || !draft.trim()" @click="saveNote">
+              {{ saving ? '正在保存…' : '记下' }}<ArrowRight class="size-3.5" aria-hidden="true" />
             </Button>
           </div>
-        </div>
-        <p v-if="review.actionError" role="alert" class="text-ui text-brand">{{ review.actionError }}</p>
-        <div v-if="review.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
-          <span class="sr-only">正在读取…</span>
-          <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
-          <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
-        </div>
-        <div v-else-if="review.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
-          <p class="text-ui text-brand">{{ review.error }}</p>
-          <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
-        </div>
-        <p v-else-if="!visibleReviewItems.length" class="atelier-inset rounded-2xl px-4 py-3.5 text-ui text-ink-2">
-          {{ review.items.length ? '当前筛选下没有内容。' : '没有新的改动。助手写入或改过的内容会出现在这里。' }}
-        </p>
-        <ul v-else role="list" class="atelier-card divide-y divide-line overflow-hidden rounded-2xl">
-          <li v-for="item in visibleReviewItems" :key="reviewKey(item)" class="flex flex-wrap items-center gap-2 px-4 py-3 transition hover:bg-sel-paper/70">
-            <a :href="reviewHref(item)" class="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-0.5" @click.prevent="navigate(reviewHref(item))">
-              <span class="min-w-0 flex-1 space-y-1">
-                <span class="block break-words text-ui font-medium text-ink">{{ item.title }}</span>
+        </section>
+
+        <!-- 待我过目（AI 成果收件箱，信息去重） -->
+        <section data-today-section="review" aria-labelledby="today-review" class="space-y-2.5 md:col-start-1" :aria-busy="review.state === 'loading'">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-review" class="text-head font-semibold tracking-tight text-ink">待我过目</h2>
+            <AtelierSegmented
+              v-if="review.items.length"
+              v-model="review.filter"
+              aria-label="筛选待过目内容"
+              :options="[
+                { value: 'all', label: '全部' },
+                { value: 'unseen_ai', label: 'AI 新写' },
+                { value: 'discuss', label: '待讨论' },
+              ] as const"
+            />
+          </div>
+          <p v-if="review.actionError" role="alert" class="text-ui text-brand">{{ review.actionError }}</p>
+          <div v-if="review.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
+            <span class="sr-only">正在读取…</span>
+            <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
+            <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
+          </div>
+          <div v-else-if="review.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
+            <p class="text-ui text-brand">{{ review.error }}</p>
+            <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
+          </div>
+          <p v-else-if="!visibleReviewItems.length" class="atelier-inset rounded-2xl px-4 py-3 text-ui text-ink-2">
+            {{ review.items.length ? '当前筛选下没有内容。' : '没有新的改动。助手写入或改过的内容会出现在这里。' }}
+          </p>
+          <ul v-else role="list" class="atelier-surface-group divide-y divide-line overflow-hidden">
+            <li v-for="item in visibleReviewItems" :key="reviewKey(item)" class="flex items-center gap-2 px-4 py-2.5 transition hover:bg-sel-paper/70">
+              <a :href="reviewHref(item)" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 py-0.5" @click.prevent="navigate(reviewHref(item))">
+                <span class="flex flex-wrap items-center gap-2">
+                  <span class="break-words text-ui font-medium text-ink">{{ item.title }}</span>
+                  <span class="rounded-md bg-chip px-1.5 py-0.5 text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
+                </span>
                 <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-3">
                   <ProvenanceBadge :state="item" compact class="shrink-0 whitespace-nowrap" />
-                  <span>{{ kindLabels[item.resourceKind] }} · {{ statusLabel(item) }} · 最后编辑：{{ editorLabel(item) }} · {{ formatRelativeTime(item.lastEditedAt) }}</span>
+                  <span v-if="item.reviewStatus === 'discuss' && item.lastEditedByLabel">{{ editorLabel(item) }}</span>
+                  <span>{{ formatRelativeTime(item.lastEditedAt) }}</span>
                 </span>
-              </span>
-              <ArrowRight class="mt-1 size-4 shrink-0 text-ink-3" aria-hidden="true" />
-            </a>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              class="min-h-11 shrink-0 rounded-full px-3 sm:min-h-8"
-              :aria-label="`标记已阅：${item.title}`"
-              :disabled="reviewingKeys.has(reviewKey(item))"
-              @click="markReviewed(item)"
-            >
-              <Check class="size-4" aria-hidden="true" />已阅
-            </Button>
-          </li>
-        </ul>
-      </section>
-
-      <!-- 还没编入的记录 -->
-      <section data-today-section="records" aria-labelledby="today-records" class="space-y-3" :aria-busy="records.state === 'loading'">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="today-records" class="text-head font-semibold tracking-tight text-ink">还没编入的记录</h2>
-          <Button as="a" href="/diaries" variant="ghost" size="sm" class="rounded-full text-ui text-primary" @click.prevent="navigate('/diaries')">全部记录</Button>
-        </div>
-        <div v-if="records.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
-          <span class="sr-only">正在读取…</span>
-          <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
-          <div class="atelier-skeleton h-10 w-3/4 animate-pulse" aria-hidden="true" />
-        </div>
-        <div v-else-if="records.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
-          <p class="text-ui text-brand">{{ records.error }}</p>
-          <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
-        </div>
-        <p v-else-if="!records.items.length" class="atelier-inset rounded-2xl px-4 py-3.5 text-ui text-ink-2">记录都已经编进故事了。</p>
-        <ul v-else role="list" class="atelier-card divide-y divide-line overflow-hidden rounded-2xl">
-          <li v-for="note in records.items" :key="note.noteId" class="space-y-2 px-4 py-3 transition hover:bg-sel-paper/70">
-            <div class="flex flex-wrap items-start gap-3">
-              <a :href="note.href" class="min-h-11 min-w-0 flex-1 hover:underline sm:min-h-0" @click.prevent="navigate(note.href)">
-                <span :class="['block break-words text-ui', note.untitled ? 'text-ink-2' : 'font-medium text-ink']">{{ note.title }}</span>
-                <span v-if="note.diaryDate" class="block text-meta text-ink-3">{{ note.diaryDate }}</span>
               </a>
-              <Button type="button" variant="outline" size="sm" class="min-h-11 shrink-0 rounded-full px-3 sm:min-h-8" @click="copyPrompt(note)">
-                <Copy class="size-4" aria-hidden="true" />{{ copiedId === note.noteId ? '已复制' : '复制给 AI 的指令' }}
-              </Button>
-            </div>
-            <div v-if="copyFallback.noteId === note.noteId" role="alert" class="space-y-1">
-              <p class="text-meta text-brand">无法写入剪贴板，请手动复制下面的指令：</p>
-              <p class="select-all whitespace-pre-wrap break-words rounded-xl bg-side px-3 py-2 text-meta text-ink-2">{{ copyFallback.text }}</p>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <!-- 我的作品书架 -->
-      <section data-today-section="projects" aria-labelledby="today-projects" class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="today-projects" class="text-head font-semibold tracking-tight text-ink">我的作品</h2>
-          <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full px-3.5 sm:min-h-8" @click="emit('createProject')">
-            <Plus class="size-4" aria-hidden="true" />新建作品
-          </Button>
-        </div>
-        <div v-if="projectsState === 'loading'" role="status" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <span class="sr-only">正在读取…</span>
-          <div class="atelier-card space-y-3 rounded-3xl p-4 sm:p-5">
-            <div class="flex gap-4">
-              <div class="atelier-skeleton h-20 w-16 shrink-0 animate-pulse" aria-hidden="true" />
-              <div class="flex-1 space-y-2">
-                <div class="atelier-skeleton h-5 w-2/3 animate-pulse" aria-hidden="true" />
-                <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
-                <div class="atelier-skeleton h-4 w-4/5 animate-pulse" aria-hidden="true" />
-              </div>
-            </div>
-          </div>
-          <div class="atelier-card hidden space-y-3 rounded-3xl p-4 sm:block sm:p-5">
-            <div class="flex gap-4">
-              <div class="atelier-skeleton h-20 w-16 shrink-0 animate-pulse" aria-hidden="true" />
-              <div class="flex-1 space-y-2">
-                <div class="atelier-skeleton h-5 w-1/2 animate-pulse" aria-hidden="true" />
-                <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
-                <div class="atelier-skeleton h-4 w-3/4 animate-pulse" aria-hidden="true" />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-else-if="projectsState === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
-          <p class="text-ui text-brand">{{ projectsError }}</p>
-          <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
-        </div>
-        <p v-else-if="!projects.length" class="atelier-card rounded-2xl p-5 text-ui text-ink-2">还没有作品。记录可以先放着，随时建一部新作品再让助手编进去。</p>
-        <ul v-else role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <li
-            v-for="project in projects"
-            :key="project.projectId"
-            class="atelier-card flex min-w-0 flex-col justify-between gap-4 rounded-3xl p-4 transition hover:-translate-y-0.5 sm:p-5"
-          >
-            <div class="flex min-w-0 items-start gap-4">
-              <BookCover :id="project.projectId" :title="project.title" class="w-16 shrink-0 rounded-xl" />
-              <div class="min-w-0 flex-1 space-y-1.5">
-                <h3 class="break-words text-row font-semibold tracking-tight text-ink">{{ project.title }}</h3>
-                <p v-if="projectSummary[project.projectId]" class="line-clamp-2 break-words text-meta text-ink-2">{{ projectSummary[project.projectId] }}</p>
-                <p class="text-meta text-ink-3">{{ progressLine(project.projectId) }}</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <Button
-                v-if="resumeHref(project.projectId)"
-                variant="outline"
-                size="sm"
-                class="min-h-11 flex-1 rounded-full sm:min-h-8"
-                :aria-label="`继续阅读：${project.title}`"
-                @click="navigate(resumeHref(project.projectId))"
-              >
-                继续阅读
-              </Button>
               <Button
                 type="button"
-                variant="default"
+                variant="outline"
                 size="sm"
-                class="min-h-11 flex-1 rounded-full sm:min-h-8"
+                class="min-h-11 shrink-0 rounded-lg px-3 sm:min-h-8"
+                :aria-label="`标记已阅：${item.title}`"
+                :disabled="reviewingKeys.has(reviewKey(item))"
+                @click="markReviewed(item)"
+              >
+                <Check class="size-3.5" aria-hidden="true" />已阅
+              </Button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 还没编入的记录 -->
+        <section data-today-section="records" aria-labelledby="today-records" class="space-y-2.5 md:col-start-1" :aria-busy="records.state === 'loading'">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-records" class="text-head font-semibold tracking-tight text-ink">还没编入的记录</h2>
+            <Button as="a" href="/diaries" variant="ghost" size="sm" class="rounded-lg text-ui text-accent-brand" @click.prevent="navigate('/diaries')">全部记录</Button>
+          </div>
+          <div v-if="records.state === 'loading'" role="status" class="atelier-card space-y-2.5 rounded-2xl p-4">
+            <span class="sr-only">正在读取…</span>
+            <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
+            <div class="atelier-skeleton h-10 w-3/4 animate-pulse" aria-hidden="true" />
+          </div>
+          <div v-else-if="records.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
+            <p class="text-ui text-brand">{{ records.error }}</p>
+            <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
+          </div>
+          <p v-else-if="!records.items.length" class="atelier-inset rounded-2xl px-4 py-3 text-ui text-ink-2">记录都已经编进故事了。</p>
+          <ul v-else role="list" class="atelier-surface-group divide-y divide-line overflow-hidden">
+            <li v-for="note in records.items" :key="note.noteId" class="space-y-2 px-4 py-2.5 transition hover:bg-sel-paper/70">
+              <div class="flex items-center gap-3">
+                <a :href="note.href" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center hover:underline sm:min-h-0" @click.prevent="navigate(note.href)">
+                  <span :class="['block break-words text-ui', note.untitled ? 'text-ink-2' : 'font-medium text-ink']">{{ note.title }}</span>
+                  <span v-if="note.diaryDate" class="block text-meta text-ink-3">{{ note.diaryDate }}</span>
+                </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="复制给 AI 的指令"
+                  class="min-h-11 shrink-0 rounded-lg px-3 sm:min-h-8"
+                  @click="copyPrompt(note)"
+                >
+                  <Transition name="icon-pop" mode="out-in">
+                    <Check v-if="copiedId === note.noteId" key="copied" class="size-3.5 text-accent-brand" aria-hidden="true" />
+                    <Copy v-else key="copy" class="size-3.5" aria-hidden="true" />
+                  </Transition>
+                  <span>{{ copiedId === note.noteId ? '已复制' : '交给 AI' }}</span>
+                </Button>
+              </div>
+              <div v-if="copyFallback.noteId === note.noteId" role="alert" class="space-y-1">
+                <p class="text-meta text-brand">无法写入剪贴板，请手动复制下面的指令：</p>
+                <p class="select-all whitespace-pre-wrap break-words rounded-lg bg-side px-3 py-2 text-meta text-ink-2">{{ copyFallback.text }}</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 我的作品书架（桌面粘性右栏，移动端紧接下方） -->
+        <section
+          data-today-section="projects"
+          aria-labelledby="today-projects"
+          class="space-y-3 md:col-start-2 md:row-span-3 md:row-start-1 md:sticky md:top-6"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-projects" class="text-head font-semibold tracking-tight text-ink">我的作品</h2>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-lg px-3 sm:min-h-8" @click="emit('createProject')">
+              <Plus class="size-3.5" aria-hidden="true" />新建作品
+            </Button>
+          </div>
+          <div v-if="projectsState === 'loading'" role="status" class="space-y-3">
+            <span class="sr-only">正在读取…</span>
+            <div class="atelier-card space-y-3 rounded-2xl p-4">
+              <div class="flex gap-3">
+                <div class="atelier-skeleton h-16 w-12 shrink-0 animate-pulse" aria-hidden="true" />
+                <div class="flex-1 space-y-2">
+                  <div class="atelier-skeleton h-5 w-2/3 animate-pulse" aria-hidden="true" />
+                  <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else-if="projectsState === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
+            <p class="text-ui text-brand">{{ projectsError }}</p>
+            <Button type="button" variant="ghost" size="sm" @click="loadToday(true)">重新读取</Button>
+          </div>
+          <p v-else-if="!projects.length" class="atelier-card rounded-2xl p-4 text-ui text-ink-2">还没有作品。记录可以先放着，随时建一部新作品再让助手编进去。</p>
+          <ul v-else role="list" class="space-y-3">
+            <li
+              v-for="project in projects"
+              :key="project.projectId"
+              class="atelier-surface-group flex min-w-0 flex-col transition duration-200 hover:shadow-md"
+            >
+              <button
+                type="button"
                 :aria-label="`打开作品：${project.title}`"
+                class="group flex min-h-11 w-full flex-col gap-3 rounded-2xl p-4 text-left transition active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
                 @click="navigate(workbenchHref(project.projectId))"
               >
-                打开作品
-              </Button>
-            </div>
-          </li>
-        </ul>
-      </section>
+                <div class="flex w-full min-w-0 items-start gap-3.5">
+                  <BookCover
+                    :id="project.projectId"
+                    :title="project.title"
+                    class="w-13 shrink-0 rounded-md transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-1 motion-reduce:group-hover:translate-y-0 motion-reduce:group-hover:rotate-0"
+                  />
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="break-words text-row font-semibold tracking-tight text-ink transition-colors group-hover:text-accent-brand">
+                        {{ project.title }}
+                      </h3>
+                      <ArrowRight
+                        class="mt-0.5 size-4 shrink-0 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p v-if="projectSummary[project.projectId]" class="line-clamp-2 break-words text-meta text-ink-2">
+                      {{ projectSummary[project.projectId] }}
+                    </p>
+                  </div>
+                </div>
+                <div class="w-full space-y-1.5">
+                  <Progress :model-value="adoptedPercent(project.projectId)" class="h-1 bg-chip" />
+                  <p class="text-cap tabular-nums text-ink-3">{{ progressLine(project.projectId) }}</p>
+                </div>
+              </button>
+              <div
+                v-if="resumeHref(project.projectId)"
+                class="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5"
+              >
+                <span class="truncate text-cap text-ink-3">接续上次阅读进度</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-11 shrink-0 rounded-lg px-3 sm:min-h-8"
+                  :aria-label="`继续阅读：${project.title}`"
+                  @click.stop="navigate(resumeHref(project.projectId))"
+                >
+                  继续阅读
+                </Button>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   </main>
 </template>

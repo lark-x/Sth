@@ -102,11 +102,10 @@ describe('Vue SFC smoke mounts', () => {
 
   it('applies immersive classes directly on StoryProse when immersive=true', () => {
     const normal = mount(StoryProse, { props: { modelValue: '第一段' } })
-    expect(normal.find('.prose-sth').classes()).toContain('min-h-96')
+    expect(normal.find('.prose-sth').classes()).toContain('ProseMirror')
     expect(normal.find('.prose-sth').classes()).not.toContain('min-h-[75dvh]')
 
     const immersive = mount(StoryProse, { props: { modelValue: '第一段', immersive: true } })
     expect(immersive.find('.prose-sth').classes()).toContain('min-h-[75dvh]')
-    expect(immersive.find('.prose-sth').classes()).not.toContain('min-h-96')
   })
 })

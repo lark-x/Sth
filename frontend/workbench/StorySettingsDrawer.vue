@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 本幕设定抽屉：承接人物与地点绑定、AI 生成依据与委托、字数与修订统计。
 import { computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import SceneContextEditor from '../writing/SceneContextEditor.vue'
@@ -9,7 +10,8 @@ import { P, STATUS, loadEvidence, loadPlans, loadPrompt } from '../panel/panel'
 import SceneRecordsPanel from './SceneRecordsPanel.vue'
 import type { StoryBuffer, StoryScene } from './story-store'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  open?: boolean
   uid: string
   projectId: string
   scene: StoryScene
@@ -19,7 +21,11 @@ const props = defineProps<{
   evidenceRevision?: number
   delegating: boolean
   locked: boolean
-}>()
+}>(), {
+  open: true,
+})
+
+const desktop = useMediaQuery('(min-width: 48rem)')
 
 const emit = defineEmits<{
   close: []
@@ -36,44 +42,37 @@ const evidence = computed(() =>
 </script>
 
 <template>
-  <div v-if="scene.scene" class="contents">
-    <button
-      type="button"
-      aria-label="关闭本幕设定"
-      class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs md:hidden"
-      @click="emit('close')"
-    />
-    <aside
-      :id="`${uid}-drawer`"
-      class="scroll-sth atelier-sheet fixed inset-x-0 bottom-0 z-40 max-h-[82dvh] w-full min-w-0 overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe md:static md:z-auto md:my-3 md:mr-5 md:h-[calc(100%-1.5rem)] md:max-h-none md:w-84 md:shrink-0 md:rounded-3xl md:border md:bg-paper md:shadow-paper md:backdrop-blur-none"
-      aria-label="本幕设定"
-    >
+  <div class="contents">
+    <Transition name="view-fade">
+      <button
+        v-if="open && scene.scene"
+        type="button"
+        aria-label="关闭本幕设定"
+        class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs md:hidden"
+        @click="emit('close')"
+      />
+    </Transition>
+    <Transition :name="desktop ? 'drawer-right' : 'sheet-up'">
+      <aside
+        v-if="open && scene.scene"
+        :id="`${uid}-drawer`"
+        class="scroll-sth atelier-drawer fixed inset-x-0 bottom-0 z-40 max-h-[82dvh] w-full min-w-0 overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe md:static md:z-auto md:h-full md:max-h-none md:w-80 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:border-line md:bg-paper md:shadow-none md:backdrop-blur-none"
+        aria-label="本幕设定"
+      >
       <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-input md:hidden" aria-hidden="true" />
-      <header class="mb-4 flex items-center justify-between gap-2">
+      <header class="mb-3 flex items-center justify-between gap-2">
         <h2 class="text-row font-semibold text-ink">本幕设定</h2>
-        <Button variant="ghost" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="emit('close')">返回正文</Button>
+        <Button variant="ghost" size="sm" class="min-h-11 rounded-lg sm:min-h-8" @click="emit('close')">返回正文</Button>
       </header>
       <Tabs v-model="tab" class="min-w-0" orientation="horizontal">
-        <TabsList class="atelier-seg grid h-auto w-full grid-cols-3 gap-0.5" aria-label="本幕设定分类">
-          <TabsTrigger :id="`${uid}-context-tab`" value="context" class="min-h-11 whitespace-normal rounded-lg px-1 text-meta sm:min-h-8">人物与地点</TabsTrigger>
-          <TabsTrigger value="ai" class="min-h-11 whitespace-normal rounded-lg px-1 text-meta sm:min-h-8">AI 与依据</TabsTrigger>
-          <TabsTrigger value="stats" class="min-h-11 whitespace-normal rounded-lg px-1 text-meta sm:min-h-8">字数与修订</TabsTrigger>
+        <TabsList class="atelier-seg grid h-auto w-full grid-cols-3 gap-0.5 rounded-lg" aria-label="本幕设定分类">
+          <TabsTrigger :id="`${uid}-context-tab`" value="context" class="min-h-11 whitespace-normal rounded-md px-1 text-meta sm:min-h-8">人物与地点</TabsTrigger>
+          <TabsTrigger value="ai" class="min-h-11 whitespace-normal rounded-md px-1 text-meta sm:min-h-8">AI 与依据</TabsTrigger>
+          <TabsTrigger value="stats" class="min-h-11 whitespace-normal rounded-md px-1 text-meta sm:min-h-8">字数与修订</TabsTrigger>
         </TabsList>
 
       <TabsContent value="context" class="min-w-0 space-y-4">
         <SceneContextEditor :scene-id="scene.sceneId" :project-id="projectId" :scene-revision="scene.scene.revision" @updated="emit('refreshScene', $event)" />
-        <section class="space-y-3 border-t border-line pt-4">
-          <h3 class="text-row font-semibold">当前固定的设定</h3>
-          <ul class="space-y-2 text-ui">
-            <li v-for="character in scene.scene.characters" :key="character.characterId" class="break-words">
-              {{ character.name }}<span class="ml-2 text-meta text-ink-2">角色 · 修订 {{ character.revision }}</span>
-            </li>
-            <li v-for="entity in scene.scene.entities ?? []" :key="entity.entityId" class="break-words">
-              {{ entity.name }}<span class="ml-2 text-meta text-ink-2">{{ entity.kind === 'location' ? '地点' : '实体' }} · 修订 {{ entity.revision }}</span>
-            </li>
-          </ul>
-          <p v-if="!scene.scene.characters.length && !scene.scene.entities?.length" class="text-ui text-ink-2">还没有固定人物或地点。</p>
-        </section>
         <SceneRecordsPanel :scene="scene.scene" :locked="locked" @updated="emit('refreshScene', $event)" />
       </TabsContent>
 
@@ -146,16 +145,17 @@ const evidence = computed(() =>
 
       <TabsContent value="stats" class="space-y-4 pt-3">
         <h3 class="text-row font-semibold">当前正文</h3>
-        <dl class="space-y-3 text-ui">
-          <div class="flex justify-between gap-3"><dt class="text-ink-2">字数</dt><dd class="tabular-nums">{{ countOf(buffer?.body ?? '') }}</dd></div>
-          <div class="flex justify-between gap-3"><dt class="text-ink-2">段落数</dt><dd class="tabular-nums">{{ paragraphs(buffer?.body ?? '').length }}</dd></div>
-          <div class="flex justify-between gap-3"><dt class="text-ink-2">正文修订</dt><dd>{{ buffer?.server ? `修订 ${buffer.server.revision}` : '尚未保存' }}</dd></div>
-          <div class="flex justify-between gap-3"><dt class="text-ink-2">场景修订</dt><dd>修订 {{ scene.scene.revision }}</dd></div>
-          <div class="space-y-1"><dt class="text-ink-2">当前定稿</dt><dd class="break-words">{{ adoptedLabel }}</dd></div>
-          <div class="space-y-1"><dt class="text-ink-2">本版状态</dt><dd>{{ adopted ? '当前修订已定稿' : '当前修订尚未采用' }}</dd></div>
+        <dl class="atelier-surface-group divide-y divide-line overflow-hidden text-ui">
+          <div class="flex justify-between gap-3 px-3.5 py-2.5"><dt class="text-ink-2">字数</dt><dd class="font-medium tabular-nums">{{ countOf(buffer?.body ?? '') }}</dd></div>
+          <div class="flex justify-between gap-3 px-3.5 py-2.5"><dt class="text-ink-2">段落数</dt><dd class="font-medium tabular-nums">{{ paragraphs(buffer?.body ?? '').length }}</dd></div>
+          <div class="flex justify-between gap-3 px-3.5 py-2.5"><dt class="text-ink-2">正文修订</dt><dd class="font-medium tabular-nums">{{ buffer?.server ? `修订 ${buffer.server.revision}` : '尚未保存' }}</dd></div>
+          <div class="flex justify-between gap-3 px-3.5 py-2.5"><dt class="text-ink-2">场景修订</dt><dd class="font-medium tabular-nums">修订 {{ scene.scene.revision }}</dd></div>
+          <div class="space-y-1 px-3.5 py-2.5"><dt class="text-meta text-ink-2">当前定稿</dt><dd class="break-words">{{ adoptedLabel }}</dd></div>
+          <div class="space-y-1 px-3.5 py-2.5"><dt class="text-meta text-ink-2">本版状态</dt><dd>{{ adopted ? '当前修订已定稿' : '当前修订尚未采用' }}</dd></div>
         </dl>
       </TabsContent>
     </Tabs>
     </aside>
+    </Transition>
   </div>
 </template>

@@ -130,31 +130,33 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <StoryStep
-        v-if="step === 'story'"
-        :key="`${projectId}-story`"
-        v-model:immersive="immersive"
-        :project-id="projectId"
-        :focus-scene-id="focus.sceneId"
-        :focus-draft-id="focus.draftId"
-        @next-step="selectStep('canon')"
-      />
-      <CastStep
-        v-else-if="step === 'cast'"
-        :key="`${projectId}-cast`"
-        :project-id="projectId"
-        :focus-kind="focus.kind"
-        :focus-id="focus.id"
-        @next-step="selectStep('story')"
-      />
-      <main v-else ref="body" class="min-h-0 flex-1 overflow-y-auto" data-workbench-body>
-        <div class="mx-auto max-w-5xl px-5 py-8 pb-24 sm:px-10">
-          <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
-          <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
-          <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
-          <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
-        </div>
-      </main>
+      <Transition name="view-fade" mode="out-in">
+        <StoryStep
+          v-if="step === 'story'"
+          :key="`${projectId}-story`"
+          v-model:immersive="immersive"
+          :project-id="projectId"
+          :focus-scene-id="focus.sceneId"
+          :focus-draft-id="focus.draftId"
+          @next-step="selectStep('canon')"
+        />
+        <CastStep
+          v-else-if="step === 'cast'"
+          :key="`${projectId}-cast`"
+          :project-id="projectId"
+          :focus-kind="focus.kind"
+          :focus-id="focus.id"
+          @next-step="selectStep('story')"
+        />
+        <main v-else ref="body" :key="`${projectId}-${step}`" class="min-h-0 flex-1 overflow-y-auto" data-workbench-body>
+          <div class="mx-auto max-w-5xl px-5 py-8 pb-32 sm:px-10 md:pb-24">
+            <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
+            <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
+            <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
+            <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
+          </div>
+        </main>
+      </Transition>
     </template>
   </section>
 </template>
