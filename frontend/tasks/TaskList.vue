@@ -62,9 +62,9 @@ function loadMore() {
 </script>
 
 <template>
-  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-canvas text-ink">
+  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-32 sm:px-8 sm:pt-8 md:pb-16">
+      <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex items-center gap-2.5">
           <h2 class="page-title truncate">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
           <span data-count class="rounded-full bg-chip px-2.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">{{ list.length }}</span>
@@ -75,7 +75,7 @@ function loadMore() {
           </span>
         </header>
 
-        <div v-if="mobileSync.enabled" class="atelier-surface-group flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+        <div v-if="mobileSync.enabled" class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-side/70 px-4 py-3">
           <span class="text-meta text-ink-2">前台检查最近 50 个任务的状态变化</span>
           <Button variant="outline" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :aria-pressed="mobileSync.notifications" @click="toggleNotifications">
             {{ mobileSync.notifications ? '关闭任务提醒' : '开启任务提醒' }}
@@ -83,7 +83,7 @@ function loadMore() {
         </div>
 
         <Transition name="inline-reveal">
-          <div v-if="filtersOpen" class="atelier-surface-group p-3">
+          <div v-if="filtersOpen" class="rounded-xl bg-side/70 p-3">
             <AtelierSelect
               :model-value="TASKS.kind ?? ''"
               :options="kindOptions"
@@ -93,25 +93,25 @@ function loadMore() {
           </div>
         </Transition>
 
-        <div v-if="state === 'loading' && !list.length" role="status" class="atelier-surface-group space-y-3 p-4 sm:p-5">
+        <div v-if="state === 'loading' && !list.length" role="status" class="space-y-3 py-2">
           <span class="sr-only">正在读取…</span>
           <div class="atelier-skeleton h-14 w-full animate-pulse" aria-hidden="true" />
           <div class="atelier-skeleton h-14 w-full animate-pulse" aria-hidden="true" />
           <div class="atelier-skeleton h-14 w-4/5 animate-pulse" aria-hidden="true" />
         </div>
 
-        <div v-else-if="state === 'error'" class="atelier-surface-group space-y-2 p-5 text-ui text-ink-2">
+        <div v-else-if="state === 'error'" class="space-y-2 rounded-xl bg-side/70 p-5 text-ui text-ink-2">
           <p>任务列表没有读出来。</p>
           <p class="text-meta text-ink-3">{{ TASKS.error }}</p>
           <Button variant="outline" size="sm" class="min-h-11 rounded-lg sm:min-h-8" @click="reload()">重试</Button>
         </div>
 
-        <div v-else-if="!list.length" class="atelier-surface-group space-y-1.5 px-5 py-6 text-ui text-ink-2">
+        <div v-else-if="!list.length" class="space-y-1.5 rounded-xl bg-side/60 px-5 py-6 text-ui text-ink-2">
           <p class="font-medium text-ink">还没有任务。</p>
           <p class="text-meta text-ink-3">通过 AI 助手发起生图、批处理或外部研究后，进度与结果会出现在这里。</p>
         </div>
 
-        <div v-else role="listbox" aria-label="任务" class="atelier-surface-group divide-y divide-line overflow-hidden">
+        <div v-else role="listbox" aria-label="任务" class="divide-y divide-line border-y border-line">
           <a
             v-for="task in list"
             :key="`${task.kind}:${task.id}`"
@@ -121,8 +121,8 @@ function loadMore() {
             :aria-selected="TASKS.selectedHref === task.href"
             :data-current="TASKS.selectedHref === task.href"
             :tabindex="TASKS.selectedHref === task.href ? 0 : -1"
-            :class="cn('relative block min-h-11 cursor-default px-4 py-3.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:px-5',
-              TASKS.selectedHref === task.href ? 'bg-accent-brand-soft/60' : 'hover:bg-sel-paper/70 active:bg-sel-paper')"
+            :class="cn('relative block min-h-11 cursor-default border-l-2 px-3 py-3.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/45 sm:px-4',
+              TASKS.selectedHref === task.href ? 'border-l-accent-brand bg-accent-brand-soft/45' : 'border-l-transparent hover:bg-side/60 active:bg-side')"
             @click.prevent="pick(task)"
           >
             <h3 class="truncate text-row font-semibold text-ink">{{ task.title }}</h3>

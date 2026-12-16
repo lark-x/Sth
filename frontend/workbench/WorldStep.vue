@@ -219,11 +219,11 @@ function stopImeSubmit(event: KeyboardEvent) {
       <p v-if="saveState === 'uncertain'" class="text-ui text-brand">保存结果尚未确认。再次保存会先核对回执，当前改动不会丢失。</p>
       <p v-else-if="PROJECTS.error[projectId] && PROJECTS.state[projectId] !== 'error'" role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }}</p>
 
-      <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-5">
+      <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-8">
         <legend class="sr-only">作品档案与视觉设定</legend>
-        <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-basic`">
+        <section class="min-w-0 space-y-5 border-t border-line pt-7" :aria-labelledby="`${uid}-basic`">
           <h3 :id="`${uid}-basic`" class="text-head font-semibold tracking-tight text-ink">作品基本档案</h3>
-          <div class="space-y-1.5 rounded-xl border border-line bg-side/40 p-3.5 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20">
+          <div class="space-y-1.5 rounded-xl bg-side/70 p-3.5 transition focus-within:bg-side focus-within:ring-1 focus-within:ring-ring/25">
             <label :for="`${uid}-summary`" class="block text-meta font-medium text-ink-2">作品简介</label>
             <Textarea :id="`${uid}-summary`" v-model="draft.summary" name="summary" rows="3" :maxlength="100000" placeholder="这个世界讲述什么故事？" class="border-0 bg-transparent px-0 py-0 text-body shadow-none focus-visible:ring-0 sm:text-ui" />
           </div>
@@ -279,9 +279,9 @@ function stopImeSubmit(event: KeyboardEvent) {
           </AtelierDisclosure>
         </section>
 
-        <section class="atelier-surface-group min-w-0 space-y-4 p-4 sm:p-6" :aria-labelledby="`${uid}-masters`">
+        <section class="min-w-0 space-y-4 border-t border-line pt-7" :aria-labelledby="`${uid}-masters`">
           <h3 :id="`${uid}-masters`" class="text-head font-semibold tracking-tight text-ink">视觉母图画廊</h3>
-          <AssetPickerUpload v-if="masterIds.length < 16 && saveState !== 'conflict'" :key="projectId" mode="picker" kind="image" label="上传或选择视觉母图" :exclude-ids="masterIds" @select="addMasterAsset" />
+          <AssetPickerUpload v-if="masterIds.length < 16 && saveState !== 'conflict'" :key="projectId" compact mode="picker" kind="image" label="上传或选择视觉母图" :exclude-ids="masterIds" @select="addMasterAsset" />
           <p v-else-if="masterIds.length >= 16" class="text-meta text-ink-2">已选 16 张视觉母图，移除一张后可以继续添加。</p>
           <p v-if="draft.parentProjectId && draft.styleBible.masterAssetIds === undefined && masterIds.length" class="text-meta text-ink-2">当前沿用「{{ parentName }}」的视觉母图，添加或移除后将使用本作品的选择。</p>
           <ul v-if="masterIds.length" role="list" aria-label="已选视觉母图" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -302,7 +302,7 @@ function stopImeSubmit(event: KeyboardEvent) {
           </div>
         </section>
 
-        <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-bible`">
+        <section class="min-w-0 space-y-5 border-t border-line pt-7" :aria-labelledby="`${uid}-bible`">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1 space-y-1">
               <h3 :id="`${uid}-bible`" class="text-head font-semibold tracking-tight text-ink">视觉圣经</h3>
@@ -324,7 +324,7 @@ function stopImeSubmit(event: KeyboardEvent) {
             <div
               v-for="field in coreBibleFields"
               :key="field.key"
-              class="min-w-0 space-y-1.5 rounded-xl border border-line bg-side/40 p-4 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20"
+              class="min-w-0 space-y-1.5 rounded-xl bg-side/70 p-4 transition focus-within:bg-side focus-within:ring-1 focus-within:ring-ring/25"
             >
               <label :for="`${uid}-${field.key}`" class="block text-meta font-semibold text-ink-2">{{ field.label }}</label>
               <p v-if="field.array || inheritedHint(field.key)" :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-3">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>
@@ -337,7 +337,7 @@ function stopImeSubmit(event: KeyboardEvent) {
               <div
                 v-for="field in advancedBibleFields"
                 :key="field.key"
-                class="min-w-0 space-y-1.5 rounded-xl border border-line bg-side/40 p-4 transition focus-within:border-input focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/20"
+                class="min-w-0 space-y-1.5 rounded-xl bg-side/70 p-4 transition focus-within:bg-side focus-within:ring-1 focus-within:ring-ring/25"
               >
                 <label :for="`${uid}-${field.key}`" class="block text-meta font-semibold text-ink-2">{{ field.label }}</label>
                 <p v-if="field.array || inheritedHint(field.key)" :id="`${uid}-${field.key}-hint`" class="whitespace-pre-wrap break-words text-meta text-ink-3">{{ [field.array ? '逗号或换行分隔，最多 16 项，每项最多 1000 字。' : '', inheritedHint(field.key)].filter(Boolean).join('\n') }}</p>

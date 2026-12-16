@@ -16,6 +16,7 @@ import { loopbackOrigin, networkOrigins, type NetworkSettings } from './network.
 import { createWebEvents } from './web-events.ts';
 import { readPreferredOrigin, readWebPreferences, writePreferredOrigin, writeWebPreferences } from './web-preferences.ts';
 import { createWebSessionHandlers, sessionMode, shouldChallengeBasic, validBasicAuth } from './web-session.ts';
+import { parseLegacyResourcePath, resolveCanonicalResourceTarget, resolveSyncRedirectPath } from './navigation/resolve.ts';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -91,8 +92,11 @@ async function page(path: string, res: ServerResponse, head: boolean) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') fail(404, 'missing_asset', '资源不存在。');
     throw error;
   });
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const contentType = contentTypes[extension] || 'text/html';
+  if (root === frontendRoot && isFile && path.startsWith('/vue/')) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   res.setHeader('Content-Type', contentType + (/^(text\/|image\/svg|application\/manifest\+json)/.test(contentType) ? '; charset=utf-8' : ''));
   res.end(head ? undefined : data);
 }
@@ -253,6 +257,24 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
         fail(404, 'missing_endpoint', '接口不存在。');
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') fail(405, 'method', '不支持此请求方法。');
+      if (!extname(path)) {
+        const syncTarget = resolveSyncRedirectPath(rawPath);
+        if (syncTarget && syncTarget !== rawPath) {
+          res.writeHead(302, { Location: syncTarget });
+          return res.end();
+        }
+        const legacy = parseLegacyResourcePath(rawPath);
+        if (legacy && !legacy.hasRevision) {
+          const auth = sessionMode(db, req, remoteOrigins.length > 0, passwordDigest, ownerDigest);
+          if (auth.authenticated) {
+            const target = resolveCanonicalResourceTarget(db, legacy.kind, legacy.id);
+            if (target && target.targetUrl !== rawPath) {
+              res.writeHead(302, { Location: target.targetUrl });
+              return res.end();
+            }
+          }
+        }
+      }
       await page(path, res, req.method === 'HEAD');
     } catch (error) {
       if (res.headersSent) { res.destroy(); return; }

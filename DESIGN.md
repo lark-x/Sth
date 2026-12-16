@@ -1,6 +1,37 @@
 # Sth 写作界面设计
 
-## 2026-12-15 v5 Literary Atelier × Native Craft（用户拍板定型）
+## 2026-12-16 v7 Three-Column Rail, Mobile Tab Bar & Redirect Architecture（用户拍板定型）
+
+**本节在保留 v6 现代冷峻极简光学层级与 `--paper` 无边框平面、Book/Night 主题的前提下，建立桌面真三栏空间骨架、移动端方案 B 自适应导航与方向感知动效，并将深链接重定向收敛为服务端单跳直达。**
+
+- **桌面端 Navigation Rail + 自适应二/三列分屏（Navigation Split View）**：
+  - **第一列（`60px` Navigation Rail，`[data-studio-rail]`）**：全站常驻全局空间锚点（仅专注写作模式隐藏），固定收拢「今天 / 记录 / 作品 / 任务」四大一级入口与底部全局工具（新建作品、全站搜索 `⌘K`、主题与排版、访问入口切换、AI 状态与设置连接），激活项附带 CSSOM 驱动滑动竖标（遵守 CSP `style-src 'self'`）。
+  - **第二列（语境工作栏，可按 `⌘\` 折展）**：作品页展开 `272px` `[data-studio-sidebar]`（顶部作品下拉切换 + 2×3 六模块切换 + `#studio-context-slot` 章节大纲/人物名录）；全部记录页由列表栏接管第二列；今天/任务/设置页自动平滑折起至 `0px`，避免空栏占位。
+  - **第三列**：全幅 `--paper` 连续创作画布，作品页保留 48px 上下文融合顶栏。
+- **移动端方案 B 底部常驻 Tab Bar（`今天 / 记录 / 作品 / 更多`）与层级钻取让位**：
+  - 淘汰全局汉堡左滑抽屉；非深层编辑态下，底部常驻 `.atelier-tabbar` 四等分 Tab（支持按域路由记忆，重复点击当前 Tab 返回顶层列表），「更多」滑出面板收拢任务、设置与连接、AI 状态、入口切换与新建作品。
+  - 作品页顶栏下方新增可横滑六模块条（`[data-mobile-project-steps]`），一触切换创作流。
+  - **层级钻取隐藏规则（Hide Tab Bar on Push）**：进入单幕正文编辑器、单条记录编辑页、单个人物详情或软键盘弹出时，一级 Tab Bar 顺滑退场，底部交由上下文操作栏，避免双底栏堆叠；返回二级列表后立即复原。
+- **方向感知空间编排与无缝叠层转场（消除 `mode="out-in"` 闪烁）**：
+  - 路由控制器维护单调导航序号与路径深度，区分 `lateral`（平行交叉淡变 `view-crossfade`）、`push`（右进左退视差 `nav-push`）与 `pop`（左回右退 `nav-pop`）；移除主工作区与作品内页 `<Transition mode="out-in">` 白屏空窗；手机端「目录↔正文」「名单↔详情」「列表↔记录」升级为双向同步滑动栈（`.mobile-stack-*`），全面遵守 `prefers-reduced-motion: reduce`。
+- **服务端 302 规范跳转、单跳 `navigation.resolve` 与资源不可变缓存**：
+  - 纯路径别名与已鉴权单资源稳定链接（`/drafts/:id` 等，保留 `?revision=` 只读历史不跳转）由服务端直接返回 302 规范地址（含 `sceneId`），远程未登录严禁查库透漏；同步新增 `navigation.resolve` 操作与 `StoryStep` `focusPending` 锁，根治深链接闪跳第 1 幕问题，并为带哈希的 `/vue/*` 构建产物启用 `public, max-age=31536000, immutable` 强缓存。
+
+## 历史参考：2026-12-16 v6 Modern Minimal Client Overhaul
+
+**本节在保留 v4/v5 单一动态语境侧栏与 Book/Night 主题的前提下，重构界面空间骨架与光学字号层级，消除“灰底套白框”的网页模板感，转向 Apple Notes / Linear / Ulysses 式一体无缝桌面客户端架构。**
+
+- **修复 `<Input>` / `<Textarea>` 字号冲突 Bug 与英雄标题尺度**：
+  - 根治 `Input.vue` / `Textarea.vue` 中 `sm:text-ui` 覆盖上层 `text-title` 的 `tailwind-merge` 冲突：在 `frontend/lib/utils.ts` 注册 `'input'` 字号组并引入 `--text-input`（桌面 `13px` / `< 40rem` 移动 `16px`），让桌面端无边框可编辑大标题（`--text-title` 30px desktop / 24px mobile、`.page-title` 26px desktop / 22px mobile、`--text-head` 16px、`--text-body` 16.5px / 1.88）真正建立起清晰视觉落差。
+- **桌面单一 48px 顶栏 + 全幅 `--paper` 无边框创作平面**：
+  - `StudioShell` 桌面端采用 48px 单行上下文顶栏，正文页（`StoryStep`）顶部工具条通过 Vue `Teleport` 直接注入 `#studio-header-slot`，取消第二条浮岛横栏；全站工作区由“灰底堆白卡”转为全幅通栏 `--paper` 配合 `bg-canvas` 可折起左侧导航轨与发丝分隔线。
+- **现代冷峻极简浅色调与紧凑上传控件**：
+  - Day 主题升级为纯净 `#ffffff` 纸面、`#f6f7f9` 辅助井、`#0f1115` 深墨字与 `#2457e5` 克制强调蓝（同时完整保留 Day `--canvas: #f4f4f7`、Book `#efe9de` 与 Night `#0b0c10`）。`AssetPickerUpload` 新增 `compact` 模式收敛角色/世界设定页大段上传说明。
+- **移动端原生停靠式 `.atelier-tabbar` 与可感知微动效**：
+  - 移动端底部由悬浮胶囊改为 `flex-none` 视口停靠式磨砂栏（`.atelier-tabbar`，覆盖主导航及正文页手机工具条），彻底消除卡片与正文末行遮挡问题。
+  - 新增桌面侧栏 240ms 宽/透明度平滑折叠（`.atelier-sidebar-rail`）、打字专注隐去顶栏控件（`.story-chrome-quiet`）、列表行悬停操作显现（`.row-actions-reveal`）及移动端列表/详情 `.pane-slide-in-right` / `.pane-slide-in-left` 转场（均受 `prefers-reduced-motion` 保护）。
+
+## 历史参考：2026-12-15 v5 Literary Atelier × Native Craft
 
 **本节在保留 v4 桌面单一动态语境侧栏与三主题底色体系的前提下，引入客户端级光学字体尺度、材质层级与阻尼物理动效，使 Web 与移动端呈现出温润、可信的文学桌面工坊质感，而不简单照搬通用系统模板。**
 

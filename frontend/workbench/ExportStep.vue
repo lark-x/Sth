@@ -71,11 +71,11 @@ function readinessLabel(complete: boolean | undefined) {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-5" data-export-step>
+  <div class="min-w-0 space-y-8" data-export-step>
     <ReadableExport :project-id="projectId" />
     <ProjectInventoryPanel :project-id="projectId" @go-step="(step, target) => emit('goStep', step as Step, target)" />
 
-    <section class="atelier-surface-group space-y-5 p-4 sm:p-6" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
+    <section class="space-y-5" :aria-labelledby="`${uid}-heading`" :aria-busy="checking">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-1">
           <h2 :id="`${uid}-heading`" class="text-head font-semibold text-ink">发布就绪与体检</h2>
@@ -142,7 +142,7 @@ function readinessLabel(complete: boolean | undefined) {
     <AtelierDisclosure
       data-machine-export
       title="机器故事包与 CLI 导出"
-      class="atelier-surface-group p-4 sm:p-6"
+      class="border-t border-line pt-6"
       summary-class="text-ui font-semibold text-ink"
     >
       <template #summary-extra>

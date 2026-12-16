@@ -17,7 +17,7 @@ const groups = [
   ['拍板决定与待决问题', ['decision', 'question', 'story']], ['故事包导出', ['export']],
   ['模板与文字生成', ['templates', 'writing', 'generation', 'generations']],
   ['构图出图与任务', ['composition', 'jobs', 'media', 'tasks']],
-  ['最近写作与资产审阅', ['manuscript', 'provenance', 'workspace']],
+  ['最近写作与资产审阅', ['manuscript', 'provenance', 'workspace', 'navigation']],
 ];
 const groupFor = id => groups.find(([, prefixes]) => prefixes.includes(id.split('.')[0]));
 for (const operation of catalog.operations) if (!groupFor(operation.id)) throw new Error(`Ungrouped operation: ${operation.id}`);

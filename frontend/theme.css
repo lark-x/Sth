@@ -36,33 +36,33 @@
  */
 :root {
   --canvas: #f4f4f7;
-  --side: #f7f8fa;
+  --side: #f6f7f9;
   --paper: #ffffff;
   --popover: #ffffff;
-  --glass: rgb(255 255 255 / 0.84);
+  --glass: rgb(255 255 255 / 0.86);
   --glass-strong: rgb(255 255 255 / 0.96);
   --glass-border: rgb(255 255 255 / 0.80);
   --drawer: rgb(249 250 252 / 0.97);
-  --dock: rgb(255 255 255 / 0.95);
-  --ink: #14161b;
-  --ink-2: #4b5263;
-  --ink-3: #6e7687;
-  --line: rgb(15 23 42 / 0.08);
-  --input: rgb(15 23 42 / 0.15);
-  --chip: rgb(15 23 42 / 0.055);
+  --dock: rgb(255 255 255 / 0.96);
+  --ink: #0f1115;
+  --ink-2: #4b505c;
+  --ink-3: #848a98;
+  --line: rgb(15 23 42 / 0.075);
+  --input: rgb(15 23 42 / 0.14);
+  --chip: rgb(15 23 42 / 0.05);
   --sel-side: rgb(15 23 42 / 0.045);
-  --sel-side-strong: rgb(47 91 234 / 0.10);
+  --sel-side-strong: rgb(36 87 229 / 0.10);
   --sel-paper: #f4f5f8;
-  --sel-paper-strong: rgb(47 91 234 / 0.095);
-  --mark: rgb(47 91 234 / 0.12);
+  --sel-paper-strong: rgb(36 87 229 / 0.09);
+  --mark: rgb(36 87 229 / 0.11);
   --flash: #efe5cf;
 
-  --primary: #181a20;
+  --primary: #111318;
   --primary-foreground: #ffffff;
 
-  --accent-brand: #2f5bea;
+  --accent-brand: #2457e5;
   --accent-brand-ink: #ffffff;
-  --accent-brand-soft: rgb(47 91 234 / 0.095);
+  --accent-brand-soft: rgb(36 87 229 / 0.085);
 
   --brand: #c94a29;
   --brand-foreground: #ffffff;
@@ -84,7 +84,10 @@
   --prov-muted-soft: rgb(15 23 42 / 0.055);
 
   --chrome-ui-size: 13px;
-  --doc-title-size: 26px;
+  --input-size: 13px;
+  --doc-title-size: 30px;
+  --page-title-size: 26px;
+  --page-title-leading: 1.22;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -127,7 +130,9 @@
 @media (max-width: 39.999rem) {
   :root {
     --chrome-ui-size: 14px;
-    --doc-title-size: 22px;
+    --input-size: 16px;
+    --doc-title-size: 24px;
+    --page-title-size: 22px;
   }
 }
 
@@ -143,22 +148,21 @@
   --text-meta--line-height: 1.45;
   --text-ui: var(--chrome-ui-size);
   --text-ui--line-height: 1.45;
+  --text-input: var(--input-size);
+  --text-input--line-height: 1.45;
   --text-row: 14px;
   --text-row--line-height: 1.4;
   --text-excerpt: 12.5px;
   --text-excerpt--line-height: 1.55;
   --text-body: 16.5px;
-  --text-body--line-height: 1.85;
-  --text-head: 15.5px;
+  --text-body--line-height: 1.88;
+  --text-head: 16px;
   --text-head--line-height: 1.35;
   --text-title: var(--doc-title-size);
-  --text-title--line-height: 1.25;
+  --text-title--line-height: 1.2;
   --text-cmp: 15px;
   --text-cmp--line-height: 1.8;
   --text-sup: 10px;
-
-  --page-title-size: 22px;
-  --page-title-leading: 1.28;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -263,6 +267,57 @@
   box-shadow: var(--shadow-pill);
 }
 
+.atelier-tabbar {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid var(--line);
+}
+
+.atelier-sidebar-rail {
+  overflow: hidden;
+  transition: width 240ms var(--ease-out-expo), opacity 180ms ease;
+}
+
+.story-chrome-quiet {
+  opacity: 0.36;
+  transition: opacity 240ms ease;
+}
+.story-chrome-quiet:hover,
+.story-chrome-quiet:focus-within {
+  opacity: 1;
+}
+
+.row-actions-reveal {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.group:hover .row-actions-reveal,
+.group:focus-within .row-actions-reveal,
+.row-actions-reveal:focus-visible {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .row-actions-reveal {
+    opacity: 1;
+  }
+}
+
+@keyframes pane-slide-right {
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes pane-slide-left {
+  from { opacity: 0; transform: translate3d(-14px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.pane-slide-in-right {
+  animation: pane-slide-right 220ms var(--ease-out-expo) both;
+}
+.pane-slide-in-left {
+  animation: pane-slide-left 220ms var(--ease-out-expo) both;
+}
+
 .atelier-seg {
   background-color: var(--chip);
   padding: 3px;
@@ -310,7 +365,118 @@
   overflow: hidden;
 }
 
-/* 客户端切页、抽屉与状态反馈过渡 */
+/* 客户端切页、空间推进/退回、抽屉与底栏过渡（零 mode="out-in" 闪烁，全部遵守 prefers-reduced-motion） */
+.view-crossfade-enter-active {
+  position: relative;
+  z-index: 2;
+  transition: opacity 160ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
+}
+.view-crossfade-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 100ms ease-out;
+}
+.view-crossfade-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+}
+.view-crossfade-leave-to {
+  opacity: 0;
+}
+
+.nav-push-enter-active {
+  position: relative;
+  z-index: 2;
+  transition: transform 240ms var(--ease-out-expo), opacity 180ms ease;
+  will-change: transform;
+}
+.nav-push-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 240ms var(--ease-out-expo), opacity 220ms ease;
+  will-change: transform;
+}
+.nav-push-enter-from {
+  transform: translate3d(100%, 0, 0);
+  opacity: 1;
+}
+.nav-push-leave-to {
+  transform: translate3d(-22%, 0, 0);
+  opacity: 0.78;
+}
+
+.nav-pop-enter-active {
+  position: relative;
+  z-index: 1;
+  transition: transform 240ms var(--ease-out-expo), opacity 200ms ease;
+  will-change: transform;
+}
+.nav-pop-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: transform 240ms var(--ease-out-expo), opacity 200ms ease;
+  will-change: transform;
+}
+.nav-pop-enter-from {
+  transform: translate3d(-22%, 0, 0);
+  opacity: 0.78;
+}
+.nav-pop-leave-to {
+  transform: translate3d(100%, 0, 0);
+  opacity: 0.92;
+}
+
+.tabbar-slide-enter-active,
+.tabbar-slide-leave-active {
+  transition: transform 200ms var(--ease-out-expo), opacity 160ms ease;
+}
+.tabbar-slide-enter-from,
+.tabbar-slide-leave-to {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+}
+
+@media (max-width: 63.999rem) {
+  .mobile-stack-host {
+    position: relative;
+  }
+  .mobile-stack-list {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    transition: transform 240ms var(--ease-out-expo), opacity 220ms ease, visibility 0s linear 0s;
+    will-change: transform;
+  }
+  .mobile-stack-list[data-stack-inactive="true"] {
+    transform: translate3d(-22%, 0, 0);
+    opacity: 0.72;
+    pointer-events: none;
+    visibility: hidden;
+    transition: transform 240ms var(--ease-out-expo), opacity 220ms ease, visibility 0s linear 240ms;
+  }
+  .mobile-stack-detail {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background-color: var(--paper);
+    transition: transform 240ms var(--ease-out-expo), opacity 200ms ease, visibility 0s linear 0s;
+    will-change: transform;
+  }
+  .mobile-stack-detail[data-stack-inactive="true"] {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: transform 240ms var(--ease-out-expo), opacity 200ms ease, visibility 0s linear 240ms;
+  }
+}
+
 .view-fade-enter-active {
   transition: opacity 160ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
 }
@@ -410,6 +576,16 @@ html.theme-transitioning * {
   .atelier-anim-sheet,
   .view-fade-enter-active,
   .view-fade-leave-active,
+  .view-crossfade-enter-active,
+  .view-crossfade-leave-active,
+  .nav-push-enter-active,
+  .nav-push-leave-active,
+  .nav-pop-enter-active,
+  .nav-pop-leave-active,
+  .tabbar-slide-enter-active,
+  .tabbar-slide-leave-active,
+  .mobile-stack-list,
+  .mobile-stack-detail,
   .drawer-right-enter-active,
   .drawer-right-leave-active,
   .drawer-left-enter-active,
@@ -419,7 +595,12 @@ html.theme-transitioning * {
   .inline-reveal-enter-active,
   .inline-reveal-leave-active,
   .icon-pop-enter-active,
-  .atelier-disclosure-grid {
+  .atelier-disclosure-grid,
+  .atelier-sidebar-rail,
+  .story-chrome-quiet,
+  .row-actions-reveal,
+  .pane-slide-in-right,
+  .pane-slide-in-left {
     animation: none !important;
     transition: none !important;
   }
@@ -511,8 +692,8 @@ html.theme-transitioning * {
 .page-title {
   font-size: var(--page-title-size);
   line-height: var(--page-title-leading);
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 
 .prose-sth p {

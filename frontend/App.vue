@@ -15,18 +15,19 @@ import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
 import { useAppRouter } from './navigation/controller'
 import { lazyView } from './navigation/lazy'
+import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
 import WorkbenchShell from './workbench/WorkbenchShell.vue'
 import { hydratePreferences } from './workbench/reading'
 
-const TodayPage = lazyView(() => import('./today/TodayPage.vue'))
-const RecordsPage = lazyView(() => import('./records/RecordsPage.vue'))
-const TaskPage = lazyView(() => import('./tasks/TaskPage.vue'))
-const SettingsPage = lazyView(() => import('./settings/SettingsPage.vue'))
-const LegacyRedirectPage = lazyView(() => import('./components/LegacyRedirectPage.vue'))
-const NotFoundPage = lazyView(() => import('./components/NotFoundPage.vue'))
-const CreateDialog = defineAsyncComponent(() => import('./library/CreateDialog.vue'))
-const GlobalSearchDialog = defineAsyncComponent(() => import('./components/GlobalSearchDialog.vue'))
+const TodayPage = lazyView(routeLoaders.today)
+const RecordsPage = lazyView(routeLoaders.records)
+const TaskPage = lazyView(routeLoaders.tasks)
+const SettingsPage = lazyView(routeLoaders.settings)
+const LegacyRedirectPage = lazyView(routeLoaders.legacy)
+const NotFoundPage = lazyView(routeLoaders.notFound)
+const CreateDialog = defineAsyncComponent(routeLoaders.createDialog)
+const GlobalSearchDialog = defineAsyncComponent(routeLoaders.searchDialog)
 
 const studioShell = ref<InstanceType<typeof StudioShell>>()
 const desktop = useMediaQuery('(min-width: 64rem)')
@@ -39,10 +40,31 @@ const immersive = ref(false)
 let workspaceStarted = false
 let stopMobileSync: (() => void) | undefined
 
-const { route, leaveGuard, navigate, confirmLeave, stayForEdit } = useAppRouter({
+const { route, leaveGuard, navDirection, navigate, confirmLeave, stayForEdit } = useAppRouter({
   openSearch: () => {
     searchOpen.value = true
   },
+})
+
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
+
+const routeTransition = computed(() => {
+  if (desktop.value) return 'view-crossfade'
+  if (navDirection.value === 'push') return 'nav-push'
+  if (navDirection.value === 'pop') return 'nav-pop'
+  return 'view-crossfade'
 })
 
 const isWorkbench = computed(() => route.value.layout === 'workbench' && route.value.name === 'projects')
@@ -146,7 +168,7 @@ onUnmounted(() => {
         :immersive="immersive"
         @status-change="activeConnections = $event"
       >
-        <Transition name="view-fade" mode="out-in">
+        <Transition :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
           <WorkbenchShell
             v-if="isWorkbench && route.name === 'projects'"
             :key="`project-${route.id}`"
@@ -157,16 +179,16 @@ onUnmounted(() => {
           <TodayPage
             v-else-if="route.name === 'today'"
             key="today"
-            class="min-h-0 flex-1"
+            class="min-h-0 flex-1 bg-paper"
             :active-connections="activeConnections"
             @open-ai-connect="studioShell?.openAi()"
             @create-project="openCreation('project')"
           />
           <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" />
-          <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
             <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
           </div>
-          <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
             <SettingsPage :path="route.path" :project-id="route.projectId" />
           </div>
           <LegacyRedirectPage

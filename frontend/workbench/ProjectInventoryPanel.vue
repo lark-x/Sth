@@ -138,7 +138,7 @@ const filters: { value: FilterMode; label: string }[] = [
 </script>
 
 <template>
-  <section aria-label="作品内容清单" class="@container atelier-surface-group min-w-0 space-y-4 p-4 sm:p-6" data-inventory-view>
+  <section aria-label="作品内容清单" class="@container min-w-0 space-y-5 border-b border-line pb-8" data-inventory-view>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="space-y-1">
         <h3 class="text-head font-semibold text-ink">作品内容盘点</h3>
@@ -161,7 +161,7 @@ const filters: { value: FilterMode; label: string }[] = [
 
     <div v-else-if="inventory" class="space-y-5">
       <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4" role="list" aria-label="作品统计摘要">
-        <div v-for="card in summaryCards" :key="card.label" role="listitem" class="atelier-inset min-w-0 rounded-xl p-3.5">
+        <div v-for="card in summaryCards" :key="card.label" role="listitem" class="min-w-0 rounded-xl bg-side/70 p-3.5">
           <p class="text-meta text-ink-2">{{ card.label }}</p>
           <p class="mt-1 text-head font-semibold tabular-nums text-ink">{{ card.value }}</p>
           <p v-if="card.detail.length" class="mt-1.5 flex flex-wrap gap-x-2 text-meta text-ink-3">

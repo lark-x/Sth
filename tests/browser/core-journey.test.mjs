@@ -17,10 +17,20 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const openProjectNav = async () => {
       if (size === 'mobile') {
-        const drawer = page.getByRole('dialog', { name: '工作区导航' });
-        if ((await drawer.count()) === 0) await activate(page.getByRole('button', { name: '全局导航', exact: true }));
+        // Exit deep detail/editor pane first so level-2 module strip & level-1 Tab Bar return cleanly.
+        const backToList = page.getByRole('button', { name: '返回列表', exact: true });
+        if (await backToList.isVisible().catch(() => false)) {
+          await activate(backToList);
+        }
+        const backToTree = page.getByRole('button', { name: '目录', exact: true });
+        if (await backToTree.isVisible().catch(() => false)) {
+          await activate(backToTree);
+        }
+        const strip = page.locator('[data-mobile-project-steps]');
+        await strip.waitFor();
+        return strip;
       }
-      return page.getByRole('navigation', { name: '作品审阅流程' });
+      return page.locator('[data-studio-sidebar]').getByRole('navigation', { name: '作品审阅流程' });
     };
 
     const goStep = async (id, labelRegex) => {
@@ -40,16 +50,12 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const newProjectBtn = size === 'mobile'
       ? page.locator('[data-today-section="projects"]').getByRole('button', { name: '新建作品', exact: true })
-      : page.locator('[data-studio-sidebar]').getByRole('button', { name: '新建作品', exact: true });
+      : page.locator('[data-studio-rail]').getByRole('button', { name: '新建作品', exact: true });
     await activate(newProjectBtn);
     const createDialog = page.getByRole('dialog');
     await createDialog.getByLabel('作品名称').fill('雾港来信');
     const project = await operation(page, 'project.create', () => createDialog.getByLabel('作品名称').press('Enter'));
     await page.waitForURL(`**/projects/${project.projectId}?step=world`);
-    if (size === 'mobile') {
-      const closeDrawer = page.getByRole('button', { name: '关闭导航菜单', exact: true });
-      if (await closeDrawer.isVisible()) await activate(closeDrawer);
-    }
 
     // 2. 世界与画风：独立作品不出现「恢复沿用上级」，上传母图与保存
     await page.getByLabel('作品简介', { exact: true }).fill('守灯人在潮汐里找回旧信。');
@@ -64,28 +70,29 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     // 3. 人物与地点：创建角色并校验移动端标题宽度 >= 150px
     await goStep('cast', /人物与地点/);
+    const castForm = page.getByRole('form', { name: '编辑角色与设定' });
     await activate(page.getByRole('complementary', { name: '作品角色与设定名单' }).getByRole('button', { name: '新建角色', exact: true }));
-    await page.getByLabel('名称（必填）').fill('林舟');
-    await page.getByLabel('人物简介', { exact: true }).fill('北港测绘员。');
-    await operation(page, 'asset.import', () => page.locator('input[type="file"][accept*="image"]').setInputFiles(files.png));
-    await page.getByLabel('外貌 / 材质硬约束').fill('旧呢大衣，左眼下有痣。');
-    const hero = await operation(page, 'character.create', () => activate(page.getByRole('button', { name: '保存修改', exact: true })));
+    await castForm.getByLabel('名称（必填）').fill('林舟');
+    await castForm.getByLabel('人物简介', { exact: true }).fill('北港测绘员。');
+    await operation(page, 'asset.import', () => castForm.locator('input[type="file"][accept*="image"]').setInputFiles(files.png));
+    await castForm.getByLabel('外貌 / 材质硬约束').fill('旧呢大衣，左眼下有痣。');
+    const hero = await operation(page, 'character.create', () => activate(castForm.getByRole('button', { name: '保存修改', exact: true })));
     if (size === 'mobile') {
-      const nameBox = await page.getByLabel('名称（必填）').boundingBox();
+      const nameBox = await castForm.getByLabel('名称（必填）').boundingBox();
       assert.ok(nameBox && nameBox.width >= 150, `mobile cast name width (${nameBox?.width}) >= 150px`);
       await activate(page.getByRole('button', { name: '返回列表', exact: true }));
     }
     await activate(page.getByRole('button', { name: /^地点与物品/ }));
     await activate(page.getByRole('complementary', { name: '作品角色与设定名单' }).getByRole('button', { name: '新建设定', exact: true }));
-    await page.getByLabel('名称（必填）').fill('旧灯塔');
-    await page.getByLabel('一句话设定简介').fill('礁石尽头的八角石塔。');
-    const lighthouse = await operation(page, 'entity.create', () => activate(page.getByRole('button', { name: '保存修改', exact: true })));
+    await castForm.getByLabel('名称（必填）').fill('旧灯塔');
+    await castForm.getByLabel('一句话设定简介').fill('礁石尽头的八角石塔。');
+    const lighthouse = await operation(page, 'entity.create', () => activate(castForm.getByRole('button', { name: '保存修改', exact: true })));
 
     // 4. 章节与正文：章/空章目录树、写稿、本幕设定关联、采用、对比与主题、手机底栏净空
     await goStep('story', /章节与正文/);
     await activate(page.getByRole('button', { name: '新建第一章' }));
     await page.getByLabel('章节标题').fill('第一章 · 抵达');
-    await operation(page, 'chapter.create', () => page.getByLabel('章节标题').press('Enter'));
+    const firstChapter = await operation(page, 'chapter.create', () => page.getByLabel('章节标题').press('Enter'));
     await invoke('chapter.create', { projectId: project.projectId, title: '第二章 · 空章' });
     await operation(page, 'chapter.list', () => activate(page.getByRole('button', { name: '刷新目录', exact: true })));
     const scene = await operation(page, 'chapter.scene.create', () => activate(page.getByRole('button', { name: '在第一章 · 抵达加一幕' })));
@@ -174,6 +181,35 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.locator('[data-content-sha]').waitFor();
     await page.locator('[data-inventory-view]').waitFor();
     await page.locator('[data-readable-export]').waitFor();
+    await assertFitsViewport(page);
+
+    // 8. 移动端方案 B 底部 Tab Bar 与「更多」Sheet；桌面/移动深链接直达第 2 幕不闪跳第 1 幕
+    if (size === 'mobile') {
+      const tabBar = page.locator('[data-mobile-toolbar]');
+      await tabBar.waitFor();
+      await activate(tabBar.getByRole('button', { name: '更多', exact: true }));
+      const moreSheet = page.getByRole('dialog', { name: '更多功能' });
+      await moreSheet.waitFor();
+      await activate(moreSheet.getByRole('button', { name: '任务', exact: true }));
+      await page.waitForURL('**/jobs');
+      await assertFitsViewport(page);
+    }
+
+    const secondScene = await invoke('chapter.scene.create', { chapterId: firstChapter.chapterId, title: '直达目标第二幕' });
+    const targetDraft = await invoke('draft.create', {
+      sceneId: secondScene.sceneId,
+      sceneRevision: secondScene.revision,
+      title: '第二幕稿件',
+      body: '应当直达这一幕而不闪跳第一幕。',
+    });
+    await page.goto(`/drafts/${targetDraft.draftId}`);
+    await page.waitForURL((url) =>
+      url.pathname === `/projects/${project.projectId}`
+      && url.searchParams.get('step') === 'story'
+      && url.searchParams.get('sceneId') === secondScene.sceneId,
+    );
+    await page.getByRole('textbox', { name: '本幕正文', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('本幕标题').inputValue(), '直达目标第二幕');
     await assertFitsViewport(page);
   });
 }

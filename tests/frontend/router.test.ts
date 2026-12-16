@@ -6,6 +6,8 @@ import {
   projectTab,
   replaceCreatedRoute,
   resolveSyncRedirect,
+  routeDepthOf,
+  routeTabOf,
   safeDecode,
   safeParam,
   workbenchHref,
@@ -102,6 +104,23 @@ describe('router helpers', () => {
     expect(workbenchHref('p 1', 'cast', { resourceKind: 'character', resourceId: 'c-1' })).toBe(
       '/projects/p%201?step=cast&focusKind=character&focusId=c-1',
     )
+    expect(workbenchHref('p1', 'story', { resourceKind: 'draft', resourceId: 'd-1', sceneId: 's-2' })).toBe(
+      '/projects/p1?step=story&focusKind=draft&focusId=d-1&sceneId=s-2',
+    )
+    expect(routeTabOf(matchRoute('/'))).toBe('today')
+    expect(routeTabOf(matchRoute('/diaries/d1'))).toBe('records')
+    expect(routeTabOf(matchRoute('/projects/p1?step=story'))).toBe('projects')
+    expect(routeTabOf(matchRoute('/jobs'))).toBe('more')
+    expect(routeTabOf(matchRoute('/settings/connections'))).toBe('more')
+
+    expect(routeDepthOf(matchRoute('/'))).toBe(0)
+    expect(routeDepthOf(matchRoute('/diaries'))).toBe(0)
+    expect(routeDepthOf(matchRoute('/diaries/n1'))).toBe(2)
+    expect(routeDepthOf(matchRoute('/projects/p1?step=story'))).toBe(1)
+    expect(routeDepthOf(matchRoute('/jobs'))).toBe(1)
+    expect(routeDepthOf(matchRoute('/jobs/j1'))).toBe(2)
+    expect(routeDepthOf(matchRoute('/settings'))).toBe(1)
+    expect(routeDepthOf(matchRoute('/settings/connections'))).toBe(2)
 
     expect(projectTab('bible')).toBe('bible')
     expect(projectTab('facts')).toBe('facts')

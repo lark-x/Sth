@@ -393,7 +393,7 @@ function openOwner(owner: InventoryAssetOwner) {
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Input v-model="search" type="search" class="min-h-11 min-w-0 flex-1 rounded-lg bg-paper text-base sm:max-w-xs sm:min-h-9 sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
+      <Input v-model="search" type="search" class="min-h-11 min-w-0 flex-1 rounded-lg border-transparent bg-side/80 text-base transition-colors focus-visible:border-input focus-visible:bg-paper sm:max-w-xs sm:min-h-9 sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
       <DropdownMenu :modal="false">
         <DropdownMenuTrigger as-child>
           <Button type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink sm:min-h-9" aria-label="素材归属">
@@ -476,7 +476,7 @@ function openOwner(owner: InventoryAssetOwner) {
       <li v-for="(message, index) in uploadErrors" :key="index" class="break-words">{{ message }}</li>
     </ul>
 
-    <div v-if="!items.length" class="atelier-card rounded-2xl border border-dashed border-line p-6 text-center sm:p-10">
+    <div v-if="!items.length" class="rounded-2xl border border-dashed border-line bg-side/40 p-6 text-center sm:p-10">
       <p class="text-ui text-ink-2">
         {{ state.loading ? '正在整理素材…' : state.error ? '部分素材暂未加载，请刷新后再查看。' : scope !== 'all' || search.trim() || mediaFilter !== 'all' || sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}
       </p>
@@ -493,7 +493,7 @@ function openOwner(owner: InventoryAssetOwner) {
     </div>
 
     <ul v-else role="list" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <li v-for="item in items" :key="item.assetId" class="atelier-surface-group group min-w-0 overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none">
+      <li v-for="item in items" :key="item.assetId" class="group min-w-0 overflow-hidden rounded-xl border border-line bg-paper transition duration-200 hover:border-ink/20 hover:shadow-sm motion-reduce:transition-none">
         <Button
           v-if="item.kind === 'image'"
           type="button"

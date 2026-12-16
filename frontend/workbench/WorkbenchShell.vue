@@ -7,15 +7,16 @@ import { subscribeLiveEvents } from '../api/live-events'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { useRouter } from '../navigation/context'
 import { lazyView } from '../navigation/lazy'
+import { routeLoaders } from '../navigation/prefetch'
 import { loadCanon } from '../projects/decisions'
 import { workbenchHref, workbenchStep, type WorkbenchStep } from '../router'
 
-const WorldStep = lazyView(() => import('./WorldStep.vue'))
-const CastStep = lazyView(() => import('./CastStep.vue'))
-const StoryStep = lazyView(() => import('./StoryStep.vue'))
-const CanonTab = lazyView(() => import('../projects/CanonTab.vue'))
-const GalleryStep = lazyView(() => import('./GalleryStep.vue'))
-const ExportStep = lazyView(() => import('./ExportStep.vue'))
+const WorldStep = lazyView(routeLoaders.world)
+const CastStep = lazyView(routeLoaders.cast)
+const StoryStep = lazyView(routeLoaders.story)
+const CanonTab = lazyView(routeLoaders.canon)
+const GalleryStep = lazyView(routeLoaders.gallery)
+const ExportStep = lazyView(routeLoaders.export)
 
 const props = defineProps<{ projectId: string; initialStep?: string }>()
 const immersive = defineModel<boolean>('immersive', { default: false })
@@ -25,12 +26,27 @@ const step = computed(() => workbenchStep(props.initialStep))
 const body = ref<HTMLElement>()
 const project = computed(() => LIBRARY.projects.find(item => item.projectId === props.projectId))
 const focus = ref<{ kind?: 'character' | 'entity'; id?: string; sceneId?: string; draftId?: string }>({})
+const focusPending = ref(false)
 
 let timer: ReturnType<typeof setInterval> | undefined
 let liveCanonTimer: ReturnType<typeof setTimeout> | undefined
 let unsubscribeLiveEvents: (() => void) | undefined
 let focusTicket = 0
 let disposed = false
+
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 function selectStep(value: WorkbenchStep) {
   navigate(workbenchHref(props.projectId, value))
@@ -46,10 +62,37 @@ async function syncFocus() {
   const params = new URLSearchParams(location.search)
   const kind = params.get('focusKind')
   const id = params.get('focusId') ?? undefined
-  focus.value = kind === 'character' || kind === 'entity' ? { kind, id } : kind === 'scene' ? { sceneId: id } : {}
-  // Diagnostic targets may be chapters or drafts. Resolve their scene within this project;
-  // StoryStep independently verifies ownership before presenting any content.
-  if (!id || step.value !== 'story' || !['chapter', 'draft'].includes(kind ?? '')) return
+  const directSceneId = params.get('sceneId') ?? undefined
+
+  if (kind === 'character' || kind === 'entity') {
+    focus.value = { kind, id }
+    focusPending.value = false
+    return
+  }
+  if (kind === 'scene') {
+    focus.value = { sceneId: directSceneId || id }
+    focusPending.value = false
+    return
+  }
+  if (kind === 'draft' && id && directSceneId) {
+    focus.value = { sceneId: directSceneId, draftId: id }
+    focusPending.value = false
+    return
+  }
+  if (kind === 'chapter' && directSceneId) {
+    focus.value = { sceneId: directSceneId }
+    focusPending.value = false
+    return
+  }
+
+  focus.value = {}
+  // Diagnostic targets may be chapters or drafts without an explicit sceneId query param.
+  // Hold StoryStep auto-selection until the target scene resolves to prevent a first-scene flash.
+  if (!id || step.value !== 'story' || !['chapter', 'draft'].includes(kind ?? '')) {
+    focusPending.value = false
+    return
+  }
+  focusPending.value = true
   try {
     const result = kind === 'draft'
       ? await invoke<{ sceneId: string }>('draft.read', { draftId: id })
@@ -62,6 +105,10 @@ async function syncFocus() {
     }
   } catch {
     /* The chapter list remains usable if the diagnostic target was removed. */
+  } finally {
+    if (!disposed && ticket === focusTicket && props.projectId === projectId) {
+      focusPending.value = false
+    }
   }
 }
 
@@ -117,7 +164,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas text-ink" data-workbench>
+  <section class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink" data-workbench>
     <div v-if="!project" class="mx-auto my-10 w-full max-w-md space-y-4 px-5">
       <template v-if="LIBRARY.state === 'loading'">
         <p role="status" class="text-ui text-ink-2">正在读取作品…</p>
@@ -130,33 +177,36 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <Transition name="view-fade" mode="out-in">
-        <StoryStep
-          v-if="step === 'story'"
-          :key="`${projectId}-story`"
-          v-model:immersive="immersive"
-          :project-id="projectId"
-          :focus-scene-id="focus.sceneId"
-          :focus-draft-id="focus.draftId"
-          @next-step="selectStep('canon')"
-        />
-        <CastStep
-          v-else-if="step === 'cast'"
-          :key="`${projectId}-cast`"
-          :project-id="projectId"
-          :focus-kind="focus.kind"
-          :focus-id="focus.id"
-          @next-step="selectStep('story')"
-        />
-        <main v-else ref="body" :key="`${projectId}-${step}`" class="min-h-0 flex-1 overflow-y-auto" data-workbench-body>
-          <div class="mx-auto max-w-5xl px-5 py-8 pb-32 sm:px-10 md:pb-24">
-            <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
-            <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
-            <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
-            <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
-          </div>
-        </main>
-      </Transition>
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+        <Transition name="view-crossfade" @before-leave="onBeforeLeave" @enter="onEnter">
+          <StoryStep
+            v-if="step === 'story'"
+            :key="`${projectId}-story`"
+            v-model:immersive="immersive"
+            :project-id="projectId"
+            :focus-scene-id="focus.sceneId"
+            :focus-draft-id="focus.draftId"
+            :focus-pending="focusPending"
+            @next-step="selectStep('canon')"
+          />
+          <CastStep
+            v-else-if="step === 'cast'"
+            :key="`${projectId}-cast`"
+            :project-id="projectId"
+            :focus-kind="focus.kind"
+            :focus-id="focus.id"
+            @next-step="selectStep('story')"
+          />
+          <main v-else ref="body" :key="`${projectId}-${step}`" class="min-h-0 flex-1 overflow-y-auto bg-paper" data-workbench-body>
+            <div class="mx-auto max-w-4xl px-5 py-6 pb-14 sm:px-10 sm:py-10">
+              <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
+              <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
+              <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
+              <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
+            </div>
+          </main>
+        </Transition>
+      </div>
     </template>
   </section>
 </template>

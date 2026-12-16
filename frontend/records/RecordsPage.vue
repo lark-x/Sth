@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // 碎片工作室与全部记录页（/diaries、/diaries/new、/diaries/:id、/diaries/:id?revision=N）。
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import {
   ArrowLeft, Check, ChevronDown, Copy, FolderTree, Layers, Link2, MoreHorizontal, Plus, Save, Search, Sparkles, Tag, X,
 } from '@lucide/vue'
 import { AtelierSegmented } from '@/components/atelier'
+import { STUDIO_SHELL } from '../layouts/studio-state'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
@@ -41,6 +43,7 @@ import {
 
 const props = defineProps<{ id?: string; revision?: number }>()
 const { navigate, replace: replaceRoute } = useRouter()
+const desktop = useMediaQuery('(min-width: 64rem)')
 
 const backlinkRefresh = ref(0)
 const controller = useRecordBatch(() => { backlinkRefresh.value++ })
@@ -101,6 +104,13 @@ const filteredItems = computed(() => {
 })
 
 const showEditorOnMobile = computed(() => !!props.id)
+watch(
+  [desktop, showEditorOnMobile],
+  ([isDesktop, showDetail]) => {
+    STUDIO_SHELL.mobileChromeMode = !isDesktop && showDetail ? 'contextual' : 'tabs'
+  },
+  { immediate: true, flush: 'sync' },
+)
 const dirty = computed(() => isRecordDirty())
 
 const suggestedCount = computed(() => RECORDS.related?.suggested.length ?? 0)
@@ -307,17 +317,19 @@ onUnmounted(() => {
   disposed = true
   clearTimeout(liveTimer)
   unsubscribeLiveEvents?.()
+  STUDIO_SHELL.mobileChromeMode = 'tabs'
 })
 </script>
 
 <template>
-  <div data-records-page class="flex min-h-0 flex-1 overflow-hidden bg-canvas text-ink">
+  <div data-records-page class="mobile-stack-host flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
     <!-- 左侧碎片工作室筛选、故事团与列表 -->
     <aside
       aria-label="记录列表"
       :aria-busy="RECORDS.listState === 'loading'"
-      class="flex h-full w-full flex-col border-r border-line bg-side/60 md:w-64 lg:w-72 md:flex-none"
-      :class="showEditorOnMobile ? 'hidden md:flex' : 'flex'"
+      class="mobile-stack-list flex h-full w-full flex-col border-r border-line bg-paper md:w-64 md:flex-none md:bg-side/75 lg:w-72"
+      :data-stack-inactive="(!desktop && showEditorOnMobile) || undefined"
+      :inert="(!desktop && showEditorOnMobile) || undefined"
     >
       <div class="space-y-2 border-b border-line p-3">
         <div class="flex items-center justify-between gap-2">
@@ -355,7 +367,7 @@ onUnmounted(() => {
               v-model="RECORDS.query"
               type="search"
               aria-label="筛选记录"
-              placeholder="搜索标题、正文或标签"
+              placeholder="搜索记录…"
               class="min-h-11 rounded-lg bg-paper pl-8 text-base sm:min-h-8 sm:text-meta"
             />
           </div>
@@ -387,7 +399,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="scroll-sth min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5 pb-28 md:pb-4">
+      <div class="scroll-sth min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5 pb-8 md:pb-4">
         <div v-if="RECORDS.metaError" role="alert" class="space-y-2 px-2 text-ui text-ink-2">
           <p>故事团和标签加载失败。{{ RECORDS.metaError }}</p>
           <Button type="button" variant="outline" size="sm" @click="loadRecordMeta">重试加载分类</Button>
@@ -487,7 +499,7 @@ onUnmounted(() => {
                   : '还没有记录，写下一句话就能保存。'
           }}
         </p>
-        <ul v-else role="list" class="atelier-surface-group divide-y divide-line overflow-hidden">
+        <ul v-else role="list" class="-mx-2 divide-y divide-line border-t border-line">
           <li v-for="item in filteredItems" :key="item.noteId">
             <Button v-if="batch.selecting" variant="ghost" type="button" :aria-pressed="ids.has(item.noteId)"
               :disabled="batch.notes.length >= 50 && !ids.has(item.noteId)"
@@ -525,11 +537,12 @@ onUnmounted(() => {
     <!-- 右侧记录详情/无缝全幅纸面编辑区 -->
     <main
       aria-label="记录内容"
-      class="scroll-sth min-w-0 flex-1 overflow-y-auto bg-paper"
-      :class="showEditorOnMobile ? 'flex flex-col' : 'hidden md:flex md:flex-col'"
+      class="mobile-stack-detail scroll-sth flex min-w-0 flex-1 flex-col overflow-y-auto bg-paper"
+      :data-stack-inactive="(!desktop && !showEditorOnMobile) || undefined"
+      :inert="(!desktop && !showEditorOnMobile) || undefined"
       @keydown="onEditorKeydown"
     >
-      <div class="mx-auto flex min-h-full w-full max-w-4xl flex-auto flex-col px-4 pt-3 pb-32 sm:px-8 sm:py-6 md:pb-12 lg:px-12">
+      <div class="mx-auto flex min-h-full w-full max-w-4xl flex-auto flex-col px-4 pt-3 pb-10 sm:px-8 sm:py-8 lg:px-12">
         <div class="mb-4 flex flex-none items-center justify-between gap-2 border-b border-line pb-2.5">
           <div class="flex min-w-0 items-center gap-2">
             <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-lg px-2 md:hidden" @click="navigate('/diaries')">
@@ -652,7 +665,7 @@ onUnmounted(() => {
                 :model-value="RECORDS.title"
                 :readonly="RECORDS.readonly"
                 placeholder="标题（可选）"
-                class="h-auto min-h-11 border-0 bg-transparent px-0 text-title font-bold tracking-tight shadow-none focus-visible:ring-0"
+                class="h-auto min-h-11 border-0 bg-transparent px-0 text-title font-bold tracking-[-0.025em] shadow-none focus-visible:ring-0"
                 @update:model-value="editRecordDraft({ title: String($event) })"
               />
             </div>

@@ -58,6 +58,10 @@ function toArchiveEntries(entries: Array<{ label: string; blocks: Array<{ type: 
     .filter(item => item.text)
 }
 
+const RESOLVABLE_KINDS = new Set<LegacyResourceKind>([
+  'chapter', 'scene', 'draft', 'character', 'entity', 'judgment', 'media', 'composition',
+])
+
 async function resolveTarget() {
   const mine = ++ticket
   archive.value = null
@@ -77,6 +81,18 @@ async function resolveTarget() {
   }
 
   try {
+    if (rev === undefined && RESOLVABLE_KINDS.has(props.kind)) {
+      try {
+        const fast = await callOperation('navigation.resolve', { path: `${location.pathname}${location.search}` })
+        if (disposed || mine !== ticket) return
+        if (fast.resolved && fast.targetUrl) {
+          replaceRoute(fast.targetUrl)
+          return
+        }
+      } catch {
+        /* Fall back to resource-specific read handlers if fast resolve is unavailable. */
+      }
+    }
     switch (props.kind) {
       case 'chapter': {
         const res = await callOperation('chapter.read', { chapterId: props.id })

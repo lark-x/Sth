@@ -44,22 +44,22 @@ const relationTargetOptions = computed(() => [
 </script>
 
 <template>
-  <section class="atelier-surface-group space-y-5 p-4 sm:p-6">
+  <section class="space-y-5 border-t border-line pt-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-head font-semibold tracking-tight text-ink">补充笔记与关系</h3>
-      <Button :id="`${uid}-add-note`" type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="emit('addNote')">
+      <Button :id="`${uid}-add-note`" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" @click="emit('addNote')">
         <Plus class="size-4" aria-hidden="true" />记一条笔记
       </Button>
     </div>
-    <p v-if="!cardModel.notes.length" class="text-ui text-ink-2">记录性格、经历、关联线索，或暂时不采用的想法。</p>
-    <div v-for="(note, index) in cardModel.notes" :key="note.key" class="atelier-inset space-y-3 rounded-2xl p-4 transition focus-within:bg-paper focus-within:ring-2 focus-within:ring-ring/25">
+    <p v-if="!cardModel.notes.length" class="text-ui text-ink-3">记录性格、经历、关联线索，或暂时不采用的想法。</p>
+    <div v-for="(note, index) in cardModel.notes" :key="note.key" class="space-y-3 rounded-xl bg-side/70 p-4 transition focus-within:bg-paper focus-within:ring-1 focus-within:ring-line">
       <div class="space-y-1">
         <label :for="`${uid}-note-${note.key}-title`" class="text-meta font-medium text-ink-2">标题</label>
-        <Input :id="`${uid}-note-${note.key}-title`" v-model="note.label" :name="`note-title-${index}`" maxlength="300" placeholder="这条笔记讲什么？" class="h-11 rounded-lg bg-paper text-body sm:h-9 sm:text-ui coarse:h-11" />
+        <Input :id="`${uid}-note-${note.key}-title`" v-model="note.label" :name="`note-title-${index}`" maxlength="300" placeholder="这条笔记讲什么？" class="h-11 rounded-lg bg-paper sm:h-9 coarse:h-11" />
       </div>
       <div class="space-y-1">
         <label :for="`${uid}-note-${note.key}-text`" class="text-meta font-medium text-ink-2">内容</label>
-        <Textarea :id="`${uid}-note-${note.key}-text`" v-model="note.text" :name="`note-text-${index}`" rows="4" maxlength="100000" class="rounded-xl bg-paper text-body sm:text-ui" />
+        <Textarea :id="`${uid}-note-${note.key}-text`" v-model="note.text" :name="`note-text-${index}`" rows="4" maxlength="100000" class="rounded-xl bg-paper text-body" />
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <AtelierCheckbox

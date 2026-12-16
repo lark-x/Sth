@@ -11,6 +11,7 @@ import { taskActivity } from './jobs/activity.ts';
 import { manuscriptDDL, recentManuscripts } from './manuscripts.ts';
 import { exportOperations } from './export/index.ts';
 import { provenanceDDL, provenanceOperations } from './provenance/index.ts';
+import { navigationOperations } from './navigation/resolve.ts';
 
 interface WorkspaceModule {
   ddl: string;
@@ -30,6 +31,7 @@ const modules: WorkspaceModule[] = [
   { ddl: jobsDDL, operations: [...jobsOperations, taskActivity], resourcePaths: ['jobs', 'media', 'compositions'] },
   { ddl: manuscriptDDL, operations: [recentManuscripts], resourcePaths: [] },
   { ddl: provenanceDDL, operations: provenanceOperations, resourcePaths: [] },
+  { ddl: '', operations: navigationOperations, resourcePaths: [] },
 ];
 
 export const workspaceSchemaVersion = 4;

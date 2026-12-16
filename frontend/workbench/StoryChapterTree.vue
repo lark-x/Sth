@@ -36,13 +36,13 @@ function sceneStatus(row: SceneSummary) {
 
 <template>
   <nav
-    :class="[
+    :class="
       embedded
         ? 'w-full space-y-2'
-        : 'scroll-sth w-full flex-1 overflow-y-auto bg-canvas px-4 py-5 pb-28 md:w-64 md:flex-none md:border-r md:border-line md:bg-side/70 md:px-3 md:py-4 md:pb-6',
-      { hidden: !showing },
-    ]"
-    :inert="!showing"
+        : 'mobile-stack-list scroll-sth w-full overflow-y-auto bg-paper px-4 py-5 pb-8'
+    "
+    :data-stack-inactive="(!embedded && !showing) || undefined"
+    :inert="(!embedded && !showing) || undefined"
     aria-label="章节目录"
   >
     <div class="flex items-center justify-between gap-2 px-1">
@@ -111,7 +111,7 @@ function sceneStatus(row: SceneSummary) {
           </Button>
         </div>
         <p v-if="!chapter.scenes.length" class="px-2 py-1.5 text-meta text-ink-3">还没有幕，点击右侧加一幕。</p>
-        <ol v-else class="space-y-1" :class="!embedded ? 'atelier-card rounded-2xl p-1.5 md:border-0 md:bg-transparent md:p-0 md:shadow-none' : ''">
+        <ol v-else class="space-y-1" :class="!embedded ? 'atelier-card rounded-2xl p-1.5' : ''">
           <li v-for="row in chapter.scenes" :key="row.sceneId">
             <button
               :id="`${uid}-scene-${row.sceneId}`"

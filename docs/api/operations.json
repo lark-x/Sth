@@ -57538,6 +57538,80 @@
           }
         }
       }
+    },
+    {
+      "id": "navigation.resolve",
+      "description": "Resolve a legacy or resource URL into its canonical project workbench URL and focus scene in a single hop. Historical ?revision= URLs intentionally remain unresolved so clients can render read-only archives.",
+      "effect": "read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "minLength": 1,
+            "maxLength": 2048,
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resolved"
+        ],
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          },
+          "targetUrl": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "const": "world",
+                "type": "string"
+              },
+              {
+                "const": "cast",
+                "type": "string"
+              },
+              {
+                "const": "story",
+                "type": "string"
+              },
+              {
+                "const": "canon",
+                "type": "string"
+              },
+              {
+                "const": "gallery",
+                "type": "string"
+              },
+              {
+                "const": "export",
+                "type": "string"
+              }
+            ]
+          },
+          "focusKind": {
+            "type": "string"
+          },
+          "focusId": {
+            "type": "string"
+          },
+          "sceneId": {
+            "type": "string"
+          }
+        }
+      }
     }
   ]
 }

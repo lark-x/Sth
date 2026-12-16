@@ -37,10 +37,15 @@ export function workbenchStep(value?: string | null, legacyTab?: string | null):
   return legacyTab === 'facts' ? 'canon' : legacyTab === 'export' ? 'export' : 'world'
 }
 
-export function workbenchHref(projectId: string, step: WorkbenchStep = 'world', target?: { resourceKind?: string, resourceId?: string }) {
+export function workbenchHref(
+  projectId: string,
+  step: WorkbenchStep = 'world',
+  target?: { resourceKind?: string, resourceId?: string, sceneId?: string },
+) {
   const params = new URLSearchParams({ step })
   if (target?.resourceKind) params.set('focusKind', target.resourceKind)
   if (target?.resourceId) params.set('focusId', target.resourceId)
+  if (target?.sceneId && step === 'story') params.set('sceneId', target.sceneId)
   return `/projects/${encodeURIComponent(projectId)}?${params}`
 }
 
@@ -249,6 +254,32 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
         : null,
   },
 ]
+
+export type PrimaryTab = 'today' | 'records' | 'projects' | 'more'
+
+export function routeTabOf(route: MatchedRoute): PrimaryTab {
+  switch (route.name) {
+    case 'today': return 'today'
+    case 'records': return 'records'
+    case 'projects': return 'projects'
+    case 'tasks':
+    case 'settings':
+      return 'more'
+    default: return 'today'
+  }
+}
+
+export function routeDepthOf(route: MatchedRoute): number {
+  switch (route.name) {
+    case 'today': return 0
+    case 'records': return route.id ? 2 : 0
+    case 'projects': return 1
+    case 'tasks': return route.href ? 2 : 1
+    case 'settings': return route.path === '/settings/connections' ? 2 : 1
+    case 'legacy-resource': return 1
+    default: return 0
+  }
+}
 
 export function matchRoute(path: string): MatchedRoute {
   const parsed = parsePath(path)

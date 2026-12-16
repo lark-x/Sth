@@ -133,7 +133,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
 </script>
 
 <template>
-  <div class="min-w-0 space-y-5 text-ink">
+  <div class="min-w-0 space-y-8 text-ink">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0 space-y-0.5">
         <h1 class="page-title text-ink">拍板与事实</h1>
@@ -150,7 +150,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
     <p v-if="state.error" role="alert" class="text-ui leading-relaxed text-brand">列表未能刷新：{{ state.error }}。{{ state.loaded ? '下方保留上次读取的内容，请刷新后再核对。' : '请点击刷新重试。' }}</p>
     <p v-if="state.state === 'loading' && !state.loaded" role="status" class="text-ui text-ink-2">正在读取提案和问题…</p>
 
-    <section class="atelier-surface-group space-y-4 p-4 sm:p-6" :aria-labelledby="`${uid}-pending-heading`">
+    <section class="space-y-4 border-t border-line pt-6" :aria-labelledby="`${uid}-pending-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex flex-wrap items-center gap-2.5">
           <h2 :id="`${uid}-pending-heading`" tabindex="-1" class="text-head font-semibold">待你拍板的 AI 提案</h2>
@@ -194,7 +194,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </ul>
     </section>
 
-    <section class="atelier-surface-group p-4 sm:p-6" :aria-labelledby="`${uid}-questions-heading`">
+    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-questions-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex flex-wrap items-baseline gap-2.5">
           <h2 :id="`${uid}-questions-heading`" tabindex="-1" class="text-head font-semibold">待决问题</h2>
@@ -274,7 +274,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </div>
     </section>
 
-    <section class="atelier-surface-group p-4 sm:p-6" :aria-labelledby="`${uid}-confirmed-heading`">
+    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-confirmed-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 :id="`${uid}-confirmed-heading`" class="text-head font-semibold">已确认正史决定</h2>
         <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-prov-ai-soft text-prov-ai">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
@@ -296,7 +296,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </Button>
     </section>
 
-    <section class="atelier-surface-group p-4 sm:p-6" :aria-labelledby="`${uid}-facts-heading`">
+    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-facts-heading`">
       <h2 :id="`${uid}-facts-heading`" class="mb-3 text-head font-semibold">世界状态事实</h2>
       <FactsTab :project-id="projectId" />
     </section>

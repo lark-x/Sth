@@ -173,7 +173,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="refresh()">重新读取</Button>
     </div>
     <p v-if="state.state === 'ready' && !state.items.length && !draft" class="mt-4 text-ui text-ink-2">还没有故事事实。可以先记下一条世界规则。</p>
-    <ul v-if="state.items.length" class="atelier-surface-group mt-4 divide-y divide-line overflow-hidden">
+    <ul v-if="state.items.length" class="mt-4 divide-y divide-line border-y border-line">
       <li v-for="fact in state.items" :key="fact.factId" class="min-w-0 px-4 py-3.5 transition-colors hover:bg-sel-paper/50 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 flex-1 space-y-1.5">

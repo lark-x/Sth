@@ -11,7 +11,7 @@ const inlineUrl = computed(() => prepared.value && preferences.format === 'html'
 </script>
 
 <template>
-  <section class="atelier-surface-group min-w-0 space-y-5 p-4 sm:p-6" aria-label="可读导出" data-readable-export :aria-busy="busy || downloading">
+  <section class="min-w-0 space-y-5 border-b border-line pb-8" aria-label="可读导出" data-readable-export :aria-busy="busy || downloading">
     <div class="space-y-1.5">
       <h2 class="page-title text-ink">下载到本机</h2>
       <p class="text-ui text-ink-2">把已保存的作品带走，离线阅读、继续编辑或打印。</p>

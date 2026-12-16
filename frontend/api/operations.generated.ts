@@ -756,6 +756,11 @@ export interface OperationContracts {
     input: { reviewLimit?: number; recordLimit?: number; projectLimit?: number };
     output: { reviewItems: Array<{ resourceKind: "project" | "character" | "entity" | "chapter" | "scene" | "draft" | "decision" | "question" | "fact" | "asset" | "source" | "diary"; resourceId: string; projectId?: string; title: string; createdByKind: "human" | "harness" | "legacy"; createdByLabel: string; createdAt: string; lastEditedByKind: "human" | "harness" | "legacy"; lastEditedByLabel: string; lastEditedAt: string; lastRevision?: number; hasHumanEdit: boolean; hasHarnessEdit: boolean; coAuthored: boolean; reviewStatus: "unseen_ai" | "human_draft" | "discuss" | "reviewed"; reviewNote?: string; reviewUpdatedAt?: string; reviewUpdatedByLabel?: string }>; unusedRecords: Array<{ noteId: string; title: string; untitled?: true; body: string; diaryDate?: string; revision: number; href: string; projectId?: string }>; projects: Array<{ projectId: string; title: string; summary: string; counts: { scenes: number; adoptedScenes: number; pendingDecisions: number; openQuestions: number } }>; totalProjects: number };
   };
+  "navigation.resolve": {
+    effect: "read";
+    input: { path: string };
+    output: { resolved: boolean; targetUrl?: string; projectId?: string; step?: "world" | "cast" | "story" | "canon" | "gallery" | "export"; focusKind?: string; focusId?: string; sceneId?: string };
+  };
 }
 
 export type OperationId = keyof OperationContracts;

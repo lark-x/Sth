@@ -2,7 +2,7 @@
 
 由 `node docs/api/generate.mjs` 根据当前工作目录的操作注册表生成。更新业务契约后重新生成；用 `--check` 检查是否过期。
 
-共 151 个操作：82 个读取、69 个写入。数据库格式标识为 4，不是 HTTP API 版本。
+共 152 个操作：83 个读取、69 个写入。数据库格式标识为 4，不是 HTTP API 版本。
 
 第一次调用从 [接口文档](../API.md) 的资料例子开始；认证、完整路由和复杂示例见 [接口详细参考](../API_REFERENCE.md)。业务含义与验收标准见 [需求文档](../REQUIREMENTS.md)。
 
@@ -25,7 +25,7 @@
 | 故事包导出 | 2 | [export.pack.snapshot](#export-pack-snapshot)、[export.readable.prepare](#export-readable-prepare) |
 | 模板与文字生成 | 26 | [generations.evidence.list](#generations-evidence-list)、[generations.evidence.attach](#generations-evidence-attach)、[templates.list](#templates-list)、[templates.get](#templates-get)、[templates.create](#templates-create)、[templates.update](#templates-update)、[writing.requirements.list](#writing-requirements-list)、[writing.requirements.get](#writing-requirements-get)、[writing.requirements.set](#writing-requirements-set)、[generation.plans.list](#generation-plans-list)、[generation.plans.get](#generation-plans-get)、[generation.plans.create](#generation-plans-create)、[generation.plans.update](#generation-plans-update)、[generations.prepare](#generations-prepare)、[generations.save](#generations-save)、[generations.start](#generations-start)、[generations.list](#generations-list)、[generations.get](#generations-get)、[generations.prompt](#generations-prompt)、[generations.prompt.page](#generations-prompt-page)、[generations.result.get](#generations-result-get)、[generation.batches.create](#generation-batches-create)、[generation.batches.get](#generation-batches-get)、[generation.batches.list](#generation-batches-list)、[generation.batches.cancel](#generation-batches-cancel)、[generation.batches.retry-confirmed-failures](#generation-batches-retry-confirmed-failures) |
 | 构图出图与任务 | 13 | [composition.create](#composition-create)、[composition.read](#composition-read)、[composition.list](#composition-list)、[composition.select](#composition-select)、[jobs.create](#jobs-create)、[jobs.list](#jobs-list)、[jobs.read](#jobs-read)、[jobs.cancel](#jobs-cancel)、[jobs.retry](#jobs-retry)、[jobs.reconcile](#jobs-reconcile)、[media.list](#media-list)、[media.read](#media-read)、[tasks.list](#tasks-list) |
-| 最近写作与资产审阅 | 5 | [manuscript.recent](#manuscript-recent)、[provenance.activity.list](#provenance-activity-list)、[provenance.review.set](#provenance-review-set)、[workspace.search](#workspace-search)、[workspace.today](#workspace-today) |
+| 最近写作与资产审阅 | 6 | [manuscript.recent](#manuscript-recent)、[provenance.activity.list](#provenance-activity-list)、[provenance.review.set](#provenance-review-set)、[workspace.search](#workspace-search)、[workspace.today](#workspace-today)、[navigation.resolve](#navigation-resolve) |
 
 ## 资产文件
 
@@ -5071,3 +5071,29 @@ Read Today overview in one query: newest unseen AI/discuss review items, unused 
 | `unusedRecords` | 是 | array&lt;object { noteId, title, untitled, body, diaryDate, revision, href, projectId }&gt; | 元素约束：不接受额外属性 |
 | `projects` | 是 | array&lt;object { projectId, title, summary, counts }&gt; | 元素约束：不接受额外属性 |
 | `totalProjects` | 是 | integer | 最小值 0；最大值 9007199254740991 |
+
+<a id="navigation-resolve"></a>
+
+### navigation.resolve
+
+类型：**读取**。契约位置：`operations[151]`。
+
+Resolve a legacy or resource URL into its canonical project workbench URL and focus scene in a single hop. Historical ?revision= URLs intentionally remain unresolved so clients can render read-only archives.
+
+**输入 input**
+
+| 字段 | 必填 | 类型或枚举 | 约束 |
+| --- | --- | --- | --- |
+| `path` | 是 | string | 最短长度 1；最长长度 2048 |
+
+**输出 result**
+
+| 字段 | 必填 | 类型或枚举 | 约束 |
+| --- | --- | --- | --- |
+| `resolved` | 是 | boolean | — |
+| `targetUrl` | 否 | string | — |
+| `projectId` | 否 | string | — |
+| `step` | 否 | "world" / "cast" / "story" / "canon" / "gallery" / "export" | — |
+| `focusKind` | 否 | string | — |
+| `focusId` | 否 | string | — |
+| `sceneId` | 否 | string | — |

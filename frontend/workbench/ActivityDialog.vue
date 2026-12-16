@@ -12,7 +12,7 @@ import { formatRelativeTime } from '../lib/time'
 import { useRouter } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { feedbackFor, previousDraft, reviewDraft } from './reviews'
-const props = defineProps<{ projectId: string, draft?: Draft, canReview?: boolean }>()
+const props = defineProps<{ projectId: string, draft?: Draft, canReview?: boolean, compact?: boolean }>()
 const { navigate } = useRouter()
 const open = ref(false)
 const result = ref<ProvenanceActivityResult>()
@@ -57,7 +57,7 @@ async function submit(status: 'discuss' | 'reviewed') {
 </script>
 <template>
   <Dialog v-model:open="open">
-    <DialogTrigger as-child><Button size="sm" variant="ghost" class="min-h-11 min-w-11 sm:min-h-8 sm:min-w-0">{{ draft ? '修订与审阅' : 'AI 动态' }}</Button></DialogTrigger>
+    <DialogTrigger as-child><Button size="sm" variant="ghost" :class="compact ? 'h-auto min-h-6 px-1.5 py-0.5 text-meta font-normal text-ink-3 hover:text-ink' : 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-0'">{{ draft ? '修订与审阅' : 'AI 动态' }}</Button></DialogTrigger>
     <DialogContent class="max-h-[90dvh] overflow-y-auto bg-paper sm:max-w-3xl">
       <DialogTitle>{{ draft ? '修订与审阅' : 'AI 创作动态' }}</DialogTitle>
       <DialogDescription>{{ draft ? '审阅只记录意见。采用稿件仍需在正文页确认。' : '显示本作品最近 50 条助手参与的内容变动中的 AI 操作。' }}</DialogDescription>

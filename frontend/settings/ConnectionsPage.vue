@@ -93,9 +93,9 @@ function onRevokeOpen(v: boolean) {
 </script>
 
 <template>
-  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-canvas text-ink">
+  <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-32 sm:px-8 sm:pt-8 md:pb-16">
+      <div class="mx-auto w-full max-w-3xl space-y-7 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex items-center gap-2">
           <Button
             variant="ghost"
@@ -127,7 +127,7 @@ function onRevokeOpen(v: boolean) {
         </header>
 
         <!-- 配对码 -->
-        <section class="atelier-surface-group space-y-4 p-4 sm:p-6" aria-labelledby="pairing-cap">
+        <section class="space-y-4 border-t border-line pt-6" aria-labelledby="pairing-cap">
           <div>
             <h2 id="pairing-cap" class="text-cap font-semibold tracking-wide text-ink-3">配对新助手</h2>
             <p class="mt-2 text-ui leading-7 text-ink-2">在 Hermes、Codex 或 Antigravity 里运行下面的命令，把这个工作区接到助手里。码 10 分钟内有效，用一次就作废；重新生成会让上一个码失效。</p>
@@ -175,7 +175,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 有效连接 -->
-        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="active-cap">
+        <section class="space-y-3 border-t border-line pt-6" aria-labelledby="active-cap">
           <h2 id="active-cap" class="text-cap font-semibold tracking-wide text-ink-3">有效连接</h2>
           <div v-if="SETTINGS.connectionsState === 'loading' && !SETTINGS.connections.length" role="status" class="space-y-2.5">
             <span class="sr-only">正在读取…</span>
@@ -207,7 +207,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 撤销记录 -->
-        <section v-if="revoked.length" class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="revoked-cap">
+        <section v-if="revoked.length" class="space-y-3 border-t border-line pt-6" aria-labelledby="revoked-cap">
           <h2 id="revoked-cap" class="text-cap font-semibold tracking-wide text-ink-3">撤销记录</h2>
           <ul class="divide-y divide-line">
             <li v-for="c in revoked" :key="c.connectionId" class="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
@@ -220,7 +220,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 出图供应商 -->
-        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="media-cap">
+        <section class="space-y-3 border-t border-line pt-6" aria-labelledby="media-cap">
           <h2 id="media-cap" class="text-cap font-semibold tracking-wide text-ink-3">出图供应商</h2>
           <div v-if="SETTINGS.mediaState === 'loading' && !SETTINGS.media" role="status" class="space-y-2">
             <span class="sr-only">正在读取…</span>
@@ -235,9 +235,9 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 安装与连接帮助 -->
-        <section class="atelier-surface-group space-y-3 p-4 sm:p-6" aria-labelledby="help-cap">
+        <section class="space-y-3 border-t border-line pt-6" aria-labelledby="help-cap">
           <h2 id="help-cap" class="text-cap font-semibold tracking-wide text-ink-3">安装与连接</h2>
-          <dl class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-side/40 text-ui leading-7 text-ink-2">
+          <dl class="divide-y divide-line overflow-hidden rounded-xl bg-side/65 text-ui leading-7 text-ink-2">
             <div class="p-3.5">
               <dt class="font-semibold text-ink">Hermes</dt>
               <dd class="mt-0.5 text-ink-2">在 Hermes 私聊里发送 <code class="rounded-md bg-paper px-1.5 py-0.5 font-mono text-meta ring-1 ring-line">sth personal connect 连接码</code>，或把连接命令交给 Hermes 插件。</dd>

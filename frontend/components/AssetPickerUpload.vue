@@ -11,7 +11,8 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   excludeIds?: string[]
   label?: string
-}>(), { mode: 'single', modelValue: '', excludeIds: () => [] })
+  compact?: boolean
+}>(), { mode: 'single', modelValue: '', excludeIds: () => [], compact: false })
 // Single fields use v-model; list consumers use @select="asset => add(asset.assetId)".
 const emit = defineEmits<{ 'update:modelValue': [assetId: string], select: [asset: AssetMetadata] }>()
 const uid = useId()
@@ -178,24 +179,30 @@ onBeforeUnmount(() => { disposed = true; ownerSequence++; librarySequence++; pre
 </script>
 
 <template>
-  <fieldset class="min-w-0 space-y-3 rounded-md bg-paper p-3" :class="{ 'ring-2 ring-ring/45': dragDepth > 0 }"
+  <fieldset
+    class="min-w-0 space-y-3"
+    :class="[
+      compact ? 'bg-transparent p-0' : 'rounded-md bg-paper p-3',
+      { 'rounded-xl ring-2 ring-ring/45': dragDepth > 0 },
+    ]"
     :aria-busy="busy" :aria-describedby="`${uid}-hint`" @dragenter="dragEnter" @dragover="dragOver"
     @dragleave="dragDepth = Math.max(0, dragDepth - 1)" @drop="drop">
-    <legend class="px-1 text-ui text-ink-2">{{ title }}</legend>
+    <legend :class="compact ? 'sr-only' : 'px-1 text-ui text-ink-2'">{{ title }}</legend>
     <input :id="`${uid}-file`" ref="fileInput" type="file" class="hidden" :accept="ASSET_ACCEPT[kind]"
       :disabled="busy" :aria-label="`上传${kindLabel}`" @change="chooseFile" />
     <div class="flex flex-wrap items-center gap-2">
-      <Button ref="fileButton" type="button" variant="outline" class="h-11 text-ui sm:h-9 coarse:h-11" :disabled="busy"
+      <Button ref="fileButton" type="button" variant="outline" class="h-11 text-ui sm:h-8 coarse:h-11" :disabled="busy"
         :aria-label="`上传${kindLabel}`" :aria-describedby="`${uid}-hint`" @click="fileInput?.click()">
-        <Upload class="size-4" aria-hidden="true" />{{ busy ? '正在上传…' : `上传${kindLabel}` }}
+        <Upload class="size-3.5" aria-hidden="true" />{{ busy ? '正在上传…' : `上传${kindLabel}` }}
       </Button>
-      <Button ref="libraryButton" type="button" variant="ghost" class="h-11 text-ui sm:h-9 coarse:h-11" :disabled="busy"
+      <Button ref="libraryButton" type="button" variant="ghost" class="h-11 text-ui text-ink-2 sm:h-8 coarse:h-11" :disabled="busy"
         :aria-expanded="libraryOpen" :aria-controls="`${uid}-library`" @click="toggleLibrary">
-        从素材库选择<ChevronDown class="size-4" aria-hidden="true" />
+        从素材库选择<ChevronDown class="size-3.5" aria-hidden="true" />
       </Button>
     </div>
-    <p :id="`${uid}-hint`" class="text-meta text-ink-2">{{ formatHint }}，最大 8 MiB。也可将文件拖到这里。</p>
-    <div v-if="selectedId" class="min-w-0 space-y-2">
+    <p v-if="compact && dragDepth > 0" class="rounded-lg bg-accent-brand-soft px-3 py-1.5 text-meta font-medium text-accent-brand">松开以上传{{ kindLabel }}</p>
+    <p :id="`${uid}-hint`" :class="compact ? 'sr-only' : 'text-meta text-ink-2'">{{ formatHint }}，最大 8 MiB。也可将文件拖到这里。</p>
+    <div v-if="selectedId && !(compact && mode === 'picker')" class="min-w-0 space-y-2">
       <img v-if="kind === 'image' && !previewError" :key="selectedId" :src="assetContentHref(selectedId)" :alt="selectedName"
         class="max-h-40 max-w-full rounded object-contain" @error="previewError = '图片暂时无法预览，请检查连接或更换图片。'" />
       <audio v-else-if="kind === 'audio' && !previewError" :key="`audio-${selectedId}`" controls preload="none"

@@ -245,11 +245,11 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         <div class="atelier-surface-group divide-y divide-line overflow-hidden">
           <div class="grid grid-cols-[4.25rem_1fr] items-center">
             <label :for="`${uid}-time`" class="px-3 py-2 text-meta font-medium text-ink-2">时间</label>
-            <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="可选，例如：深秋傍晚" class="h-11 rounded-none border-0 bg-transparent px-3 text-body shadow-none focus-visible:ring-0 sm:h-8 sm:text-ui coarse:h-11" />
+            <Input :id="`${uid}-time`" v-model="draft.time" name="time" :maxlength="1000" placeholder="深秋傍晚" class="h-11 rounded-none border-0 bg-transparent px-3 shadow-none focus-visible:ring-0 sm:h-8 coarse:h-11" />
           </div>
           <div class="grid grid-cols-[4.25rem_1fr] items-center">
             <label :for="`${uid}-place`" class="px-3 py-2 text-meta font-medium text-ink-2">地点</label>
-            <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="可选，例如：老渡口茶馆" class="h-11 rounded-none border-0 bg-transparent px-3 text-body shadow-none focus-visible:ring-0 sm:h-8 sm:text-ui coarse:h-11" />
+            <Input :id="`${uid}-place`" v-model="draft.place" name="place" :maxlength="1000" placeholder="老渡口茶馆" class="h-11 rounded-none border-0 bg-transparent px-3 shadow-none focus-visible:ring-0 sm:h-8 coarse:h-11" />
           </div>
         </div>
 
@@ -321,7 +321,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
           <p v-else-if="!draft.entities.length" class="text-meta text-ink-3">尚未关联地点或物品。</p>
           <p v-if="draft.entities.length >= 32" class="text-meta text-ink-2">一幕最多关联 32 个实体。</p>
         </fieldset>
-        <p class="text-cap text-ink-3">添加的角色与实体会固定为当前修订，后续修改原设定不会自动改变这一幕。</p>
+        <p class="text-cap text-ink-3">选中后锁定当前修订版本。</p>
       </fieldset>
 
       <div v-if="state.conflict" class="space-y-3 rounded-xl border border-brand/40 bg-side p-3 text-ui text-ink-2">
