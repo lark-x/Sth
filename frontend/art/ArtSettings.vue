@@ -2,9 +2,9 @@
 import { AtelierDisclosure, AtelierSwitch } from '../components/atelier'
 import { useMediaQuery } from '@vueuse/core'
 import { useMobilePanel } from '../navigation/context'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
 import { computed, onMounted, ref } from 'vue'
-import { ChevronRight, Images, RefreshCw } from '@lucide/vue'
+import { ChevronRight, Images, RefreshCw, X } from '@lucide/vue'
 import { Button } from '../components/ui/button'
 import {
   changeArtSettings, friendlyError, readArtSettings,
@@ -72,30 +72,43 @@ onMounted(load)
 <template>
   <Dialog v-model:open="dialogOpen">
     <DialogTrigger as-child>
-      <Button data-art-settings variant="ghost" class="h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-0 py-2.5 text-left md:px-5 md:py-3.5">
+      <Button data-art-settings variant="ghost" class="group h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-0 py-2.5 text-left whitespace-normal has-[>svg]:px-0 active:bg-chip md:min-h-11 md:px-5 md:py-3.5 md:has-[>svg]:px-5 md:hover:bg-sel-paper/70">
         <span class="flex size-5 shrink-0 items-center justify-center text-ink-2 md:size-9 md:rounded-xl md:bg-accent-brand-soft md:text-accent-brand">
           <Images class="size-5 md:size-4" />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block text-row font-normal md:font-semibold">绘图服务</span>
+          <span class="block text-row font-normal text-ink md:font-semibold">绘图服务</span>
           <span class="mt-0.5 block truncate text-meta font-normal text-ink-3">
             {{ settings?.services.find(item => item.id === settings?.defaultService)?.label || '自动选择' }} · {{ settings?.promptPreview ? '生成前查看提示词' : '直接生成' }}
           </span>
         </span>
-        <ChevronRight class="size-4 shrink-0 text-ink-3" />
+        <ChevronRight class="size-4 shrink-0 text-ink-3 md:group-hover:translate-x-0.5" />
       </Button>
     </DialogTrigger>
-    <DialogContent class="max-h-[90dvh] gap-4 overflow-y-auto break-words max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none md:max-w-xl">
-      <div class="flex items-center justify-between gap-3 pr-7">
-        <div>
-          <DialogTitle>绘图服务</DialogTitle>
-          <DialogDescription>选择默认服务和确认方式。</DialogDescription>
+    <DialogContent
+      :show-close-button="false"
+      class="mobile-sheet atelier-drawer flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden border-0 p-0 max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:pb-safe-inset md:max-h-[90dvh] md:max-w-xl md:gap-4 md:rounded-2xl md:border md:border-line md:p-6"
+    >
+      <div aria-hidden="true" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <div class="flex shrink-0 items-start justify-between gap-3 px-5 pt-2 md:px-0 md:pt-0">
+        <div class="min-w-0">
+          <DialogTitle class="text-head font-semibold">绘图服务</DialogTitle>
+          <DialogDescription class="mt-1 text-meta text-ink-2 md:text-ui">选择默认服务和确认方式。</DialogDescription>
         </div>
-        <Button variant="outline" size="sm" :disabled="loading || saving" @click="load">
-          <RefreshCw class="size-3.5" aria-hidden="true" />
-          重新检查
-        </Button>
+        <div class="flex shrink-0 items-center gap-1">
+          <Button variant="outline" size="sm" class="min-h-11 rounded-full px-3 md:min-h-8 md:rounded-lg" :disabled="loading || saving" @click="load">
+            <RefreshCw class="size-3.5" aria-hidden="true" />
+            重新检查
+          </Button>
+          <DialogClose as-child>
+            <Button type="button" variant="ghost" size="icon" class="size-11 rounded-full bg-chip sm:size-11 md:size-8 md:bg-transparent" aria-label="关闭绘图服务">
+              <X class="size-5 md:size-4" aria-hidden="true" />
+            </Button>
+          </DialogClose>
+        </div>
       </div>
+
+      <div class="scroll-sth min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain break-words px-5 py-4 md:px-0 md:py-0">
 
       <p v-if="error" role="alert" class="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-ui text-destructive">
         {{ error }}
@@ -157,6 +170,7 @@ onMounted(load)
           </div>
         </AtelierDisclosure>
       </template>
+      </div>
     </DialogContent>
   </Dialog>
 </template>

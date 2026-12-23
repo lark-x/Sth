@@ -44,7 +44,7 @@ watch(dialogOpen, value => {
     <DialogTrigger as-child>
       <slot name="trigger">
         <Button v-if="compact" type="button" size="sm" variant="outline">配置文字模型</Button>
-        <Button v-else variant="ghost" type="button" class="group h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-0 py-2.5 text-left whitespace-normal active:bg-chip md:min-h-11 md:px-5 md:py-3.5 md:hover:bg-sel-paper/70" data-text-models>
+        <Button v-else variant="ghost" type="button" class="group h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-0 py-2.5 text-left whitespace-normal has-[>svg]:px-0 active:bg-chip md:min-h-11 md:px-5 md:py-3.5 md:has-[>svg]:px-5 md:hover:bg-sel-paper/70" data-text-models>
           <span class="flex size-5 shrink-0 items-center justify-center text-ink-2 md:size-9 md:rounded-xl md:bg-accent-brand-soft md:text-accent-brand">
             <BookOpenText class="size-5 md:size-4" aria-hidden="true" />
           </span>

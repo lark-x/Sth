@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ArrowLeft, Check, Copy, Link2, RefreshCw } from '@lucide/vue'
+import { AtelierDisclosure } from '@/components/atelier'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -9,7 +10,7 @@ import { toast } from 'vue-sonner'
 import { useRouter } from '../navigation/context'
 import { SETTINGS, askRevoke, cancelRevoke, confirmRevoke, enterSettings, generateCode, loadConnections, loadMedia } from './store'
 
-const { navigate } = useRouter()
+const { back } = useRouter()
 
 const mine = enterSettings()
 onMounted(() => {
@@ -96,7 +97,7 @@ function onRevokeOpen(v: boolean) {
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-3xl space-y-6 px-5 pt-2 pb-6 md:space-y-7 md:px-8 md:pt-8 md:pb-12">
-        <header class="hidden items-center justify-between gap-2 lg:flex">
+        <header class="hidden items-center justify-between gap-2 md:flex">
           <div class="hidden min-w-0 flex-1 items-center gap-2 md:flex">
             <Button
               variant="ghost"
@@ -105,7 +106,7 @@ function onRevokeOpen(v: boolean) {
               class="-ml-2 flex-none rounded-full text-ink-2"
               as="a"
               href="/settings"
-              @click.prevent="navigate('/settings')"
+              @click.prevent="back('/settings')"
             >
               <ArrowLeft class="size-4" />
             </Button>
@@ -129,7 +130,7 @@ function onRevokeOpen(v: boolean) {
         </header>
 
         <!-- 配对码 -->
-        <section class="space-y-3 lg:border-t lg:border-line lg:pt-6 lg:space-y-4" aria-labelledby="pairing-cap">
+        <section class="space-y-3 md:border-t md:border-line md:pt-6 md:space-y-4" aria-labelledby="pairing-cap">
           <div>
             <h2 id="pairing-cap" class="mobile-section md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">配对新助手</h2>
             <p class="mt-1.5 text-ui leading-6 text-ink-2 md:mt-2 md:leading-7">生成连接码后，在助手中运行连接命令。连接码仅可使用一次，10 分钟内有效，重新生成后旧码失效。</p>
@@ -164,7 +165,7 @@ function onRevokeOpen(v: boolean) {
                   readonly
                   :value="command"
                   aria-label="连接命令"
-                  class="h-11 min-w-0 flex-1 select-all rounded-lg border border-input bg-paper px-3 font-mono text-ui sm:h-9"
+                  class="h-11 min-w-0 flex-1 select-all rounded-lg border border-input bg-paper px-3 font-mono text-field sm:h-9"
                   @focus="selectFallback"
                   @click="selectFallback"
                 >
@@ -180,7 +181,7 @@ function onRevokeOpen(v: boolean) {
         <section class="space-y-2.5 border-t border-line pt-5 md:space-y-3 md:pt-6" aria-labelledby="active-cap">
           <div class="flex items-center justify-between">
             <h2 id="active-cap" class="mobile-section md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">有效连接</h2>
-            <Button variant="ghost" size="icon" class="size-11 rounded-full text-ink-2 lg:hidden"
+            <Button variant="ghost" size="icon" class="size-11 rounded-full text-ink-2 md:hidden"
               aria-label="刷新连接与供应商状态" :disabled="SETTINGS.connectionsState === 'loading'"
               @click="void loadConnections(mine); void loadMedia(mine)">
               <RefreshCw class="size-4" :class="{ 'animate-spin': SETTINGS.connectionsState === 'loading' }" />
@@ -230,7 +231,7 @@ function onRevokeOpen(v: boolean) {
 
         <!-- 出图供应商 -->
         <section class="space-y-2.5 border-t border-line pt-5 md:space-y-3 md:pt-6" aria-labelledby="media-cap"
-          :class="{ 'max-lg:hidden': SETTINGS.media?.status === 'unconfigured' }">
+          :class="{ 'max-md:hidden': SETTINGS.media?.status === 'unconfigured' }">
           <h2 id="media-cap" class="mobile-section md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">出图供应商</h2>
           <div v-if="SETTINGS.mediaState === 'loading' && !SETTINGS.media" role="status" class="space-y-2">
             <span class="sr-only">正在读取…</span>
@@ -245,8 +246,7 @@ function onRevokeOpen(v: boolean) {
         </section>
 
         <!-- 安装与连接帮助 -->
-        <details class="space-y-2.5 border-t border-line pt-3">
-          <summary class="min-h-11 cursor-pointer py-3 text-row text-ink">如何连接助手</summary>
+        <AtelierDisclosure title="如何连接助手" class="border-t border-line pt-2" summary-class="min-h-11 py-2 text-row text-ink">
           <dl class="divide-y divide-line overflow-hidden rounded-xl bg-side/65 text-ui leading-6 text-ink-2 md:leading-7">
             <div class="p-3.5">
               <dt class="font-semibold text-ink">Hermes</dt>
@@ -261,7 +261,7 @@ function onRevokeOpen(v: boolean) {
               <dd class="mt-0.5 text-ink-2">在 Antigravity 的 MCP 配置里加入 Sth，再用上面的连接码完成配对。</dd>
             </div>
           </dl>
-        </details>
+        </AtelierDisclosure>
       </div>
     </ScrollArea>
 

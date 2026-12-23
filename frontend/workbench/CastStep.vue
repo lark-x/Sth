@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
                     </li>
                   </ul>
                 </div>
-                <Button v-if="historyHref" as-child variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8"><a :href="historyHref">查看完整历史修订</a></Button>
+                <Button v-if="historyHref" as-child variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8"><a :href="historyHref" @click.prevent="navigate(historyHref, { transition: 'push' })">查看完整历史修订</a></Button>
               </div>
             </AtelierDisclosure>
           </div>

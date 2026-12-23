@@ -210,7 +210,7 @@ function escape(event: KeyboardEvent) {
     </div>
     <section v-if="active || s.draft" aria-label="当前注释" data-annotation-detail
       :class="{ 'max-sm:sticky max-sm:bottom-0 max-sm:max-h-[46dvh] max-sm:overflow-auto max-sm:overscroll-contain': !s.draft && !s.range && !s.error }"
-      class="scroll-sth min-w-0 shrink-0 scroll-m-4 space-y-3 border-t border-line pt-3 max-sm:z-10 max-sm:-mx-5 max-sm:rounded-t-3xl max-sm:bg-paper max-sm:px-5 max-sm:pb-safe max-sm:shadow-sheet">
+      class="scroll-sth min-w-0 shrink-0 scroll-m-4 space-y-3 border-t border-line pt-3 max-sm:z-10 max-sm:-mx-4 max-sm:rounded-t-3xl max-sm:bg-paper max-sm:px-4 max-sm:pb-safe max-sm:shadow-sheet">
       <div class="flex items-center justify-between gap-2">
         <h3 tabindex="-1" data-annotation-heading class="min-w-0 scroll-m-4 break-words text-head font-semibold text-ink outline-none">
           <span class="mr-1.5 text-accent-brand">{{ active?.number }}</span>{{ active?.title ?? '注释已被移除' }}

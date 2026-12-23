@@ -42,7 +42,7 @@ watch(routePath, () => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
     <Transition :name="pageTransition">
     <div v-show="!composing" :inert="composing" :aria-hidden="composing || undefined" class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <GalleryPage ref="gallery" @compose="compose" />

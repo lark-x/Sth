@@ -10,7 +10,7 @@ import type { TaskItem } from './types'
 import type { GenerationDetail } from './generation-types'
 
 const props = defineProps<{ kind: TaskItem['kind'], href: string }>()
-const { navigate } = useRouter()
+const { navigate, back: navigateBack } = useRouter()
 
 function reload() {
   void loadTaskDetail(props.kind, props.href).catch(() => { /* 错误状态由模板展示 */ })
@@ -65,7 +65,7 @@ function archive(docId: string) {
 }
 
 function back() {
-  navigate('/jobs')
+  navigateBack('/jobs')
 }
 function statusLabel(status: string) {
   return status
@@ -77,10 +77,10 @@ function statusLabel(status: string) {
     <ScrollArea class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 hidden flex-none rounded-full text-ink-2 lg:inline-flex" data-nav data-current="true" @click="back()">
+          <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 hidden flex-none rounded-full text-ink-2 md:inline-flex" data-nav data-current="true" @click="back()">
             <ArrowLeft class="size-4" />
           </Button>
-          <h1 class="page-title hidden lg:block min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
+          <h1 class="page-title hidden md:block min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
           <span v-if="TASK_DETAIL.state === 'ready'" class="flex-none rounded-full bg-chip px-2.5 py-1 text-meta font-medium text-ink-2">
             {{ props.kind === 'media' ? '媒体' : props.kind === 'batch' ? '批次' : props.kind === 'writing' ? '文字' : '研究' }}
           </span>
@@ -142,14 +142,14 @@ function statusLabel(status: string) {
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h4 class="truncate text-ui font-semibold">{{ item.title }}</h4>
-                    <p class="mt-0.5 text-meta text-ink-3">场景：<a :href="item.scene.href" class="text-ink underline">{{ item.scene.title }} · 修订 {{ item.scene.revision }}</a></p>
+                    <p class="mt-0.5 text-meta text-ink-3">场景：<a :href="item.scene.href" class="text-ink underline" @click.prevent="navigate(item.scene.href, { transition: 'push' })">{{ item.scene.title }} · 修订 {{ item.scene.revision }}</a></p>
                   </div>
                   <span class="rounded-full bg-chip px-2.5 py-0.5 text-cap text-ink-2">{{ statusLabel(item.status) }}</span>
                 </div>
                 <p v-if="item.attempt?.message" class="mt-2.5 text-ui text-ink-2">{{ item.attempt.message }}</p>
                 <p v-if="item.reconciliationQueued" class="mt-2 text-meta text-ink-3">核对已排队。</p>
                 <div v-if="item.mediaHref" class="mt-2.5">
-                  <a :href="item.mediaHref" class="inline-flex min-h-11 items-center text-ui font-medium text-accent-brand underline sm:min-h-0">查看结果图片</a>
+                  <a :href="item.mediaHref" class="inline-flex min-h-11 items-center text-ui font-medium text-accent-brand underline sm:min-h-0" @click.prevent="navigate(item.mediaHref, { transition: 'push' })">查看结果图片</a>
                 </div>
                 </section>
               </div>
@@ -166,7 +166,7 @@ function statusLabel(status: string) {
               </div>
               <div class="rounded-xl bg-side/70 p-4 text-ui text-ink-2">
                 <p>状态：<span class="font-semibold text-ink">{{ TASK_DETAIL.batch.status }}</span></p>
-                <p class="mt-1">方案：<a :href="TASK_DETAIL.batch.plan.href" class="text-ink underline">{{ TASK_DETAIL.batch.plan.title }} · 修订 {{ TASK_DETAIL.batch.plan.revision }}</a></p>
+                <p class="mt-1">方案：<a :href="TASK_DETAIL.batch.plan.href" class="text-ink underline" @click.prevent="navigate(TASK_DETAIL.batch.plan.href, { transition: 'push' })">{{ TASK_DETAIL.batch.plan.title }} · 修订 {{ TASK_DETAIL.batch.plan.revision }}</a></p>
               </div>
             </div>
             <div class="space-y-3 border-t border-line pt-5">
@@ -182,8 +182,8 @@ function statusLabel(status: string) {
                 </div>
                 <p v-if="item.generation.error" class="mt-2.5 text-ui text-brand">{{ item.generation.error.message }}</p>
                 <div class="mt-2.5 flex gap-3 text-ui">
-                  <a :href="item.generation.href" class="text-accent-brand underline">详情</a>
-                  <a v-if="item.generation.result" :href="item.generation.result.href" class="text-accent-brand underline">结果</a>
+                  <a :href="item.generation.href" class="text-accent-brand underline" @click.prevent="navigate(item.generation.href, { transition: 'push' })">详情</a>
+                  <a v-if="item.generation.result" :href="item.generation.result.href" class="text-accent-brand underline" @click.prevent="navigate(item.generation.result.href, { transition: 'push' })">结果</a>
                 </div>
                 </section>
               </div>
@@ -227,7 +227,7 @@ function statusLabel(status: string) {
                 {{ TASK_DETAIL.research.error.message }}
               </div>
               <div v-if="researchArchived.link" role="status" data-archive-done class="rounded-xl bg-side/70 p-3.5 text-ui text-ink-2">
-                已归档：<a :href="researchArchived.link.href" class="text-accent-brand underline">{{ researchArchived.link.title }}</a>
+                已归档：<a :href="researchArchived.link.href" class="text-accent-brand underline" @click.prevent="navigate(researchArchived.link.href, { transition: 'push' })">{{ researchArchived.link.title }}</a>
               </div>
             </div>
             <template v-if="TASK_DETAIL.research.result && 'items' in TASK_DETAIL.research.result">

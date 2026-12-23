@@ -102,7 +102,7 @@ function historyRevisions(tellingId: string): Telling[] {
       <Button
         variant="ghost"
         size="sm"
-        class="mb-3 hidden lg:inline-flex min-h-11 rounded-lg px-2 sm:min-h-8"
+        class="mb-3 hidden md:inline-flex min-h-11 rounded-lg px-2 sm:min-h-8"
         @click="goBack"
       >
         <ChevronLeft class="size-4" aria-hidden="true" />{{ backLabel }}
@@ -139,7 +139,7 @@ function historyRevisions(tellingId: string): Telling[] {
       <template v-else-if="state.story">
         <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="hidden text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand lg:block">STORY</p>
+            <p class="hidden text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand md:block">STORY</p>
             <h1 class="page-title mt-1 break-words">{{ state.story.title }}</h1>
             <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3">
               <span>修订 {{ state.story.revision }}</span>

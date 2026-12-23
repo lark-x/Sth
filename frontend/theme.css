@@ -714,7 +714,14 @@ html.theme-transitioning * {
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html, body { overscroll-behavior: none; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html, body {
+    overscroll-behavior: none;
+    overflow-x: hidden;
+  }
   html, body, #app { height: 100%; }
   body {
     @apply bg-canvas text-foreground font-sans text-ui antialiased;
@@ -726,6 +733,21 @@ html.theme-transitioning * {
   }
   a, button, [role="button"], [role="option"] {
     touch-action: manipulation;
+  }
+}
+@media (pointer: coarse), (width < 64rem) {
+  html, body {
+    touch-action: manipulation;
+  }
+  nav, header, button, [role="button"], [role="menuitem"], .mobile-tabbar, .mobile-header, .mobile-library {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, [contenteditable], .prose-sth, .select-all {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 }
 
@@ -796,6 +818,7 @@ html.theme-transitioning * {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @utility pt-safe { padding-top: calc(var(--pt-safe-base, 0px) + env(safe-area-inset-top, 0px)); }
+@utility safe-top-base-2 { --pt-safe-base: calc(var(--spacing) * 2); }
 @utility safe-top-base-3 { --pt-safe-base: calc(var(--spacing) * 3); }
 @utility safe-top-base-4 { --pt-safe-base: calc(var(--spacing) * 4); }
 @utility safe-top-base-8 { --pt-safe-base: calc(var(--spacing) * 8); }
@@ -902,7 +925,7 @@ html.theme-transitioning * {
     --doc-title-size: 22px;
     --page-title-size: 23px;
     --mobile-greeting: 25px;
-    --mobile-tab-height: calc(58px + env(safe-area-inset-bottom, 0px));
+    --mobile-tab-height: calc(61px + env(safe-area-inset-bottom, 0px));
     --mobile-tool-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent),
       0 0 0 0.75px color-mix(in srgb, var(--ink) 9%, transparent);
   }
@@ -992,7 +1015,7 @@ html.theme-transitioning * {
   .mobile-title { max-width: 105px; font-size: var(--section-size); }
 }
 @media (width < 64rem) and (height < 500px) {
-  :root { --mobile-greeting: 19px; --mobile-tab-height: calc(50px + env(safe-area-inset-bottom, 0px)); }
+  :root { --mobile-greeting: 19px; --mobile-tab-height: calc(51px + env(safe-area-inset-bottom, 0px)); }
   .mobile-header { min-height: calc(48px + env(safe-area-inset-top, 0px)); }
 }
 @media (min-width: 64rem) {

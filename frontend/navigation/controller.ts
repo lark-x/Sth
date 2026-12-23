@@ -35,6 +35,16 @@ export function useAppRouter(options: { openSearch: () => void }) {
 
   // 手机面板占用同一地址上的一条历史，系统返回只收起面板。
   const panel = ref<MobilePanel | undefined>(history.state?.sthPanel)
+  let panelPushed = false
+  function closePanel() {
+    if (panelPushed) {
+      panelPushed = false
+      history.back()
+      return
+    }
+    history.replaceState({ ...(history.state ?? {}), sthPanel: undefined }, '', location.href)
+    panel.value = undefined
+  }
   function currentRoot() {
     if (!panel.value && routeDepthOf(route.value) === 0) {
       return { path: routePath.value, index: currentNavIndex }
@@ -47,7 +57,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     set(next: MobilePanel | undefined) {
       if (next === panel.value) return
       if (!next) {
-        history.back()
+        closePanel()
         return
       }
       if (panel.value) {
@@ -56,6 +66,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
         const sthRoot = currentRoot()
         currentNavIndex++
         history.pushState({ sthNavIndex: currentNavIndex, sthFrom: routePath.value, sthPanel: next, sthRoot }, '', location.href)
+        panelPushed = true
       }
       panel.value = next
     },
@@ -100,6 +111,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
   function syncRoute() {
     routePath.value = normalizedCurrentPath()
     panel.value = history.state?.sthPanel
+    if (!panel.value) panelPushed = false
   }
 
   function requestLeave(toPath: string, proceed: () => void) {
@@ -145,7 +157,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     const redirect = resolveSyncRedirect(hash < 0 ? path : path.slice(0, hash))
     const target = redirect ? redirect + (hash < 0 ? '' : path.slice(hash)) : path
     if (target === routePath.value) {
-      if (panel.value) history.back()
+      if (panel.value) closePanel()
       return
     }
     // A pop is a history operation. Never push a new entry while showing a pop animation.
@@ -205,6 +217,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     if (nextPath === routePath.value) {
       currentNavIndex = readHistoryNavIndex() ?? currentNavIndex
       panel.value = event.state?.sthPanel
+      if (!panel.value) panelPushed = false
       return
     }
     requestLeave(nextPath, () => {

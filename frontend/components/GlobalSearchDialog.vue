@@ -358,7 +358,7 @@ function itemSummary(item: SearchItem) {
     :data-global-search-embedded="props.embedded ? '' : undefined"
   >
     <template v-if="props.embedded">
-      <div class="flex shrink-0 items-center gap-1.5 border-b border-line px-3 py-2">
+      <div class="flex shrink-0 items-center gap-1.5 border-b border-line px-3 py-2 pt-safe safe-top-base-2">
         <div class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-input bg-side/50 px-3 focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/20">
           <Search aria-hidden="true" class="size-4 shrink-0 text-ink-3" />
           <Input

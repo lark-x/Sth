@@ -942,7 +942,7 @@ defineExpose({ openImage, reload })
 </script>
 
 <template>
-  <main ref="main" data-gallery-page class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper text-ink">
+  <main ref="main" data-gallery-page class="scroll-sth relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper text-ink">
     <input
       ref="fileInput"
       class="sr-only"
@@ -968,11 +968,11 @@ defineExpose({ openImage, reload })
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem @select="composeNew">
+              <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="composeNew">
                 <Sparkles class="size-4" aria-hidden="true" />新建构思
               </DropdownMenuItem>
-              <DropdownMenuItem @select="openIdeas"><Clock class="size-4" />最近构思</DropdownMenuItem>
-              <DropdownMenuItem @select="openFilePicker">
+              <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="openIdeas"><Clock class="size-4" />最近构思</DropdownMenuItem>
+              <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="openFilePicker">
                 <Upload class="size-4" aria-hidden="true" />导入图片
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -1212,7 +1212,7 @@ defineExpose({ openImage, reload })
     </section>
 
     <section v-else-if="compareOpen && detail?.source" key="gallery-compare" data-gallery-compare class="min-h-0 flex-1">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-line bg-paper px-3 lg:px-6">
+      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-line bg-paper px-3 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
         <Button type="button" variant="ghost" size="icon" aria-label="退出对比" @click="closeCompare">
           <ChevronLeft class="size-5" aria-hidden="true" />
         </Button>
@@ -1252,7 +1252,7 @@ defineExpose({ openImage, reload })
               <img
                 :src="detail.source.contentHref"
                 :alt="detail.source.name || '来源图'"
-                class="mx-auto max-h-[68vh] max-w-full rounded-xl object-contain"
+                class="mx-auto max-h-[68dvh] max-w-full rounded-xl object-contain"
               />
               <figcaption class="mt-3 text-center text-meta text-ink-3">
                 来源图 · {{ fullTime(detail.source) }}
@@ -1262,7 +1262,7 @@ defineExpose({ openImage, reload })
               <img
                 :src="detail.item.contentHref"
                 :alt="detail.item.name || '当前图'"
-                class="mx-auto max-h-[68vh] max-w-full rounded-xl object-contain"
+                class="mx-auto max-h-[68dvh] max-w-full rounded-xl object-contain"
               />
               <figcaption class="mt-3 text-center text-meta text-ink-3">
                 当前图 · {{ fullTime(detail.item) }}
@@ -1291,7 +1291,7 @@ defineExpose({ openImage, reload })
             <img
               :src="detail.item.contentHref"
               :alt="detail.item.name || '当前图'"
-              class="block max-h-[70vh] w-full object-contain"
+              class="block max-h-[70dvh] w-full object-contain"
             />
             <div
               class="absolute inset-0 overflow-hidden"
@@ -1327,7 +1327,7 @@ defineExpose({ openImage, reload })
     </section>
 
     <section v-else :key="'gallery-detail-' + detailKey" data-gallery-detail class="flex min-h-full flex-col">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line bg-paper px-2 lg:px-6">
+      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
         <Button type="button" variant="ghost" size="icon" aria-label="返回上一级" @click="closeDetail">
           <ChevronLeft class="size-5" aria-hidden="true" />
         </Button>
@@ -1358,20 +1358,20 @@ defineExpose({ openImage, reload })
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem @select="openAlbumPicker('detail')">
+            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="openAlbumPicker('detail')">
               <FolderPlus class="size-4" aria-hidden="true" />加入相册
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="scope === 'album' && currentAlbum" @select="removeCurrentFromFilterAlbum">
+            <DropdownMenuItem v-if="scope === 'album' && currentAlbum" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="removeCurrentFromFilterAlbum">
               <X class="size-4" aria-hidden="true" />移出「{{ currentAlbum.name }}」
             </DropdownMenuItem>
-            <DropdownMenuItem v-if="detail.versions.length > 1" @select="selectIdea">
+            <DropdownMenuItem v-if="detail.versions.length > 1" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="selectIdea">
               <Images class="size-4" aria-hidden="true" />管理同一构思
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem v-if="detail.item.deletedAt" @select="restoreCurrent">
+            <DropdownMenuItem v-if="detail.item.deletedAt" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="restoreCurrent">
               <RotateCcw class="size-4" aria-hidden="true" />从回收站恢复
             </DropdownMenuItem>
-            <DropdownMenuItem v-else @select="askTrashCurrent">
+            <DropdownMenuItem v-else class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="askTrashCurrent">
               <Trash2 class="size-4" aria-hidden="true" />移入回收站
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -1386,12 +1386,12 @@ defineExpose({ openImage, reload })
       <div v-else-if="detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
         <div class="grid gap-6 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div class="min-w-0">
-            <div class="relative flex max-h-[72vh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side">
+            <div class="relative flex max-h-[72dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side">
               <img
                 :src="detail.item.contentHref"
                 :alt="detail.item.name || '图库图片'"
                 data-gallery-hero
-                class="max-h-[72vh] max-w-full object-contain transition-opacity duration-100"
+                class="max-h-[72dvh] max-w-full object-contain transition-opacity duration-100"
                 :class="sharedImageVisible ? '' : 'opacity-0'"
               />
               <Badge v-if="detail.item.deletedAt" variant="destructive" class="absolute top-3 left-3">回收站</Badge>

@@ -1,5 +1,12 @@
 # Sth 写作界面设计
 
+## 2026-12-23 iOS 主屏幕 PWA 限制、设置页与移动导航修正
+
+- **iOS Safari / 添加到主屏幕原生约束**：`viewport` 锁定为 `initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover`，关闭 `format-detection`（telephone/email/address）；移动/粗指针环境下拦截 `gesture*` 与多指 `touchstart` 缩放，全局 `-webkit-text-size-adjust: 100%`、`overflow-x: hidden` 与 `touch-action: manipulation`。导航、顶栏与按钮禁用长按系统菜单与误选，保留输入区、正文和 `.select-all` 正常选择复制。
+- **安全区与底栏高度对齐**：全站移动端顶栏（含全站搜索、图片构思、图库详情/对比）统一避让 `env(safe-area-inset-top)`；`--mobile-tab-height` 与 `MobileTabBar`（`60px + 1px` 边框 / 矮屏 `50px + 1px`）严格对齐，消除底部弹窗压边。
+- **设置页一致性**：移动端「外观与排版」独立成「外观」分组并显示当前主题与字号摘要；「连接」「文字模型」「绘图服务」「外观与排版」四行左边缘严格对齐，未配置出图供应商时不渲染隐藏节点以消除多余分隔线；「关于」在移动端去卡片化与整页列表风格统一；「绘图服务」弹窗统一使用 `.mobile-sheet` 停靠在底栏上方；连接页替换原生 `<details>` 为 `AtelierDisclosure`，连接命令输入框使用 `text-field`（手机 16px）。
+- **手势与路由栈修正**：修复抽屉左滑关闭速度符号反转，左缘返回增加 30% 距离或快速右滑阈值并同步旋屏宽度；刷新后残留 `sthPanel` 状态改用 `replaceState` 收起以免卡死；内部资源链接走 SPA `navigate`，研究子标签切换在列表态使用 `replace`，顶栏断点统一对齐 `64rem`（`md:`）。
+
 ## 2026-12-23 版本号与移动端导航修正（用户反馈）
 
 - 页面必须可见当前版本号（如 `v0.1.1`），显示在侧栏品牌旁、设置页「关于 → 版本号」和登录页品牌旁；后端 `/api/health` 同步返回 `version`。每次更新部署前必须递增 `package.json` 与 `package-lock.json` 的版本号。

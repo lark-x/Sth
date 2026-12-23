@@ -126,6 +126,12 @@ let drawerCloseTimer: ReturnType<typeof setTimeout> | undefined
 function drawerExtent() {
   return Math.min(window.innerWidth * 0.8, 320)
 }
+const drawerMaxWidth = ref(drawerExtent())
+useEventListener(window, 'resize', () => {
+  const next = drawerExtent()
+  drawerMaxWidth.value = next
+  if (navigationOpen.value && !drawerDragging.value) drawerOffset.value = next
+})
 
 const workspaceMotionStyle = computed(() => {
   if (!drawerDragging.value) return undefined
@@ -187,10 +193,10 @@ watch(navigationOpen, open => {
   })
 }, { flush: 'sync' })
 
-function endBackGesture(offset: number, cancelled: boolean) {
+function endBackGesture(cancelled: boolean) {
   if (!backRendered.value) return
   backRendered.value = false
-  backOffset.value = offset
+  backOffset.value = 0
   if (cancelled) return
   back(mobileParent.value)
 }
@@ -268,8 +274,8 @@ function endMobileGesture(cancelled = false) {
   if (gesture.kind === 'back') {
     drawerDragging.value = false
     const offset = backOffset.value
-    backOffset.value = 0
-    endBackGesture(offset, cancelled || !gesture.active)
+    const shouldGoBack = !cancelled && gesture.active && (offset > drawerExtent() * 0.3 || gesture.velocityX > 0.45)
+    endBackGesture(!shouldGoBack)
     return
   }
   if (cancelled || !gesture.active) {
@@ -285,7 +291,7 @@ function endMobileGesture(cancelled = false) {
   const travelled = drawerOffset.value
   const shouldOpen = gesture.kind === 'sidebar'
     ? (travelled > extent * 0.3 || gesture.velocityX > 0.45)
-    : !(travelled < extent * 0.78 || gesture.velocityX < -0.45)
+    : !(travelled < extent * 0.78 || gesture.velocityX > 0.45)
   drawerDragging.value = false
   if (shouldOpen) openDrawer()
   else closeDrawer()
@@ -355,6 +361,8 @@ const mobileParent = computed(() => {
   const route = props.route
   switch (route.name) {
     case 'projects': return '/books'
+    case 'records': return '/diaries'
+    case 'gallery': return '/gallery'
     case 'settings': return route.path === '/settings/connections' ? '/settings' : '/'
     case 'tasks': return route.href ? '/jobs' : '/'
     case 'research':
@@ -949,6 +957,7 @@ defineExpose({
     <MobileHistory
       v-if="!desktop && drawerRendered"
       :offset="drawerOffset"
+      :extent="drawerMaxWidth"
       :dragging="drawerDragging"
       :active="navigationOpen"
       @close="closeDrawer"

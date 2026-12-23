@@ -9,6 +9,7 @@ import { body, ideas, poem, providers, quote, secret, url } from './annotation-f
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
 const mobile = { width: 390, height: 844 };
+const appVersionLabel = 'v' + JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 async function setKeyboardHeight(page, height) {
   await page.evaluate(visibleHeight => {
@@ -83,11 +84,18 @@ test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项�
   const panelBox = await page.locator('.mobile-library').boundingBox();
   assert.ok(Math.abs(panelBox.width - 312) < 1, `drawer width ${panelBox.width}`);
   await drawer.locator('[data-app-version]').waitFor();
-  assert.equal((await drawer.locator('[data-app-version]').innerText()).trim(), 'v0.1.1');
+  assert.equal((await drawer.locator('[data-app-version]').innerText()).trim(), appVersionLabel);
   await screenshot(page, 'mobile', 'swipe-drawer');
   await swipeSteps(session, [240, 330], [110, 338]);
   await drawer.waitFor({ state: 'detached' });
   await checkTabs(page, '今天');
+  await swipeSteps(session, [6, 290], [268, 292]);
+  await drawer.waitFor();
+  await page.waitForFunction(() => Math.abs(document.querySelector('.mobile-library')?.getBoundingClientRect().left) < 1);
+  // Short fast left flick (< 22% of 312px) must close the drawer via velocity.
+  // Use 2 steps with no delay so Windows timer granularity doesn't flatten dt to ~46ms (< 0.45 px/ms).
+  await swipeSteps(session, [240, 330], [190, 332], 2, 0);
+  await drawer.waitFor({ state: 'detached' });
   await swipeSteps(session, [6, 290], [56, 298], 6, 10);
   await page.waitForTimeout(350);
   await drawer.waitFor({ state: 'detached' });
@@ -195,7 +203,18 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await page.waitForFunction(() => Math.abs(document.querySelector('[data-mobile-tabbar]').getBoundingClientRect().left) < 0.5);
   assert.equal(await page.locator('[data-mobile-tabbar] [aria-current]').count(), 0);
   const versionText = await page.locator('section [data-app-version]').innerText();
-  assert.equal(versionText.trim(), 'v0.1.1');
+  assert.equal(versionText.trim(), appVersionLabel);
+  const settingRows = [
+    page.locator('a[href="/settings/connections"]'),
+    page.locator('[data-text-models]'),
+    page.locator('[data-art-settings]'),
+    page.getByRole('button', { name: /外观与排版/ }),
+  ];
+  const rowBoxes = await Promise.all(settingRows.map(row => row.boundingBox()));
+  for (const box of rowBoxes) {
+    assert.ok(Math.abs(box.x - rowBoxes[0].x) < 2, `settings row left edge mismatch: ${box.x} vs ${rowBoxes[0].x}`);
+  }
+  assert.equal(await page.locator('[data-media-status]').count(), 0);
   await page.locator('section [data-app-version]').scrollIntoViewIfNeeded();
   await screenshot(page, 'mobile', 'settings-version');
   await page.getByRole('button', { name: /外观与排版/ }).press('Enter');
@@ -212,6 +231,9 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await page.waitForURL('**/settings');
   await page.locator('[data-art-settings]').press('Enter');
   const art = page.getByRole('dialog', { name: '绘图服务' });
+  await art.waitFor();
+  const [artBox, tabBox] = await Promise.all([art.boundingBox(), tabs.boundingBox()]);
+  assert.ok(artBox.y + artBox.height <= tabBox.y + 1, `art settings sheet overlaps tabbar: ${artBox.y + artBox.height} > ${tabBox.y}`);
   await art.getByRole('switch').press('Space');
   await art.locator('[role=switch][aria-checked=true]').waitFor();
   await page.goBack();
@@ -219,6 +241,11 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   assert.equal((await invoke('art.settings.read')).promptPreview, true);
   await connections.press('Enter');
   await page.waitForURL('**/settings/connections');
+  assert.equal(await page.locator('details').count(), 0);
+  const helpToggle = page.getByRole('button', { name: '如何连接助手' });
+  assert.equal(await helpToggle.getAttribute('aria-expanded'), 'false');
+  await helpToggle.press('Enter');
+  assert.equal(await helpToggle.getAttribute('aria-expanded'), 'true');
   await button(page, '返回').press('Enter');
   await connections.waitFor();
   await page.goBack();
@@ -968,4 +995,62 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await page.locator('[data-gallery-card]').nth(1).waitFor();
   await checkTabs(page, '图库');
   await assertFitsViewport(page);
+});
+
+test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及刷新后面板可正常关闭', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const note = await invoke('diary.create', { title: '手势验证', body: '确认边缘滑动与刷新后收起面板。' });
+  const { page, context } = await openContext(t, origin, mobile);
+  const session = await context.newCDPSession(page);
+  await page.goto('/');
+  await page.locator('#today-note-input').waitFor();
+
+  const meta = await page.evaluate(() => ({
+    viewport: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+    format: document.querySelector('meta[name="format-detection"]')?.getAttribute('content') ?? '',
+  }));
+  assert.match(meta.viewport, /maximum-scale=1/);
+  assert.match(meta.viewport, /minimum-scale=1/);
+  assert.match(meta.viewport, /user-scalable=no/);
+  assert.match(meta.viewport, /viewport-fit=cover/);
+  assert.match(meta.format, /telephone=no/);
+
+  const prevented = await page.evaluate(() => {
+    const gesture = new Event('gesturestart', { cancelable: true, bubbles: true });
+    document.dispatchEvent(gesture);
+    const makeTouch = id => new Touch({ identifier: id, target: document.body, clientX: 50 + id * 40, clientY: 200 });
+    const twoFinger = new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [makeTouch(1), makeTouch(2)] });
+    document.dispatchEvent(twoFinger);
+    const oneFinger = new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [makeTouch(1)] });
+    document.dispatchEvent(oneFinger);
+    return {
+      gesture: gesture.defaultPrevented,
+      twoFinger: twoFinger.defaultPrevented,
+      oneFinger: oneFinger.defaultPrevented,
+    };
+  });
+  assert.deepEqual(prevented, { gesture: true, twoFinger: true, oneFinger: false });
+
+  // Refresh while a mobile panel is recorded in history.state; closing must still dismiss it cleanly.
+  await button(page, '速记选项').press('Enter');
+  const options = page.getByRole('dialog', { name: '速记选项' });
+  await options.waitFor();
+  await page.reload();
+  await options.waitFor();
+  await button(options, '完成').press('Enter');
+  await options.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => history.state?.sthPanel ?? null), null);
+
+  // Left-edge back gesture requires drag distance > 30% or fast right flick.
+  await button(page.locator('[data-mobile-tabbar]'), '记录').tap();
+  await page.locator('[data-records-page]').waitFor();
+  await page.getByRole('link', { name: /手势验证/ }).tap();
+  await page.waitForURL('**/diaries/' + note.noteId);
+  await page.locator('#record-body').waitFor();
+  await swipeSteps(session, [6, 300], [32, 302], 8, 35);
+  await page.waitForTimeout(260);
+  assert.equal(new URL(page.url()).pathname, '/diaries/' + note.noteId);
+  await swipeSteps(session, [6, 300], [220, 304], 6, 12);
+  await page.waitForURL('**/diaries');
 });

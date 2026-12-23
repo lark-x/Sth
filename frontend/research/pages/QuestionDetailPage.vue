@@ -72,7 +72,7 @@ function onPickerEnter(event: KeyboardEvent): void {
       <Button
         variant="ghost"
         size="sm"
-        class="mb-3 hidden lg:inline-flex min-h-11 rounded-lg px-2 sm:min-h-8"
+        class="mb-3 hidden md:inline-flex min-h-11 rounded-lg px-2 sm:min-h-8"
         @click="goBack"
       >
         <ChevronLeft class="size-4" aria-hidden="true" />{{ backLabel }}

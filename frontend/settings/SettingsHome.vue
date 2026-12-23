@@ -8,7 +8,9 @@ import { SETTINGS, enterSettings, loadMedia } from './store'
 import { ORIGINS, buildSwitchUrl, hydrateOrigins, isAndroidHost, setPreferredOrigin, switchToOrigin, type PreferredOrigin } from './origins'
 import { AUTH, logout } from '../auth/store'
 import { APP_VERSION_LABEL } from '../lib/version'
+import { STUDIO_SHELL } from '../layouts/studio-state'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
+import { reader, sizes, themes } from '../workbench/reading'
 import ArtSettings from '../art/ArtSettings.vue'
 import TextModels from './TextModels.vue'
 
@@ -65,20 +67,26 @@ const showMediaRow = computed(() => {
   if (SETTINGS.media) return SETTINGS.media.status !== 'unconfigured'
   return SETTINGS.mediaState === 'error'
 })
+
+const appearanceSummary = computed(() => {
+  const theme = themes[reader.theme as keyof typeof themes] ?? '浅色'
+  const size = sizes[reader.size as keyof typeof sizes] ?? '标准'
+  return `${theme} · 正文${size}`
+})
 </script>
 
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-3xl space-y-5 px-5 pt-3 pb-6 md:space-y-7 md:px-8 md:pt-8 md:pb-12">
-        <header class="hidden items-center justify-between gap-3 lg:flex">
+        <header class="hidden items-center justify-between gap-3 md:flex">
           <h1 class="page-title min-w-0 flex-1 truncate tracking-tight text-ink">设置</h1>
         </header>
 
         <!-- 连接与供应商分组卡 -->
         <section aria-labelledby="connections-cap" class="space-y-1 md:space-y-2.5">
           <h2 id="connections-cap" class="mobile-section md:px-1 md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">连接与服务</h2>
-          <div class="divide-y divide-line overflow-hidden md:rounded-xl md:bg-side/65">
+          <div class="divide-y divide-line md:overflow-hidden md:rounded-xl md:bg-side/65">
             <a
               href="/settings/connections"
               class="group flex min-h-14 items-center gap-3.5 px-0 py-2.5 outline-none transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:min-h-11 md:px-5 md:py-3.5 md:hover:bg-sel-paper/70 md:active:bg-sel-paper md:focus-visible:outline-hidden md:focus-visible:ring-2 md:focus-visible:ring-ring/45"
@@ -106,17 +114,9 @@ const showMediaRow = computed(() => {
               </div>
               <ChevronRight class="size-4 text-ink-3" aria-hidden="true" />
             </a>
-            <ReadingOptions v-if="!showLab">
-              <template #trigger>
-                <Button type="button" variant="ghost" class="min-h-14 w-full justify-start gap-3.5 px-0 text-row font-normal">
-                  <Type class="size-5 text-ink-2" aria-hidden="true" />
-                  外观与排版
-                </Button>
-              </template>
-            </ReadingOptions>
             <div
+              v-if="showMediaRow || STUDIO_SHELL.desktop"
               class="flex min-h-14 items-center gap-3.5 px-0 py-2.5 md:min-h-11 md:px-5 md:py-3.5"
-              :class="showMediaRow ? '' : 'max-md:hidden'"
             >
               <span class="flex size-5 shrink-0 items-center justify-center text-ink-2 md:size-9 md:rounded-xl md:bg-chip" aria-hidden="true">
                 <Sparkles class="size-5 md:size-4" />
@@ -133,11 +133,35 @@ const showMediaRow = computed(() => {
           </div>
         </section>
 
+        <section v-if="!showLab" aria-labelledby="appearance-cap" class="space-y-1 md:space-y-2.5">
+          <h2 id="appearance-cap" class="mobile-section md:px-1 md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">外观</h2>
+          <div class="divide-y divide-line md:overflow-hidden md:rounded-xl md:bg-side/65">
+            <ReadingOptions>
+              <template #trigger>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  class="group h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-0 py-2.5 text-left whitespace-normal has-[>svg]:px-0 active:bg-chip md:min-h-11 md:px-5 md:py-3.5 md:has-[>svg]:px-5 md:hover:bg-sel-paper/70"
+                >
+                  <span class="flex size-5 shrink-0 items-center justify-center text-ink-2 md:size-9 md:rounded-xl md:bg-chip">
+                    <Type class="size-5 md:size-4" aria-hidden="true" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-row font-normal text-ink md:font-semibold">外观与排版</span>
+                    <span class="mt-0.5 block truncate text-meta font-normal text-ink-3">{{ appearanceSummary }}</span>
+                  </span>
+                  <ChevronRight class="size-4 shrink-0 text-ink-3 md:group-hover:translate-x-0.5" aria-hidden="true" />
+                </Button>
+              </template>
+            </ReadingOptions>
+          </div>
+        </section>
+
         <!-- 访问入口分组卡 -->
         <section v-if="showOriginsSection" class="space-y-1 md:space-y-2.5" aria-labelledby="origins-cap" data-origins-section>
           <h2 id="origins-cap" class="mobile-section md:px-1 md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">访问入口</h2>
-          <div class="divide-y divide-line overflow-hidden md:rounded-xl md:bg-side/65">
-            <div :class="{ 'max-lg:hidden': !hasBothOrigins }" class="flex min-h-14 flex-wrap items-center justify-between gap-2 px-0 py-2.5 md:min-h-11 md:gap-3 md:px-5 md:py-3.5">
+          <div class="divide-y divide-line md:overflow-hidden md:rounded-xl md:bg-side/65">
+            <div :class="{ 'max-md:hidden': !hasBothOrigins }" class="flex min-h-14 flex-wrap items-center justify-between gap-2 px-0 py-2.5 md:min-h-11 md:gap-3 md:px-5 md:py-3.5">
               <p class="min-w-0 flex-1 text-ui text-ink-2" data-current-origin>
                 当前通过{{ currentOriginLabel }}访问<span v-if="currentOriginAddress" class="hidden break-all text-ink-3 md:inline"> · {{ currentOriginAddress }}</span>
               </p>
@@ -198,11 +222,11 @@ const showMediaRow = computed(() => {
         </section>
 
         <!-- 关于卡片 -->
-        <section class="space-y-2.5" aria-labelledby="about-cap">
-          <h2 id="about-cap" class="px-1 text-cap font-semibold tracking-wide text-ink-3">关于</h2>
-          <div class="rounded-xl bg-side/65 p-4 sm:p-6">
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-ui font-medium text-ink">版本号</span>
+        <section class="space-y-1 md:space-y-2.5" aria-labelledby="about-cap">
+          <h2 id="about-cap" class="mobile-section md:px-1 md:text-cap md:font-semibold md:tracking-wide md:text-ink-3">关于</h2>
+          <div class="px-0 py-2.5 md:rounded-xl md:bg-side/65 md:p-6">
+            <div class="flex min-h-11 items-center justify-between gap-3">
+              <span class="text-row font-normal text-ink md:text-ui md:font-medium">版本号</span>
               <span class="text-ui text-ink-2" data-app-version>{{ APP_VERSION_LABEL }}</span>
             </div>
             <p class="mt-3 hidden text-ui leading-7 text-ink-2 md:block">Sth 在本机运行，作品、角色、日记与任务都保存在这台机器上。助手通过连接码配对后才能访问；网页和助手看到的是同一个工作区。</p>

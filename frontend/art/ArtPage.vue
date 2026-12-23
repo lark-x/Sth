@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" data-art-page aria-label="图片创作">
-    <header class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 sm:px-4">
+    <header class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 pt-safe safe-top-base-2 sm:px-4 lg:pt-2">
       <Button variant="ghost" size="icon-sm" aria-label="返回上一级" @click="goBack">
         <ArrowLeft class="size-4" aria-hidden="true" />
       </Button>
@@ -834,7 +834,8 @@ onBeforeUnmount(() => {
 }
 @container (height < 490px) {
   header {
-    padding-block: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: 0;
   }
   .art-empty {
     padding-block: 0;

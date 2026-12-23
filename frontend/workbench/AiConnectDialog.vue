@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Textarea } from '@/components/ui/textarea'
+import { useRouter } from '../navigation/context'
 import { describe, issueCode as issueConnectionCode, listConnections } from '../settings/rest'
 import type { Connection, PairingCode } from '../settings/rest'
 
@@ -14,6 +15,8 @@ const emit = defineEmits<{
   'update:open': [open: boolean]
   statusChange: [activeCount: number]
 }>()
+
+const { navigate } = useRouter()
 
 const uid = useId()
 const connections = ref<Connection[]>([])
@@ -237,7 +240,7 @@ function dateLabel(value: string) {
                 <p class="mt-1 text-meta text-ink-2">连接于 <time :datetime="connection.createdAt">{{ dateLabel(connection.createdAt) }}</time></p>
               </li>
             </ul>
-            <Button as="a" href="/settings/connections" variant="ghost" size="sm" class="mt-2 min-h-11 rounded-full text-ui sm:min-h-8">管理连接与撤销权限</Button>
+            <Button as="a" href="/settings/connections" variant="ghost" size="sm" class="mt-2 min-h-11 rounded-full text-ui sm:min-h-8" @click.prevent="emit('update:open', false); navigate('/settings/connections', { transition: 'push' })">管理连接与撤销权限</Button>
           </section>
 
           <section class="atelier-surface-group p-5">

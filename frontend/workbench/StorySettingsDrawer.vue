@@ -25,7 +25,7 @@ const props = withDefaults(defineProps<{
   open: true,
 })
 
-const desktop = useMediaQuery('(min-width: 48rem)')
+const desktop = useMediaQuery('(min-width: 64rem)')
 
 const emit = defineEmits<{
   close: []

@@ -9,9 +9,12 @@ import { projectTitle } from '../library/library'
 import { APP_VERSION_LABEL } from '../lib/version'
 import { currentVisit, forgetVisit, visitHref, visitKey, visits, type Visit } from './visits'
 
-const props = defineProps<{ offset: number; dragging?: boolean; active: boolean }>()
+const props = defineProps<{ offset: number; dragging?: boolean; active: boolean; extent?: number }>()
 const emit = defineEmits<{ close: []; search: []; go: [path: string] }>()
-const progress = computed(() => Math.max(0, Math.min(1, props.offset / Math.min(window.innerWidth * 0.8, 320))))
+const progress = computed(() => {
+  const width = props.extent && props.extent > 0 ? props.extent : Math.min(window.innerWidth * 0.8, 320)
+  return Math.max(0, Math.min(1, props.offset / width))
+})
 const panel = ref<HTMLElement>()
 const query = ref('')
 const searchOpen = ref(false)

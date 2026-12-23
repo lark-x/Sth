@@ -40,15 +40,15 @@ function onTabChange(tab: ResearchTab): void {
     clearFindReturn()
   }
   const target = `/research/${tab}`
-  if (props.path !== target) navigate(target, { transition: 'lateral' })
+  if (props.path !== target) navigate(target, { transition: 'lateral', replace: !props.id })
 }
 </script>
 
 <template>
   <main class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
-    <div :class="{ 'max-lg:hidden': props.id }" class="flex-none border-b border-line bg-paper px-4 py-2 sm:px-6 lg:px-10">
+    <div :class="{ 'max-md:hidden': props.id }" class="flex-none border-b border-line bg-paper px-4 py-2 sm:px-6 lg:px-10">
       <div class="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="hidden min-w-0 lg:block">
+        <div class="hidden min-w-0 md:block">
           <p class="text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand">STORY RESEARCH</p>
           <p class="text-meta text-ink-3">故事与典故</p>
         </div>
