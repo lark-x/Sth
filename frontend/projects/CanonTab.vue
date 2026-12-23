@@ -182,8 +182,8 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         </form>
       </Transition>
       <p v-if="state.loaded && !state.pendingDecisions.length" class="pt-2 text-ui text-ink-2">暂无待确认提案。对话中让 AI 整理的设定提案会出现在这里。</p>
-      <ul v-if="state.pendingDecisions.length" class="mt-3 divide-y divide-line">
-        <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" :data-canon-target="decision.decisionId" tabindex="-1" class="min-w-0 space-y-3 border-l-2 border-l-accent-brand py-4 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
+      <ul v-if="state.pendingDecisions.length" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
+        <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" :data-canon-target="decision.decisionId" tabindex="-1" class="min-w-0 space-y-3 border-l-2 border-l-accent-brand px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ decision.body }}</p>
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -225,8 +225,8 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         </form>
       </Transition>
       <p v-if="state.loaded && !state.openQuestions.length" class="mt-4 text-ui text-ink-2">暂无待决问题。</p>
-      <ul v-if="state.openQuestions.length" class="mt-3 divide-y divide-line">
-        <li v-for="question in state.openQuestions" :key="question.questionId" :data-canon-target="question.questionId" tabindex="-1" class="min-w-0 space-y-3 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
+      <ul v-if="state.openQuestions.length" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
+        <li v-for="question in state.openQuestions" :key="question.questionId" :data-canon-target="question.questionId" tabindex="-1" class="min-w-0 space-y-3 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ question.body }}</p>
           <p class="text-meta text-ink-3">问题修订 {{ question.revision }}</p>
@@ -262,8 +262,8 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
           {{ showResolved ? '收起已解决问题' : '查看已解决问题' }}（{{ state.resolvedQuestions.length }}）
         </Button>
         <Transition name="inline-reveal">
-          <ul v-if="showResolved" :id="`${uid}-resolved`" class="mt-2 divide-y divide-line">
-            <li v-for="question in state.resolvedQuestions" :key="question.questionId" class="min-w-0 space-y-3 py-4">
+          <ul v-if="showResolved" :id="`${uid}-resolved`" class="mt-2 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
+            <li v-for="question in state.resolvedQuestions" :key="question.questionId" class="min-w-0 space-y-3 px-4 py-4">
               <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
               <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ question.body }}</p>
               <p class="break-words text-meta text-ink-3">问题修订 {{ question.revision }} · 解决依据：{{ resolutionLabel(question) }}</p>
@@ -280,8 +280,8 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
         <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-prov-ai-soft text-prov-ai">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
       </div>
       <p v-if="state.loaded && !state.confirmedDecisions.length" class="mt-4 text-ui text-ink-2">还没有已确认的正史决定。</p>
-      <ul v-if="confirmed.length" :id="`${uid}-confirmed`" class="mt-3 divide-y divide-line">
-        <li v-for="decision in confirmed" :key="resolutionKey(decision)" class="min-w-0 space-y-2 py-4">
+      <ul v-if="confirmed.length" :id="`${uid}-confirmed`" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
+        <li v-for="decision in confirmed" :key="resolutionKey(decision)" class="min-w-0 space-y-2 px-4 py-4">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ decision.body }}</p>
           <p class="break-words text-meta text-ink-3">

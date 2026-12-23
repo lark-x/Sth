@@ -8,6 +8,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useSheetDrag } from '../lib/sheet-drag'
 import type { DiscoveredModel } from './discover'
 
 const PAGE_SIZE = 100
@@ -30,6 +31,11 @@ const emit = defineEmits<{
   refresh: []
 }>()
 
+const sheetDrag = useSheetDrag({
+  onClose: () => emit('update:open', false),
+  disabled: () => Boolean(props.saving),
+})
+
 const query = ref('')
 const activeChip = ref('all')
 const visibleLimit = ref(PAGE_SIZE)
@@ -44,6 +50,14 @@ function groupKeyOf(id: string): string {
 
 const imageCount = computed(() => props.models.filter(item => item.suggestedKind === 'image').length)
 const generalCount = computed(() => props.models.filter(item => item.suggestedKind === 'text').length)
+const isRoleScoped = computed(() =>
+  (props.role === 'image' && imageCount.value > 0) || (props.role === 'general' && generalCount.value > 0),
+)
+const rolePool = computed(() => {
+  if (!isRoleScoped.value) return props.models
+  const kind = props.role === 'image' ? 'image' : 'text'
+  return props.models.filter(item => item.suggestedKind === kind)
+})
 
 const chips = computed(() => {
   const list: Array<{ id: string; label: string }> = []
@@ -53,9 +67,9 @@ const chips = computed(() => {
     list.push({ id: 'general', label: `通用模型 (${generalCount.value})` })
   }
   list.push({ id: 'all', label: `全部 (${props.models.length})` })
-  if (props.models.length >= 6) {
+  if (rolePool.value.length >= 6) {
     const counts = new Map<string, number>()
-    for (const item of props.models) {
+    for (const item of rolePool.value) {
       const key = groupKeyOf(item.id)
       counts.set(key, (counts.get(key) ?? 0) + 1)
     }
@@ -126,6 +140,7 @@ const filteredModels = computed(() => {
     if (activeChip.value === 'image') return item.suggestedKind === 'image'
     if (activeChip.value === 'general') return item.suggestedKind === 'text'
     if (activeChip.value.startsWith('vendor:')) {
+      if (isRoleScoped.value && item.suggestedKind !== (props.role === 'image' ? 'image' : 'text')) return false
       return groupKeyOf(item.id) === activeChip.value.slice(7)
     }
     return true
@@ -161,33 +176,39 @@ const canUseCustomQuery = computed(() => {
     <DialogContent
       :show-close-button="false"
       class="mobile-sheet flex h-[82dvh] max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:h-[82dvh] max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:h-[min(82dvh,42rem)] md:max-w-lg md:rounded-2xl md:border md:border-line"
+      @touchstart.passive="sheetDrag.onTouchStart"
+      @touchmove="sheetDrag.onTouchMove"
+      @touchend="sheetDrag.onTouchEnd()"
+      @touchcancel="sheetDrag.onTouchCancel"
     >
-      <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <div data-sheet-handle class="shrink-0">
+        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
 
-      <header class="relative flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full text-ink-2 hover:bg-chip sm:size-9"
-          aria-label="刷新模型列表"
-          :disabled="loading || !hasRouterUrl"
-          @click="emit('refresh')"
-        >
-          <ArrowPathIcon class="size-4.5" :class="loading && 'animate-spin motion-reduce:animate-none'" aria-hidden="true" />
-        </Button>
-        <DialogTitle class="min-w-0 flex-1 truncate text-center text-head font-semibold text-ink">{{ title }}</DialogTitle>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full text-ink-2 hover:bg-chip sm:size-9"
-          aria-label="关闭"
-          @click="emit('update:open', false)"
-        >
-          <XMarkIcon class="size-4.5" aria-hidden="true" />
-        </Button>
-      </header>
+        <header class="relative flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="size-10 rounded-full text-ink-2 hover:bg-chip sm:size-9"
+            aria-label="刷新模型列表"
+            :disabled="loading || !hasRouterUrl"
+            @click="emit('refresh')"
+          >
+            <ArrowPathIcon class="size-4.5" :class="loading && 'animate-spin motion-reduce:animate-none'" aria-hidden="true" />
+          </Button>
+          <DialogTitle class="min-w-0 flex-1 truncate text-center text-head font-semibold text-ink">{{ title }}</DialogTitle>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="size-10 rounded-full text-ink-2 hover:bg-chip sm:size-9"
+            aria-label="关闭"
+            @click="emit('update:open', false)"
+          >
+            <XMarkIcon class="size-4.5" aria-hidden="true" />
+          </Button>
+        </header>
+      </div>
       <DialogDescription class="sr-only">搜索并点选模型，点选后立即生效。</DialogDescription>
 
       <!-- Pinned search bar -->

@@ -21,6 +21,7 @@ import { callOperation } from '../api/invoke'
 import type { RecentItem } from '../api/types'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import { formatRelativeTime } from '../lib/time'
+import { useSheetDrag } from '../lib/sheet-drag'
 import MobileMenuButton from './MobileMenuButton.vue'
 import { STUDIO_SHELL } from './studio-state'
 
@@ -29,9 +30,10 @@ const { navigate, openSearch } = useRouter()
 const recent = ref<RecentItem[]>([])
 const loading = ref(false)
 const recentOpen = useMobilePanel('recent')
+const recentSheetDrag = useSheetDrag({ onClose: () => { recentOpen.value = false } })
 const recentItems = computed(() => recent.value.slice(0, 6))
 const themeLabel = computed(() => themes[reader.theme as keyof typeof themes] ?? '')
-const mobileRowClass = 'flex has-[>svg]:px-0 min-h-14 w-full items-center justify-start gap-3.5 whitespace-normal rounded-xl px-0 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
+const mobileRowClass = 'flex min-h-13 w-full items-center justify-start gap-3.5 whitespace-normal rounded-none px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
 
 onMounted(async () => {
   loading.value = true
@@ -59,7 +61,7 @@ function recentTime(item: RecentItem) {
 </script>
 
 <template>
-  <section data-more-page class="flex min-h-0 flex-1 flex-col bg-paper text-ink">
+  <section data-more-page class="flex min-h-0 flex-1 flex-col bg-grouped-bg text-ink md:bg-paper">
     <div v-if="STUDIO_SHELL.desktop" class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
         <header>
@@ -132,11 +134,11 @@ function recentTime(item: RecentItem) {
         <h1 class="mobile-title">更多</h1>
       </header>
 
-      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
         <div class="mt-3 space-y-5">
-          <section aria-labelledby="mobile-more-workspace">
-            <h2 id="mobile-more-workspace" class="mobile-section">工作空间</h2>
-            <div>
+          <section aria-labelledby="mobile-more-workspace" class="space-y-1.5">
+            <h2 id="mobile-more-workspace" class="mobile-section px-1">工作空间</h2>
+            <div class="ios-group ios-list ios-list-icon">
               <Dialog v-model:open="recentOpen">
                 <DialogTrigger as-child>
                   <button type="button" :class="mobileRowClass">
@@ -145,17 +147,26 @@ function recentTime(item: RecentItem) {
                     <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
                   </button>
                 </DialogTrigger>
-                <DialogContent class="mobile-sheet top-auto bottom-0 left-0 max-h-[70dvh] max-w-none translate-x-0 translate-y-0 gap-3 overflow-y-auto rounded-t-3xl rounded-b-none border-x-0 border-b-0 p-5 sm:max-w-none">
-                  <DialogTitle class="text-body font-semibold">最近编辑</DialogTitle>
+                <DialogContent
+                  class="mobile-sheet top-auto bottom-0 left-0 max-h-[70dvh] max-w-none translate-x-0 translate-y-0 gap-3 overflow-y-auto rounded-t-3xl rounded-b-none border-x-0 border-b-0 bg-sheet-bg p-5 sm:max-w-none"
+                  @touchstart.passive="recentSheetDrag.onTouchStart"
+                  @touchmove="recentSheetDrag.onTouchMove"
+                  @touchend="recentSheetDrag.onTouchEnd()"
+                  @touchcancel="recentSheetDrag.onTouchCancel"
+                >
+                  <div data-sheet-handle class="space-y-3">
+                    <div aria-hidden="true" class="mx-auto -mt-2 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+                    <DialogTitle class="text-body font-semibold">最近编辑</DialogTitle>
+                  </div>
                   <DialogDescription class="sr-only">打开最近编辑的记录、候选稿或正文。</DialogDescription>
                   <p v-if="loading" role="status" class="py-3 text-meta text-ink-3">正在读取…</p>
                   <p v-else-if="!recentItems.length" class="py-3 text-ui text-ink-2">还没有最近编辑的内容。</p>
-                  <div v-else class="pb-1">
+                  <div v-else class="ios-group ios-list ios-list-icon">
                     <button
                       v-for="item in recentItems"
                       :key="item.kind + ':' + item.id"
                       type="button"
-                      class="flex min-h-14 w-full items-center gap-3 rounded-xl py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                      class="flex min-h-13 w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                       @click="openRecent(item)"
                     >
                       <Clock3 class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
@@ -180,9 +191,9 @@ function recentTime(item: RecentItem) {
             </div>
           </section>
 
-          <section aria-labelledby="mobile-more-preferences" class="pt-3">
-            <h2 id="mobile-more-preferences" class="mobile-section">偏好设置</h2>
-            <div>
+          <section aria-labelledby="mobile-more-preferences" class="space-y-1.5">
+            <h2 id="mobile-more-preferences" class="mobile-section px-1">偏好设置</h2>
+            <div class="ios-group ios-list ios-list-icon">
               <ReadingOptions>
                 <template #trigger>
                   <Button type="button" variant="ghost" :class="mobileRowClass">

@@ -19,6 +19,7 @@ import {
   ScaleIcon as Scale,
   UsersIcon as Users,
   WifiIcon as Wifi,
+  XMarkIcon as X,
 } from '@heroicons/vue/24/outline'
 import {
   BookOpenIcon as IconBooks,
@@ -54,6 +55,7 @@ import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
+import { useSheetDrag } from '../lib/sheet-drag'
 import MobileHistory from './MobileHistory.vue'
 import MobileBackButton from './MobileBackButton.vue'
 import MobileTabBar from './MobileTabBar.vue'
@@ -75,6 +77,7 @@ const { navigate, back, openSearch, routePath, requestExternalLeave, tabMemory }
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
+const coverSheetDrag = useSheetDrag({ onClose: () => { coverOpen.value = false } })
 const isIOS = typeof navigator !== 'undefined'
   && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 const NON_TEXT_INPUT_TYPES = new Set([
@@ -187,7 +190,7 @@ watch([desktop, keyboardBounds], ([isDesktop, bounds], _, onCleanup) => {
     root.removeProperty('--keyboard-bottom')
     root.removeProperty('--visible-height')
   })
-})
+}, { immediate: true, flush: 'sync' })
 const activeConnections = ref<number>()
 const lastProjectId = ref('')
 
@@ -232,7 +235,14 @@ const showShellMobileHeader = computed(() =>
 const isStandaloneMobileRoute = computed(() =>
   !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
 )
-const showMobileTabBar = computed(() => !desktop.value && !isStandaloneMobileRoute.value && !mobileKeyboardOpen.value)
+const isGalleryComposeRoute = computed(() =>
+  !desktop.value
+  && props.route.name === 'gallery'
+  && new URLSearchParams(props.route.search ?? '').has('compose'),
+)
+const showMobileTabBar = computed(() =>
+  !desktop.value && !isStandaloneMobileRoute.value && !isGalleryComposeRoute.value && !mobileKeyboardOpen.value,
+)
 const isStandaloneRoot = computed(() =>
   (props.route.name === 'settings' && props.route.path === '/settings')
   || (props.route.name === 'tasks' && !props.route.href),
@@ -267,6 +277,7 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   return current === 'more' ? undefined : current
 })
 const workspaceSheetRef = ref<HTMLElement>()
+const backScrimRef = ref<HTMLElement>()
 const mobileHistoryRef = ref<{ setDragOffset: (offset: number, extent: number) => void; clearDragStyle: () => void }>()
 const mobileContent = ref<HTMLElement>()
 const navigationOpen = useMobilePanel('history')
@@ -288,7 +299,11 @@ function applyDragFrame() {
   if (workspaceSheetRef.value) {
     workspaceSheetRef.value.style.transform = `translate3d(${liveOffset}px, 0, 0)`
   }
-  if (!backRendered.value) {
+  if (backRendered.value) {
+    if (backScrimRef.value) {
+      backScrimRef.value.style.opacity = String(Math.max(0, 0.18 * (1 - liveOffset / Math.max(1, window.innerWidth))))
+    }
+  } else {
     mobileHistoryRef.value?.setDragOffset(liveOffset, drawerExtent())
   }
 }
@@ -305,6 +320,9 @@ function clearDragDom() {
   }
   if (workspaceSheetRef.value) {
     workspaceSheetRef.value.style.transform = ''
+  }
+  if (backScrimRef.value) {
+    backScrimRef.value.style.opacity = ''
   }
   mobileHistoryRef.value?.clearDragStyle()
 }
@@ -446,7 +464,7 @@ function moveMobileGesture(event: TouchEvent) {
   gesture.lastTime = event.timeStamp
   const extent = drawerExtent()
   if (gesture.kind === 'back') {
-    liveOffset = Math.max(0, Math.min(distance, extent))
+    liveOffset = Math.max(0, Math.min(distance, window.innerWidth))
   } else {
     const raw = gesture.kind === 'close' ? extent - distance : distance
     liveOffset = Math.max(0, Math.min(raw, extent))
@@ -689,8 +707,25 @@ function onRailClick(id: 'today' | 'records' | 'projects' | 'gallery' | 'tasks')
 const mobilePaths: Record<PrimaryTab, string> = {
   today: '/', records: '/diaries', projects: '/books', gallery: '/gallery', more: '/more',
 }
+function scrollActiveMobilePaneToTop() {
+  const root = mobileContent.value
+  if (!root) return
+  const candidates = Array.from(root.querySelectorAll<HTMLElement>('.scroll-sth, [data-gallery-page], [data-workbench-body]'))
+    .filter(el => {
+      if (el.closest('[inert], [aria-hidden="true"], [data-stack-inactive="true"]')) return false
+      return el.offsetParent !== null || window.getComputedStyle(el).position === 'fixed'
+    })
+  const scroller = candidates.find(el => el.scrollTop > 0)
+  if (!scroller) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  scroller.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+}
 function onMobileTab(tab: PrimaryTab) {
   const sameTab = activeMobileTab.value === tab
+  if (sameTab && !props.searching && routePath.value === mobilePaths[tab]) {
+    scrollActiveMobilePaneToTop()
+    return
+  }
   const rememberedPath = tab === 'projects' ? tabMemory.projects : tabMemory[tab]
   const path = sameTab ? mobilePaths[tab] : (rememberedPath || mobilePaths[tab])
   navigate(path, {
@@ -1018,9 +1053,18 @@ defineExpose({
       </div>
     </aside>
 
+    <div
+      v-if="!desktop && backRendered"
+      ref="backScrimRef"
+      aria-hidden="true"
+      class="mobile-back-scrim absolute inset-0 z-0 bg-black"
+    />
+
     <div ref="workspaceSheetRef" class="workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
       :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
       :class="{
+        'relative z-10': !desktop && backRendered,
+        'workspace-sheet--back-dragging': !desktop && backRendered && drawerDragging,
         'workspace-sheet--shifted': !desktop && drawerOpenVisual,
         'workspace-sheet--dragging': !desktop && drawerDragging,
       }"
@@ -1173,11 +1217,28 @@ defineExpose({
     />
 
     <Dialog v-model:open="coverOpen">
-      <DialogContent class="max-h-[90dvh] overflow-auto bg-paper">
-        <DialogTitle>作品封面</DialogTitle>
-        <DialogDescription>封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
-        <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
-        <Button variant="ghost" @click="applyCover('')">恢复默认封面</Button>
+      <DialogContent
+        :show-close-button="false"
+        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-lg md:rounded-2xl md:border md:border-line"
+        @touchstart.passive="coverSheetDrag.onTouchStart"
+        @touchmove="coverSheetDrag.onTouchMove"
+        @touchend="coverSheetDrag.onTouchEnd()"
+        @touchcancel="coverSheetDrag.onTouchCancel"
+      >
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
+            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">作品封面</DialogTitle>
+            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
+              <X class="size-4.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+        <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
+          <DialogDescription class="px-1 text-meta text-ink-3">封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
+          <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
+          <Button variant="outline" class="h-11 w-full rounded-full" @click="applyCover('')">恢复默认封面</Button>
+        </div>
       </DialogContent>
     </Dialog>
 

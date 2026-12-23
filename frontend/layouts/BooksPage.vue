@@ -176,13 +176,13 @@ function projectUpdated(project: ProjectSummary) {
           <p class="mt-1 text-meta text-ink-3">{{ query ? '换个关键词试试。' : '新建一部作品，把记录慢慢写成完整故事。' }}</p>
         </div>
 
-        <div v-else class="mt-6 space-y-7">
-          <section v-if="featuredProject" aria-labelledby="mobile-recent-project">
-            <h2 id="mobile-recent-project" class="mobile-section">{{ featuredHeading }}</h2>
+        <div v-else class="mt-6 space-y-6">
+          <section v-if="featuredProject" aria-labelledby="mobile-recent-project" class="space-y-2">
+            <h2 id="mobile-recent-project" class="mobile-section px-1">{{ featuredHeading }}</h2>
             <button
               type="button"
               :aria-label="'打开作品：' + featuredProject.title"
-              class="group flex min-h-24 w-full items-center gap-4 rounded-xl py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="group flex min-h-24 w-full items-center gap-4 rounded-2xl bg-side/70 px-3.5 py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="openProject(featuredProject.projectId)"
             >
               <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-20 shrink-0 rounded-sm shadow-book" />
@@ -191,19 +191,19 @@ function projectUpdated(project: ProjectSummary) {
                 <span class="mt-1 block truncate text-ui text-ink-2">{{ projectSubtitle(featuredProject, true) }}</span>
                 <span v-if="projectUpdated(featuredProject)" class="mt-1 block truncate text-meta text-ink-3">{{ projectUpdated(featuredProject) }}</span>
               </span>
-              <ChevronRight class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <ChevronRight class="size-5 shrink-0 text-ink-3/70" aria-hidden="true" />
             </button>
           </section>
 
-          <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects">
-            <h2 id="mobile-other-projects" class="mobile-section">{{ otherHeading }}</h2>
-            <div>
+          <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects" class="space-y-2">
+            <h2 id="mobile-other-projects" class="mobile-section px-1">{{ otherHeading }}</h2>
+            <div class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:5.25rem]">
               <button
                 v-for="project in otherProjects"
                 :key="project.projectId"
                 type="button"
                 :aria-label="'打开作品：' + project.title"
-                class="group flex min-h-18 w-full items-center gap-4 rounded-xl py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                class="group flex min-h-18 w-full items-center gap-3.5 px-3 py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                 @click="openProject(project.projectId)"
               >
                 <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />
@@ -212,7 +212,7 @@ function projectUpdated(project: ProjectSummary) {
                   <span class="mt-1 block truncate text-meta text-ink-3">{{ projectSubtitle(project) }}</span>
                   <span v-if="projectUpdated(project)" class="mt-1 block truncate text-meta text-ink-3">{{ projectUpdated(project) }}</span>
                 </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <ChevronRight class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
               </button>
             </div>
           </section>

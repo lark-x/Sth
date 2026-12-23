@@ -358,9 +358,9 @@ function itemSummary(item: SearchItem) {
     :data-global-search-embedded="props.embedded ? '' : undefined"
   >
     <template v-if="props.embedded">
-      <div class="flex shrink-0 items-center gap-1.5 border-b border-line px-3 py-2 pt-safe safe-top-base-2">
-        <div class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-input bg-side/50 px-3 focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/20">
-          <Search aria-hidden="true" class="size-4 shrink-0 text-ink-3" />
+      <div class="flex shrink-0 items-center gap-1.5 border-b border-line/70 px-3 py-2 pt-safe safe-top-base-2">
+        <label class="relative min-w-0 flex-1">
+          <Search aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-ink-3" />
           <Input
             ref="inputEl"
             v-model="query"
@@ -368,16 +368,16 @@ function itemSummary(item: SearchItem) {
             data-global-search-input
             aria-label="全站搜索关键词"
             placeholder="搜索"
-            class="h-10 min-h-10 flex-1 border-0 bg-transparent px-0 py-0 text-field shadow-none focus-visible:border-transparent focus-visible:ring-0"
+            class="mobile-search h-11 w-full text-field"
             @keydown="onInputKeydown"
           />
-        </div>
+        </label>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 px-2 text-meta text-ink-2"
-          :class="filtersOpen || hasFilters ? 'bg-sel-paper text-ink' : ''"
+          class="min-h-11 rounded-full px-2.5 text-meta text-ink-2"
+          :class="filtersOpen || hasFilters ? 'bg-accent-brand-soft text-accent-brand' : ''"
           :aria-expanded="filtersOpen"
           aria-controls="global-search-filters"
           @click="filtersOpen = !filtersOpen"
@@ -389,7 +389,7 @@ function itemSummary(item: SearchItem) {
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 px-2 text-meta text-ink-2"
+          class="min-h-11 rounded-full px-2.5 text-meta text-ink-2"
           @click="open = false"
         >
           取消
@@ -397,7 +397,7 @@ function itemSummary(item: SearchItem) {
       </div>
 
       <div ref="listEl" class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div v-if="filtersOpen" id="global-search-filters" class="border-b border-line bg-side/40 px-3 py-3">
+        <div v-if="filtersOpen" id="global-search-filters" class="mx-3 mt-2 rounded-2xl bg-side/75 p-3">
           <div class="space-y-3">
             <div>
               <p class="mb-1.5 text-cap font-medium text-ink-3">类型</p>
@@ -408,8 +408,8 @@ function itemSummary(item: SearchItem) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="min-h-11 rounded-full px-3 text-meta font-normal"
-                  :class="kindKey === chip.key ? 'bg-sel-side font-medium text-ink ring-1 ring-line' : 'text-ink-2'"
+                  class="min-h-9 rounded-full px-3 text-meta font-medium"
+                  :class="kindKey === chip.key ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
                   :aria-pressed="kindKey === chip.key"
                   @click="kindKey = chip.key"
                 >
@@ -426,8 +426,8 @@ function itemSummary(item: SearchItem) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="min-h-11 rounded-full px-3 text-meta font-normal"
-                  :class="statusKey === chip.key ? 'bg-sel-side font-medium text-ink ring-1 ring-line' : 'text-ink-2'"
+                  class="min-h-9 rounded-full px-3 text-meta font-medium"
+                  :class="statusKey === chip.key ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
                   :aria-pressed="statusKey === chip.key"
                   @click="statusKey = chip.key"
                 >
@@ -438,10 +438,10 @@ function itemSummary(item: SearchItem) {
           </div>
         </div>
 
-        <div v-if="hasFilters" class="border-b border-line px-3 py-1.5">
+        <div v-if="hasFilters" class="px-3 pt-2">
           <button
             type="button"
-            class="flex min-h-11 max-w-full items-center gap-1.5 rounded-lg px-2 text-left text-meta text-ink-2 transition hover:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
+            class="flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-chip px-3 text-left text-meta text-ink-2 transition active:opacity-75 focus-visible:outline-2 focus-visible:outline-ring"
             :aria-label="`清除筛选：${activeFilterSummary}`"
             @click="clearFilters"
           >
@@ -451,29 +451,30 @@ function itemSummary(item: SearchItem) {
           </button>
         </div>
 
-        <section aria-label="搜索结果" class="px-2 py-2">
-          <p v-if="loading" role="status" class="px-2 py-4 text-ui text-ink-3">正在搜索…</p>
-          <p v-else-if="error" role="alert" class="px-2 py-4 text-ui text-brand">搜索暂时不可用，请稍后重试。</p>
-          <p v-else-if="!items.length" role="status" class="px-2 py-6 text-center text-ui text-ink-2">
+        <section aria-label="搜索结果" class="px-3 py-3">
+          <p v-if="loading" role="status" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-ink-3">正在搜索…</p>
+          <p v-else-if="error" role="alert" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-brand">搜索暂时不可用，请稍后重试。</p>
+          <p v-else-if="!items.length" role="status" class="rounded-2xl bg-side/65 px-4 py-6 text-center text-ui text-ink-2">
             {{ emptyQuery ? '暂无最近内容' : '没有找到匹配内容' }}
           </p>
           <template v-else>
-            <p v-if="emptyQuery" class="px-2 pb-1 text-cap font-medium text-ink-3">最近内容</p>
-            <ul role="list" class="space-y-0.5">
+            <p v-if="emptyQuery" class="mobile-section px-1 pb-1.5">最近内容</p>
+            <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:3rem]">
               <li v-for="(item, index) in items" :key="`${item.resourceKind}:${item.resourceId}`">
                 <a
                   :href="resolveHref(item)"
                   :data-cmd-idx="index"
-                  class="flex min-h-12 items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring"
-                  :class="selectedIndex === index && !emptyQuery ? 'bg-chip' : 'hover:bg-sel-paper'"
+                  class="flex min-h-13 items-center gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+                  :class="selectedIndex === index && !emptyQuery ? 'bg-chip' : 'hover:bg-sel-paper/60'"
                   @mouseenter="selectedIndex = index"
                   @click.prevent="pick(item)"
                 >
-                  <component :is="kindIcons[item.resourceKind]" class="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden="true" />
+                  <component :is="kindIcons[item.resourceKind]" class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
                   <span class="min-w-0 flex-1 space-y-0.5">
-                    <span class="line-clamp-2 break-words text-row font-normal text-ink">{{ item.title }}</span>
-                    <span v-if="!emptyQuery && itemSummary(item)" class="line-clamp-1 break-words text-meta text-ink-3">{{ itemSummary(item) }}</span>
+                    <span class="block truncate text-row font-medium text-ink">{{ item.title }}</span>
+                    <span v-if="!emptyQuery && itemSummary(item)" class="block truncate text-meta text-ink-3">{{ itemSummary(item) }}</span>
                   </span>
+                  <span class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap font-medium text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
                 </a>
               </li>
             </ul>

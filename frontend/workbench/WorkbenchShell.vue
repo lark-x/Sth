@@ -221,7 +221,7 @@ onBeforeUnmount(() => {
             @next-step="selectStep('story')"
           />
           <main v-else ref="body" :key="`${projectId}-${step}`" class="min-h-0 flex-1 overflow-y-auto bg-paper" data-workbench-body>
-            <div class="mx-auto max-w-4xl px-5 py-6 pb-14 sm:px-10 sm:py-10">
+            <div class="mx-auto max-w-4xl px-5 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-10 sm:py-10 md:pb-14">
               <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
               <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
               <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />

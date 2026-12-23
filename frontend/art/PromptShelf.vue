@@ -12,6 +12,7 @@ import {
 } from '../components/ui/dialog'
 import { Input } from '../components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
+import { useSheetDrag } from '../lib/sheet-drag'
 import { friendlyError } from './api'
 import {
   activeUserPromptSummaries,
@@ -110,6 +111,11 @@ onBeforeUnmount(() => {
   disposed = true
   requestSeq += 1
 })
+
+const sheetDrag = useSheetDrag({
+  onClose: () => setOpen(false),
+  disabled: () => loading.value,
+})
 </script>
 
 <template>
@@ -120,13 +126,13 @@ onBeforeUnmount(() => {
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 min-w-11 gap-1.5 rounded-lg px-2 text-ink-2 sm:min-h-7 sm:min-w-0"
+          class="h-9 min-h-9 coarse:h-9 min-w-9 rounded-full px-2 text-ink-2 hover:bg-chip hover:text-ink active:bg-chip sm:h-8 sm:min-h-8 sm:min-w-0 sm:px-2.5"
           aria-label="提示词库"
           aria-haspopup="dialog"
           :aria-expanded="open"
           @click.stop="openDialog"
         >
-          <BookOpen class="size-3.5" aria-hidden="true" />
+          <BookOpen class="size-4.5" aria-hidden="true" />
           <span class="hidden sm:inline">提示词库</span>
         </Button>
       </TooltipTrigger>
@@ -135,14 +141,22 @@ onBeforeUnmount(() => {
 
     <Dialog :open="open" @update:open="setOpen">
       <DialogContent
-        class="max-h-[88dvh] overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
+        class="mobile-sheet flex max-h-[88dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-2xl md:rounded-2xl md:border md:border-line md:bg-paper"
         :aria-busy="loading"
+        @touchstart.passive="sheetDrag.onTouchStart"
+        @touchmove="sheetDrag.onTouchMove"
+        @touchend="sheetDrag.onTouchEnd()"
+        @touchcancel="sheetDrag.onTouchCancel"
         @pointer-down-outside="event => { if (loading) event.preventDefault() }"
       >
-        <DialogHeader class="pr-8">
-          <DialogTitle>提示词库</DialogTitle>
-          <DialogDescription>选择已启用的用户提示词或片段，插入当前创作。</DialogDescription>
-        </DialogHeader>
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <DialogHeader class="border-b border-line px-5 py-3 pr-12 text-left">
+            <DialogTitle>提示词库</DialogTitle>
+            <DialogDescription>选择已启用的用户提示词或片段，插入当前创作。</DialogDescription>
+          </DialogHeader>
+        </div>
+        <div class="scroll-sth min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-6">
 
         <div v-if="error" role="alert" class="flex flex-wrap items-center gap-2 rounded-xl bg-side px-3 py-2 text-meta text-brand">
           <span class="min-w-0 flex-1 break-words">{{ error }}</span>
@@ -230,6 +244,7 @@ onBeforeUnmount(() => {
               <p v-else-if="!selectedParts.length" class="text-meta text-ink-3">这个提示词没有可插入的内容。</p>
             </section>
           </div>
+        </div>
         </div>
       </DialogContent>
     </Dialog>

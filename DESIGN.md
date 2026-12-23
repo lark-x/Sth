@@ -1,5 +1,14 @@
 # Sth 写作界面设计
 
+## 2026-12-23 v0.1.7 iOS PWA 原生质感精修与暗色遮罩修复
+
+- **零闪烁冷启动主题预加载**：新增符合 CSP `script-src 'self'` 的外置同步脚本 `web/assets/boot-theme.js`（首屏解析 `sth.reader.v1` 并立即写入 `data-theme` / `data-size` / `data-measure` / `data-spacing`、`data-mobile-surface="grouped"`、`theme-color` 与 `apple-mobile-web-app-status-bar-style`）；`web/manifest.webmanifest` 底色对齐暖纸米白 `#f5f3ec` 与 `#ffffff`，消除冷启动白屏与旧冷灰闪帧。
+- **Retina 0.5px 物理发丝线与暗色 `--scrim` 遮罩修复**：`.ios-list` 分隔线在 `2dppx+` 屏幕经 `scaleY(0.5)` 渲染物理发丝线；新增 `--scrim` 语义令牌（浅色 `rgb(28 25 20 / 0.28)` / 深色 `rgb(0 0 0 / 0.60)`）替换 `DialogOverlay` 与 `AlertDialogContent` 中未生效的 `dark:bg-black/55`，修复暗色模式下弹窗遮罩发白问题。
+- **全站底部 Sheet 跟手下拉关闭（`useSheetDrag`）**：在 `ModelPickerSheet`、`RecordSheet`、`TodayPage`（速记选项）、`TextModels`、`ReadingOptions`、`MorePage`（最近编辑）统一接入 rAF `translate3d` 跟手下拉手势与 `--ease-spring` 回弹/收起，内层列表滚动未到顶时自动让位。
+- **再点当前底栏回顶与左缘返回投影**：在根列表页轻点当前已选底部 Tab 自动平滑滚回顶部；左缘右滑返回时叠加 `workspace-sheet--back-dragging` 投影与 `mobile-back-scrim` 随进度渐淡遮罩。
+- **图片创作页（`ArtPage`）全屏原生工作室重做**：进入 `/gallery?compose=...` 时隐藏底部 `MobileTabBar`（`data-mobile-tabs="hidden"`）并切换为 iOS `.mobile-header`（居中标题 + 44px 返回/刷新）；成图采用无框全圆角画布配简洁底部操作条（成功态去掉 `图片结果 [已完成]` 冗余标签）；底部统一收敛为「今天」页同款 `22px` 圆角一体输入卡（顶部内嵌参考图 + `AtelierSegmented` 原图修改/按词重画，底部左下参数胶囊 + `PromptShelf` + 右下 `聊聊` 与陶土主按钮）；参数与整理操作收纳至可下拉关闭的「创作选项」Sheet（无 ComfyUI 时隐藏冗余生图通道），`SaveInspiration` 与 `PromptShelf` 同步升级为简洁圆钮与底部 Sheet。
+- **全站文字层次与表面分组重构（Visual Hierarchy & Surface Grouping）**：新增 `frontend/lib/text-preview.ts`（`noteListPreview`），统一提取记录首句主标题与辅助摘要，告别无标题长段文本挤占行高。手机端 `TodayPage` 收起重复标题、展开时紧凑化顶部品牌标、采用暖陶土 `已记下` 胶囊与可旋转箭头分组快捷入口（`待我过目 / 还没编入的记录` 使用柔和分组卡 + Retina 发丝线 + 底部 `全部记录` 出口）；`RecordsPage`、`BooksPage`、`GlobalSearchDialog`、`MorePage`、`LoginScreen`、`CanonTab` 与 `ExportStep` 全面收敛为分组面层、全圆角搜索框与双层主次信息行；`TaskList` / `TaskDetail` 切换至独立 `bg-grouped-bg` 层并改用横滑胶囊筛选；`GalleryPage` 优化头栏/胶囊/详情卡与三个可下拉关闭的底部 Sheet（文案统一 `生图方式 / 生图通道 / 模型路由`）；`CreateDialog`、封面选择弹窗与 `StoryStep` 版本面板统一接入 `useSheetDrag`，`WorkbenchShell` 补齐移动端底部安全区，`theme.css` 补充 Sonner Toast 顶部安全区，`ModelPickerSheet` 厂商筛选芯片限定到当前角色模型池，并清理 `components/ui/` 中未生效的 `dark:` 工具类。
+
 ## 2026-12-23 v0.1.6 Magpie 真实生图模型拉取与冗余生图通道收敛
 
 - **拉取全量真实模型并按元数据分类**：`discoverRouterModels` 优先请求 `GET /v1/models?kind=all`（非 401/403 失败时自动回退 `/v1/models`），读取 `kind`、`output_modalities` / `modalities`、`supported_endpoint_types` 与 `display_name`，过滤 `video` / `speech` / `transcription` / `audio` / `embedding` / `rerank` / `moderation` / `realtime` 模型，准确识别全部生图模型及 `image-edit`（`支持改图`）、视觉输入能力。

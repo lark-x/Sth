@@ -35,6 +35,7 @@ import type { Diary } from '../api/types'
 import DocumentExport from '../export/DocumentExport.vue'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { dayLabel } from '../lib/time'
+import { noteListPreview } from '../lib/text-preview'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import DiaryBacklinks from '../writing/DiaryBacklinks.vue'
 import LastEditor from '../writing/LastEditor.vue'
@@ -866,7 +867,7 @@ onBeforeUnmount(() => {
       <section
         v-if="filtersOpen"
         aria-label="筛选记录"
-        class="scroll-sth max-h-[52dvh] flex-none space-y-3 overflow-y-auto border-y border-line px-4 py-3"
+        class="scroll-sth mx-4 mb-2 max-h-[52dvh] flex-none space-y-3 overflow-y-auto rounded-2xl bg-side/75 p-3.5"
       >
         <AtelierSegmented
           :model-value="RECORDS.filter"
@@ -1005,40 +1006,47 @@ onBeforeUnmount(() => {
         <p v-else-if="!filteredItems.length" class="py-10 text-center text-row text-ink-3">{{ emptyListText }}</p>
         <template v-else>
           <section v-for="group in mobileGroups" :key="group.label" :aria-label="group.label">
-            <h2 class="mobile-section pt-5 pb-1">{{ group.label }}</h2>
-            <ul role="list">
-              <li v-for="item in group.items" :key="item.noteId" class="border-b border-line last:border-b-0">
+            <h2 class="mobile-section px-1 pt-5 pb-1.5">{{ group.label }}</h2>
+            <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:1rem]">
+              <li v-for="item in group.items" :key="item.noteId">
               <Button
                 v-if="batch.selecting"
                 variant="ghost"
                 type="button"
                 :aria-pressed="ids.has(item.noteId)"
                 :disabled="batch.notes.length >= 50 && !ids.has(item.noteId)"
-                class="h-auto min-h-14 w-full min-w-0 justify-start gap-3 rounded-none px-0 py-3 text-left aria-pressed:bg-transparent aria-pressed:text-ink"
+                class="h-auto min-h-14 w-full min-w-0 justify-start gap-3 rounded-none px-3.5 py-3 text-left transition active:bg-chip aria-pressed:bg-accent-brand-soft/45 aria-pressed:text-ink"
                 @click="controller.toggle(item)"
               >
-                <span class="flex size-5 shrink-0 items-center justify-center rounded-full border border-input text-meta" aria-hidden="true">
-                  {{ ids.has(item.noteId) ? '✓' : '' }}
+                <span
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full"
+                  :class="ids.has(item.noteId) ? 'bg-accent-brand text-accent-brand-ink' : 'border border-input'"
+                  aria-hidden="true"
+                >
+                  <Check v-if="ids.has(item.noteId)" class="size-3.5 stroke-[2.5]" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span v-if="!item.untitled" class="block truncate text-head font-semibold">{{ item.title }}</span>
-                  <span class="block truncate text-row text-ink-2">{{ item.body }}</span>
+                  <span class="block truncate text-row font-medium text-ink">{{ noteListPreview(item).headline }}</span>
+                  <span v-if="noteListPreview(item).excerpt" class="mt-0.5 block truncate text-meta text-ink-3">{{ noteListPreview(item).excerpt }}</span>
                 </span>
               </Button>
               <a
                 v-else
                 :href="`/diaries/${encodeURIComponent(item.noteId)}`"
-                class="flex min-h-14 items-center gap-3 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                class="flex min-h-14 items-center gap-3 px-3.5 py-3 transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
                 :aria-current="props.id === item.noteId ? 'page' : undefined"
                 @click.prevent="openItem(item.noteId)"
               >
                 <span class="min-w-0 flex-1">
-                  <span class="line-clamp-2 break-words text-row text-ink">{{ item.untitled ? item.body || item.title : item.title }}</span>
-                  <span v-if="item.projectId || item.updatedAt" class="mt-1 block truncate text-meta tabular-nums text-ink-3">
-                    {{ [recordClock(item), item.projectId && projectNameById.get(item.projectId)].filter(Boolean).join(' · ') }}
+                  <span class="block truncate text-row font-medium text-ink">{{ noteListPreview(item).headline }}</span>
+                  <span
+                    v-if="item.projectId || item.updatedAt || noteListPreview(item).excerpt"
+                    class="mt-0.5 block truncate text-meta tabular-nums text-ink-3"
+                  >
+                    {{ [recordClock(item), item.projectId && projectNameById.get(item.projectId), noteListPreview(item).excerpt].filter(Boolean).join(' · ') }}
                   </span>
                 </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <ChevronRight class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
               </a>
               </li>
             </ul>

@@ -38,7 +38,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog'
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogTitle,
 } from '../components/ui/dialog'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -46,6 +46,7 @@ import {
 import SaveInspiration from '../art/SaveInspiration.vue'
 import { ApiError, invoke, describe as describeError } from '../api/invoke'
 import { uploadAssetFile } from '../api/assets'
+import { useSheetDrag } from '../lib/sheet-drag'
 import { useRouter } from '../navigation/context'
 import MobileMenuButton from '../layouts/MobileMenuButton.vue'
 import * as galleryApi from './gallery-api'
@@ -54,6 +55,9 @@ import { downloadOriginal, shareSanitized } from './gallery-media'
 
 const ideas = ref<{ branchId: string; title: string; updatedAt: number }[]>([])
 const ideasOpen = ref(false)
+const ideasSheetDrag = useSheetDrag({ onClose: () => { ideasOpen.value = false } })
+const albumSheetDrag = useSheetDrag({ onClose: () => { albumDialogOpen.value = false } })
+const albumPickerSheetDrag = useSheetDrag({ onClose: () => { albumPickerOpen.value = false } })
 const methodLabels: Record<string, string> = { edit: '原图修改', generate: '直接生成', redraw: '按词重画', import: '导入图片' }
 
 async function openIdeas() {
@@ -980,10 +984,9 @@ defineExpose({ openImage, reload })
       @before-leave="setPageHidden($event, true)"
       @before-enter="setPageHidden($event, false)">
     <section v-if="!detail && !compareOpen" key="gallery-list" class="min-h-0 flex-1">
-      <header v-if="!desktop" class="mobile-header sticky top-0 z-30 border-b border-line bg-paper">
+      <header v-if="!desktop" class="mobile-header sticky top-0 z-30 bg-paper">
         <MobileMenuButton />
-        <h1 class="sr-only">图库</h1>
-        <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 text-ui font-semibold text-ink">图库</span>
+        <h1 class="mobile-title">图库</h1>
         <div class="mobile-pill">
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -1022,12 +1025,13 @@ defineExpose({ openImage, reload })
           </div>
         </header>
 
-        <div class="mt-2 flex items-center gap-0.5 overflow-x-auto sm:gap-1.5 lg:mt-6">
+        <div class="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto lg:mt-6">
           <Button
             type="button"
             size="sm"
-            :variant="scope === 'all' ? 'secondary' : 'ghost'"
-            class="rounded-full max-sm:px-2"
+            variant="ghost"
+            class="shrink-0 rounded-full px-3"
+            :class="scope === 'all' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
             :aria-pressed="scope === 'all'"
             @click="applyScope('all')"
           >
@@ -1036,8 +1040,9 @@ defineExpose({ openImage, reload })
           <Button
             type="button"
             size="sm"
-            :variant="scope === 'favorites' ? 'secondary' : 'ghost'"
-            class="rounded-full max-sm:px-2"
+            variant="ghost"
+            class="shrink-0 rounded-full px-3"
+            :class="scope === 'favorites' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
             :aria-pressed="scope === 'favorites'"
             @click="applyScope('favorites')"
           >
@@ -1046,19 +1051,21 @@ defineExpose({ openImage, reload })
           <Button
             type="button"
             size="sm"
-            :variant="scope === 'album' ? 'secondary' : 'ghost'"
-            class="rounded-full max-sm:px-2"
+            variant="ghost"
+            class="shrink-0 rounded-full px-3"
+            :class="scope === 'album' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
             :aria-pressed="scope === 'album'"
             @click="openAlbumDialog"
           >
             <Folder class="hidden size-4 sm:block" aria-hidden="true" />相册
-            <span v-if="albums.length && desktop" class="text-meta text-ink-3">{{ albums.length }}</span>
+            <span v-if="albums.length && desktop" class="opacity-70">{{ albums.length }}</span>
           </Button>
           <Button
             type="button"
             size="sm"
-            :variant="scope === 'trash' ? 'secondary' : 'ghost'"
-            class="rounded-full max-sm:px-2"
+            variant="ghost"
+            class="shrink-0 rounded-full px-3"
+            :class="scope === 'trash' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
             :aria-pressed="scope === 'trash'"
             @click="applyScope('trash')"
           >
@@ -1068,14 +1075,14 @@ defineExpose({ openImage, reload })
             v-if="scope === 'album' && currentAlbum"
             type="button"
             size="sm"
-            variant="secondary"
-            class="rounded-full max-sm:px-2"
+            variant="ghost"
+            class="shrink-0 rounded-full bg-accent-brand-soft px-3 text-accent-brand"
             @click="applyScope('all')"
           >
             {{ currentAlbum.name }}<X class="size-3.5" aria-hidden="true" />
           </Button>
 
-          <div class="ml-auto flex items-center sm:gap-1.5">
+          <div class="ml-auto flex shrink-0 items-center sm:gap-1.5">
             <div v-if="searchOpen" class="relative hidden sm:block">
               <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
               <Input v-model="query" class="w-44 pl-8" placeholder="搜索图库" aria-label="搜索图库" />
@@ -1084,22 +1091,23 @@ defineExpose({ openImage, reload })
               type="button"
               variant="ghost"
               size="icon"
+              class="rounded-full"
               :aria-label="searchOpen ? '收起搜索' : '搜索图库'"
               :aria-expanded="searchOpen"
               @click="searchOpen = !searchOpen"
             >
               <Search class="size-4" aria-hidden="true" />
             </Button>
-            <Button v-if="items.length" type="button" variant="ghost" size="sm" class="rounded-full max-sm:px-1" @click="toggleSelecting">
+            <Button v-if="items.length" type="button" variant="ghost" size="sm" class="rounded-full max-sm:px-2" @click="toggleSelecting">
               {{ selecting ? '完成' : '选择' }}
             </Button>
           </div>
         </div>
 
-        <div v-if="searchOpen" class="relative mt-2 sm:hidden">
-          <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-          <Input v-model="query" class="pl-8" placeholder="搜索图库" aria-label="搜索图库" />
-        </div>
+        <label v-if="searchOpen" class="relative mt-2 block sm:hidden">
+          <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+          <Input v-model="query" type="search" class="mobile-search w-full" placeholder="搜索图库" aria-label="搜索图库" />
+        </label>
 
         <div v-if="selecting" class="mt-3 flex items-center gap-2 text-meta text-ink-3">
           <Button type="button" variant="ghost" size="sm" @click="selectAll">
@@ -1236,8 +1244,8 @@ defineExpose({ openImage, reload })
     </section>
 
     <section v-else-if="compareOpen && detail?.source" key="gallery-compare" data-gallery-compare class="min-h-0 flex-1">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-line bg-paper px-3 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
-        <Button type="button" variant="ghost" size="icon" aria-label="退出对比" @click="closeCompare">
+      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-line/70 bg-paper px-3 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
+        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="退出对比" @click="closeCompare">
           <ChevronLeft class="size-5" aria-hidden="true" />
         </Button>
         <h1 class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">图片对比</h1>
@@ -1351,17 +1359,17 @@ defineExpose({ openImage, reload })
     </section>
 
     <section v-else :key="'gallery-detail-' + detailKey" data-gallery-detail class="flex min-h-full flex-col">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
-        <Button type="button" variant="ghost" size="icon" aria-label="返回上一级" @click="closeDetail">
+      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line/70 bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
+        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="返回上一级" @click="closeDetail">
           <ChevronLeft class="size-5" aria-hidden="true" />
         </Button>
         <div class="min-w-0 flex-1">
           <p class="truncate text-ui font-semibold text-ink">{{ detail ? imageTitle(detail.item) : '图片详情' }}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" aria-label="下载原图" :disabled="busy || !detail" @click="downloadCurrent">
+        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="下载原图" :disabled="busy || !detail" @click="downloadCurrent">
           <Download class="size-4" aria-hidden="true" />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="分享去元数据图片" :disabled="busy || !detail" @click="shareCurrent">
+        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="分享去元数据图片" :disabled="busy || !detail" @click="shareCurrent">
           <Share2 class="size-4" aria-hidden="true" />
         </Button>
         <Button
@@ -1369,6 +1377,7 @@ defineExpose({ openImage, reload })
           type="button"
           variant="ghost"
           size="icon"
+          class="size-10 rounded-full"
           :aria-label="detail.item.favorite ? '取消收藏' : '收藏'"
           :disabled="busy"
           @click="toggleFavoriteCurrent"
@@ -1377,7 +1386,7 @@ defineExpose({ openImage, reload })
         </Button>
         <DropdownMenu v-if="detail">
           <DropdownMenuTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" aria-label="更多图片操作">
+            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="更多图片操作">
               <MoreHorizontal class="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
@@ -1426,7 +1435,7 @@ defineExpose({ openImage, reload })
               <span v-if="detail.item.favorite" class="text-brand">已收藏</span>
             </div>
 
-            <div v-if="detail.source" class="mt-5 rounded-2xl border border-line bg-side p-4">
+            <div v-if="detail.source" class="mt-5 rounded-2xl bg-side/70 p-4">
               <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <p class="text-cap font-medium text-ink-3">来源图</p>
@@ -1494,7 +1503,7 @@ defineExpose({ openImage, reload })
           </div>
 
           <aside class="space-y-5">
-            <div v-if="detail.usages.length" class="rounded-2xl border border-line bg-side p-4">
+            <div v-if="detail.usages.length" class="rounded-2xl bg-side/70 p-4">
               <h2 class="text-ui font-semibold text-ink">作品用途</h2>
               <ul class="mt-2 space-y-2">
                 <li v-for="usage in detail.usages" :key="`${usage.projectId}:${usage.kind}`" class="flex items-center justify-between gap-3 text-ui text-ink-2">
@@ -1525,7 +1534,7 @@ defineExpose({ openImage, reload })
               <p v-if="!detail.albums.length" class="mt-2 text-meta text-ink-3">还没有加入相册。</p>
             </div>
 
-            <div class="rounded-2xl border border-line">
+            <div class="overflow-hidden rounded-2xl bg-side/70">
               <button
                 type="button"
                 class="flex min-h-12 w-full items-center gap-2 px-4 text-left text-ui font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -1536,7 +1545,7 @@ defineExpose({ openImage, reload })
                 <span class="flex-1">详细信息</span>
                 <ChevronRight class="size-4 text-ink-3 transition-transform" :class="infoOpen ? 'rotate-90' : ''" aria-hidden="true" />
               </button>
-              <div v-if="infoOpen" class="space-y-3 border-t border-line p-4">
+              <div v-if="infoOpen" class="space-y-3 border-t border-line/70 p-4">
                 <div v-if="detail.item.prompt">
                   <p class="text-cap font-medium text-ink-3">实际提示词</p>
                   <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ detail.item.prompt }}</p>
@@ -1550,10 +1559,10 @@ defineExpose({ openImage, reload })
                 <dl class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-ui">
                   <dt class="text-ink-3">图片格式</dt><dd>{{ detail.item.contentType.split('/').at(-1)?.toUpperCase() }}</dd>
                   <template v-if="detail.item.method">
-                    <dt class="text-ink-3">绘图方式</dt><dd>{{ methodLabels[detail.item.method] || detail.item.method }}</dd>
+                    <dt class="text-ink-3">生图方式</dt><dd>{{ methodLabels[detail.item.method] || detail.item.method }}</dd>
                   </template>
                   <template v-if="detail.item.service">
-                    <dt class="text-ink-3">绘图服务</dt><dd>{{ detail.item.service === 'gpt-image' ? 'GPT Image' : 'ComfyUI' }}</dd>
+                    <dt class="text-ink-3">生图通道</dt><dd>{{ detail.item.service === 'comfyui' ? 'ComfyUI' : '模型路由' }}</dd>
                   </template>
                   <template v-for="(value, name) in detail.item.parameters" :key="name">
                     <dt class="break-words text-ink-3">{{ name }}</dt><dd class="break-words">{{ value }}</dd>
@@ -1581,95 +1590,158 @@ defineExpose({ openImage, reload })
     </Transition>
 
     <Dialog v-model:open="ideasOpen">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>最近构思</DialogTitle>
-          <DialogDescription v-if="!ideas.length">写下第一条感想后，可以在这里继续对话。</DialogDescription>
-        </DialogHeader>
-        <div class="max-h-[60dvh] overflow-y-auto">
-          <Button v-for="idea in ideas" :key="idea.branchId" class="w-full justify-between" variant="ghost"
-            @click="ideasOpen = false; navigate('/gallery?compose=&branch=' + encodeURIComponent(idea.branchId))">
-            <span class="truncate">{{ idea.title }}</span>
-            <span class="text-meta text-ink-3">{{ new Date(idea.updatedAt).toLocaleDateString() }}</span>
-          </Button>
+      <DialogContent
+        :show-close-button="false"
+        class="mobile-sheet flex max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
+        @touchstart.passive="ideasSheetDrag.onTouchStart"
+        @touchmove="ideasSheetDrag.onTouchMove"
+        @touchend="ideasSheetDrag.onTouchEnd()"
+        @touchcancel="ideasSheetDrag.onTouchCancel"
+      >
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
+            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">最近构思</DialogTitle>
+            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭最近构思" @click="ideasOpen = false">
+              <X class="size-4.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+        <DialogDescription v-if="!ideas.length" class="px-4 py-6 text-center text-ui text-ink-3">写下第一条感想后，可以在这里继续对话。</DialogDescription>
+        <DialogDescription v-else class="sr-only">选择一条历史构思继续对话。</DialogDescription>
+        <div v-if="ideas.length" class="scroll-sth min-h-0 overflow-y-auto overscroll-contain p-4">
+          <div class="ios-group ios-list [--ios-divider-inset:1rem]">
+            <button
+              v-for="idea in ideas"
+              :key="idea.branchId"
+              type="button"
+              class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition active:bg-chip hover:bg-sel-side"
+              @click="ideasOpen = false; navigate('/gallery?compose=&branch=' + encodeURIComponent(idea.branchId))"
+            >
+              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ idea.title }}</span>
+              <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ new Date(idea.updatedAt).toLocaleDateString() }}</span>
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
 
     <Dialog v-model:open="albumDialogOpen">
-      <DialogContent class="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>相册</DialogTitle>
-          <DialogDescription>一张图片可以加入多个相册；移出相册不会删除图片。</DialogDescription>
-        </DialogHeader>
-        <form class="flex gap-2" @submit.prevent="createNewAlbum">
-          <Input v-model="newAlbumName" maxlength="80" placeholder="新相册名称" aria-label="新相册名称" />
-          <Button type="submit" :disabled="busy || !newAlbumName.trim()">
-            <Plus class="size-4" aria-hidden="true" />新建
-          </Button>
-        </form>
-        <div v-if="albums.length" class="max-h-80 space-y-1 overflow-y-auto">
-          <div v-for="album in albums" :key="album.albumId" class="flex items-center gap-1">
-            <template v-if="editingAlbumId === album.albumId">
-              <Input
-                v-model="editingAlbumName"
-                maxlength="80"
-                :aria-label="`重命名 ${album.name}`"
-                @keydown.enter.prevent="saveRenameAlbum(album)"
-                @keydown.escape.prevent="cancelRenameAlbum"
-              />
-              <Button type="button" variant="ghost" size="icon" aria-label="保存相册名称" :disabled="busy" @click="saveRenameAlbum(album)">
-                <Check class="size-4" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" aria-label="取消重命名" @click="cancelRenameAlbum">
-                <X class="size-4" aria-hidden="true" />
-              </Button>
-            </template>
-            <template v-else>
-              <Button type="button" variant="ghost" class="min-w-0 flex-1 justify-start" @click="selectAlbum(album.albumId)">
-                <Folder class="size-4" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate">{{ album.name }}</span>
-                <span class="text-meta text-ink-3">{{ album.itemCount }}</span>
-              </Button>
-              <Button type="button" variant="ghost" size="icon" :aria-label="`重命名 ${album.name}`" @click="startRenameAlbum(album)">
-                <Pencil class="size-4" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" :aria-label="`删除 ${album.name}`" @click="askDeleteAlbum(album)">
-                <Trash2 class="size-4" aria-hidden="true" />
-              </Button>
-            </template>
+      <DialogContent
+        :show-close-button="false"
+        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-lg md:rounded-2xl md:border md:border-line"
+        @touchstart.passive="albumSheetDrag.onTouchStart"
+        @touchmove="albumSheetDrag.onTouchMove"
+        @touchend="albumSheetDrag.onTouchEnd()"
+        @touchcancel="albumSheetDrag.onTouchCancel"
+      >
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
+            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">相册</DialogTitle>
+            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭相册" @click="albumDialogOpen = false">
+              <X class="size-4.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
-        <p v-else class="rounded-xl bg-side px-4 py-5 text-center text-ui text-ink-3">还没有相册，先创建一个。</p>
+        <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
+          <DialogDescription class="px-1 text-meta text-ink-3">一张图片可以加入多个相册；移出相册不会删除图片。</DialogDescription>
+          <form class="flex gap-2" @submit.prevent="createNewAlbum">
+            <Input v-model="newAlbumName" maxlength="80" placeholder="新相册名称" aria-label="新相册名称" class="rounded-full bg-chip border-0 px-4" />
+            <Button type="submit" class="shrink-0 rounded-full px-4" :disabled="busy || !newAlbumName.trim()">
+              <Plus class="size-4" aria-hidden="true" />新建
+            </Button>
+          </form>
+          <div v-if="albums.length" class="ios-group ios-list [--ios-divider-inset:2.75rem]">
+            <div v-for="album in albums" :key="album.albumId" class="flex min-h-12 items-center gap-1 px-2 py-1">
+              <template v-if="editingAlbumId === album.albumId">
+                <Input
+                  v-model="editingAlbumName"
+                  maxlength="80"
+                  class="flex-1 border-0 bg-chip rounded-lg"
+                  :aria-label="`重命名 ${album.name}`"
+                  @keydown.enter.prevent="saveRenameAlbum(album)"
+                  @keydown.escape.prevent="cancelRenameAlbum"
+                />
+                <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="保存相册名称" :disabled="busy" @click="saveRenameAlbum(album)">
+                  <Check class="size-4" aria-hidden="true" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="取消重命名" @click="cancelRenameAlbum">
+                  <X class="size-4" aria-hidden="true" />
+                </Button>
+              </template>
+              <template v-else>
+                <button
+                  type="button"
+                  class="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 text-left transition active:bg-chip"
+                  @click="selectAlbum(album.albumId)"
+                >
+                  <Folder class="size-4.5 shrink-0 text-ink-3" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ album.name }}</span>
+                  <span class="rounded-full bg-chip px-2 py-0.5 text-cap tabular-nums text-ink-3">{{ album.itemCount }}</span>
+                </button>
+                <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`重命名 ${album.name}`" @click="startRenameAlbum(album)">
+                  <Pencil class="size-4" aria-hidden="true" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`删除 ${album.name}`" @click="askDeleteAlbum(album)">
+                  <Trash2 class="size-4" aria-hidden="true" />
+                </Button>
+              </template>
+            </div>
+          </div>
+          <p v-else class="ios-group px-4 py-5 text-center text-ui text-ink-3">还没有相册，先创建一个。</p>
+        </div>
       </DialogContent>
     </Dialog>
 
     <Dialog v-model:open="albumPickerOpen">
-      <DialogContent class="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>加入相册</DialogTitle>
-          <DialogDescription>选择要加入的相册，可一次选择多个。</DialogDescription>
-        </DialogHeader>
-        <div class="max-h-72 space-y-1 overflow-y-auto">
-          <Button
-            v-for="album in albums"
-            :key="album.albumId"
-            type="button"
-            :variant="albumPickerSelected.includes(album.albumId) ? 'secondary' : 'ghost'"
-            class="w-full justify-start"
-            :aria-pressed="albumPickerSelected.includes(album.albumId)"
-            @click="toggleAlbumPick(album.albumId)"
-          >
-            <Check v-if="albumPickerSelected.includes(album.albumId)" class="size-4" aria-hidden="true" />
-            <Folder v-else class="size-4" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{{ album.name }}</span>
-            <span class="text-meta text-ink-3">{{ album.itemCount }}</span>
-          </Button>
+      <DialogContent
+        :show-close-button="false"
+        class="mobile-sheet flex max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
+        @touchstart.passive="albumPickerSheetDrag.onTouchStart"
+        @touchmove="albumPickerSheetDrag.onTouchMove"
+        @touchend="albumPickerSheetDrag.onTouchEnd()"
+        @touchcancel="albumPickerSheetDrag.onTouchCancel"
+      >
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
+            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">加入相册</DialogTitle>
+            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭加入相册" @click="albumPickerOpen = false">
+              <X class="size-4.5" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" @click="albumPickerOpen = false">取消</Button>
-          <Button type="button" :disabled="busy || !albumPickerSelected.length" @click="applyAlbumPicker">加入</Button>
-        </DialogFooter>
+        <div class="scroll-sth min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4">
+          <DialogDescription class="px-1 text-meta text-ink-3">选择要加入的相册，可一次选择多个。</DialogDescription>
+          <div class="ios-group ios-list [--ios-divider-inset:2.75rem]">
+            <button
+              v-for="album in albums"
+              :key="album.albumId"
+              type="button"
+              class="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition active:bg-chip"
+              :class="albumPickerSelected.includes(album.albumId) && 'bg-accent-brand-soft/45'"
+              :aria-pressed="albumPickerSelected.includes(album.albumId)"
+              @click="toggleAlbumPick(album.albumId)"
+            >
+              <Folder class="size-4.5 shrink-0 text-ink-3" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ album.name }}</span>
+              <span class="rounded-full bg-chip px-2 py-0.5 text-cap tabular-nums text-ink-3">{{ album.itemCount }}</span>
+              <span
+                v-if="albumPickerSelected.includes(album.albumId)"
+                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                aria-hidden="true"
+              >
+                <Check class="size-3.5 stroke-[2.5]" />
+              </span>
+              <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div class="flex shrink-0 gap-2 border-t border-line px-4 py-3">
+          <Button type="button" variant="outline" class="h-11 flex-1 rounded-full" @click="albumPickerOpen = false">取消</Button>
+          <Button type="button" class="h-11 flex-1 rounded-full" :disabled="busy || !albumPickerSelected.length" @click="applyAlbumPicker">加入</Button>
+        </div>
       </DialogContent>
     </Dialog>
 

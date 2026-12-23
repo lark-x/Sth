@@ -13,8 +13,8 @@ async function submit() {
 </script>
 
 <template>
-  <main class="grid min-h-dvh place-items-center bg-canvas px-4 py-8 pt-safe safe-top-base-8 pb-safe">
-    <section class="atelier-surface-group w-full max-w-sm rounded-3xl p-7 shadow-lg sm:p-8" aria-labelledby="login-title">
+  <main class="grid min-h-dvh place-items-center bg-grouped-bg px-4 py-8 pt-safe safe-top-base-8 pb-safe md:bg-canvas">
+    <section class="ios-group w-full max-w-sm rounded-3xl p-7 sm:p-8 md:atelier-surface-group md:shadow-lg" aria-labelledby="login-title">
       <div class="flex items-center gap-2.5 text-ink">
         <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
         <span class="text-head font-semibold tracking-tight">Sth</span>
@@ -45,7 +45,7 @@ async function submit() {
           />
         </div>
         <p v-if="AUTH.error" role="alert" class="text-ui text-brand">{{ AUTH.error }}</p>
-        <Button class="min-h-11 w-full rounded-xl text-ui font-semibold" type="submit" :disabled="AUTH.busy || !password">
+        <Button class="min-h-11 w-full rounded-full text-ui font-semibold" type="submit" :disabled="AUTH.busy || !password">
           {{ AUTH.busy ? '正在登录…' : '登录' }}
         </Button>
       </form>

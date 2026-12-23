@@ -14,6 +14,7 @@ import {
 import { Input } from '../components/ui/input'
 import { Textarea } from '../components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
+import { useSheetDrag } from '../lib/sheet-drag'
 import { friendlyError } from './api'
 import {
   buildFailureSnapshot,
@@ -320,23 +321,28 @@ async function importFailure() {
 onBeforeUnmount(() => {
   disposed = true
 })
+
+const sheetDrag = useSheetDrag({
+  onClose: () => setOpen(false),
+  disabled: () => busy.value,
+})
 </script>
 
 <template>
-  <div class="inline-flex flex-wrap items-center gap-1.5">
+  <div class="inline-flex flex-wrap items-center gap-1">
     <Tooltip>
       <TooltipTrigger as-child>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          class="min-h-11 min-w-11 gap-1.5 px-2 sm:min-h-7 sm:min-w-0"
+          class="h-9 min-h-9 coarse:h-9 min-w-9 rounded-full px-2 text-ink-3 hover:bg-chip hover:text-ink active:bg-chip sm:h-8 sm:min-h-8 sm:min-w-0 sm:px-2.5"
           aria-label="存入提示词库"
           aria-haspopup="dialog"
           :aria-expanded="open && mode === 'prompt'"
           @click.stop="openPromptSave"
         >
-          <BookmarkPlus class="size-3.5" aria-hidden="true" />
+          <BookmarkPlus class="size-4" aria-hidden="true" />
           <span class="hidden sm:inline">存入提示词库</span>
         </Button>
       </TooltipTrigger>
@@ -349,13 +355,13 @@ onBeforeUnmount(() => {
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 min-w-11 gap-1.5 px-2 text-ink-2 sm:min-h-7 sm:min-w-0"
+          class="h-9 min-h-9 coarse:h-9 min-w-9 rounded-full px-2 text-ink-3 hover:bg-chip hover:text-ink active:bg-chip sm:h-8 sm:min-h-8 sm:min-w-0 sm:px-2.5"
           aria-label="标记不满意"
           aria-haspopup="dialog"
           :aria-expanded="open && mode === 'failure'"
           @click.stop="openFailure"
         >
-          <ThumbsDown class="size-3.5" aria-hidden="true" />
+          <ThumbsDown class="size-4" aria-hidden="true" />
           <span class="hidden sm:inline">标记不满意</span>
         </Button>
       </TooltipTrigger>
@@ -364,14 +370,22 @@ onBeforeUnmount(() => {
 
     <Dialog :open="open" @update:open="setOpen">
       <DialogContent
-        class="max-h-[88dvh] overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
+        class="mobile-sheet flex max-h-[88dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-2xl md:rounded-2xl md:border md:border-line md:bg-paper"
         :aria-busy="busy"
+        @touchstart.passive="sheetDrag.onTouchStart"
+        @touchmove="sheetDrag.onTouchMove"
+        @touchend="sheetDrag.onTouchEnd()"
+        @touchcancel="sheetDrag.onTouchCancel"
         @pointer-down-outside="event => { if (busy) event.preventDefault() }"
       >
-        <DialogHeader class="pr-8">
-          <DialogTitle>{{ dialogTitle }}</DialogTitle>
-          <DialogDescription>{{ dialogDescription }}</DialogDescription>
-        </DialogHeader>
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <DialogHeader class="border-b border-line px-5 py-3 pr-12 text-left">
+            <DialogTitle>{{ dialogTitle }}</DialogTitle>
+            <DialogDescription>{{ dialogDescription }}</DialogDescription>
+          </DialogHeader>
+        </div>
+        <div class="scroll-sth min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
 
         <div v-if="error" role="alert" class="flex items-start gap-2 rounded-xl bg-side px-3 py-2 text-meta text-brand">
           <AlertCircle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -587,6 +601,7 @@ onBeforeUnmount(() => {
               {{ busy ? '导入中…' : '确认导入' }}
             </Button>
           </DialogFooter>
+        </div>
         </div>
       </DialogContent>
     </Dialog>

@@ -27,10 +27,13 @@ async function setKeyboardHeight(page, height) {
     }, height);
   } else {
     await page.waitForFunction(expected => {
+      if (document.documentElement.dataset.mobileKeyboard) return false;
       const bar = document.querySelector('[data-mobile-tabbar]');
-      return !document.documentElement.dataset.mobileKeyboard
-        && bar
-        && Math.abs(bar.getBoundingClientRect().bottom - expected) <= 1;
+      if (document.documentElement.dataset.mobileTabs === 'hidden') {
+        const shell = document.querySelector('[data-studio-shell]');
+        return !bar && shell && Math.abs(shell.getBoundingClientRect().bottom - expected) <= 1;
+      }
+      return bar && Math.abs(bar.getBoundingClientRect().bottom - expected) <= 1;
     }, page.viewportSize().height);
   }
   await page.locator('[role=dialog][data-state=open]').evaluateAll(dialogs =>
@@ -955,21 +958,27 @@ test('构思草稿发生冲突后切回再离开，另一端的版本仍然保�
   await page.goto('/gallery?compose=&branch=' + branchId);
   const field = page.locator('#art-composer:enabled');
   await field.waitFor();
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   const remote = await invoke('art.draft.save', { branchId, expectedRevision: 0, text: '另一端新稿' });
   const conflict = page.waitForResponse(res => res.status() === 409 && res.url().endsWith('/api/web/invoke'));
   await field.fill('本机旧稿');
   await conflict;
+  await button(page, '返回上一级').first().press('Enter');
+  await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await button(tabs, '今天').tap();
   await page.locator('#today-note-input').waitFor();
-  await button(tabs, '图库').tap();
+  await button(page, '打开导航').tap();
+  await page.locator('[data-visit^="art:"]').first().tap();
   await field.waitFor();
   assert.equal(await field.inputValue(), '本机旧稿');
   await screenshot(page, 'mobile', 'draft-conflict');
-  await button(tabs, '今天').tap();
+  await button(page, '返回上一级').first().press('Enter');
+  await page.locator('#today-note-input').waitFor();
   await page.locator('[data-art-page]').waitFor({ state: 'detached' });
   const { draft } = await invoke('art.branch.read', { branchId });
   assert.deepEqual(draft, remote);
-  await button(tabs, '图库').tap();
+  await button(page, '打开导航').tap();
+  await page.locator('[data-visit^="art:"]').first().tap();
   await button(page, '改用服务器稿').press('Enter');
   await page.getByText('已改用最新草稿。').waitFor();
   assert.equal(await field.inputValue(), remote.text);
@@ -1024,7 +1033,13 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   assert.ok(messages.height >= 50 && generate.y + generate.height <= 365 + 1);
   await screenshot(page, 'mobile', 'art-keyboard');
   await setKeyboardHeight(page);
-  await checkTabs(page, '图库');
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  await button(page, /AI 整理 · 1 张/).press('Enter');
+  const artOptions = page.getByRole('dialog', { name: '创作选项' });
+  await artOptions.getByText('候选数量').waitFor();
+  assert.equal(await artOptions.getByText('生图通道').count(), 0);
+  await button(artOptions, '关闭创作选项').press('Enter');
+  await artOptions.waitFor({ state: 'detached' });
   await button(page, '生成').press('Enter');
   const result = page.getByRole('button', { name: '查看生成图片 1' });
   await result.waitFor();
@@ -1060,6 +1075,8 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   const editBranch = page.url();
   assert.notEqual(editBranch, branch);
   const tabs = page.locator('[data-mobile-tabbar]');
+  await button(page, '返回上一级').first().press('Enter');
+  await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await button(tabs, '今天').tap();
   await page.locator('#today-note-input').waitFor();
   await button(page, '打开导航').tap();
@@ -1074,7 +1091,7 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   assert.equal(await preview.inputValue(), '渡口细雨');
   await page.goBack();
   await page.locator('#today-note-input').waitFor();
-  await page.goBack();
+  await page.goForward();
   await page.waitForURL(editBranch);
   await preview.waitFor();
   assert.equal(await preview.inputValue(), '渡口细雨');
@@ -1110,8 +1127,10 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   assert.equal(original.versions.length, 2);
   await page.goBack();
   await field.waitFor();
-  await button(page, '返回上一级').press('Enter');
-  await page.waitForURL('**/gallery');
+  await button(page, '返回上一级').first().press('Enter');
+  await page.locator('#today-note-input').waitFor();
+  await button(tabs, '图库').tap();
+  await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await page.locator('[data-gallery-card]').nth(1).waitFor();
   await checkTabs(page, '图库');
   await assertFitsViewport(page);
@@ -1121,8 +1140,39 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   const origin = await startService(t);
   const invoke = webInvoke(origin);
   const note = await invoke('diary.create', { title: '手势验证', body: '确认边缘滑动与刷新后收起面板。' });
+  // Seed enough records to make the mobile records list scrollable for tap-active-tab scroll-to-top.
+  for (let i = 1; i <= 14; i++) {
+    await invoke('diary.create', { title: `滚动条目 ${i}`, body: `用于校验再点当前底栏返回顶部的测试记录 ${i}。` });
+  }
   const { page, context } = await openContext(t, origin, mobile);
   const session = await context.newCDPSession(page);
+  await page.goto('/');
+  await page.locator('#today-note-input').waitFor();
+
+  const bootCheck = await page.evaluate(async () => {
+    const scriptRes = await fetch('/assets/boot-theme.js');
+    const manifestLink = document.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? '/manifest.webmanifest';
+    const manifest = await (await fetch(manifestLink)).json();
+    return { scriptStatus: scriptRes.status, bg: manifest.background_color, theme: manifest.theme_color };
+  });
+  assert.equal(bootCheck.scriptStatus, 200);
+  assert.equal(bootCheck.bg, '#f5f3ec');
+  assert.equal(bootCheck.theme, '#ffffff');
+
+  // Verify pre-paint night theme boot on grouped mobile surface (/settings), then restore day theme.
+  await page.evaluate(() => {
+    localStorage.setItem('sth.reader.v1', JSON.stringify({ theme: 'night' }));
+  });
+  await page.goto('/settings');
+  const bootNight = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    surface: document.documentElement.dataset.mobileSurface,
+    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+  }));
+  assert.deepEqual(bootNight, { theme: 'night', surface: 'grouped', themeColor: '#1c1b18' });
+  await page.evaluate(() => {
+    localStorage.setItem('sth.reader.v1', JSON.stringify({ theme: 'day' }));
+  });
   await page.goto('/');
   await page.locator('#today-note-input').waitFor();
 
@@ -1174,6 +1224,21 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   const tabBar = page.locator('[data-mobile-tabbar]');
   await button(tabBar, '记录').tap();
   await page.locator('[data-records-page]').waitFor();
+  // Tapping the already-active root tab scrolls the records list back to top.
+  const scrolledDown = await page.evaluate(() => {
+    const scroller = Array.from(document.querySelectorAll('[data-records-page] .scroll-sth'))
+      .find(el => el.scrollHeight > el.clientHeight + 20 && !el.closest('[inert], [data-stack-inactive="true"]'));
+    if (!scroller) return -1;
+    scroller.scrollTop = 260;
+    return scroller.scrollTop;
+  });
+  assert.ok(scrolledDown > 0, `expected scrollable records list, got ${scrolledDown}`);
+  await button(tabBar, '记录').tap();
+  await page.waitForFunction(() => {
+    const scroller = Array.from(document.querySelectorAll('[data-records-page] .scroll-sth'))
+      .find(el => el.scrollHeight > el.clientHeight + 20 && !el.closest('[inert], [data-stack-inactive="true"]'));
+    return scroller && scroller.scrollTop === 0;
+  });
   await button(tabBar, '作品').tap();
   await page.locator('[data-books-page]').waitFor();
   await button(tabBar, '图库').tap();
@@ -1188,7 +1253,15 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   await options.waitFor();
   await page.reload();
   await options.waitFor();
-  await button(options, '完成').press('Enter');
+  // Pull-down gesture on the sheet handle: tiny drag stays open, long drag closes.
+  const handleBox = await options.locator('[data-sheet-handle]').boundingBox();
+  assert.ok(handleBox);
+  const hx = handleBox.x + handleBox.width / 2;
+  const hy = handleBox.y + 12;
+  await swipeSteps(session, [hx, hy], [hx, hy + 28], 6, 40);
+  await page.waitForTimeout(300);
+  assert.equal(await options.isVisible(), true);
+  await swipeSteps(session, [hx, hy], [hx, hy + 180], 6, 18);
   await options.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => history.state?.sthPanel ?? null), null);
 

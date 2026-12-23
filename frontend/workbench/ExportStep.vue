@@ -92,9 +92,9 @@ function readinessLabel(complete: boolean | undefined) {
         <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" @click="emit('goStep', 'world')">返回保存修改</Button>
       </div>
 
-      <ul role="list" aria-label="发布就绪清单" class="divide-y divide-line">
+      <ul role="list" aria-label="发布就绪清单" class="overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
         <li v-for="item in readiness" :key="item.key">
-          <Button type="button" variant="ghost" class="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 py-2.5 text-left text-ui" @click="emit('goStep', item.step, item.target)">
+          <Button type="button" variant="ghost" class="h-auto min-h-12 w-full justify-start gap-3 whitespace-normal rounded-none px-4 py-3 text-left text-ui" @click="emit('goStep', item.step, item.target)">
             <Check v-if="item.complete" class="size-4 text-accent-brand" aria-hidden="true" />
             <Circle v-else class="size-4 text-ink-3" aria-hidden="true" />
             <span class="min-w-0 flex-1 break-words">{{ item.label }}</span>
@@ -124,8 +124,8 @@ function readinessLabel(complete: boolean | undefined) {
           <template v-for="group in diagnosticGroups" :key="group.kind">
             <section v-if="group.items.length" class="space-y-2.5" :data-diagnostics="group.kind">
               <h4 class="text-ui font-semibold" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ group.label }}</h4>
-              <ul role="list" class="divide-y divide-line">
-                <li v-for="(item, index) in group.items" :key="`${item.diagnostic.code}:${item.diagnostic.resourceId ?? ''}:${index}`" class="flex flex-wrap items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+              <ul role="list" class="overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
+                <li v-for="(item, index) in group.items" :key="`${item.diagnostic.code}:${item.diagnostic.resourceId ?? ''}:${index}`" class="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
                   <div class="min-w-0 flex-1 basis-48 space-y-1">
                     <h5 class="break-words text-ui font-medium" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ item.title }}</h5>
                     <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ item.detail }}</p>

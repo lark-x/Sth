@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeftIcon as ArrowLeft, ChevronDownIcon as ChevronDown, ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
+import {
+  AdjustmentsHorizontalIcon,
+  ArrowLeftIcon as ArrowLeft,
+  ArrowUturnLeftIcon,
+  ChevronLeftIcon as ChevronLeft,
+  ArrowPathIcon as RefreshCw,
+  SparklesIcon,
+  XMarkIcon,
+} from '@heroicons/vue/24/outline'
 import PromptShelf from './PromptShelf.vue'
 import SaveInspiration from './SaveInspiration.vue'
 import { useRouter } from '../navigation/context'
 import { useVisit } from '../layouts/visits'
+import { STUDIO_SHELL } from '../layouts/studio-state'
+import { useSheetDrag } from '../lib/sheet-drag'
 import type { ArtSource } from '../navigation/art-source'
+import { AtelierSegmented } from '../components/atelier'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { Textarea } from '../components/ui/textarea'
 import {
   friendlyError, generateArt, groupStatusText, imageHrefFor, itemStatusText,
@@ -61,12 +73,32 @@ let draftTimer: ReturnType<typeof setTimeout> | undefined
 const draftConflict = ref(false)
 const draftResolving = ref(false)
 const optionsOpen = ref(false)
+const optionsSheetDrag = useSheetDrag({ onClose: () => { optionsOpen.value = false } })
 const refine = ref(false)
 let disposed = false
 let draftSuppressed = false
 let interactionToken = 0
 
-const candidateOptions: ArtCandidateCount[] = [1, 2, 4]
+const imageModeOptions = [
+  { value: 'edit', label: '原图修改' },
+  { value: 'redraw', label: '按词重画' },
+] as const
+const refineOptions = [
+  { value: 'refine', label: 'AI 整理' },
+  { value: 'raw', label: '原文出图' },
+] as const
+const candidateSegOptions = [
+  { value: '1', label: '1 张' },
+  { value: '2', label: '2 张' },
+  { value: '4', label: '4 张' },
+] as const
+const comfyAvailable = computed(() =>
+  Boolean(settings.value?.services.find(item => item.id === 'comfyui')?.available),
+)
+const serviceSegOptions = computed(() => [
+  { value: 'auto', label: '自动' },
+  ...(settings.value?.services.filter(item => item.available).map(item => ({ value: item.id, label: item.label })) ?? []),
+])
 const groupById = computed(() => new Map((state.value?.groups ?? []).map(group => [group.groupId, group])))
 const timeline = computed(() => (state.value?.messages ?? []).map(message => ({
   message,
@@ -84,6 +116,14 @@ const referenceHref = computed(() => {
 })
 const selectedServiceInfo = computed(() =>
   selectedService.value === 'auto' ? null : settings.value?.services.find(item => item.id === selectedService.value) ?? null)
+const compactOptionsLabel = computed(() => {
+  const parts = [refine.value && !previewOpen.value ? 'AI 整理' : '原文']
+  if (comfyAvailable.value && selectedService.value !== 'auto' && selectedServiceInfo.value) {
+    parts.push(selectedServiceInfo.value.label)
+  }
+  parts.push(`${candidateCount.value} 张`)
+  return parts.join(' · ')
+})
 const serviceSupported = computed(() => {
   const method = currentMethod.value
   const services = settings.value?.services ?? []
@@ -92,16 +132,25 @@ const serviceSupported = computed(() => {
   return candidates.some(item => item.available && item.capabilities[method])
 })
 const serviceWarning = computed(() => {
-  if (!settings.value) return '正在读取生图引擎配置…'
+  if (!settings.value) return '正在读取生图配置…'
   if (serviceSupported.value) return ''
   if (selectedServiceInfo.value) {
     if (!selectedServiceInfo.value.available) return selectedServiceInfo.value.message
-    return `${selectedServiceInfo.value.label} 不支持当前方式，请切换引擎或改用按词重画。`
+    return `${selectedServiceInfo.value.label} 不支持当前方式，请切换通道或改用按词重画。`
   }
-  return '当前没有可用生图引擎支持这个操作，请先配置 ComfyUI 或 GPT Image。'
+  return '当前没有可用生图模型，请先前往「AI 模型」配置。'
 })
 function goToSettings() {
-  navigate('/settings', { transition: 'push' })
+  navigate('/settings/models', { transition: 'push' })
+}
+function dismissMobileKeyboard(event: Event) {
+  if (STUDIO_SHELL.desktop || !STUDIO_SHELL.mobileKeyboard) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, [role="button"], [contenteditable]')) return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable]')) {
+    active.blur()
+  }
 }
 
 const canGenerate = computed(() => {
@@ -571,71 +620,152 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" data-art-page aria-label="图片创作">
-    <header class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 pt-safe safe-top-base-2 sm:px-4 lg:pt-2">
-      <Button variant="ghost" size="icon-sm" aria-label="返回上一级" @click="goBack">
-        <ArrowLeft class="size-4" aria-hidden="true" />
+    <!-- Mobile header -->
+    <header class="mobile-header border-b border-line/70 bg-paper lg:hidden">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="返回上一级"
+        class="-ml-2 size-11 shrink-0 rounded-full text-ink hover:bg-chip/60 active:bg-chip sm:size-11"
+        @click="goBack"
+      >
+        <ChevronLeft class="size-6" aria-hidden="true" />
       </Button>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2">
-
-          <h1 class="truncate text-row font-semibold text-ink">{{ state?.concept.title ?? '图片创作' }}</h1>
-        </div>
-      </div>
-      <Button variant="ghost" size="icon-sm" :disabled="polling || !state" aria-label="刷新当前对话" @click="refreshBranch(false)">
-        <RefreshCw class="size-4" aria-hidden="true" />
+      <h1 class="mobile-title">{{ state?.concept.title ?? '图片创作' }}</h1>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        :disabled="polling || !state"
+        aria-label="刷新当前对话"
+        class="-mr-2 size-11 shrink-0 rounded-full text-ink-2 hover:bg-chip/60 active:bg-chip sm:size-11"
+        @click="refreshBranch(false)"
+      >
+        <RefreshCw class="size-4.5" :class="polling && 'animate-spin motion-reduce:animate-none'" aria-hidden="true" />
       </Button>
     </header>
 
-    <div v-if="draftConflict" role="alert" class="mx-3 mt-1 flex shrink-0 flex-wrap items-center gap-x-2 text-meta text-ink-2">
-      <span>草稿版本冲突，本机内容已保留。</span>
-      <Button size="sm" variant="outline" :disabled="draftResolving" @click="resolveDraftConflict('server')">改用服务器稿</Button>
-      <Button size="sm" variant="outline" :disabled="draftResolving" @click="resolveDraftConflict('local')">用本机稿覆盖</Button>
+    <!-- Desktop header -->
+    <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line px-4 lg:flex">
+      <Button variant="ghost" size="icon-sm" aria-label="返回上一级" class="rounded-full text-ink-2" @click="goBack">
+        <ArrowLeft class="size-4" aria-hidden="true" />
+      </Button>
+      <h1 class="min-w-0 flex-1 truncate text-row font-semibold text-ink">{{ state?.concept.title ?? '图片创作' }}</h1>
+      <Button variant="ghost" size="icon-sm" :disabled="polling || !state" aria-label="刷新当前对话" class="rounded-full text-ink-2" @click="refreshBranch(false)">
+        <RefreshCw class="size-4" :class="polling && 'animate-spin motion-reduce:animate-none'" aria-hidden="true" />
+      </Button>
+    </header>
+
+    <div v-if="draftConflict" role="alert" class="mx-4 mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-brand/6 px-3.5 py-2.5 text-meta text-ink-2">
+      <span class="min-w-0 flex-1">草稿版本冲突，本机内容已保留。</span>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <Button size="sm" variant="outline" class="h-8 min-h-8 coarse:h-8 rounded-full px-3 text-meta" :disabled="draftResolving" @click="resolveDraftConflict('server')">改用服务器稿</Button>
+        <Button size="sm" variant="outline" class="h-8 min-h-8 coarse:h-8 rounded-full px-3 text-meta" :disabled="draftResolving" @click="resolveDraftConflict('local')">用本机稿覆盖</Button>
+      </div>
     </div>
-    <p v-if="error" role="alert" class="mx-3 mt-2 shrink-0 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-ui text-destructive sm:mx-4">
+    <p v-if="error" role="alert" class="mx-4 mt-2 shrink-0 rounded-2xl bg-brand/6 px-3.5 py-2 text-meta text-brand">
       {{ error }}
     </p>
-    <p v-if="notice" role="status" aria-live="polite" class="mx-3 mt-2 shrink-0 rounded-lg border border-line bg-side px-3 py-2 text-ui text-ink-2 sm:mx-4">
+    <p v-if="notice" role="status" aria-live="polite" class="mx-4 mt-2 shrink-0 rounded-2xl bg-side px-3.5 py-2 text-meta text-ink-2">
       {{ notice }}
     </p>
 
     <div class="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,max-content)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)] lg:grid-rows-1">
-      <div class="flex min-h-0 flex-col border-b border-line lg:border-b-0 lg:border-r">
-        <div ref="messagesEl" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-4" aria-live="polite">
-          <div v-if="loading && !state" class="mx-auto max-w-md rounded-2xl border border-line bg-side px-4 py-6 text-center text-ui text-ink-3">
-            正在打开构思…
+      <div class="flex min-h-0 flex-col lg:border-r lg:border-line">
+        <div
+          ref="messagesEl"
+          class="scroll-sth min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 lg:px-6"
+          aria-live="polite"
+          @click="dismissMobileKeyboard"
+        >
+          <div v-if="loading && !state" class="mx-auto flex max-w-md flex-col items-center justify-center gap-3 py-12 text-center text-ui text-ink-3">
+            <RefreshCw class="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            <span>正在打开构思…</span>
           </div>
-          <div v-else-if="state && !state.messages.length" class="art-empty mx-auto max-w-md px-5 py-8 text-center">
+          <div v-else-if="state && !state.messages.length" class="art-empty mx-auto flex max-w-sm flex-col items-center px-5 py-12 text-center">
+            <span class="mb-3 flex size-12 items-center justify-center rounded-2xl bg-accent-brand-soft text-accent-brand" aria-hidden="true">
+              <SparklesIcon class="size-6" />
+            </span>
             <p class="text-head font-semibold text-ink">从一句感想开始</p>
-            <p class="mt-2 text-ui leading-6 text-ink-2">
+            <p class="mt-1.5 text-ui leading-6 text-ink-2">
               写下你想象中的画面，或先聊聊构图。
             </p>
           </div>
 
           <template v-for="(entry, index) in timeline" :key="entry.message.messageId">
             <div v-if="entry.message.role === 'user'" class="flex justify-end">
-              <div class="max-w-[88%] rounded-2xl bg-side px-3.5 py-2.5 text-ui leading-6 text-ink">
+              <div class="max-w-[85%] rounded-[20px] rounded-br-md bg-side px-4 py-2.5 text-body leading-relaxed text-ink lg:text-ui">
                 <p class="whitespace-pre-wrap break-words">{{ entry.message.content }}</p>
-                <p class="mt-1 text-cap opacity-60">{{ entry.message.kind === 'prompt' ? '整理提示词' : '聊聊' }}</p>
+                <p v-if="entry.message.kind === 'prompt'" class="mt-1 text-cap text-ink-3">整理提示词</p>
               </div>
             </div>
 
             <div v-else class="flex justify-start">
-              <div class="w-full min-w-0 py-2 text-ui text-ink">
+              <div class="w-full min-w-0 text-body text-ink lg:text-ui">
                 <template v-if="entry.message.kind === 'result'">
-                  <div class="mb-2 flex flex-wrap items-center gap-2">
-                    <span class="text-meta font-medium text-ink-2">图片结果</span>
-                    <Badge v-if="entry.group" variant="outline">{{ groupStatusText(entry.group.status) }}</Badge>
-                    <span v-if="entry.group" class="text-meta text-ink-3">
-                      {{ serviceLabel(entry.group.service) }} · {{ methodLabel(entry.group.method) }} · {{ entry.group.count }} 张
+                  <div v-if="entry.group && entry.group.status !== 'succeeded'" class="mb-2 flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{{ groupStatusText(entry.group.status) }}</Badge>
+                    <span class="text-meta text-ink-3">
+                      {{ methodLabel(entry.group.method) }} · {{ entry.group.count }} 张
                     </span>
                   </div>
                   <template v-if="entry.group">
-                    <p v-if="entry.group.prompt !== state?.messages[index - 1]?.content" class="whitespace-pre-wrap break-words text-ui leading-6 text-ink-2">{{ entry.group.prompt }}</p>
-                    <div class="mt-3 grid gap-2" :class="entry.group.count === 1 ? 'grid-cols-1' : 'grid-cols-2'">
+                    <p
+                      v-if="entry.group.prompt !== state?.messages[index - 1]?.content"
+                      class="mb-2 line-clamp-2 whitespace-pre-wrap break-words text-meta text-ink-3"
+                    >{{ entry.group.prompt }}</p>
+                    <template v-if="entry.group.count === 1">
+                      <article v-for="item in entry.group.items" :key="item.itemId" class="min-w-0">
+                        <button
+                          v-if="item.imageKey"
+                          type="button"
+                          class="block w-full overflow-hidden rounded-2xl bg-side text-left shadow-xs transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          :aria-label="`查看生成图片 ${item.position + 1}`"
+                          @click="openImage(item.imageKey)"
+                        >
+                          <img
+                            :src="item.href || imageHrefFor(item.imageKey ?? '')"
+                            :alt="`候选图片 ${item.position + 1}`"
+                            class="max-h-[26rem] w-full object-contain"
+                          />
+                        </button>
+                        <div v-else class="flex min-h-36 items-center justify-center rounded-2xl bg-side px-4 py-6 text-center text-meta text-ink-3">
+                          {{ item.status === 'queued' ? '等待生成…' : item.status === 'running' ? '正在生成…' : itemStatusText(item.status) }}
+                        </div>
+                        <p v-if="item.error" class="mt-2 text-meta leading-5 text-brand">{{ item.error }}</p>
+                        <div v-if="item.imageKey" class="mt-2 flex items-center justify-between gap-2 px-0.5">
+                          <span class="min-w-0 truncate text-cap text-ink-3">
+                            {{ methodLabel(entry.group.method) }} · {{ serviceLabel(entry.group.service) }}
+                          </span>
+                          <div class="flex shrink-0 items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              class="h-8 min-h-8 coarse:h-8 rounded-full bg-chip px-3 text-meta font-medium text-ink hover:bg-sel-side"
+                              :disabled="busy || draftConflict"
+                              @click="useAsReference(item.imageKey)"
+                            >
+                              用这张继续
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              class="h-8 min-h-8 coarse:h-8 rounded-full px-2.5 text-meta text-ink-2 hover:bg-chip"
+                              @click="openImage(item.imageKey)"
+                            >
+                              查看详情
+                            </Button>
+                          </div>
+                        </div>
+                        <p v-else-if="!item.error" class="mt-1.5 px-0.5 text-cap text-ink-3">{{ itemStatusText(item.status) }}</p>
+                      </article>
+                    </template>
+                    <div v-else class="grid grid-cols-2 gap-2.5">
                       <article
                         v-for="item in entry.group.items"
                         :key="item.itemId"
-                        class="min-w-0 overflow-hidden rounded-xl border border-line bg-paper"
+                        class="min-w-0 overflow-hidden rounded-2xl bg-side/55"
                       >
                         <button
                           v-if="item.imageKey"
@@ -647,26 +777,39 @@ onBeforeUnmount(() => {
                           <img
                             :src="item.href || imageHrefFor(item.imageKey ?? '')"
                             :alt="`候选图片 ${item.position + 1}`"
-                            class="max-h-[26rem] w-full object-contain"
+                            class="max-h-[20rem] w-full object-contain"
                           />
                         </button>
                         <div v-else class="flex min-h-32 items-center justify-center px-3 py-6 text-center text-meta text-ink-3">
                           {{ item.status === 'queued' ? '等待生成…' : item.status === 'running' ? '正在生成…' : itemStatusText(item.status) }}
                         </div>
-                        <div class="space-y-2 border-t border-line px-2.5 py-2">
-                          <p v-if="item.error" class="text-meta leading-5 text-destructive">{{ item.error }}</p>
-                          <div v-if="item.imageKey" class="flex flex-wrap gap-1.5">
-                            <Button size="xs" variant="outline" :disabled="busy || draftConflict" @click="useAsReference(item.imageKey)">
+                        <div class="space-y-1.5 px-2.5 py-2">
+                          <p v-if="item.error" class="text-meta leading-5 text-brand">{{ item.error }}</p>
+                          <div v-if="item.imageKey" class="flex flex-wrap items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              class="h-7 min-h-7 coarse:h-7 rounded-full bg-chip px-2.5 text-cap font-medium text-ink hover:bg-sel-side"
+                              :disabled="busy || draftConflict"
+                              @click="useAsReference(item.imageKey)"
+                            >
                               用这张继续
                             </Button>
-                            <Button size="xs" variant="ghost" @click="openImage(item.imageKey)">查看详情</Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              class="h-7 min-h-7 coarse:h-7 rounded-full px-2 text-cap text-ink-2 hover:bg-chip"
+                              @click="openImage(item.imageKey)"
+                            >
+                              详情
+                            </Button>
                           </div>
-                          <p v-else class="text-meta text-ink-3">{{ itemStatusText(item.status) }}</p>
+                          <p v-else class="text-cap text-ink-3">{{ itemStatusText(item.status) }}</p>
                         </div>
                       </article>
                     </div>
-                    <div v-if="entry.group.status === 'partial' || entry.group.status === 'failed' || entry.group.status === 'unknown'" class="mt-2">
-                      <Button size="sm" variant="outline" :disabled="busy" @click="retry(entry.group)">
+                    <div v-if="entry.group.status === 'partial' || entry.group.status === 'failed' || entry.group.status === 'unknown'" class="mt-2.5">
+                      <Button size="sm" variant="outline" class="h-9 min-h-9 coarse:h-9 rounded-full px-3.5 text-meta" :disabled="busy" @click="retry(entry.group)">
                         重试失败项
                       </Button>
                     </div>
@@ -674,11 +817,15 @@ onBeforeUnmount(() => {
                   <p v-else class="whitespace-pre-wrap text-ui text-ink-2">{{ entry.message.content }}</p>
                 </template>
                 <template v-else>
-                  <p class="whitespace-pre-wrap break-words leading-6" :class="entry.message.status === 'failed' ? 'text-destructive' : 'text-ink'">
+                  <p class="whitespace-pre-wrap break-words leading-7 lg:leading-6" :class="entry.message.status === 'failed' ? 'text-brand' : 'text-ink'">
                     {{ entry.message.content }}
                   </p>
-                  <SaveInspiration v-if="entry.message.status === 'complete'" :prompt="entry.message.content"
-                    :source-text="state?.concept.sourceText" />
+                  <SaveInspiration
+                    v-if="entry.message.status === 'complete'"
+                    class="mt-1.5"
+                    :prompt="entry.message.content"
+                    :source-text="state?.concept.sourceText"
+                  />
                 </template>
               </div>
             </div>
@@ -686,143 +833,256 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <aside class="art-controls flex max-h-[55dvh] min-h-0 flex-col lg:max-h-none">
-        <div class="art-options min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
-          <div v-if="referenceKey" class="flex items-center gap-2">
-            <button type="button" class="shrink-0 overflow-hidden rounded-lg" aria-label="查看参考图" @click="openImage(referenceKey)">
-              <img :src="referenceHref" alt="当前参考图" class="size-12 object-cover lg:size-20" />
+      <aside
+        class="art-controls shrink-0 bg-paper px-3 pt-1.5 lg:flex lg:flex-col lg:justify-end lg:p-4"
+        :class="STUDIO_SHELL.mobileKeyboard ? 'pb-1.5 lg:pb-4' : 'pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] lg:pb-4'"
+      >
+        <div
+          v-if="serviceWarning"
+          class="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-side px-3.5 py-2 text-meta text-ink-2"
+        >
+          <span class="min-w-0 flex-1">{{ serviceWarning }}</span>
+          <Button variant="ghost" size="sm" class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full px-2.5 text-meta font-medium text-accent-brand" @click="goToSettings">
+            前往设置
+          </Button>
+        </div>
+
+        <div class="art-card rounded-[22px] border border-line bg-grouped-card px-3.5 pt-2.5 pb-2 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input lg:shadow-none">
+          <!-- Integrated reference image bar -->
+          <div v-if="referenceKey" class="mb-2 flex items-center gap-2 border-b border-line/60 pb-2">
+            <button
+              type="button"
+              class="size-10 shrink-0 overflow-hidden rounded-xl bg-side focus-visible:outline-2 focus-visible:outline-ring lg:size-12"
+              aria-label="查看参考图"
+              @click="openImage(referenceKey)"
+            >
+              <img :src="referenceHref" alt="当前参考图" class="size-full object-cover" />
             </button>
-            <div class="flex flex-1 flex-wrap items-center gap-1" role="group" aria-label="生成方式">
-              <Button v-for="option in (['edit','redraw'] as const)" :key="option" size="sm"
-                :variant="imageMode === option ? 'secondary' : 'ghost'" :aria-pressed="imageMode === option"
-                @click="imageMode = option">{{ methodLabel(option) }}</Button>
-            </div>
-            <Button size="xs" variant="ghost" @click="clearReference">清除</Button>
-          </div>
-
-          <div v-if="!previewOpen" class="art-input space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <label for="art-composer" class="text-meta font-medium text-ink-2">写下感想或画面</label>
-              <span class="text-meta text-ink-3">{{ draftConflict ? '本地草稿保留中' : '' }}</span>
-            </div>
-            <Textarea
-              id="art-composer"
-              :disabled="loading || !state || draftResolving"
-              v-model="composer"
-              rows="3"
-              maxlength="12000"
-              class="min-h-16 resize-y rounded-xl text-field lg:min-h-28"
-              placeholder="例如：雨后旧车站，暖黄灯，人物背对镜头，远处有雾…"
+            <AtelierSegmented
+              :model-value="imageMode"
+              :options="imageModeOptions"
+              aria-label="生成方式"
+              size="xs"
+              @update:model-value="imageMode = $event"
             />
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-1">
-            <Button size="sm" variant="ghost" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
-              {{ refine && !previewOpen ? 'AI 整理' : '原文' }} · {{ selectedServiceInfo?.label || '自动' }} · {{ candidateCount }} 张
-              <ChevronDown class="size-4" />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="清除参考图"
+              class="ml-auto size-8 shrink-0 rounded-full text-ink-3 hover:bg-chip hover:text-ink sm:size-8 coarse:size-8"
+              @click="clearReference"
+            >
+              <XMarkIcon class="size-4" aria-hidden="true" />
             </Button>
-            <PromptShelf @insert="insertPrompt" />
-            <Button v-if="state?.branch.parentKey" size="xs" variant="ghost" @click="switchToImageBranch(state.branch.parentKey)">回到上一张</Button>
           </div>
-          <div v-if="optionsOpen" class="grid gap-3">
-            <Button v-if="settings?.textModelReady && !previewOpen" size="sm" variant="outline"
-              :disabled="busy || hasPending || !composer.trim()" @click="optionsOpen = false; sendChat('prompt')">只整理提示词</Button>
-            <div v-if="settings?.textModelReady && !previewOpen" class="flex gap-1" role="group" aria-label="提示词处理">
-              <Button size="sm" :variant="refine ? 'secondary' : 'ghost'" :aria-pressed="refine" @click="refine = true">AI 整理</Button>
-              <Button size="sm" :variant="refine ? 'ghost' : 'secondary'" :aria-pressed="!refine" @click="refine = false">原文出图</Button>
-            </div>
-            <div class="space-y-1.5">
-              <div class="text-meta font-medium text-ink-2">候选数量</div>
-              <div class="flex gap-1.5" role="group" aria-label="候选数量">
-                <Button
-                  v-for="amount in candidateOptions"
-                  :key="amount"
-                  size="sm"
-                  :variant="candidateCount === amount ? 'default' : 'outline'"
-                  :aria-pressed="candidateCount === amount"
-                  @click="candidateCount = amount"
-                >
-                  {{ amount }} 张
-                </Button>
-              </div>
-            </div>
-            <div class="space-y-1.5">
-              <div class="text-meta font-medium text-ink-2">生图引擎</div>
-              <div class="flex flex-wrap gap-1.5" role="group" aria-label="生图引擎">
-                <Button
-                  size="sm"
-                  :variant="selectedService === 'auto' ? 'default' : 'outline'"
-                  :aria-pressed="selectedService === 'auto'"
-                  @click="chooseService('auto')"
-                >
-                  自动
-                </Button>
-                <Button
-                  v-for="service in settings?.services ?? []"
-                  :key="service.id"
-                  size="sm"
-                  :variant="selectedService === service.id ? 'default' : 'outline'"
-                  :aria-pressed="selectedService === service.id"
-                  :disabled="!service.available"
-                  :title="service.message"
-                  @click="chooseService(service.id)"
-                >
-                  {{ service.label }}
-                </Button>
-              </div>
-            </div>
-          </div>
-          <p v-if="serviceWarning" class="rounded-lg border border-line bg-side px-2.5 py-2 text-meta leading-5 text-ink-2">
-            {{ serviceWarning }}
-            <Button variant="link" size="sm" @click="goToSettings">前往设置</Button>
-          </p>
 
-          <div v-if="previewOpen" class="art-input space-y-2 rounded-2xl border border-line bg-side p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Preview prompt mode -->
+          <template v-if="previewOpen">
+            <div class="mb-1.5 flex items-center justify-between gap-2">
               <label for="art-preview-prompt" class="text-meta font-medium text-ink-2">本次实际提示词</label>
-              <div class="flex gap-1">
-                <Button size="xs" variant="ghost" @click="fillPreviewFromComposer">从输入框填入</Button>
-                <Button size="xs" variant="ghost" @click="previewOpen = false">收起</Button>
+              <div class="flex items-center gap-1">
+                <Button size="sm" variant="ghost" class="h-7 min-h-7 coarse:h-7 rounded-full px-2.5 text-cap text-ink-2 hover:bg-chip" @click="fillPreviewFromComposer">
+                  从输入框填入
+                </Button>
+                <Button size="sm" variant="ghost" class="h-7 min-h-7 coarse:h-7 rounded-full px-2.5 text-cap text-ink-3 hover:bg-chip" @click="previewOpen = false">
+                  收起
+                </Button>
               </div>
             </div>
             <Textarea
               id="art-preview-prompt"
               v-model="previewPrompt"
-              rows="3"
+              rows="2"
               maxlength="12000"
-              class="min-h-16 resize-y rounded-xl text-field lg:min-h-28"
-              placeholder="这里是可以继续修改的完整提示词"
+              class="art-textarea max-h-36 min-h-14 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 lg:max-h-56 lg:min-h-24"
+              placeholder="可继续修改完整提示词…"
             />
-            <p class="text-meta leading-5 text-ink-3">切换生图引擎或方式时，这段手改稿会保留。</p>
-          </div>
-        </div>
-        <div class="art-actions flex shrink-0 gap-1 px-3 pb-3 sm:px-4 sm:pb-4">
-          <Button v-if="previewOpen" class="w-full" size="lg" :disabled="!canGenerate" @click="submitGenerate">
-            生成
-          </Button>
+            <div class="art-actions mt-1.5 flex items-center justify-between gap-2">
+              <span class="truncate text-cap text-ink-3">修改后直接生成</span>
+              <Button
+                type="button"
+                size="sm"
+                class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+                :class="canGenerate ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
+                :disabled="!canGenerate"
+                @click="submitGenerate"
+              >
+                {{ busy ? '提交中…' : '生成' }}
+              </Button>
+            </div>
+          </template>
+
+          <!-- Normal composer mode -->
           <template v-else>
-            <Button v-if="settings?.textModelReady" variant="ghost" :disabled="busy || !state || hasPending || draftConflict" @click="sendChat('chat')">聊聊</Button>
-            <Button v-if="!settings?.textModelReady" variant="ghost" @click="goToSettings">配置 AI 模型</Button>
-            <Button
-              v-if="!previewOpen && settings?.promptPreview"
-              class="ml-auto"
-              :disabled="busy || !state || hasPending || draftConflict || (!composer.trim() && !previewPrompt.trim())"
-              @click="openPreview"
-            >
-              查看提示词
-            </Button>
-            <Button
-              v-if="!previewOpen && settings && !settings.promptPreview"
-              class="ml-auto"
-              :disabled="!canGenerate"
-              @click="submitGenerate"
-            >
-              {{ busy ? '提交中…' : '生成' }}
-            </Button>
+            <label for="art-composer" class="sr-only">写下感想或画面</label>
+            <Textarea
+              id="art-composer"
+              v-model="composer"
+              rows="1"
+              enterkeyhint="enter"
+              maxlength="12000"
+              :disabled="loading || !state || draftResolving"
+              class="art-textarea max-h-36 min-h-9 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 lg:max-h-56 lg:min-h-24"
+              placeholder="描述画面或继续聊聊…"
+            />
+            <div class="art-actions mt-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex min-w-0 items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  class="h-9 min-h-9 coarse:h-9 min-w-0 rounded-full bg-chip/75 px-2.5 text-meta font-medium text-ink-2 hover:bg-chip"
+                  :aria-expanded="optionsOpen"
+                  @click="optionsOpen = true"
+                >
+                  <AdjustmentsHorizontalIcon class="size-4 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{{ compactOptionsLabel }}</span>
+                </Button>
+                <PromptShelf @insert="insertPrompt" />
+                <Button
+                  v-if="state?.branch.parentKey"
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="回到上一张"
+                  title="回到上一张"
+                  class="size-9 shrink-0 rounded-full text-ink-3 hover:bg-chip hover:text-ink sm:size-9 coarse:size-9"
+                  @click="switchToImageBranch(state.branch.parentKey)"
+                >
+                  <ArrowUturnLeftIcon class="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <Button
+                  v-if="settings?.textModelReady"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="h-9 min-h-9 coarse:h-9 rounded-full px-3 text-meta font-medium text-ink-2 hover:bg-chip"
+                  :disabled="busy || !state || hasPending || draftConflict"
+                  @click="sendChat('chat')"
+                >
+                  聊聊
+                </Button>
+                <Button
+                  v-else
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="h-9 min-h-9 coarse:h-9 rounded-full px-3 text-meta font-medium text-accent-brand"
+                  @click="goToSettings"
+                >
+                  配置模型
+                </Button>
+                <Button
+                  v-if="settings?.promptPreview"
+                  type="button"
+                  size="sm"
+                  class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+                  :class="!(busy || !state || hasPending || draftConflict || (!composer.trim() && !previewPrompt.trim())) ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
+                  :disabled="busy || !state || hasPending || draftConflict || (!composer.trim() && !previewPrompt.trim())"
+                  @click="openPreview"
+                >
+                  查看提示词
+                </Button>
+                <Button
+                  v-else-if="settings"
+                  type="button"
+                  size="sm"
+                  class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+                  :class="canGenerate ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
+                  :disabled="!canGenerate"
+                  @click="submitGenerate"
+                >
+                  {{ busy ? '提交中…' : '生成' }}
+                </Button>
+              </div>
+            </div>
           </template>
         </div>
       </aside>
     </div>
+
+    <!-- Creation options bottom sheet -->
+    <Dialog v-model:open="optionsOpen">
+      <DialogContent
+        :show-close-button="false"
+        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
+        @touchstart.passive="optionsSheetDrag.onTouchStart"
+        @touchmove="optionsSheetDrag.onTouchMove"
+        @touchend="optionsSheetDrag.onTouchEnd()"
+        @touchcancel="optionsSheetDrag.onTouchCancel"
+      >
+        <div data-sheet-handle class="shrink-0">
+          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+          <header class="relative flex min-h-13 shrink-0 items-center justify-end border-b border-line px-4">
+            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">
+              创作选项
+            </DialogTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="size-10 rounded-full bg-transparent text-ink-2 hover:bg-chip/60 sm:size-10 md:size-8"
+              aria-label="关闭创作选项"
+              @click="optionsOpen = false"
+            >
+              <XMarkIcon class="size-4.5" aria-hidden="true" />
+            </Button>
+          </header>
+        </div>
+        <DialogDescription class="sr-only">调整提示词整理方式与候选图片数量。</DialogDescription>
+
+        <div class="p-4">
+          <div class="ios-group ios-list">
+            <template v-if="settings?.textModelReady && !previewOpen">
+              <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+                <span class="shrink-0 text-row font-medium text-ink md:text-ui">提示词处理</span>
+                <AtelierSegmented
+                  :model-value="refine ? 'refine' : 'raw'"
+                  :options="refineOptions"
+                  aria-label="提示词处理"
+                  size="xs"
+                  @update:model-value="refine = $event === 'refine'"
+                />
+              </div>
+              <button
+                type="button"
+                class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-ui font-medium text-accent-brand transition active:bg-chip disabled:opacity-45"
+                :disabled="busy || hasPending || !composer.trim()"
+                @click="optionsOpen = false; sendChat('prompt')"
+              >
+                <span>只整理提示词</span>
+                <span class="text-meta font-normal text-ink-3">仅润色，暂不出图</span>
+              </button>
+            </template>
+
+            <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+              <span class="shrink-0 text-row font-medium text-ink md:text-ui">候选数量</span>
+              <AtelierSegmented
+                :model-value="String(candidateCount)"
+                :options="candidateSegOptions"
+                aria-label="候选数量"
+                size="xs"
+                @update:model-value="candidateCount = Number($event) as ArtCandidateCount"
+              />
+            </div>
+
+            <div v-if="comfyAvailable" class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+              <span class="shrink-0 text-row font-medium text-ink md:text-ui">生图通道</span>
+              <AtelierSegmented
+                :model-value="selectedService"
+                :options="serviceSegOptions"
+                aria-label="生图通道"
+                size="xs"
+                @update:model-value="chooseService($event as 'auto' | ArtServiceId)"
+              />
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>
 
@@ -833,39 +1093,25 @@ onBeforeUnmount(() => {
   }
 }
 @container (height < 490px) {
-  header {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: 0;
+  .mobile-header {
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
   }
   .art-empty {
-    padding-block: 0;
+    padding-block: 0.75rem;
   }
   .art-empty p + p {
     display: none;
   }
-  .art-controls {
-    max-height: min(60cqh, 12rem);
+  .art-card {
+    padding-top: 0.5rem;
+    padding-bottom: 0.375rem;
   }
-  .art-options {
-    display: flex;
-    flex-direction: column;
-    padding-block: 0.25rem;
-  }
-  .art-options > * {
-    flex-shrink: 0;
-    margin-block: 0;
-  }
-  .art-input {
-    order: -1;
-    padding-block: 0;
-  }
-  .art-input textarea {
-    min-height: 2.75rem;
-    max-height: 18cqh;
-    resize: none;
+  .art-textarea {
+    min-height: 2.25rem;
+    max-height: 16cqh;
   }
   .art-actions {
-    padding-block: 0.25rem;
+    margin-top: 0.25rem;
   }
 }
 </style>
