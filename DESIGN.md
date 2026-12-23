@@ -1,5 +1,11 @@
 # Sth 写作界面设计
 
+## 2026-12-23 v0.1.6 Magpie 真实生图模型拉取与冗余生图通道收敛
+
+- **拉取全量真实模型并按元数据分类**：`discoverRouterModels` 优先请求 `GET /v1/models?kind=all`（非 401/403 失败时自动回退 `/v1/models`），读取 `kind`、`output_modalities` / `modalities`、`supported_endpoint_types` 与 `display_name`，过滤 `video` / `speech` / `transcription` / `audio` / `embedding` / `rerank` / `moderation` / `realtime` 模型，准确识别全部生图模型及 `image-edit`（`支持改图`）、视觉输入能力。
+- **收敛冗余「生图引擎」层与修复自动优先级**：未配置本地 ComfyUI 时，「高级设置」不再显示冗余的「生图通道」单选组，配置了 ComfyUI 时才展示并禁用未配置项；选择路由器生图模型时若当前默认通道为 `comfyui` 则自动切回 `auto`；后端 `auto` 优先级在网页端已配置模型路由时优先走模型路由（文生图与原图编辑均如此）。
+- **选择器分类芯片与副标题**：`ModelPickerSheet` 顶部默认聚焦对应类别（生图模式默认 `生图模型 (N)`、通用模式在同时存在两类时默认 `通用模型 (N)`），搜索仍覆盖全部模型；副标题展示去重后的显示名与来源厂商，改图模型标注 `支持改图` 徽标；「模型路由」计数徽标显示 `通用 N · 生图 M`。
+
 ## 2026-12-23 v0.1.5 流畅滑动手势、双主题精简与统一「AI 模型」页（用户拍板）
 
 - **GPU 丝滑抽屉与边缘防连滑**：`StudioShell` 与 `MobileHistory` 拖动过程改为非响应式 `requestAnimationFrame` 直接写 DOM `translate3d` 与遮罩 `opacity`，松手统一由 `--ease-spring` 过渡收敛并补齐 `will-change` 与遮罩渐变；`ios-pwa.ts` 在移动端屏幕左右边缘 `20px` 非交互区执行 `touchstart` `preventDefault()` 压制浏览器边缘滑返/前进；四个一级标签（`今天 / 记录 / 作品 / 图库`）切换改用 `replaceState` 保持 depth-0 历史栈平坦，避免无限左滑。

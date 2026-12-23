@@ -72,12 +72,11 @@ const aiModelsSummary = computed(() => {
   else if (textModelState.error) parts.push(textModelState.error)
   const s = artSettings.value
   if (s) {
-    if (s.defaultService === 'comfyui') parts.push('生图 · ComfyUI')
+    const available = s.services.filter(item => item.available)
+    const preferred = available.find(item => item.id === s.defaultService) ?? available[0]
+    if (s.defaultService === 'comfyui' && available.some(item => item.id === 'comfyui')) parts.push('生图 · ComfyUI')
     else if (s.router.activeSource === 'router' && s.router.model) parts.push(`生图 · ${s.router.model}`)
-    else if (s.services.some(item => item.available)) {
-      const label = s.services.find(item => item.id === s.defaultService)?.label ?? '已就绪'
-      parts.push(`生图 · ${label}`)
-    }
+    else if (preferred) parts.push(`生图 · ${preferred.label}`)
   }
   return parts.join(' · ') || '配置模型路由、通用模型与生图模型'
 })

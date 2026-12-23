@@ -78,13 +78,21 @@ const hasSavedRouterKey = computed(() =>
 const gptService = computed(() => artSettings.value?.services.find(item => item.id === 'gpt-image'))
 const comfyService = computed(() => artSettings.value?.services.find(item => item.id === 'comfyui'))
 
+const generalCount = computed(() => discovered.value.filter(item => item.suggestedKind === 'text').length)
+const imageCount = computed(() => discovered.value.filter(item => item.suggestedKind === 'image').length)
+const discoveredSummary = computed(() =>
+  generalCount.value && imageCount.value
+    ? `通用 ${generalCount.value} · 生图 ${imageCount.value}`
+    : `已发现 ${discovered.value.length} 个模型`,
+)
+
 const generalModelLabel = computed(() => currentTextModel.value?.model || '未选择')
 const imageModelLabel = computed(() => {
   const s = artSettings.value
   if (!s) return '读取中…'
   if (s.defaultService === 'comfyui' && comfyService.value?.available) return 'ComfyUI'
   if (s.router.activeSource === 'router' && s.router.model) return s.router.model
-  if (gptService.value?.available && s.router.activeSource !== 'router') return '环境变量'
+  if (gptService.value?.available && s.router.activeSource !== 'router') return '环境变量已配置'
   if (comfyService.value?.available) return 'ComfyUI'
   return '未选择'
 })
@@ -233,6 +241,7 @@ async function onSelectImage(modelId: string) {
   }
   const typedKey = routerKey.value.trim()
   const ok = await applyArtChange({
+    ...(artSettings.value?.defaultService === 'comfyui' ? { defaultService: 'auto' as const } : {}),
     router: {
       baseUrl: url,
       model: modelId,
@@ -357,7 +366,7 @@ onMounted(async () => {
         <section aria-labelledby="ai-router-cap" class="space-y-2">
           <div class="flex items-center justify-between gap-2 px-4 md:px-5">
             <h2 id="ai-router-cap" class="text-meta font-medium text-ink-3 md:text-cap md:font-semibold md:tracking-wide">模型路由</h2>
-            <span v-if="discovered.length" class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">已发现 {{ discovered.length }} 个模型</span>
+            <span v-if="discovered.length" class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">{{ discoveredSummary }}</span>
           </div>
           <div class="ios-group ios-list md:[--ios-divider-inset:1.25rem]">
             <div class="space-y-1 px-4 py-3 md:px-5">

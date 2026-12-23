@@ -269,23 +269,34 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   const connections = page.locator('a[href="/settings/connections"]');
   await connections.waitFor();
   await screenshot(page, 'mobile', 'settings');
+  const mockChatModels = [
+    { id: 'auto/deepseek-v4.1-flash', owned_by: 'magpie', modalities: { input: ['text'], output: ['text'] } },
+    { id: 'auto/claude-sonnet-4', owned_by: 'magpie', modalities: { input: ['text', 'image'], output: ['text'] } },
+    { id: 'anthropic/claude-haiku-4', owned_by: 'anthropic' },
+    { id: 'anthropic/claude-opus-4', owned_by: 'anthropic' },
+    { id: 'google/gemini-2.5-pro', owned_by: 'google' },
+    { id: 'google/gemini-2.5-flash', owned_by: 'google' },
+    { id: 'openai/gpt-4.1', owned_by: 'openai' },
+    { id: 'openai/gpt-4.1-mini', owned_by: 'openai' },
+    { id: 'qwen/qwen3-coder', owned_by: 'qwen' },
+    { id: 'minimax-code/MiniMax-M2.5', owned_by: 'minimax-code' },
+  ];
   const mockRouter = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/v1/models') {
+    if (req.url === '/v1/models?kind=all') {
       res.end(JSON.stringify({ data: [
-        { id: 'auto/deepseek-v4.1-flash', owned_by: 'magpie' },
-        { id: 'auto/gemini-2.5-flash-image', owned_by: 'magpie' },
-        { id: 'auto/claude-sonnet-4', owned_by: 'magpie' },
-        { id: 'anthropic/claude-haiku-4', owned_by: 'anthropic' },
-        { id: 'anthropic/claude-opus-4', owned_by: 'anthropic' },
-        { id: 'google/gemini-2.5-pro', owned_by: 'google' },
-        { id: 'google/gemini-2.5-flash', owned_by: 'google' },
-        { id: 'openai/gpt-4.1', owned_by: 'openai' },
-        { id: 'openai/gpt-4.1-mini', owned_by: 'openai' },
-        { id: 'flux-1-dev', owned_by: 'black-forest-labs' },
-        { id: 'flux-1-schnell', owned_by: 'black-forest-labs' },
-        { id: 'qwen/qwen3-coder', owned_by: 'qwen' },
+        ...mockChatModels,
+        { id: 'codex/gpt-image-2', owned_by: 'codex', display_name: 'GPT Image', kind: 'image', output_modalities: ['image'], supported_endpoint_types: ['image-generation'] },
+        { id: 'chatflowsai/gpt-image-2.5-flare', owned_by: 'chatflowsai', display_name: 'GPT Image 2.5 Flare', kind: 'image', output_modalities: ['image'], supported_endpoint_types: ['image-generation'] },
+        { id: 'minimax-code/MiniMax-Image', owned_by: 'minimax-code', display_name: 'MiniMax Image', kind: 'image', output_modalities: ['image'], supported_endpoint_types: ['image-generation', 'image-edit'] },
+        { id: 'minimax-code/MiniMax-H3', owned_by: 'minimax-code', kind: 'video' },
+        { id: 'minimax-code/MiniMax-Speech', owned_by: 'minimax-code', kind: 'speech' },
+        { id: 'codex/codex-transcribe', owned_by: 'codex', kind: 'transcription' },
       ] }));
+      return;
+    }
+    if (req.url === '/v1/models') {
+      res.end(JSON.stringify({ data: mockChatModels }));
       return;
     }
     res.statusCode = 404;
@@ -301,9 +312,10 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   await aiPage.getByLabel('路由地址').fill(routerUrl);
   await button(aiPage, '拉取模型').press('Enter');
-  await aiPage.getByText('已发现 12 个模型').waitFor();
+  await aiPage.getByText('通用 10 · 生图 3').waitFor();
   await aiPage.locator('[data-slot-general]').press('Enter');
   const generalPicker = page.getByRole('dialog', { name: '选择通用模型' });
+  await generalPicker.getByRole('tab', { name: '通用模型 (10)' }).waitFor();
   await generalPicker.getByRole('searchbox', { name: '搜索模型' }).fill('deepseek');
   await generalPicker.getByRole('button', { name: /auto\/deepseek-v4\.1-flash/ }).press('Enter');
   await generalPicker.waitFor({ state: 'detached' });
@@ -312,16 +324,23 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   assert.equal(savedText.items.find(item => item.modelId === savedText.defaultId)?.model, 'auto/deepseek-v4.1-flash');
   await aiPage.locator('[data-slot-image]').press('Enter');
   const imagePicker = page.getByRole('dialog', { name: '选择生图模型' });
-  await imagePicker.getByRole('tab', { name: /推荐生图/ }).waitFor();
-  await imagePicker.getByRole('button', { name: /auto\/gemini-2\.5-flash-image/ }).press('Enter');
+  const imageTab = imagePicker.getByRole('tab', { name: '生图模型 (3)' });
+  await imageTab.waitFor();
+  assert.equal(await imageTab.getAttribute('aria-selected'), 'true');
+  const minimaxOption = imagePicker.getByRole('button', { name: /minimax-code\/MiniMax-Image/ });
+  await minimaxOption.getByText('支持改图').waitFor();
+  await minimaxOption.press('Enter');
   await imagePicker.waitFor({ state: 'detached' });
-  await aiPage.getByText('生图模型已设为 auto/gemini-2.5-flash-image').waitFor();
+  await aiPage.getByText('生图模型已设为 minimax-code/MiniMax-Image').waitFor();
   await aiPage.getByRole('switch').press('Space');
   await aiPage.locator('[role=switch][aria-checked=true]').waitFor();
+  await aiPage.getByRole('button', { name: '高级设置' }).press('Enter');
+  assert.equal(await aiPage.getByRole('radiogroup', { name: '生图通道' }).count(), 0);
+  assert.equal(await aiPage.getByRole('radiogroup', { name: '默认生图引擎' }).count(), 0);
   const savedArt = await invoke('art.settings.read');
   assert.equal(savedArt.promptPreview, true);
   assert.equal(savedArt.router.activeSource, 'router');
-  assert.equal(savedArt.router.model, 'auto/gemini-2.5-flash-image');
+  assert.equal(savedArt.router.model, 'minimax-code/MiniMax-Image');
   await button(page, '返回').press('Enter');
   await page.waitForURL('**/settings');
   await connections.waitFor();

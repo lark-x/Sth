@@ -47,6 +47,7 @@ const protocolOptions = [
 
 const gptService = computed(() => props.artSettings?.services.find(item => item.id === 'gpt-image'))
 const comfyService = computed(() => props.artSettings?.services.find(item => item.id === 'comfyui'))
+const showEngineSwitcher = computed(() => Boolean(comfyService.value?.available))
 const customFormEl = ref<HTMLElement>()
 
 function capabilities(service: ArtSettings['services'][number] | undefined) {
@@ -67,10 +68,10 @@ watch(() => props.textState.editing, editing => {
 <template>
   <AtelierDisclosure title="高级设置" class="ios-group px-4 py-3 md:px-5">
     <div class="mt-4 space-y-5">
-      <!-- 生图引擎 -->
-      <div v-if="props.artSettings" class="space-y-2">
-        <h3 class="text-meta font-medium text-ink-3">生图引擎</h3>
-        <div role="radiogroup" aria-label="默认生图引擎" class="ios-list overflow-hidden rounded-xl bg-grouped-bg/75 [--ios-divider-inset:0.875rem]">
+      <!-- 生图通道（仅在配置了本地 ComfyUI 时展示） -->
+      <div v-if="props.artSettings && showEngineSwitcher" class="space-y-2">
+        <h3 class="text-meta font-medium text-ink-3">生图通道</h3>
+        <div role="radiogroup" aria-label="生图通道" class="ios-list overflow-hidden rounded-xl bg-grouped-bg/75 [--ios-divider-inset:0.875rem]">
           <button
             type="button"
             role="radio"
@@ -81,8 +82,8 @@ watch(() => props.textState.editing, editing => {
             @click="emit('selectEngine', 'auto')"
           >
             <span class="min-w-0 flex-1">
-              <span class="block text-ui font-medium text-ink">自动选择</span>
-              <span class="mt-0.5 block truncate text-meta text-ink-3">按操作自动匹配</span>
+              <span class="block text-ui font-medium text-ink">自动</span>
+              <span class="mt-0.5 block truncate text-meta text-ink-3">优先使用已选生图模型</span>
             </span>
             <span v-if="props.artSettings.defaultService === 'auto'" class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink" aria-hidden="true">
               <CheckIcon class="size-3.5 stroke-[2.5]" />
@@ -94,14 +95,14 @@ watch(() => props.textState.editing, editing => {
             type="button"
             role="radio"
             :aria-checked="props.artSettings.defaultService === 'gpt-image'"
-            :disabled="props.artSaving"
-            class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip"
+            :disabled="props.artSaving || !gptService?.available"
+            class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip disabled:opacity-50"
             :class="props.artSettings.defaultService === 'gpt-image' ? 'bg-accent-brand-soft/45' : 'md:hover:bg-sel-side'"
             @click="emit('selectEngine', 'gpt-image')"
           >
             <span class="min-w-0 flex-1">
               <span class="flex flex-wrap items-center gap-2">
-                <span class="text-ui font-medium text-ink">模型路由 (GPT Image)</span>
+                <span class="text-ui font-medium text-ink">模型路由</span>
                 <span class="rounded-full px-2 py-0.5 text-cap font-medium" :class="gptService?.available ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink-3'">
                   {{ gptService?.available ? '已就绪' : '未配置' }}
                 </span>
@@ -118,8 +119,8 @@ watch(() => props.textState.editing, editing => {
             type="button"
             role="radio"
             :aria-checked="props.artSettings.defaultService === 'comfyui'"
-            :disabled="props.artSaving"
-            class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip"
+            :disabled="props.artSaving || !comfyService?.available"
+            class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip disabled:opacity-50"
             :class="props.artSettings.defaultService === 'comfyui' ? 'bg-accent-brand-soft/45' : 'md:hover:bg-sel-side'"
             @click="emit('selectEngine', 'comfyui')"
           >

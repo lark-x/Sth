@@ -343,19 +343,47 @@ test('long documents are located by highlights, but citations must be in one con
   assert.equal(checkedCandidates([{ ...suggestions[0], quote: joined }], body, null, 1, sources)[0].quote, null);
 });
 
-test('discoverRouterModels lists and classifies /v1/models and only reuses saved keys for exact endpoint match', async t => {
+test('discoverRouterModels lists and classifies /v1/models?kind=all, filters non-visual models, falls back on 404, and binds saved keys to exact endpoint', async t => {
   const { db, configure } = setup(t);
   const saved = configure({ ...selfHosted, baseUrl: 'http://127.0.0.1:3425/v1', model: 'magpie-text', apiKey: secret });
   const authSeen: (string | null)[] = [];
+  const urlsSeen: string[] = [];
   const mockFetch: typeof fetch = async (input, init) => {
     const url = String(input);
+    urlsSeen.push(url);
     authSeen.push(new Headers(init?.headers).get('Authorization'));
-    assert.ok(url.endsWith('/models'), url);
+    assert.ok(url.endsWith('/models?kind=all'), url);
     return Response.json({
       data: [
-        { id: 'auto/deepseek-v4.1-flash', owned_by: 'magpie' },
+        {
+          id: 'auto/deepseek-v4.1-flash',
+          owned_by: 'magpie',
+          kind: 'chat',
+          modalities: { input: ['text', 'image'], output: ['text'] },
+        },
+        {
+          id: 'codex/gpt-image-2',
+          owned_by: 'codex',
+          display_name: 'GPT Image',
+          kind: 'image',
+          output_modalities: ['image'],
+          supported_endpoint_types: ['image-generation'],
+        },
+        {
+          id: 'minimax-code/MiniMax-Image',
+          owned_by: 'minimax-code',
+          display_name: 'MiniMax Image',
+          kind: 'image',
+          modalities: { input: ['text', 'image'], output: ['image'] },
+          supported_endpoint_types: ['image-generation', 'image-edit'],
+        },
+        { id: 'custom-vision-studio', owned_by: 'studio', supported_endpoint_types: ['image-generation'] },
+        { id: 'minimax-code/MiniMax-H3', owned_by: 'minimax-code', kind: 'video' },
+        { id: 'minimax-code/MiniMax-Speech', owned_by: 'minimax-code', kind: 'speech' },
+        { id: 'codex/codex-transcribe', owned_by: 'codex', kind: 'transcription' },
+        { id: 'text-embedding-3-small', owned_by: 'openai', kind: 'embedding' },
+        { id: 'endpoint-only-video', owned_by: 'studio', supported_endpoint_types: ['video-generation'] },
         { id: 'flux-1-dev', owned_by: 'magpie' },
-        { id: 'auto/gemini-2.5-flash-image', owned_by: 'magpie' },
         { id: 'flux-1-dev', owned_by: 'duplicate' },
       ],
     });
@@ -366,10 +394,13 @@ test('discoverRouterModels lists and classifies /v1/models and only reuses saved
     modelId: saved.defaultId,
   }, mockFetch);
   assert.equal(same.baseUrl, 'http://127.0.0.1:3425/v1');
-  assert.deepEqual(same.models.map(m => [m.id, m.suggestedKind]), [
-    ['auto/deepseek-v4.1-flash', 'text'],
-    ['auto/gemini-2.5-flash-image', 'image'],
-    ['flux-1-dev', 'image'],
+  assert.deepEqual(urlsSeen, ['http://127.0.0.1:3425/v1/models?kind=all']);
+  assert.deepEqual(same.models, [
+    { id: 'auto/deepseek-v4.1-flash', ownedBy: 'magpie', suggestedKind: 'text', supportsVision: true },
+    { id: 'codex/gpt-image-2', ownedBy: 'codex', displayName: 'GPT Image', suggestedKind: 'image' },
+    { id: 'custom-vision-studio', ownedBy: 'studio', suggestedKind: 'image' },
+    { id: 'flux-1-dev', ownedBy: 'magpie', suggestedKind: 'image' },
+    { id: 'minimax-code/MiniMax-Image', ownedBy: 'minimax-code', displayName: 'MiniMax Image', suggestedKind: 'image', supportsEdit: true, supportsVision: true },
   ]);
   assert.equal(authSeen[0], 'Bearer ' + secret);
 
@@ -379,6 +410,33 @@ test('discoverRouterModels lists and classifies /v1/models and only reuses saved
     modelId: saved.defaultId,
   }, mockFetch);
   assert.equal(authSeen[1], null);
+
+  // Non-Magpie endpoint returning 404 for ?kind=all falls back to plain /models.
+  const fallbackUrls: string[] = [];
+  const fallbackFetch: typeof fetch = async input => {
+    const url = String(input);
+    fallbackUrls.push(url);
+    if (url.endsWith('/models?kind=all')) return new Response('not found', { status: 404 });
+    return Response.json({ data: [{ id: 'gpt-4.1', owned_by: 'openai' }] });
+  };
+  const fallback = await discoverRouterModels(db, { baseUrl: 'http://127.0.0.1:3425/v1' }, fallbackFetch);
+  assert.deepEqual(fallbackUrls, [
+    'http://127.0.0.1:3425/v1/models?kind=all',
+    'http://127.0.0.1:3425/v1/models',
+  ]);
+  assert.deepEqual(fallback.models, [{ id: 'gpt-4.1', ownedBy: 'openai', suggestedKind: 'text' }]);
+
+  // 401 does not retry plain /models.
+  const authUrls: string[] = [];
+  const authFailFetch: typeof fetch = async input => {
+    authUrls.push(String(input));
+    return new Response('unauthorized', { status: 401 });
+  };
+  await assert.rejects(
+    discoverRouterModels(db, { baseUrl: 'http://127.0.0.1:3425/v1' }, authFailFetch),
+    { code: 'model_discover_auth' },
+  );
+  assert.deepEqual(authUrls, ['http://127.0.0.1:3425/v1/models?kind=all']);
 
   await assert.rejects(
     discoverRouterModels(db, { baseUrl: 'http://user:pass@127.0.0.1:3425/v1' }, mockFetch),

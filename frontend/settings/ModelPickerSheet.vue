@@ -43,14 +43,16 @@ function groupKeyOf(id: string): string {
 }
 
 const imageCount = computed(() => props.models.filter(item => item.suggestedKind === 'image').length)
+const generalCount = computed(() => props.models.filter(item => item.suggestedKind === 'text').length)
 
 const chips = computed(() => {
-  const list: Array<{ id: string; label: string }> = [
-    { id: 'all', label: `全部 (${props.models.length})` },
-  ]
+  const list: Array<{ id: string; label: string }> = []
   if (props.role === 'image' && imageCount.value > 0) {
-    list.push({ id: 'recommended', label: `推荐生图 (${imageCount.value})` })
+    list.push({ id: 'image', label: `生图模型 (${imageCount.value})` })
+  } else if (props.role === 'general' && generalCount.value > 0 && imageCount.value > 0) {
+    list.push({ id: 'general', label: `通用模型 (${generalCount.value})` })
   }
+  list.push({ id: 'all', label: `全部 (${props.models.length})` })
   if (props.models.length >= 6) {
     const counts = new Map<string, number>()
     for (const item of props.models) {
@@ -74,7 +76,9 @@ watch(() => props.open, open => {
   if (!open) return
   query.value = ''
   visibleLimit.value = PAGE_SIZE
-  activeChip.value = props.role === 'image' && imageCount.value > 0 ? 'recommended' : 'all'
+  if (props.role === 'image' && imageCount.value > 0) activeChip.value = 'image'
+  else if (props.role === 'general' && generalCount.value > 0 && imageCount.value > 0) activeChip.value = 'general'
+  else activeChip.value = 'all'
   void nextTick(() => {
     searchInputRef.value?.focus({ preventScroll: true })
   })
@@ -96,13 +100,31 @@ function matchesTokens(text: string): boolean {
   return tokens.value.every(token => hay.includes(token))
 }
 
+function searchHaystack(item: DiscoveredModel): string {
+  return `${item.id} ${item.displayName ?? ''} ${item.ownedBy ?? ''}`
+}
+
+function subtitleOf(item: DiscoveredModel): string {
+  const parts: string[] = []
+  if (item.displayName && item.displayName !== item.id) parts.push(item.displayName)
+  if (item.ownedBy && !parts.some(part => part.toLowerCase() === item.ownedBy!.toLowerCase())) {
+    parts.push(item.ownedBy)
+  }
+  return parts.join(' · ')
+}
+
+function showImageBadge(item: DiscoveredModel): boolean {
+  return item.suggestedKind === 'image' && (props.role === 'general' || activeChip.value !== 'image' || tokens.value.length > 0)
+}
+
 const filteredModels = computed(() => {
   const searching = tokens.value.length > 0
   return props.models.filter(item => {
-    if (!matchesTokens(`${item.id} ${item.ownedBy ?? ''}`)) return false
+    if (!matchesTokens(searchHaystack(item))) return false
     // Always search across all models when typing so multimodal/vision models are never hidden.
     if (searching || activeChip.value === 'all') return true
-    if (activeChip.value === 'recommended') return item.suggestedKind === 'image'
+    if (activeChip.value === 'image') return item.suggestedKind === 'image'
+    if (activeChip.value === 'general') return item.suggestedKind === 'text'
     if (activeChip.value.startsWith('vendor:')) {
       return groupKeyOf(item.id) === activeChip.value.slice(7)
     }
@@ -113,7 +135,7 @@ const filteredModels = computed(() => {
 const pinnedSelected = computed(() => {
   if (!props.selectedId) return null
   const found = props.models.find(item => item.id === props.selectedId)
-  const hay = `${props.selectedId} ${found?.ownedBy ?? ''}`
+  const hay = found ? searchHaystack(found) : props.selectedId
   if (tokens.value.length > 0 && !matchesTokens(hay)) return null
   return found ?? { id: props.selectedId, suggestedKind: props.role === 'image' ? 'image' as const : 'text' as const }
 })
@@ -240,12 +262,18 @@ const canUseCustomQuery = computed(() => {
             >
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-ui font-medium text-ink">{{ pinnedSelected.id }}</span>
-                <span v-if="pinnedSelected.ownedBy" class="block truncate text-meta text-ink-3">{{ pinnedSelected.ownedBy }}</span>
+                <span v-if="subtitleOf(pinnedSelected)" class="block truncate text-meta text-ink-3">{{ subtitleOf(pinnedSelected) }}</span>
               </span>
-              <span
-                v-if="pinnedSelected.suggestedKind === 'image'"
-                class="shrink-0 rounded-full bg-paper/80 px-2 py-0.5 text-cap text-ink-3"
-              >生图</span>
+              <span class="flex shrink-0 items-center gap-1.5">
+                <span
+                  v-if="pinnedSelected.supportsEdit"
+                  class="rounded-full bg-prov-ai-soft px-2 py-0.5 text-cap font-medium text-prov-ai"
+                >支持改图</span>
+                <span
+                  v-if="showImageBadge(pinnedSelected)"
+                  class="rounded-full bg-paper/80 px-2 py-0.5 text-cap text-ink-3"
+                >生图</span>
+              </span>
               <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink" aria-hidden="true">
                 <CheckIcon class="size-3.5 stroke-[2.5]" />
               </span>
@@ -272,12 +300,18 @@ const canUseCustomQuery = computed(() => {
             >
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-ui font-medium text-ink">{{ item.id }}</span>
-                <span v-if="item.ownedBy" class="block truncate text-meta text-ink-3">{{ item.ownedBy }}</span>
+                <span v-if="subtitleOf(item)" class="block truncate text-meta text-ink-3">{{ subtitleOf(item) }}</span>
               </span>
-              <span
-                v-if="item.suggestedKind === 'image'"
-                class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3"
-              >生图</span>
+              <span v-if="item.supportsEdit || showImageBadge(item)" class="flex shrink-0 items-center gap-1.5">
+                <span
+                  v-if="item.supportsEdit"
+                  class="rounded-full bg-prov-ai-soft px-2 py-0.5 text-cap font-medium text-prov-ai"
+                >支持改图</span>
+                <span
+                  v-if="showImageBadge(item)"
+                  class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3"
+                >生图</span>
+              </span>
             </button>
           </div>
           <Button

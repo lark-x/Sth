@@ -3,7 +3,10 @@ import { ApiError, REQUEST_TIMEOUT_MS } from '../api/invoke'
 export type DiscoveredModel = {
   id: string
   ownedBy?: string
+  displayName?: string
   suggestedKind: 'image' | 'text'
+  supportsEdit?: boolean
+  supportsVision?: boolean
 }
 
 export async function discoverModels(input: {

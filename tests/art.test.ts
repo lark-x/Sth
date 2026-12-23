@@ -391,3 +391,42 @@ test('DB-stored model router supports optional empty key, encrypted secret, auto
   assert.equal(cleared.router.activeSource, 'none');
   assert.equal(cleared.router.hasKey, false);
 });
+
+test('auto service prefers web-configured model router over ComfyUI for generation', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sth-art-priority-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const workflow = join(directory, 'workflow.json');
+  writeFileSync(workflow, JSON.stringify({
+    1: { class_type: 'CLIPTextEncode', inputs: { text: 'placeholder' } },
+    2: { class_type: 'SaveImage', inputs: {} },
+  }));
+  const envPatch = {
+    STH_COMFY_URL: 'http://127.0.0.1:8188',
+    STH_COMFY_WORKFLOW: workflow,
+    STH_COMFY_PROMPT_NODE: '1',
+    STH_COMFY_OUTPUT_NODE: '2',
+  };
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(envPatch)) {
+    previous.set(key, process.env[key]);
+    process.env[key] = value;
+  }
+  t.after(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const { call } = setup(t);
+  const initial = call<{ revision: number; defaultService: string }>('art.settings.read', {});
+  assert.equal(initial.defaultService, 'auto');
+  call('art.settings.change', {
+    expectedRevision: initial.revision,
+    router: { baseUrl: 'http://127.0.0.1:3425/v1', model: 'codex/gpt-image-2', protocol: 'auto' },
+  });
+  const branch = call<ArtBranchState>('art.branch.open', { initialText: '海边晨雾' });
+  const group = call<ArtGroup>('art.generate', {
+    branchId: branch.branch.branchId, prompt: '海边晨雾', mode: 'generate', service: 'auto', count: 1,
+  });
+  assert.equal(group.service, 'gpt-image');
+});

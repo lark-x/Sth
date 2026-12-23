@@ -18,7 +18,7 @@ async function providers(t, configured = true) {
   const models = [], search = [];
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
-    if (request.method === 'GET' && request.url === '/v1/models') {
+    if (request.method === 'GET' && request.url?.split('?')[0] === '/v1/models') {
       response.end(JSON.stringify({ data: [] }));
       return;
     }

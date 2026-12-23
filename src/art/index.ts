@@ -615,12 +615,13 @@ function addInitialThought(db: DatabaseSync, branchId: string, text: string | un
 }
 
 function chooseService(db: DatabaseSync, requested: string | undefined, requestedMethod: ArtMethod): ArtServiceId {
-  const runtime = artRuntime(process.env, readArtRouterRuntime(db));
+  const storedRouter = readArtRouterRuntime(db);
+  const runtime = artRuntime(process.env, storedRouter);
   const settings = readSettingsRow(db);
   const explicit = requested && requested !== 'auto' ? requested : (settings.default_service !== 'auto' ? settings.default_service : undefined);
   const candidateIds: ArtServiceId[] = explicit
     ? [explicit as ArtServiceId]
-    : requestedMethod === 'edit' ? ['gpt-image', 'comfyui'] : ['comfyui', 'gpt-image'];
+    : (requestedMethod === 'edit' || storedRouter) ? ['gpt-image', 'comfyui'] : ['comfyui', 'gpt-image'];
   for (const candidate of candidateIds) {
     const info = runtime.services.find(item => item.id === candidate);
     if (!info?.available) continue;
@@ -635,7 +636,7 @@ function chooseService(db: DatabaseSync, requested: string | undefined, requeste
     const label = requestedMethod === 'edit' ? '原图修改' : requestedMethod === 'redraw' ? '按词重画' : '生成';
     throw new OperationError(400, 'art_capability_unsupported', `${configured.label} 暂不支持${label}，请切换绘图服务或调整方式。`);
   }
-  throw new OperationError(400, 'art_service_unavailable', '没有可用的绘图服务，请先在设置里配置 ComfyUI 或 GPT Image。');
+  throw new OperationError(400, 'art_service_unavailable', '没有可用的生图服务，请先在「设置 → AI 模型」里配置生图模型或本地 ComfyUI。');
 }
 
 function sourceInputSchema() {
