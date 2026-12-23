@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  PhArrowLeft as ArrowLeft,
-  PhArrowsClockwise as RefreshCw,
-} from '@phosphor-icons/vue'
-import { IconCheck, IconPlus } from '../components/icons/CoreIcons'
+  ArrowLeftIcon as ArrowLeft,
+  ArrowPathIcon as RefreshCw,
+} from '@heroicons/vue/24/outline'
+import { CheckIcon as IconCheck, PlusIcon as IconPlus } from '@heroicons/vue/24/outline'
 import { AtelierCheckbox, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -143,7 +143,13 @@ function startAdd() {
                     </span>
                     <span class="mt-0.5 block text-meta break-all text-ink-3">{{ item.baseUrl }}</span>
                   </span>
-                  <IconCheck v-if="item.modelId === settings.defaultId" class="size-4.5 shrink-0 text-accent-brand" />
+                  <span
+                    v-if="item.modelId === settings.defaultId"
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                    aria-hidden="true"
+                  >
+                    <IconCheck class="size-3.5 stroke-[2.5]" />
+                  </span>
                 </button>
               </div>
               <div v-if="state.removeId === item.modelId" class="mt-2.5 flex flex-wrap items-center gap-2">
@@ -227,7 +233,7 @@ function startAdd() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="min-h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80"
+                  class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80"
                   :disabled="discovering || !routerUrl.trim()"
                   @click="fetchModels"
                 >

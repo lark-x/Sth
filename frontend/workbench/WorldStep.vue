@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { PhCheck as Check, PhCaretDown as ChevronDown, PhCopy as Copy } from '@phosphor-icons/vue'
+import { CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy } from '@heroicons/vue/24/outline'
 import { AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

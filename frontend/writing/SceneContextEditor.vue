@@ -188,7 +188,7 @@ async function saveContext(state: SceneContextState): Promise<Scene | undefined>
 
 <script setup lang="ts">
 import { computed, nextTick, useId, watch } from 'vue'
-import { PhCaretDown as ChevronDown, PhPlus as Plus, PhX as X } from '@phosphor-icons/vue'
+import { ChevronDownIcon as ChevronDown, PlusIcon as Plus, XMarkIcon as X } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {

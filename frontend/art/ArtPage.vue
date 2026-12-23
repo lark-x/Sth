@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { PhArrowLeft as ArrowLeft, PhCaretDown as ChevronDown, PhArrowsClockwise as RefreshCw } from '@phosphor-icons/vue'
+import { ArrowLeftIcon as ArrowLeft, ChevronDownIcon as ChevronDown, ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
 import PromptShelf from './PromptShelf.vue'
 import SaveInspiration from './SaveInspiration.vue'
 import { useRouter } from '../navigation/context'

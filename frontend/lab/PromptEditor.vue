@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhPlay as Play, PhArrowCounterClockwise as RotateCcw, PhFloppyDisk as Save, PhSparkle as Sparkles } from '@phosphor-icons/vue'
+import { PlayIcon as Play, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'

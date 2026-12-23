@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 人物与地点侧栏：角色/设定页签切换、关系图谱入口、检索过滤、跨作品切换与新建草稿列表。
-import { PhPlus as Plus } from '@phosphor-icons/vue'
+import { PlusIcon as Plus } from '@heroicons/vue/24/outline'
 import { AtelierCheckbox, AtelierSegmented } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'

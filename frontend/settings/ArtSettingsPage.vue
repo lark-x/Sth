@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  PhArrowLeft as ArrowLeft,
-  PhArrowsClockwise as RefreshCw,
-} from '@phosphor-icons/vue'
-import { IconCheck, IconLink } from '../components/icons/CoreIcons'
+  ArrowLeftIcon as ArrowLeft,
+  ArrowPathIcon as RefreshCw,
+} from '@heroicons/vue/24/outline'
+import { CheckIcon as IconCheck, LinkIcon as IconLink } from '@heroicons/vue/24/outline'
 import { AtelierCheckbox, AtelierDisclosure, AtelierSegmented, AtelierSwitch } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -258,14 +258,22 @@ onMounted(() => {
                 role="radio"
                 :aria-checked="settings.defaultService === 'auto'"
                 :disabled="saving"
-                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5 md:hover:bg-sel-side"
+                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5"
+                :class="settings.defaultService === 'auto' ? 'bg-accent-brand-soft/45' : 'md:hover:bg-sel-side'"
                 @click="selectEngine('auto')"
               >
                 <span class="min-w-0 flex-1">
                   <span class="block text-row font-medium text-ink">自动选择</span>
                   <span class="mt-0.5 block truncate text-meta text-ink-3">按操作自动匹配，原图编辑优先用支持服务</span>
                 </span>
-                <IconCheck v-if="settings.defaultService === 'auto'" class="size-4.5 shrink-0 text-accent-brand" />
+                <span
+                  v-if="settings.defaultService === 'auto'"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                  aria-hidden="true"
+                >
+                  <IconCheck class="size-3.5 stroke-[2.5]" />
+                </span>
+                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
               </button>
 
               <button
@@ -273,20 +281,33 @@ onMounted(() => {
                 role="radio"
                 :aria-checked="settings.defaultService === 'gpt-image'"
                 :disabled="saving"
-                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5 md:hover:bg-sel-side"
+                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5"
+                :class="settings.defaultService === 'gpt-image' ? 'bg-accent-brand-soft/45' : 'md:hover:bg-sel-side'"
                 @click="selectEngine('gpt-image')"
               >
-                <span class="size-2 shrink-0 rounded-full" :class="gptService?.available ? 'bg-prov-ai' : 'bg-ink-3/45'" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
-                  <span class="block text-row font-medium text-ink">{{ settings.router.activeSource === 'router' ? '模型路由' : 'GPT Image' }}</span>
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-row font-medium text-ink">{{ settings.router.activeSource === 'router' ? '模型路由' : 'GPT Image' }}</span>
+                    <span
+                      class="rounded-full px-2 py-0.5 text-cap font-medium"
+                      :class="gptService?.available ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink-3'"
+                    >{{ gptService?.available ? '已就绪' : '未配置' }}</span>
+                  </span>
                   <span class="mt-0.5 block truncate text-meta text-ink-3">
                     <template v-if="gptService?.available">
                       {{ settings.router.activeSource === 'router' ? settings.router.model : '环境变量已配置' }} · {{ capabilities(gptService) }}
                     </template>
-                    <template v-else>尚未配置，填写下方路由地址即可启用</template>
+                    <template v-else>填写下方路由地址即可启用</template>
                   </span>
                 </span>
-                <IconCheck v-if="settings.defaultService === 'gpt-image'" class="size-4.5 shrink-0 text-accent-brand" />
+                <span
+                  v-if="settings.defaultService === 'gpt-image'"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                  aria-hidden="true"
+                >
+                  <IconCheck class="size-3.5 stroke-[2.5]" />
+                </span>
+                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
               </button>
 
               <button
@@ -294,17 +315,30 @@ onMounted(() => {
                 role="radio"
                 :aria-checked="settings.defaultService === 'comfyui'"
                 :disabled="saving"
-                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5 md:hover:bg-sel-side"
+                class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5"
+                :class="settings.defaultService === 'comfyui' ? 'bg-accent-brand-soft/45' : 'md:hover:bg-sel-side'"
                 @click="selectEngine('comfyui')"
               >
-                <span class="size-2 shrink-0 rounded-full" :class="comfyService?.available ? 'bg-prov-ai' : 'bg-ink-3/45'" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
-                  <span class="block text-row font-medium text-ink">ComfyUI</span>
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-row font-medium text-ink">ComfyUI</span>
+                    <span
+                      class="rounded-full px-2 py-0.5 text-cap font-medium"
+                      :class="comfyService?.available ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink-3'"
+                    >{{ comfyService?.available ? '已就绪' : '未配置' }}</span>
+                  </span>
                   <span class="mt-0.5 block truncate text-meta text-ink-3">
                     {{ comfyService?.available ? `本地工作流已就绪 · ${capabilities(comfyService)}` : '本地未配置' }}
                   </span>
                 </span>
-                <IconCheck v-if="settings.defaultService === 'comfyui'" class="size-4.5 shrink-0 text-accent-brand" />
+                <span
+                  v-if="settings.defaultService === 'comfyui'"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                  aria-hidden="true"
+                >
+                  <IconCheck class="size-3.5 stroke-[2.5]" />
+                </span>
+                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
               </button>
             </div>
           </section>
@@ -333,7 +367,7 @@ onMounted(() => {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    class="min-h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80"
+                    class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80"
                     :disabled="discovering || !routerUrl.trim()"
                     @click="fetchModels"
                   >
@@ -369,11 +403,18 @@ onMounted(() => {
                     v-for="item in visibleModels"
                     :key="item.id"
                     type="button"
-                    class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left transition active:bg-chip hover:bg-sel-side"
+                    class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left transition active:bg-chip"
+                    :class="routerModel === item.id ? 'bg-accent-brand-soft/45' : 'hover:bg-sel-side'"
                     @click="routerModel = item.id"
                   >
                     <span class="min-w-0 flex-1 truncate text-ui font-medium text-ink">{{ item.id }}</span>
-                    <IconCheck v-if="routerModel === item.id" class="size-4 shrink-0 text-accent-brand" />
+                    <span
+                      v-if="routerModel === item.id"
+                      class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                      aria-hidden="true"
+                    >
+                      <IconCheck class="size-3 stroke-[2.5]" />
+                    </span>
                     <span v-else class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">{{ item.suggestedKind === 'image' ? '绘图' : '文本' }}</span>
                   </button>
                   <p v-if="!visibleModels.length" class="px-3.5 py-4 text-meta text-ink-3">未识别出绘图模型，可切换到「全部」。</p>

@@ -2,7 +2,7 @@
 // Apple Atelier v4「章节与正文」工作区：章节目录 Teleport 进左侧统一栏 + 悬浮玻璃胶囊工具栏 + 纸面正文 + 移动端底部 Sheet。
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
-import { PhCheck as Check, PhCaretDown as ChevronDown, PhColumns as Columns2, PhCrosshair as Focus, PhImageSquare as ImagePlus, PhStack as Layers, PhPlus as Plus, PhSlidersHorizontal as SlidersHorizontal, PhX as X } from '@phosphor-icons/vue'
+import { CheckIcon as Check, ChevronDownIcon as ChevronDown, ViewColumnsIcon as Columns2, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal, XMarkIcon as X } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AtelierSegmented } from '../components/atelier'

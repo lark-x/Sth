@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { PhBookmarkSimple as Bookmark, PhCaretRight as ChevronRight, PhPlus as Plus, PhArrowCounterClockwise as RotateCcw, PhSparkle as Sparkles } from '@phosphor-icons/vue'
+import { BookmarkIcon as Bookmark, ChevronRightIcon as ChevronRight, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import QuestionComposerDialog from './QuestionComposerDialog.vue'
 import { useQuestionsPage } from './useQuestions'

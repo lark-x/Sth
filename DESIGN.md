@@ -2,12 +2,14 @@
 
 ## 2026-12-23 Claude-Atelier 质感升级：定制极简核心图标、原生字体、暖陶土配色与内嵌分组表单（用户拍板）
 
-- **定制极简核心图标（`frontend/components/icons/CoreIcons.ts`）**：核心导航栏（`今天 / 记录 / 作品 / 图库 / 任务`）、设置与顶栏 chrome（返回、关闭、前进箭头、搜索、设置齿轮、新建记录、连接、模型、外观、Wifi、地球、加号、发送、勾选）以及无底框缎带 `SthMark` 字标统一采用手绘 24×24 极简矢量（未选中 `1.65px` 圆头描边，选中态干净实心镂空）；次要语义图标继续复用 `@phosphor-icons/vue`。
-- **移除底部标签栏 Material 3 灰椭圆底托**：`MobileTabBar` 保留透明居中 44×28 光学容器以兼容布局基准，取消灰色椭圆药丸背景，改用毛玻璃半透明底栏（`--glass-strong` + `blur(24px) saturate(180%)`）、`1px` 顶部分隔线与干净的未选/选中字重与图标实心切换。停靠高度严格保持 `61px` / 矮屏 `51px`（含安全区），与抽屉底栏保持 `0px` 接缝对齐。
+- **品牌标保留原版蓝色 `S` 折带矢量（`web/assets/app-icon.svg`），全站 UI 图标统一迁移至 `@heroicons/vue`**：应用内（今天页、抽屉、桌面导航轨、登录页）与主屏幕统一沿用原版 `web/assets/app-icon.svg`；彻底移除手写 `frontend/components/icons/CoreIcons.ts` 与 `@phosphor-icons/vue`，全站统一采用 `@heroicons/vue`（`24/outline` 细线常规态 + `24/solid` 实心选中态用于底部标签栏、桌面导航轨及图库收藏心形）。
+- **方案 A · 悬浮液态毛玻璃一体胶囊底栏**：`MobileTabBar` 改为悬浮居中圆角毛玻璃胶囊（`--tabbar-glass` + `blur(24px) saturate(185%)` + `--tabbar-border` + `--tabbar-shadow`），移除底部贯穿横杠，选中态采用 CSSOM `translate3d` 滑动柔和陶土高亮胶囊（`--tabbar-active-bg` / `--tabbar-active-shadow`）搭配主题色实心图标与加粗标签；外框高度 `74px` / 矮屏 `62px`（含安全区），`MobileHistory` 抽屉底栏高度同步对齐。
+- **精致全圆角分段器与左对齐单选列表**：`AtelierSegmented` 统一收紧为轻盈全圆角胶囊（`xs` 30px / `sm` 34px，去除移动端肥厚 44px 砖块与滑块生硬 `ring-1`）；`绘图引擎`、`模型选择`、`文字模型` 与 `归属作品` 列表移除左侧错位小灰点，状态改为标题旁精致胶囊徽标（`已就绪 / 未配置`），选中行带柔和陶土淡底与右侧实心圆形勾选徽章。
 - **原生 Apple 字体优先与暖陶土统一色板**：`--font-sans` 将 `-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC"` 提前至 `"Inter Local"` 与 `"Noto Sans SC Variable"` 之前，iOS/macOS 优先使用原生系统字体。Day / Night / Book 全站收敛为温润文学陶土体系（Day `#b85633`、Night `#d97757`、Book `#9a5532`），删除旧冷灰与高亮蓝覆写；危险/错误红 `--brand` 与品牌陶土强调色清晰分离。
 - **反转分组抬升与内嵌分隔线（Inset Grouped Elevation）**：新增 `--grouped-bg`、`--grouped-card`、`--sheet-bg`、`--seg-thumb`、`--switch-thumb`、`--switch-off` 令牌以及 `.ios-group`、`.ios-list`、`.ios-list-icon` 样式——Day 下纯白卡片浮于温润米白底面（`#f5f3ec`），Night 下暖炭灰卡片（`#252420`）浮于深炭底面（`#1c1b18`），分隔线精确缩进至文字起点（带图标行 `3.125rem` / 桌面 `3.375rem`）。
 - **去框中框表单与无框独立顶栏**：移动端设置首页去掉彩色方底托徽标，改用裸露 `size-5` 细线图标；独立全屏工具层（设置/任务）左上返回/关闭按钮使用无边框 `bare` 触控区；`/settings/art`、`/settings/models`、`/settings/connections` 及各半屏 Sheet 全部采用无边框行内表单与紧凑 `拉取模型` 胶囊按钮；`AtelierSwitch` 升级为白圆点 iOS 胶囊开关，`AtelierSegmented` 滑块使用 `--seg-thumb` 保证暗色下层次清晰。
 - **直接内联外观切换（移除 `Aa` 预览弹层）**：设置页「外观」分组改为直接内联的 `主题 / 字体大小 / 行距`（桌面另含 `正文宽度`）分段控件，不再打开半屏弹层；正文/导航轨里的 `ReadingOptions` 同样去掉 3 张 `Aa` 色卡与示例句框，收紧为同样简洁的分段行。
+- **移动端软键盘适配、双排速记框与无缝表面色**：软键盘弹出时自动隐藏 `MobileTabBar`、固定紧凑 `48px` `.mobile-header` 并折叠「今天」大欢迎语，轻点空白区可失焦收起键盘（保留 iOS 独立 PWA 聚焦兜底，仅在 `visualViewport` 缩小时锁定 `scrollTo(0, 0)`）；手机端「今天」速记改为全宽双排 `22px` 圆角卡（上排全宽 `Textarea` 配 `enterkeyhint="enter"` 与 `max-h-44`，下排左下 `+` 与可点元数据胶囊、右下 `36px` 圆钮配 `44px` 热区）；移动端 `html, body` 与 `theme-color` 默认统一为 `--paper`，独立设置/任务页经 `data-mobile-surface="grouped"` 切换为 `--grouped-bg`，消除状态栏与键盘边缘色带断层。
 
 ## 2026-12-23 Phosphor 图标、原生设置二级页与统一模型路由（用户拍板）
 

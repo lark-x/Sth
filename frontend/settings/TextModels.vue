@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { PhArrowsClockwise as RefreshCw } from '@phosphor-icons/vue'
-import { IconCheck, IconChevronRight, IconModels, IconPlus } from '../components/icons/CoreIcons'
+import { ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
+import {
+  CheckIcon as IconCheck,
+  ChevronRightIcon as IconChevronRight,
+  PlusIcon as IconPlus,
+  SparklesIcon as IconModels,
+} from '@heroicons/vue/24/outline'
 import { AtelierCheckbox } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -110,7 +115,7 @@ async function fetchModels() {
               <div class="space-y-1 px-4 py-3">
                 <div class="flex items-center justify-between gap-2">
                   <label for="text-model-base-url" class="text-meta font-medium text-ink-2">服务地址</label>
-                  <Button v-if="!hosted" type="button" variant="ghost" size="sm" class="min-h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80" :disabled="discovering || !state.baseUrl.trim()" @click="fetchModels">
+                  <Button v-if="!hosted" type="button" variant="ghost" size="sm" class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80" :disabled="discovering || !state.baseUrl.trim()" @click="fetchModels">
                     <RefreshCw v-if="discovering" class="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     {{ discovering ? '拉取中…' : '拉取' }}
                   </Button>
@@ -127,7 +132,13 @@ async function fetchModels() {
                   @click="state.model = item.id; state.confirmedLocal = true"
                 >
                   <span class="min-w-0 flex-1 truncate text-ink">{{ item.id }}</span>
-                  <IconCheck v-if="state.model === item.id" class="size-3.5 shrink-0 text-accent-brand" />
+                  <span
+                    v-if="state.model === item.id"
+                    class="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                    aria-hidden="true"
+                  >
+                    <IconCheck class="size-3 stroke-[2.5]" />
+                  </span>
                 </button>
               </div>
               <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
@@ -157,7 +168,13 @@ async function fetchModels() {
                 </div>
                 <p class="mt-0.5 text-meta break-all text-ink-3">{{ item.baseUrl }}</p>
               </div>
-              <IconCheck v-if="item.modelId === settings.defaultId" class="mt-0.5 size-4.5 shrink-0 text-accent-brand" />
+              <span
+                v-if="item.modelId === settings.defaultId"
+                class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                aria-hidden="true"
+              >
+                <IconCheck class="size-3.5 stroke-[2.5]" />
+              </span>
             </div>
             <div v-if="state.removeId === item.modelId" class="flex flex-wrap items-center gap-1">
               <span class="text-ui">移除这个模型？</span>

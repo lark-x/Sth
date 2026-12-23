@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { useRouter } from '../navigation/context'
-import { PhCaretLeft as ChevronLeft, PhBookOpen as BookOpen, PhBracketsCurly as Braces, PhEye as Eye, PhFlask as FlaskConical, PhClockCounterClockwise as History, PhPlus as Plus, PhScales as Scale, PhSparkle as Sparkles } from '@phosphor-icons/vue'
+import { ChevronLeftIcon as ChevronLeft, BookOpenIcon as BookOpen, CodeBracketIcon as Braces, EyeIcon as Eye, BeakerIcon as FlaskConical, ClockIcon as History, PlusIcon as Plus, ScaleIcon as Scale, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { useLabStore, type LabSection } from './lab-store'
 

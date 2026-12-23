@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  PhBookOpenText as BookOpenText,
-  PhCaretRight as ChevronRight,
-  PhClock as Clock3,
-  PhLinkSimple as Link2,
-  PhCheckCircle as CircleCheck,
-  PhListChecks as ListTodo,
-  PhMagnifyingGlass as Search,
-  PhGearSix as Settings,
-  PhStack as Layers,
-  PhTextAa as Type,
-} from '@phosphor-icons/vue'
+  BookOpenIcon as BookOpenText,
+  ChevronRightIcon as ChevronRight,
+  ClockIcon as Clock3,
+  LinkIcon as Link2,
+  CheckCircleIcon as CircleCheck,
+  ClipboardDocumentCheckIcon as ListTodo,
+  MagnifyingGlassIcon as Search,
+  Cog6ToothIcon as Settings,
+  Square3Stack3DIcon as Layers,
+  AdjustmentsHorizontalIcon as Type,
+} from '@heroicons/vue/24/outline'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
 import ReadingOptions from '../workbench/ReadingOptions.vue'

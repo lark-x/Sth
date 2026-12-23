@@ -3,33 +3,40 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import {
-  PhCheck as Check,
-  PhCaretDown as ChevronDown,
-  PhCompass as Compass,
-  PhDownloadSimple as Download,
-  PhFileText as FileText,
-  PhGlobe as Globe,
-  PhImage as ImageIcon,
-  PhImages as Images,
-  PhLinkSimple as Link2,
-  PhDotsThree as MoreHorizontal,
-  PhSidebarSimple as PanelLeftClose,
-  PhSidebarSimple as PanelLeftOpen,
-  PhPlus as Plus,
-  PhScales as Scale,
-  PhUsers as Users,
-  PhWifiHigh as Wifi,
-} from '@phosphor-icons/vue'
+  CheckIcon as Check,
+  ChevronDownIcon as ChevronDown,
+  MapIcon as Compass,
+  ArrowDownTrayIcon as Download,
+  DocumentTextIcon as FileText,
+  GlobeAltIcon as Globe,
+  PhotoIcon as ImageIcon,
+  PhotoIcon as Images,
+  LinkIcon as Link2,
+  EllipsisHorizontalIcon as MoreHorizontal,
+  Bars3BottomLeftIcon as PanelLeftClose,
+  Bars3BottomLeftIcon as PanelLeftOpen,
+  PlusIcon as Plus,
+  ScaleIcon as Scale,
+  UsersIcon as Users,
+  WifiIcon as Wifi,
+} from '@heroicons/vue/24/outline'
 import {
-  IconBooks,
-  IconGallery,
-  IconRecords,
-  IconSearch,
-  IconSettings,
-  IconTasks,
-  IconToday,
-  SthMark,
-} from '../components/icons/CoreIcons'
+  BookOpenIcon as IconBooks,
+  ClipboardDocumentCheckIcon as IconTasks,
+  Cog6ToothIcon as IconSettings,
+  DocumentTextIcon as IconRecords,
+  HomeIcon as IconToday,
+  MagnifyingGlassIcon as IconSearch,
+  PhotoIcon as IconGallery,
+} from '@heroicons/vue/24/outline'
+import {
+  BookOpenIcon as IconBooksSolid,
+  ClipboardDocumentCheckIcon as IconTasksSolid,
+  Cog6ToothIcon as IconSettingsSolid,
+  DocumentTextIcon as IconRecordsSolid,
+  HomeIcon as IconTodaySolid,
+  PhotoIcon as IconGallerySolid,
+} from '@heroicons/vue/24/solid'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
@@ -45,7 +52,7 @@ import ActivityDialog from '../workbench/ActivityDialog.vue'
 import AiConnectDialog from '../workbench/AiConnectDialog.vue'
 import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
-import { chooseCover } from '../workbench/reading'
+import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
 import MobileHistory from './MobileHistory.vue'
 import MobileBackButton from './MobileBackButton.vue'
@@ -68,18 +75,107 @@ const { navigate, back, openSearch, routePath, requestExternalLeave, tabMemory }
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
-const viewport = window.visualViewport
-const keyboardBounds = ref<{ height: string; top: string }>()
-function fitKeyboard() {
-  // iOS can pan the visible viewport instead of resizing the layout viewport.
-  keyboardBounds.value = viewport && viewport.scale === 1 && window.innerHeight - viewport.height >= 100
-    ? { height: viewport.height + 'px', top: viewport.offsetTop + 'px' }
-    : undefined
+const isIOS = typeof navigator !== 'undefined'
+  && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+])
+function isEditableElement(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  if (el.isContentEditable) return true
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled
+  if (el instanceof HTMLInputElement) {
+    return !el.readOnly && !el.disabled && !NON_TEXT_INPUT_TYPES.has(el.type.toLowerCase())
+  }
+  return false
 }
+const viewport = window.visualViewport
+const editableFocused = ref(false)
+const mobileKeyboardOpen = ref(false)
+const keyboardBounds = ref<{ height: string; top: string }>()
+let baselineHeight = Math.max(window.innerHeight, viewport?.height ?? 0)
+let baselineWidth = window.innerWidth
+let blurTimer: ReturnType<typeof setTimeout> | undefined
+let settleRaf: number | undefined
+let settleTimers: ReturnType<typeof setTimeout>[] = []
+
+function clearSettleTimers() {
+  if (settleRaf !== undefined) {
+    cancelAnimationFrame(settleRaf)
+    settleRaf = undefined
+  }
+  for (const timer of settleTimers) clearTimeout(timer)
+  settleTimers = []
+}
+
+function fitKeyboard() {
+  if (desktop.value) {
+    keyboardBounds.value = undefined
+    mobileKeyboardOpen.value = false
+    return
+  }
+  if (Math.abs(window.innerWidth - baselineWidth) >= 2) {
+    baselineWidth = window.innerWidth
+    baselineHeight = Math.max(window.innerHeight, viewport?.height ?? 0)
+  } else if (!editableFocused.value) {
+    baselineHeight = Math.max(baselineHeight, window.innerHeight, viewport?.height ?? 0)
+  }
+  const scaleOk = viewport ? Math.abs(viewport.scale - 1) < 0.02 : true
+  const innerDrop = viewport ? window.innerHeight - viewport.height : 0
+  const baselineDrop = viewport && editableFocused.value ? baselineHeight - viewport.height : 0
+  const viewportShrunk = Boolean(viewport && scaleOk && (innerDrop >= 100 || baselineDrop >= 100))
+  mobileKeyboardOpen.value = viewportShrunk || (isIOS && editableFocused.value)
+  // iOS can pan the visible viewport instead of resizing the layout viewport.
+  if (viewport && viewportShrunk) {
+    if (window.scrollY !== 0) window.scrollTo(0, 0)
+    keyboardBounds.value = { height: viewport.height + 'px', top: viewport.offsetTop + 'px' }
+  } else {
+    keyboardBounds.value = undefined
+  }
+}
+
+function scheduleFitKeyboard() {
+  clearSettleTimers()
+  fitKeyboard()
+  settleRaf = requestAnimationFrame(() => {
+    settleRaf = undefined
+    fitKeyboard()
+  })
+  settleTimers = [
+    setTimeout(fitKeyboard, 120),
+    setTimeout(fitKeyboard, 320),
+  ]
+}
+
 if (viewport) {
   useEventListener(viewport, ['resize', 'scroll'], fitKeyboard)
   onMounted(fitKeyboard)
 }
+useEventListener(document, 'focusin', event => {
+  if (desktop.value || !isEditableElement(event.target)) return
+  clearTimeout(blurTimer)
+  blurTimer = undefined
+  editableFocused.value = true
+  scheduleFitKeyboard()
+})
+useEventListener(document, 'focusout', () => {
+  if (desktop.value) return
+  clearTimeout(blurTimer)
+  blurTimer = setTimeout(() => {
+    blurTimer = undefined
+    if (isEditableElement(document.activeElement)) return
+    editableFocused.value = false
+    if (window.scrollY !== 0) window.scrollTo(0, 0)
+    scheduleFitKeyboard()
+  }, 120)
+})
+watch(desktop, () => {
+  clearTimeout(blurTimer)
+  blurTimer = undefined
+  clearSettleTimers()
+  if (desktop.value) editableFocused.value = false
+  fitKeyboard()
+})
 // DialogPortal mounts sheets outside the workspace, so both need the same visible bounds.
 watch([desktop, keyboardBounds], ([isDesktop, bounds], _, onCleanup) => {
   if (isDesktop || !bounds || !viewport) return
@@ -136,7 +232,7 @@ const showShellMobileHeader = computed(() =>
 const isStandaloneMobileRoute = computed(() =>
   !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
 )
-const showMobileTabBar = computed(() => !desktop.value && !isStandaloneMobileRoute.value)
+const showMobileTabBar = computed(() => !desktop.value && !isStandaloneMobileRoute.value && !mobileKeyboardOpen.value)
 const isStandaloneRoot = computed(() =>
   (props.route.name === 'settings' && props.route.path === '/settings')
   || (props.route.name === 'tasks' && !props.route.href),
@@ -147,16 +243,21 @@ const mobileBackLabel = computed(() => {
   return props.route.name === 'settings' ? '关闭设置' : '关闭任务'
 })
 watch(
-  [desktop, showMobileTabBar, keyboardBounds],
-  ([isDesktop, hasTabBar, bounds], _, onCleanup) => {
+  [desktop, showMobileTabBar, mobileKeyboardOpen, isStandaloneMobileRoute],
+  ([isDesktop, hasTabBar, kbOpen, standalone], _, onCleanup) => {
     const data = document.documentElement.dataset
+    STUDIO_SHELL.mobileKeyboard = !isDesktop && kbOpen
     if (!isDesktop && !hasTabBar) data.mobileTabs = 'hidden'
     else delete data.mobileTabs
-    if (!isDesktop && bounds) data.mobileKeyboard = 'open'
+    if (!isDesktop && kbOpen) data.mobileKeyboard = 'open'
     else delete data.mobileKeyboard
+    if (!isDesktop && standalone) data.mobileSurface = 'grouped'
+    else delete data.mobileSurface
+    syncThemeMeta(reader.theme, !isDesktop && standalone ? 'grouped' : 'paper')
     onCleanup(() => {
       delete data.mobileTabs
       delete data.mobileKeyboard
+      delete data.mobileSurface
     })
   },
   { immediate: true, flush: 'sync' },
@@ -401,11 +502,11 @@ const activeRailSection = computed<RailSection>(() => {
 })
 
 const railPrimaryItems = [
-  { id: 'today', label: '今天', short: '今天', path: '/', icon: IconToday, prefetch: 'today' },
-  { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: IconRecords, prefetch: 'records' },
-  { id: 'projects', label: '作品', short: '作品', path: '', icon: IconBooks, prefetch: 'story' },
-  { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: IconGallery, prefetch: 'libraryGallery' },
-  { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: IconTasks, prefetch: 'tasks' },
+  { id: 'today', label: '今天', short: '今天', path: '/', icon: IconToday, activeIcon: IconTodaySolid, prefetch: 'today' },
+  { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: IconRecords, activeIcon: IconRecordsSolid, prefetch: 'records' },
+  { id: 'projects', label: '作品', short: '作品', path: '', icon: IconBooks, activeIcon: IconBooksSolid, prefetch: 'story' },
+  { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: IconGallery, activeIcon: IconGallerySolid, prefetch: 'libraryGallery' },
+  { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: IconTasks, activeIcon: IconTasksSolid, prefetch: 'tasks' },
 ] as const
 
 const mobileParent = computed(() => {
@@ -618,6 +719,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(blurTimer)
+  clearSettleTimers()
   window.removeEventListener('keydown', onGlobalKey)
   railRo?.disconnect()
   STUDIO_SHELL.sidebarOpen = false
@@ -625,6 +728,7 @@ onBeforeUnmount(() => {
   STUDIO_SHELL.headerSlotReady = false
   STUDIO_SHELL.headerQuiet = false
   STUDIO_SHELL.mobileChromeMode = 'tabs'
+  STUDIO_SHELL.mobileKeyboard = false
 })
 
 defineExpose({
@@ -635,7 +739,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
+  <div data-studio-shell class="relative flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
     :class="!desktop && keyboardBounds && 'fixed inset-x-0'"
     :style="!desktop ? keyboardBounds : undefined"
     @touchstart.passive="startMobileGesture" @touchmove="moveMobileGesture"
@@ -655,7 +759,7 @@ defineExpose({
         @pointerenter="prefetchRail('today')"
         @click.prevent="go('/', 'lateral')"
       >
-        <SthMark class="size-7 text-accent-brand" />
+        <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
       </a>
 
       <nav
@@ -685,7 +789,7 @@ defineExpose({
           @focus="prefetchRail(item.prefetch)"
           @click="onRailClick(item.id)"
         >
-          <component :is="item.icon" class="size-5 shrink-0" :active="activeRailSection === item.id" />
+          <component :is="activeRailSection === item.id ? item.activeIcon : item.icon" class="size-5 shrink-0" aria-hidden="true" />
           <span class="leading-none">{{ item.short }}</span>
         </button>
       </nav>
@@ -764,7 +868,7 @@ defineExpose({
           @focus="prefetchRail('settings')"
           @click="go('/settings', 'lateral')"
         >
-          <IconSettings class="size-4" :active="activeRailSection === 'settings'" />
+          <component :is="activeRailSection === 'settings' ? IconSettingsSolid : IconSettings" class="size-4" aria-hidden="true" />
         </button>
       </div>
     </aside>
@@ -1008,7 +1112,7 @@ defineExpose({
 
       </div>
 
-      <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" :keyboard="Boolean(keyboardBounds)" @select="onMobileTab" />
+      <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" @select="onMobileTab" />
     </div>
 
     <MobileHistory

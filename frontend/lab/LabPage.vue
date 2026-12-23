@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
-import { PhCircleNotch as LoaderCircle, PhX as X } from '@phosphor-icons/vue'
+import { ArrowPathIcon as LoaderCircle, XMarkIcon as X } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 import BlindReviewPanel from './BlindReviewPanel.vue'

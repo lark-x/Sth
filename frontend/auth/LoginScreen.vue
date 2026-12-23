@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { SthMark } from '../components/icons/CoreIcons'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { APP_VERSION_LABEL } from '../lib/version'
@@ -17,7 +16,7 @@ async function submit() {
   <main class="grid min-h-dvh place-items-center bg-canvas px-4 py-8 pt-safe safe-top-base-8 pb-safe">
     <section class="atelier-surface-group w-full max-w-sm rounded-3xl p-7 shadow-lg sm:p-8" aria-labelledby="login-title">
       <div class="flex items-center gap-2.5 text-ink">
-        <SthMark class="size-7 text-accent-brand" />
+        <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
         <span class="text-head font-semibold tracking-tight">Sth</span>
         <span class="text-meta text-ink-3" data-app-version>{{ APP_VERSION_LABEL }}</span>
       </div>

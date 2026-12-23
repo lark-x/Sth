@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuRadioItemEmits, DropdownMenuRadioItemProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { PhCircle as Circle } from "@phosphor-icons/vue"
+import { MinusCircleIcon as Circle } from '@heroicons/vue/24/outline'
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import {

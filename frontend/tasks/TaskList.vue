@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { PhFunnel as Filter } from '@phosphor-icons/vue'
+import { FunnelIcon as Filter } from '@heroicons/vue/24/outline'
 import { AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'

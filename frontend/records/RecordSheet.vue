@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IconClose } from '../components/icons/CoreIcons'
+import { XMarkIcon } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
@@ -18,7 +18,7 @@ const emit = defineEmits<{ close: []; keydown: [event: KeyboardEvent] }>()
         <div class="flex items-center gap-1">
           <slot name="action" />
           <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-10" :aria-label="closeLabel" :disabled="busy" @click="emit('close')">
-            <IconClose class="size-4.5" />
+            <XMarkIcon class="size-4.5" aria-hidden="true" />
           </Button>
         </div>
       </div>

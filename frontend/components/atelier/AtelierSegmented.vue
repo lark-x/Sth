@@ -72,13 +72,13 @@ watch(() => [props.modelValue, props.options], () => {
     ref="trackRef"
     role="group"
     :aria-label="ariaLabel"
-    class="atelier-seg relative inline-flex max-w-full flex-wrap items-center gap-0.5"
+    class="atelier-seg relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full"
     :class="[fullWidth ? 'w-full' : '', disabled ? 'opacity-60' : '']"
   >
     <span
       v-if="thumbReady"
       aria-hidden="true"
-      class="pointer-events-none absolute top-0 left-0 rounded-[7px] bg-seg-thumb shadow-xs ring-1 ring-line/60 transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
+      class="pointer-events-none absolute top-0 left-0 rounded-full bg-seg-thumb shadow-(--shadow-seg-thumb) transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
       :style="thumbStyle"
     />
     <button
@@ -88,15 +88,15 @@ watch(() => [props.modelValue, props.options], () => {
       type="button"
       :disabled="disabled"
       :aria-pressed="modelValue === opt.value"
-      class="relative z-1 inline-flex min-h-11 items-center justify-center gap-1 rounded-[7px] px-2.5 text-meta whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/35 active:scale-[0.98] motion-reduce:active:scale-100"
+      class="relative z-1 inline-flex items-center justify-center gap-1 rounded-full text-meta whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/35 active:scale-[0.97] motion-reduce:active:scale-100"
       :class="[
         fullWidth ? 'min-w-0 flex-1' : '',
-        size === 'xs' ? 'sm:min-h-6 sm:px-2' : 'sm:min-h-7 sm:px-2.5',
+        size === 'xs' ? 'h-7.5 px-3 md:h-7 md:px-2.5' : 'h-8.5 px-3.5 md:h-7.5 md:px-3',
         modelValue === opt.value
           ? thumbReady
             ? 'font-semibold text-ink'
-            : 'bg-seg-thumb font-semibold text-ink shadow-xs ring-1 ring-line/60'
-          : 'font-medium text-ink-2 hover:text-ink',
+            : 'bg-seg-thumb font-semibold text-ink shadow-(--shadow-seg-thumb)'
+          : 'font-medium text-ink-3 hover:text-ink',
       ]"
       @click="emit('update:modelValue', opt.value)"
     >

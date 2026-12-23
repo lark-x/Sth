@@ -2,33 +2,34 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  PhWarningCircle as AlertCircle,
-  PhArrowsLeftRight as ArrowLeftRight,
-  PhCheck as Check,
-  PhCaretLeft as ChevronLeft,
-  PhCaretRight as ChevronRight,
-  PhClock as Clock,
-  PhDownloadSimple as Download,
-  PhFolder as Folder,
-  PhFolderPlus as FolderPlus,
-  PhHeart as Heart,
-  PhImage as ImageIcon,
-  PhImages as Images,
-  PhInfo as Info,
-  PhStack as Layers,
-  PhDotsThree as MoreHorizontal,
-  PhPencilSimple as Pencil,
-  PhPlus as Plus,
-  PhArrowsClockwise as RefreshCw,
-  PhArrowCounterClockwise as RotateCcw,
-  PhMagnifyingGlass as Search,
-  PhExport as Share2,
-  PhSparkle as Sparkles,
-  PhSquare as Square,
-  PhTrash as Trash2,
-  PhUploadSimple as Upload,
-  PhX as X,
-} from '@phosphor-icons/vue'
+  ExclamationCircleIcon as AlertCircle,
+  ArrowsRightLeftIcon as ArrowLeftRight,
+  CheckIcon as Check,
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+  ClockIcon as Clock,
+  ArrowDownTrayIcon as Download,
+  FolderIcon as Folder,
+  FolderPlusIcon as FolderPlus,
+  HeartIcon as Heart,
+  PhotoIcon as ImageIcon,
+  PhotoIcon as Images,
+  InformationCircleIcon as Info,
+  Square3Stack3DIcon as Layers,
+  EllipsisHorizontalIcon as MoreHorizontal,
+  PencilIcon as Pencil,
+  PlusIcon as Plus,
+  ArrowPathIcon as RefreshCw,
+  ArrowUturnLeftIcon as RotateCcw,
+  MagnifyingGlassIcon as Search,
+  ArrowUpOnSquareIcon as Share2,
+  SparklesIcon as Sparkles,
+  StopIcon as Square,
+  TrashIcon as Trash2,
+  ArrowUpTrayIcon as Upload,
+  XMarkIcon as X,
+} from '@heroicons/vue/24/outline'
+import { HeartIcon as HeartSolid } from '@heroicons/vue/24/solid'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
@@ -1181,7 +1182,7 @@ defineExpose({ openImage, reload })
                       class="absolute top-2 right-2 rounded-full bg-paper p-1.5 text-brand shadow-sm"
                       title="已收藏"
                     >
-                      <Heart class="size-3.5" weight="fill" aria-hidden="true" />
+                      <HeartSolid class="size-3.5" aria-hidden="true" />
                     </span>
                     <span
                       v-if="selecting"
@@ -1372,7 +1373,7 @@ defineExpose({ openImage, reload })
           :disabled="busy"
           @click="toggleFavoriteCurrent"
         >
-          <Heart class="size-4" :weight="detail.item.favorite ? 'fill' : 'regular'" :class="detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
+          <component :is="detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
         </Button>
         <DropdownMenu v-if="detail">
           <DropdownMenuTrigger as-child>

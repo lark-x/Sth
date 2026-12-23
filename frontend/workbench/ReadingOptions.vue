@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMobilePanel } from '../navigation/context'
 import { useMediaQuery } from '@vueuse/core'
-import { IconAppearance, IconClose } from '../components/icons/CoreIcons'
+import { AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
@@ -18,7 +18,7 @@ const measureOptions = Object.entries(measures).map(([value, label]) => ({ value
   <Dialog :open="mobile ? open : undefined" @update:open="mobile && (open = $event)">
     <DialogTrigger as-child>
       <slot name="trigger">
-        <Button variant="ghost" size="icon" aria-label="主题与排版" title="主题与排版" class="size-10 rounded-xl text-ink-2 hover:bg-sel-side hover:text-ink"><IconAppearance class="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="主题与排版" title="主题与排版" class="size-10 rounded-xl text-ink-2 hover:bg-sel-side hover:text-ink"><AdjustmentsHorizontalIcon class="size-4" aria-hidden="true" /></Button>
       </slot>
     </DialogTrigger>
     <DialogContent
@@ -30,7 +30,7 @@ const measureOptions = Object.entries(measures).map(([value, label]) => ({ value
         <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">主题与排版</DialogTitle>
         <DialogClose as-child>
           <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-transparent text-ink-2 hover:bg-chip/60 sm:size-10 md:size-8" aria-label="关闭">
-            <IconClose class="size-4.5" />
+            <XMarkIcon class="size-4.5" aria-hidden="true" />
           </Button>
         </DialogClose>
       </header>

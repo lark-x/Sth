@@ -16,9 +16,17 @@ export const THEME_META_COLORS: Record<string, string> = {
   night: '#1c1b18',
 }
 
-export function syncThemeMeta(theme: string) {
+export const THEME_GROUPED_META_COLORS: Record<string, string> = {
+  day: '#f5f3ec',
+  book: '#f4efe6',
+  night: '#1c1b18',
+}
+
+export function syncThemeMeta(theme: string, surface?: 'paper' | 'grouped') {
   if (typeof document === 'undefined') return
-  const color = THEME_META_COLORS[theme] ?? THEME_META_COLORS.day
+  const resolved = surface ?? (document.documentElement.dataset.mobileSurface === 'grouped' ? 'grouped' : 'paper')
+  const palette = resolved === 'grouped' ? THEME_GROUPED_META_COLORS : THEME_META_COLORS
+  const color = palette[theme] ?? palette.day
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', color)
   document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')
     ?.setAttribute('content', theme === 'night' ? 'black' : 'default')

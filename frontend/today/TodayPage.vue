@@ -2,8 +2,17 @@
 // 首页「今天」（PRODUCT.md）：极简排版阅读流 —— 速记 → 待我过目 → 还没编入的记录 → 我的作品。
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
-import { PhArrowRight as ArrowRight, PhCheckCircle as CircleCheck, PhCopy as Copy, PhDotsThree as MoreHorizontal } from '@phosphor-icons/vue'
-import { IconArrowUp, IconBooks, IconCheck, IconChevronRight, IconClose, IconPlus, IconRecords, IconSearch, SthMark } from '../components/icons/CoreIcons'
+import { ArrowRightIcon as ArrowRight, CheckCircleIcon as CircleCheck, DocumentDuplicateIcon as Copy, EllipsisHorizontalIcon as MoreHorizontal } from '@heroicons/vue/24/outline'
+import {
+  ArrowUpIcon as IconArrowUp,
+  BookOpenIcon as IconBooks,
+  CheckIcon as IconCheck,
+  ChevronRightIcon as IconChevronRight,
+  DocumentTextIcon as IconRecords,
+  MagnifyingGlassIcon as IconSearch,
+  PlusIcon as IconPlus,
+  XMarkIcon as IconClose,
+} from '@heroicons/vue/24/outline'
 import { ApiError, callOperation, describe, newStep, receipt, type PendingOp } from '../api/invoke'
 import { mobileSync } from '../api/mobile-sync'
 import { subscribeLiveEvents } from '../api/live-events'
@@ -190,6 +199,16 @@ function onNoteKey(event: KeyboardEvent) {
   if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault()
     void saveNote()
+  }
+}
+
+function dismissMobileKeyboard(event: Event) {
+  if (STUDIO_SHELL.desktop || !STUDIO_SHELL.mobileKeyboard) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, [role="button"], [contenteditable]')) return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable]')) {
+    active.blur()
   }
 }
 
@@ -438,57 +457,66 @@ onUnmounted(() => {
             <p class="min-w-0 flex-1 text-meta text-brand">{{ saveError }}</p>
             <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-full px-3 text-accent-brand" :disabled="saving" @click="saveNote">重试</Button>
           </div>
-          <div class="mx-4 mt-2 mb-1.5 rounded-[28px] border border-line bg-grouped-card p-1.5 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input md:mx-0 md:mt-0 md:mb-0 md:block md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
-            <p v-if="metaSummary" class="truncate px-2.5 pt-1 pb-0.5 text-meta text-ink-3 md:hidden">{{ metaSummary }}</p>
-            <div class="flex items-end gap-2.5 md:block">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="size-11 shrink-0 rounded-full text-ink-2 hover:bg-chip sm:size-11 md:hidden"
-                aria-label="速记选项"
-                @click="metaOpen = true"
-              >
-                <IconPlus class="size-5.5" />
-              </Button>
-              <label for="today-note-input" class="sr-only">随手记一笔</label>
-              <Textarea
-                id="today-note-input"
-                v-model="draft"
-                rows="1"
-                class="max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-2.5 text-field leading-6 shadow-none focus-visible:ring-0 md:max-h-none md:min-h-18 md:py-0 md:text-body"
-                placeholder="随手记一笔…"
-                @keydown="onNoteKey"
-              />
-              <div class="flex shrink-0 items-center justify-between gap-3 md:mt-4">
-                <div v-if="STUDIO_SHELL.desktop" class="min-w-0 flex-1">
-                  <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
-                  <p v-else-if="savedNotice" role="status" class="break-words text-meta text-ink-2">{{ savedNotice }}</p>
-                  <p v-else class="hidden text-meta text-ink-3 sm:block">Ctrl / ⌘ + Enter 保存</p>
-                </div>
+          <div class="mx-4 mt-1.5 mb-2 rounded-[22px] border border-line bg-grouped-card px-3.5 pt-2.5 pb-2 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input md:mx-0 md:mt-0 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <label for="today-note-input" class="sr-only">随手记一笔</label>
+            <Textarea
+              id="today-note-input"
+              v-model="draft"
+              rows="1"
+              enterkeyhint="enter"
+              class="max-h-44 min-h-9 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 md:max-h-none md:min-h-18 md:px-0 md:py-0 md:text-body"
+              placeholder="随手记一笔…"
+              @keydown="onNoteKey"
+            />
+            <div class="mt-1.5 flex items-center justify-between gap-2 md:mt-4 md:gap-3">
+              <div class="flex min-w-0 flex-1 items-center gap-1.5">
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  class="size-11 rounded-full px-0 disabled:opacity-100 sm:size-11 md:h-9 md:min-h-9 md:w-auto md:bg-transparent md:px-4 md:disabled:opacity-70"
-                  :class="draft.trim() ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92 md:bg-transparent md:text-ink md:hover:bg-sel-side' : 'bg-chip text-ink-3 md:bg-transparent md:text-ink-2'"
-                  :aria-label="saving ? '正在保存…' : '记下'"
-                  :disabled="saving || !draft.trim()"
-                  @click="saveNote"
+                  size="icon"
+                  class="relative -ml-1 size-9 shrink-0 rounded-full text-ink-2 hover:bg-chip after:absolute after:-inset-1 after:content-[''] sm:size-9 coarse:size-9 md:hidden"
+                  aria-label="速记选项"
+                  @click="metaOpen = true"
                 >
-                  <IconArrowUp class="size-5.5 md:hidden" />
-                  <span class="hidden md:inline">{{ saving ? '正在保存…' : '记下' }}</span><ArrowRight class="hidden size-3.5 md:block" aria-hidden="true" />
+                  <IconPlus class="size-5" />
                 </Button>
+                <button
+                  v-if="metaSummary"
+                  type="button"
+                  class="min-w-0 truncate rounded-full bg-chip px-2.5 py-1 text-meta text-ink-2 transition active:opacity-75 md:hidden"
+                  @click="metaOpen = true"
+                >
+                  {{ metaSummary }}
+                </button>
+                <template v-if="STUDIO_SHELL.desktop">
+                  <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
+                  <p v-else-if="savedNotice" role="status" class="break-words text-meta text-ink-2">{{ savedNotice }}</p>
+                  <p v-else class="hidden text-meta text-ink-3 sm:block">Ctrl / ⌘ + Enter 保存</p>
+                </template>
               </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="relative size-9 shrink-0 rounded-full px-0 after:absolute after:-inset-1 after:content-[''] disabled:opacity-100 sm:size-9 coarse:size-9 md:h-9 md:min-h-9 md:w-auto md:bg-transparent md:px-4 md:after:hidden md:disabled:opacity-70"
+                :class="draft.trim() ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92 md:bg-transparent md:text-ink md:hover:bg-sel-side' : 'bg-chip text-ink-3 md:bg-transparent md:text-ink-2'"
+                :aria-label="saving ? '正在保存…' : '记下'"
+                :disabled="saving || !draft.trim()"
+                @click="saveNote"
+              >
+                <IconArrowUp class="size-4.5 md:hidden" />
+                <span class="hidden md:inline">{{ saving ? '正在保存…' : '记下' }}</span><ArrowRight class="hidden size-3.5 md:block" aria-hidden="true" />
+              </Button>
             </div>
           </div>
         </section>
 
-        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pt-0 pb-2 sm:px-9 md:contents md:gap-6 md:pt-2">
-          <section class="flex min-h-24 flex-1 flex-col items-center justify-center py-4 text-center md:hidden" aria-label="今天">
-            <SthMark class="mb-3.5 size-9 text-accent-brand" />
+        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pt-0 pb-2 sm:px-9 md:contents md:gap-6 md:pt-2" @click="dismissMobileKeyboard">
+          <section v-if="!STUDIO_SHELL.mobileKeyboard" class="flex min-h-24 flex-1 flex-col items-center justify-center py-4 text-center md:hidden" aria-label="今天">
+            <img src="../../web/assets/app-icon.svg" class="mb-4 size-11" alt="" />
             <h2 class="mobile-greeting">今天想写点什么？</h2>
           </section>
+          <div v-else class="min-h-2 flex-1 md:hidden" aria-hidden="true" />
 
           <div
             v-if="savedNotice && savedHref"
@@ -803,20 +831,36 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
+                :class="!meta.projectId && 'bg-accent-brand-soft/45'"
                 @click="meta.projectId = ''"
               >
                 <span class="min-w-0 flex-1 truncate">未归属</span>
-                <IconCheck v-if="!meta.projectId" class="size-4.5 shrink-0 text-accent-brand" />
+                <span
+                  v-if="!meta.projectId"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                  aria-hidden="true"
+                >
+                  <IconCheck class="size-3.5 stroke-[2.5]" />
+                </span>
+                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
               </button>
               <button
                 v-for="project in projects"
                 :key="project.projectId"
                 type="button"
                 class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
+                :class="meta.projectId === project.projectId && 'bg-accent-brand-soft/45'"
                 @click="meta.projectId = project.projectId"
               >
                 <span class="min-w-0 flex-1 truncate">{{ project.title }}</span>
-                <IconCheck v-if="meta.projectId === project.projectId" class="size-4.5 shrink-0 text-accent-brand" />
+                <span
+                  v-if="meta.projectId === project.projectId"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                  aria-hidden="true"
+                >
+                  <IconCheck class="size-3.5 stroke-[2.5]" />
+                </span>
+                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
               </button>
             </div>
           </fieldset>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AtelierSegmented, AtelierSwitch } from '../components/atelier'
 import { Button } from '../components/ui/button'
-import { PhDownloadSimple as Download } from '@phosphor-icons/vue'
+import { ArrowDownTrayIcon as Download } from '@heroicons/vue/24/outline'
 import { computed } from 'vue'
 import { downloadUrl, preferences, useProjectExport } from './store'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhCopy as Copy } from '@phosphor-icons/vue'
+import { DocumentDuplicateIcon as Copy } from '@heroicons/vue/24/outline'
 import { toast } from 'vue-sonner'
 import { Button } from '../components/ui/button'
 

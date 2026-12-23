@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhLinkSimple as Link2, PhPencilLine as PenLine, PhMagnifyingGlass as Search } from '@phosphor-icons/vue'
+import { LinkIcon as Link2, PencilSquareIcon as PenLine, MagnifyingGlassIcon as Search } from '@heroicons/vue/24/outline'
 import { AtelierCheckbox, AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

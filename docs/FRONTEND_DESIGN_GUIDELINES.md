@@ -43,7 +43,7 @@
 
 | 决定 | 被否决、不要再提的方案 |
 | --- | --- |
-| 组件库用 shadcn-vue 全套 + Tailwind v4 + `@phosphor-icons/vue` 图标 | 不引入 Tailwind、手写控件、Nuxt UI、PrimeVue |
+| 组件库用 shadcn-vue 全套 + Tailwind v4 + `@heroicons/vue` 图标 | 不引入 Tailwind、手写控件、Nuxt UI、PrimeVue |
 | v2 以作品五步工作台为主线；本幕设定保留一个可收起抽屉，使用「出场角色与地点」「AI 写稿与依据」「字数与修订」三个中文页签 | 角色 / 实体跳出作品上下文、七个无文字的神秘图标页签、每类信息各开一个面板或按钮 |
 | default 实心主按钮 / outline 描边次按钮 / ghost 弱按钮，允许细框卡片分组 | 所有动作都用 ghost、禁止卡片和边框 |
 | 角色 / 实体与正文直接可写，字段标签和保存状态可见 | 先切阅读 / 编辑模式、隐藏点击入口、条目与块的层层编辑流程 |

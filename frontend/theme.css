@@ -115,6 +115,12 @@
   --shadow-pill: 0 2px 12px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
   --shadow-sheet: 0 -10px 34px rgb(15 23 42 / 0.14);
   --shadow-book: -2px 5px 14px -4px rgb(15 23 42 / 0.25), 0 1px 2px rgb(15 23 42 / 0.12);
+  --tabbar-glass: rgb(255 255 255 / 0.86);
+  --tabbar-border: rgb(28 25 20 / 0.08);
+  --tabbar-shadow: 0 8px 26px -8px rgb(28 25 20 / 0.14), 0 2px 6px -1px rgb(28 25 20 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.92);
+  --tabbar-active-bg: rgb(184 86 51 / 0.11);
+  --tabbar-active-shadow: inset 0 0 0 1px rgb(184 86 51 / 0.14), 0 1px 2px rgb(184 86 51 / 0.06);
+  --shadow-seg-thumb: 0 1px 3px rgb(28 25 20 / 0.10), 0 1px 1px rgb(28 25 20 / 0.05);
 
   --radius: 0.625rem;
   --background: var(--canvas);
@@ -363,7 +369,7 @@
 .atelier-seg {
   background-color: var(--chip);
   padding: 3px;
-  border-radius: 0.625rem;
+  border-radius: 999px;
 }
 
 .atelier-sheet {
@@ -969,6 +975,12 @@ html.theme-transitioning * {
   --shadow-btn-outline: inset 0 1px 0 rgb(255 251 245 / 0.06);
   --shadow-pill: 0 4px 14px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 251 245 / 0.08);
   --shadow-sheet: 0 -10px 36px rgb(0 0 0 / 0.68);
+  --tabbar-glass: rgb(37 36 32 / 0.88);
+  --tabbar-border: rgb(255 251 245 / 0.10);
+  --tabbar-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 251 245 / 0.10);
+  --tabbar-active-bg: rgb(217 119 87 / 0.17);
+  --tabbar-active-shadow: inset 0 1px 0 rgb(255 251 245 / 0.10), inset 0 0 0 1px rgb(217 119 87 / 0.22);
+  --shadow-seg-thumb: 0 1px 3px rgb(0 0 0 / 0.36), inset 0 0.5px 0 rgb(255 251 245 / 0.10);
 }
 :root[data-theme="book"] {
   --canvas: #efe9de;
@@ -1012,6 +1024,12 @@ html.theme-transitioning * {
   --shadow-btn: 0 1px 2px rgb(48 34 20 / 0.18), inset 0 1px 0 rgb(255 252 245 / 0.15);
   --shadow-btn-outline: 0 1px 2px rgb(48 34 20 / 0.05), inset 0 1px 0 rgb(255 252 245 / 0.85);
   --shadow-pill: 0 2px 10px rgb(48 34 20 / 0.06), inset 0 1px 0 rgb(255 252 245 / 0.88);
+  --tabbar-glass: rgb(251 249 244 / 0.88);
+  --tabbar-border: rgb(54 38 22 / 0.10);
+  --tabbar-shadow: 0 8px 24px -8px rgb(48 34 20 / 0.14), inset 0 1px 0 rgb(255 252 245 / 0.90);
+  --tabbar-active-bg: rgb(154 85 50 / 0.12);
+  --tabbar-active-shadow: inset 0 0 0 1px rgb(154 85 50 / 0.16);
+  --shadow-seg-thumb: 0 1px 3px rgb(48 34 20 / 0.10);
 }
 @media (width < 64rem) {
   :root {
@@ -1027,13 +1045,20 @@ html.theme-transitioning * {
     --doc-title-size: 22px;
     --page-title-size: 23px;
     --mobile-greeting: 25px;
-    --mobile-tab-height: calc(61px + env(safe-area-inset-bottom, 0px));
+    --mobile-tab-height: calc(74px + env(safe-area-inset-bottom, 0px));
     --mobile-tool-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent),
       0 0 0 0.75px color-mix(in srgb, var(--ink) 9%, transparent);
     --mobile-composer-shadow: 0 2px 12px rgb(28 25 20 / 0.06), 0 0 0 0.5px var(--line);
   }
   :root[data-theme="night"] {
     --mobile-composer-shadow: 0 4px 16px rgb(0 0 0 / 0.35), inset 0 0.5px 0 rgb(255 251 245 / 0.08);
+  }
+  html, body {
+    background-color: var(--paper);
+  }
+  :root[data-mobile-surface="grouped"],
+  :root[data-mobile-surface="grouped"] body {
+    background-color: var(--grouped-bg);
   }
   .mobile-header {
     position: relative;
@@ -1043,6 +1068,9 @@ html.theme-transitioning * {
     justify-content: space-between;
     min-height: calc(60px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 16px 0;
+  }
+  :root[data-mobile-keyboard="open"] .mobile-header {
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
   }
   [data-slot="dialog-content"].mobile-sheet {
     bottom: calc(var(--keyboard-bottom, 0px) + var(--mobile-tab-height));
@@ -1117,7 +1145,7 @@ html.theme-transitioning * {
   .mobile-title { max-width: 105px; font-size: var(--section-size); }
 }
 @media (width < 64rem) and (height < 500px) {
-  :root { --mobile-greeting: 19px; --mobile-tab-height: calc(51px + env(safe-area-inset-bottom, 0px)); }
+  :root { --mobile-greeting: 19px; --mobile-tab-height: calc(62px + env(safe-area-inset-bottom, 0px)); }
   .mobile-header { min-height: calc(48px + env(safe-area-inset-top, 0px)); }
 }
 @media (min-width: 64rem) {

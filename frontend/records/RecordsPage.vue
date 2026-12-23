@@ -3,25 +3,25 @@
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import {
-  PhBookOpenText as BookOpenText,
-  PhCheck as Check,
-  PhCaretDown as ChevronDown,
-  PhCaretRight as ChevronRight,
-  PhCopy as Copy,
-  PhTreeStructure as FolderTree,
-  PhStack as Layers,
-  PhLinkSimple as Link2,
-  PhListChecks as ListChecks,
-  PhFadersHorizontal as ListFilter,
-  PhDotsThree as MoreHorizontal,
-  PhPlus as Plus,
-  PhFloppyDisk as Save,
-  PhMagnifyingGlass as Search,
-  PhSparkle as Sparkles,
-  PhNotePencil as SquarePen,
-  PhTag as Tag,
-  PhX as X,
-} from '@phosphor-icons/vue'
+  BookOpenIcon as BookOpenText,
+  CheckIcon as Check,
+  ChevronDownIcon as ChevronDown,
+  ChevronRightIcon as ChevronRight,
+  DocumentDuplicateIcon as Copy,
+  Squares2X2Icon as FolderTree,
+  Square3Stack3DIcon as Layers,
+  LinkIcon as Link2,
+  ClipboardDocumentCheckIcon as ListChecks,
+  AdjustmentsHorizontalIcon as ListFilter,
+  EllipsisHorizontalIcon as MoreHorizontal,
+  PlusIcon as Plus,
+  ArrowDownOnSquareIcon as Save,
+  MagnifyingGlassIcon as Search,
+  SparklesIcon as Sparkles,
+  PencilSquareIcon as SquarePen,
+  TagIcon as Tag,
+  XMarkIcon as X,
+} from '@heroicons/vue/24/outline'
 import { AtelierSegmented } from '@/components/atelier'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { Button } from '@/components/ui/button'

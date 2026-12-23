@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { PhCaretDown as ChevronDown, PhCaretUp as ChevronUp, PhPlus as Plus } from '@phosphor-icons/vue'
+import { ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, PlusIcon as Plus } from '@heroicons/vue/24/outline'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

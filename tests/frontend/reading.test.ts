@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 describe('reading theme meta synchronization', () => {
   beforeEach(() => {
     document.head.innerHTML = `
-      <meta name="theme-color" content="#f4f4f7">
+      <meta name="theme-color" content="#ffffff">
       <meta name="apple-mobile-web-app-status-bar-style" content="default">
     `
     delete document.documentElement.dataset.theme
+    delete document.documentElement.dataset.mobileSurface
   })
 
   it('syncs theme-color and apple status bar style when switching themes', async () => {
@@ -30,5 +31,24 @@ describe('reading theme meta synchronization', () => {
     expect(statusBar.getAttribute('content')).toBe('black')
 
     reader.theme = 'day'
+  })
+
+  it('switches theme-color between paper and grouped mobile surfaces', async () => {
+    const { THEME_GROUPED_META_COLORS, THEME_META_COLORS, syncThemeMeta } = await import('../../frontend/workbench/reading')
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!
+
+    document.documentElement.dataset.mobileSurface = 'grouped'
+    syncThemeMeta('day')
+    expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.day)
+    syncThemeMeta('book')
+    expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.book)
+    syncThemeMeta('night')
+    expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.night)
+
+    delete document.documentElement.dataset.mobileSurface
+    syncThemeMeta('book')
+    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.book)
+    syncThemeMeta('day')
+    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.day)
   })
 })

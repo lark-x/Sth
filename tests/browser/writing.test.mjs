@@ -17,9 +17,22 @@ async function setKeyboardHeight(page, height) {
     else delete visualViewport.height;
     visualViewport.dispatchEvent(new Event('resize'));
   }, height);
-  await page.waitForFunction(expected =>
-    Math.abs(document.querySelector('[data-mobile-tabbar]').getBoundingClientRect().bottom - expected) <= 1,
-  height || page.viewportSize().height);
+  if (height) {
+    await page.waitForFunction(expected => {
+      const shell = document.querySelector('[data-studio-shell]');
+      return document.documentElement.dataset.mobileKeyboard === 'open'
+        && document.querySelectorAll('[data-mobile-tabbar]').length === 0
+        && shell
+        && Math.abs(shell.getBoundingClientRect().bottom - expected) <= 1;
+    }, height);
+  } else {
+    await page.waitForFunction(expected => {
+      const bar = document.querySelector('[data-mobile-tabbar]');
+      return !document.documentElement.dataset.mobileKeyboard
+        && bar
+        && Math.abs(bar.getBoundingClientRect().bottom - expected) <= 1;
+    }, page.viewportSize().height);
+  }
   await page.locator('[role=dialog][data-state=open]').evaluateAll(dialogs =>
     Promise.allSettled(dialogs.flatMap(dialog => dialog.getAnimations().map(animation => animation.finished))));
 }
@@ -40,20 +53,28 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   await page.waitForFunction(() => Math.abs(document.querySelector('[data-mobile-tabbar]').getBoundingClientRect().left) < 0.5);
   const items = bar.getByRole('button');
   assert.deepEqual(await items.allTextContents().then(rows => rows.map(row => row.trim())), ['今天', '记录', '作品', '图库']);
-  const width = page.viewportSize().width / 4;
+  const rect = await bar.boundingBox();
+  const capsule = await bar.locator('.mobile-tabbar__capsule').boundingBox();
+  assert.ok(capsule.x > rect.x && Math.abs((capsule.x - rect.x) - ((rect.x + rect.width) - (capsule.x + capsule.width))) < 1);
+  const innerWidth = capsule.width - 10;
+  const width = innerWidth / 4;
   for (let i = 0; i < 4; i++) {
     const box = await items.nth(i).boundingBox();
-    assert.ok(box.height >= 44 && Math.abs(box.x + box.width / 2 - width * (i + 0.5)) < 1);
-    assert.ok(Math.abs(box.width - width) < 1);
+    assert.ok(box.height >= 44 && Math.abs(box.x + box.width / 2 - (capsule.x + 5 + width * (i + 0.5))) < 1.5);
+    assert.ok(Math.abs(box.width - width) < 1.5);
   }
-  const rect = await bar.boundingBox();
   assert.ok(Math.abs(rect.y + rect.height - height) <= 1);
   assert.equal((await bar.locator('[aria-current]').innerText()).trim(), active);
-  const pill = bar.locator('[aria-current] .mobile-tabbar__pill');
-  const pillBox = await pill.boundingBox();
   const currentBox = await bar.locator('[aria-current]').boundingBox();
-  assert.ok(pillBox.width >= 36 && pillBox.width <= 60 && pillBox.height <= 34);
-  assert.ok(Math.abs(pillBox.x - currentBox.x - (currentBox.width - pillBox.width) / 2) < 1);
+  const indicator = bar.locator('.mobile-tabbar__indicator');
+  await indicator.waitFor();
+  await page.waitForFunction(() => {
+    const ind = document.querySelector('.mobile-tabbar__indicator')?.getBoundingClientRect();
+    const cur = document.querySelector('[data-mobile-tabbar] [aria-current]')?.getBoundingClientRect();
+    return ind && cur && Math.abs(ind.x - cur.x) <= 1.5 && Math.abs(ind.width - cur.width) <= 1.5;
+  });
+  const indBox = await indicator.boundingBox();
+  assert.ok(Math.abs(indBox.x - currentBox.x) <= 1.5 && Math.abs(indBox.width - currentBox.width) <= 1.5);
   return rect;
 }
 
@@ -103,9 +124,9 @@ test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项�
   const sheet = page.getByRole('dialog', { name: '速记选项' });
   await sheet.getByPlaceholder('可选', { exact: true }).focus();
   await setKeyboardHeight(page, 410);
-  const bar = await tabs.boundingBox();
+  assert.equal(await tabs.count(), 0);
   const done = await button(sheet, '完成').boundingBox();
-  assert.ok(done.y > 0 && done.y + done.height <= bar.y + 1);
+  assert.ok(done.y > 0 && done.y + done.height <= 410 + 1);
   const tags = sheet.getByPlaceholder('用逗号分隔，可选');
   await tags.scrollIntoViewIfNeeded();
   await tags.fill('雨夜');
@@ -115,6 +136,7 @@ test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项�
   await setKeyboardHeight(page);
   await page.goBack();
   await sheet.waitFor({ state: 'detached' });
+  await checkTabs(page, '今天');
   assert.equal(new URL(page.url()).pathname, '/');
 });
 
@@ -128,16 +150,26 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await options.getByLabel('日期').fill('2026-12-20');
   await options.getByPlaceholder('用逗号分隔，可选').fill('渡口，雪，渡口');
   await button(options, '完成').press('Enter');
-  await input.fill('雪停在渡口');
+  await input.fill('如果\n你觉得好吗？\n我觉得还行吧\n换行\n雪停在渡口');
+  await input.focus();
   await setKeyboardHeight(page, 410);
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  const headerBox = await page.locator('.mobile-header').boundingBox();
+  assert.ok(headerBox.y >= 0 && headerBox.y < 20, `header shifted off top: ${JSON.stringify(headerBox)}`);
+  const inputBox = await input.boundingBox();
+  assert.ok(inputBox.width >= 300, `expected full-width composer textarea, got ${inputBox.width}`);
   const save = button(page, '记下');
   await page.waitForFunction(() => document.querySelector('#today-note-input').getBoundingClientRect().bottom <= 410);
   const box = await save.boundingBox();
-  const keyboardBar = await checkTabs(page, '今天', 410);
-  assert.ok(box.y + box.height <= keyboardBar.y && keyboardBar.y - box.y < 90);
+  assert.ok(box.y + box.height <= 410 + 1 && 410 - (box.y + box.height) <= 30, `save not anchored above keyboard: ${JSON.stringify(box)}`);
+  // Tap blank spacer to dismiss focus when keyboard is open.
+  await page.locator('[data-today-page] .scroll-sth').click({ position: { x: 40, y: 12 } });
+  assert.equal(await input.evaluate(el => el === document.activeElement), false);
+  await input.fill('雪停在渡口');
   await save.tap();
   await page.getByText(/^已记下：/).waitFor();
   await setKeyboardHeight(page);
+  await checkTabs(page, '今天');
   await button(page, '打开导航').press('Enter');
   const nav = page.getByRole('dialog', { name: 'Sth' });
   const recent = nav.locator('[data-visit]').filter({ hasText: '雪停在渡口' });
@@ -328,24 +360,19 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   const findButton = await button(page, '找注释').boundingBox();
   assert.ok(findButton.y > bar.y - 95 && findButton.y + findButton.height <= bar.y, JSON.stringify(findButton));
   await editor.tap();
-  await page.evaluate(() => {
-    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 454 });
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
+  await setKeyboardHeight(page, 454);
   const toolbar = page.locator('[data-annotation-toolbar]');
   const bounds = await toolbar.boundingBox();
-  const keyboardBar = await checkTabs(page, '记录', 454);
-  assert.ok(bounds.y + bounds.height <= keyboardBar.y + 1 && bounds.y > keyboardBar.y - 95);
-  await page.evaluate(() => {
-    delete visualViewport.height;
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  assert.ok(bounds.y + bounds.height <= 454 + 1 && bounds.y > 454 - 95);
+  await setKeyboardHeight(page);
+  await checkTabs(page, '记录');
   await button(page, '记录更多操作').press('Enter');
   const details = page.getByRole('dialog', { name: '记录详情' });
   await details.getByLabel('标题', { exact: true }).fill('夜归');
   await setKeyboardHeight(page, 410);
   const sheet = await details.boundingBox();
-  assert.ok(sheet.y >= 0 && sheet.y + sheet.height <= 410);
+  assert.ok(sheet.y >= 0 && sheet.y + sheet.height <= 410 + 1, `sheet bounds exceeded keyboard: ${JSON.stringify(sheet)}`);
   await screenshot(page, 'mobile', 'record-details-keyboard');
   await setKeyboardHeight(page);
   await details.getByLabel('日期', { exact: true }).fill('2026-12-21');
@@ -946,11 +973,13 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   const field = page.locator('#art-composer');
   await field.fill('渡口薄雪');
   await setKeyboardHeight(page, 365);
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   const generate = await button(page, '生成').boundingBox();
   const messages = await page.locator('[data-art-page] [aria-live="polite"]').last().boundingBox();
-  assert.ok(messages.height >= 50 && generate.y + generate.height <= 365 - 58 + 1);
+  assert.ok(messages.height >= 50 && generate.y + generate.height <= 365 + 1);
   await screenshot(page, 'mobile', 'art-keyboard');
   await setKeyboardHeight(page);
+  await checkTabs(page, '图库');
   await button(page, '生成').press('Enter');
   const result = page.getByRole('button', { name: '查看生成图片 1' });
   await result.waitFor();

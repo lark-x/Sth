@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PhEye as Eye, PhClockCounterClockwise as History } from '@phosphor-icons/vue'
+import { EyeIcon as Eye, ClockIcon as History } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 

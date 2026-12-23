@@ -9,6 +9,7 @@ export interface StudioShellState {
   headerSlotReady: boolean
   headerQuiet: boolean
   mobileChromeMode: MobileChromeMode
+  mobileKeyboard: boolean
   toggleSidebar: () => void
   openSidebar: () => void
 }
@@ -20,6 +21,7 @@ export const STUDIO_SHELL = reactive<StudioShellState>({
   headerSlotReady: false,
   headerQuiet: false,
   mobileChromeMode: 'tabs',
+  mobileKeyboard: false,
   toggleSidebar: () => {},
   openSidebar: () => {},
 })

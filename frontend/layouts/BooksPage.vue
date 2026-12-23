@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { PhArrowRight as ArrowRight, PhBookOpen as BookOpen, PhCaretRight as ChevronRight, PhPlus as Plus, PhMagnifyingGlass as Search } from '@phosphor-icons/vue'
+import { ArrowRightIcon as ArrowRight, BookOpenIcon as BookOpen, ChevronRightIcon as ChevronRight, PlusIcon as Plus, MagnifyingGlassIcon as Search } from '@heroicons/vue/24/outline'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import BookCover from '../workbench/BookCover.vue'

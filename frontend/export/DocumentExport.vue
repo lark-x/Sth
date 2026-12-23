@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button } from '../components/ui/button'
-import { PhDownloadSimple as Download } from '@phosphor-icons/vue'
+import { ArrowDownTrayIcon as Download } from '@heroicons/vue/24/outline'
 import { useDocumentExport, type DocumentTarget } from './store'
 const props = defineProps<{ target?: DocumentTarget; dirty?: boolean; compact?: boolean }>()
 const { busy, download } = useDocumentExport(() => props.target, () => !!props.dirty)

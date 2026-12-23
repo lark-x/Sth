@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  PhFlask as FlaskConical,
-  PhSparkle as Sparkles,
-} from '@phosphor-icons/vue'
+  BeakerIcon as FlaskConical,
+  SparklesIcon as Sparkles,
+} from '@heroicons/vue/24/outline'
 import {
-  IconChevronRight,
-  IconGallery,
-  IconGlobe,
-  IconLink,
-  IconModels,
-  IconWifi,
-} from '../components/icons/CoreIcons'
+  ChevronRightIcon as IconChevronRight,
+  GlobeAltIcon as IconGlobe,
+  LinkIcon as IconLink,
+  PhotoIcon as IconGallery,
+  SparklesIcon as IconModels,
+  WifiIcon as IconWifi,
+} from '@heroicons/vue/24/outline'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -250,7 +250,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
                 当前通过{{ currentOriginLabel }}访问<span v-if="currentOriginAddress" class="hidden break-all text-ink-3 md:inline"> · {{ currentOriginAddress }}</span>
               </p>
 
-              <div v-if="hasBothOrigins" class="atelier-seg flex flex-wrap items-center gap-1" role="group" aria-label="默认访问入口">
+              <div v-if="hasBothOrigins" class="atelier-seg flex flex-wrap items-center gap-0.5 rounded-full" role="group" aria-label="默认访问入口">
                 <Button
                   v-for="opt in originOptions"
                   :key="opt.kind"
@@ -260,8 +260,8 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
                   :data-default-origin="opt.kind"
                   :aria-pressed="ORIGINS.preferred === opt.kind"
                   :disabled="ORIGINS.saving"
-                  class="min-h-11 rounded-lg px-3 text-meta font-medium sm:min-h-8"
-                  :class="ORIGINS.preferred === opt.kind ? 'bg-seg-thumb text-ink shadow-xs ring-1 ring-line/60 hover:bg-seg-thumb' : 'text-ink-2 hover:bg-transparent hover:text-ink'"
+                  class="h-7.5 coarse:h-7.5 rounded-full px-3 text-meta md:h-7"
+                  :class="ORIGINS.preferred === opt.kind ? 'bg-seg-thumb font-semibold text-ink shadow-(--shadow-seg-thumb) hover:bg-seg-thumb' : 'font-medium text-ink-3 hover:bg-transparent hover:text-ink'"
                   @click="chooseDefault(opt.kind)"
                 >
                   {{ opt.label }}

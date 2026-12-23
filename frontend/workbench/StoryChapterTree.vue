@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 故事章节目录：桌面嵌入 StudioShell 动态侧栏，手机独占一页展示分组目录。
-import { PhCaretRight as ChevronRight, PhPlus as Plus, PhArrowsClockwise as RefreshCw } from '@phosphor-icons/vue'
+import { ChevronRightIcon as ChevronRight, PlusIcon as Plus, ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Chapter, SceneSummary } from '../api/types'

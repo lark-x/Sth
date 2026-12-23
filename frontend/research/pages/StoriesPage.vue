@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { PhCaretRight as ChevronRight, PhFilePlus as FilePlus2, PhArrowCounterClockwise as RotateCcw, PhMagnifyingGlass as Search, PhSparkle as Sparkles, PhX as X } from '@phosphor-icons/vue'
+import { ChevronRightIcon as ChevronRight, DocumentPlusIcon as FilePlus2, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles, XMarkIcon as X } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

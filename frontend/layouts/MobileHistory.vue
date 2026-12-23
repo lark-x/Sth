@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLongPress, useEventListener } from '@vueuse/core'
-import { PhBookOpenText as BookOpenText, PhDotsThree as Ellipsis, PhMapPin as MapPin, PhNotebook as NotebookPen, PhUser as UserRound } from '@phosphor-icons/vue'
-import { IconBooks, IconClose, IconCompose, IconGallery, IconRecords, IconSearch, IconSettings, IconTasks, SthMark } from '../components/icons/CoreIcons'
+import { BookOpenIcon as BookOpenText, EllipsisHorizontalIcon as Ellipsis, MapPinIcon as MapPin, BookOpenIcon as NotebookPen, UserIcon as UserRound } from '@heroicons/vue/24/outline'
+import {
+  BookOpenIcon as IconBooks,
+  ClipboardDocumentCheckIcon as IconTasks,
+  Cog6ToothIcon as IconSettings,
+  DocumentTextIcon as IconRecords,
+  MagnifyingGlassIcon as IconSearch,
+  PencilSquareIcon as IconCompose,
+  PhotoIcon as IconGallery,
+  XMarkIcon as IconClose,
+} from '@heroicons/vue/24/outline'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
@@ -118,7 +127,7 @@ watch(() => props.active, active => {
       :style="{ transform: 'translate3d(calc(' + offset + 'px - 100%), 0, 0)' }">
       <header class="mobile-header border-b border-line">
         <h2 class="flex min-w-0 items-center gap-2 text-row font-semibold tracking-tight">
-          <SthMark class="size-6 shrink-0 text-accent-brand" />
+          <img src="../../web/assets/app-icon.svg" class="size-7 shrink-0" alt="" />
           <span>Sth</span>
           <span class="text-meta font-normal text-ink-3" data-app-version>{{ APP_VERSION_LABEL }}</span>
         </h2>
@@ -208,14 +217,15 @@ watch(() => props.active, active => {
 
 <style scoped>
 .mobile-library-footer {
-  min-height: calc(61px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  min-height: calc(74px + env(safe-area-inset-bottom, 0px));
+  padding-top: 0.5rem;
+  padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
 }
 @media (max-height: 500px) {
   .mobile-library-footer {
-    min-height: calc(51px + env(safe-area-inset-bottom, 0px));
-    padding-top: 0.1875rem;
-    padding-bottom: calc(0.1875rem + env(safe-area-inset-bottom, 0px));
+    min-height: calc(62px + env(safe-area-inset-bottom, 0px));
+    padding-top: 0.375rem;
+    padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

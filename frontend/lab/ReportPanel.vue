@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PhEye as Eye, PhArrowsClockwise as RefreshCw } from '@phosphor-icons/vue'
+import { EyeIcon as Eye, ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 import {
