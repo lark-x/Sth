@@ -258,7 +258,7 @@ export function useRecordAnnotations(target: () => string | undefined, created: 
       if (!pending && !(await callOperation('generation.models.read', {})).defaultId) {
         if (disposed || mine !== queryTicket) return
         s.needsModel = true
-        s.queryError = '添加一个免费文字模型，就能查找注释。'
+        s.queryError = '添加一个通用模型，就能查找注释。'
         s.searching = false
         return
       }

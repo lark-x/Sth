@@ -266,48 +266,70 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   const current = routeTabOf(props.route)
   return current === 'more' ? undefined : current
 })
+const workspaceSheetRef = ref<HTMLElement>()
+const mobileHistoryRef = ref<{ setDragOffset: (offset: number, extent: number) => void; clearDragStyle: () => void }>()
 const mobileContent = ref<HTMLElement>()
 const navigationOpen = useMobilePanel('history')
-const drawerOffset = ref(0)
 const drawerRendered = ref(false)
+const drawerOpenVisual = ref(false)
 const drawerDragging = ref(false)
-const backOffset = ref(0)
 const backRendered = ref(false)
 let drawerCloseTimer: ReturnType<typeof setTimeout> | undefined
+let dragRaf: number | undefined
+let liveOffset = 0
 
 function drawerExtent() {
   return Math.min(window.innerWidth * 0.8, 320)
 }
-const drawerMaxWidth = ref(drawerExtent())
-useEventListener(window, 'resize', () => {
-  const next = drawerExtent()
-  drawerMaxWidth.value = next
-  if (navigationOpen.value && !drawerDragging.value) drawerOffset.value = next
-})
 
-const workspaceMotionStyle = computed(() => {
-  if (!drawerDragging.value) return undefined
-  const offset = backRendered.value ? backOffset.value : drawerOffset.value
-  return { transform: `translate3d(${offset}px, 0, 0)`, transition: 'none' }
-})
+function applyDragFrame() {
+  dragRaf = undefined
+  if (!drawerDragging.value) return
+  if (workspaceSheetRef.value) {
+    workspaceSheetRef.value.style.transform = `translate3d(${liveOffset}px, 0, 0)`
+  }
+  if (!backRendered.value) {
+    mobileHistoryRef.value?.setDragOffset(liveOffset, drawerExtent())
+  }
+}
 
-function openDrawer() {
+function scheduleDragFrame() {
+  if (dragRaf !== undefined) return
+  dragRaf = requestAnimationFrame(applyDragFrame)
+}
+
+function clearDragDom() {
+  if (dragRaf !== undefined) {
+    cancelAnimationFrame(dragRaf)
+    dragRaf = undefined
+  }
+  if (workspaceSheetRef.value) {
+    workspaceSheetRef.value.style.transform = ''
+  }
+  mobileHistoryRef.value?.clearDragStyle()
+}
+
+function openDrawer(fromDrag = false) {
   clearTimeout(drawerCloseTimer)
+  drawerCloseTimer = undefined
   if (!drawerRendered.value) {
     drawerRendered.value = true
-    drawerOffset.value = 0
+    drawerOpenVisual.value = fromDrag
+  }
+  if (fromDrag) {
+    drawerOpenVisual.value = true
   }
   navigationOpen.value = true
-  if (drawerOffset.value !== drawerExtent()) {
+  if (!fromDrag && !drawerOpenVisual.value) {
     requestAnimationFrame(() => {
-      if (navigationOpen.value) drawerOffset.value = drawerExtent()
+      if (navigationOpen.value) drawerOpenVisual.value = true
     })
   }
 }
 
 function closeDrawer() {
   drawerDragging.value = false
-  drawerOffset.value = 0
+  drawerOpenVisual.value = false
   clearTimeout(drawerCloseTimer)
   drawerCloseTimer = setTimeout(finishDrawerClose, 260)
   if (navigationOpen.value) navigationOpen.value = false
@@ -317,7 +339,8 @@ function finishDrawerClose() {
   clearTimeout(drawerCloseTimer)
   drawerCloseTimer = undefined
   drawerDragging.value = false
-  drawerOffset.value = 0
+  drawerOpenVisual.value = false
+  clearDragDom()
   drawerRendered.value = false
 }
 
@@ -328,15 +351,17 @@ watch(navigationOpen, open => {
   if (open) {
     if (!drawerRendered.value) {
       drawerRendered.value = true
-      drawerOffset.value = 0
+      drawerOpenVisual.value = false
       requestAnimationFrame(() => {
-        if (navigationOpen.value) drawerOffset.value = drawerExtent()
+        if (navigationOpen.value) drawerOpenVisual.value = true
       })
-    } else {
-      drawerOffset.value = drawerExtent()
+    } else if (!drawerOpenVisual.value) {
+      requestAnimationFrame(() => {
+        if (navigationOpen.value) drawerOpenVisual.value = true
+      })
     }
   } else if (drawerRendered.value) {
-    drawerOffset.value = 0
+    drawerOpenVisual.value = false
     drawerCloseTimer = setTimeout(finishDrawerClose, 260)
   }
   if (open) return
@@ -348,8 +373,11 @@ watch(navigationOpen, open => {
 function endBackGesture(cancelled: boolean) {
   if (!backRendered.value) return
   backRendered.value = false
-  backOffset.value = 0
-  if (cancelled) return
+  if (cancelled) {
+    void nextTick(clearDragDom)
+    return
+  }
+  clearDragDom()
   back(mobileParent.value)
 }
 
@@ -398,11 +426,17 @@ function moveMobileGesture(event: TouchEvent) {
       return
     }
     gesture.active = true
+    const extent = drawerExtent()
     if (gesture.kind === 'sidebar') {
       drawerRendered.value = true
-      drawerOffset.value = 0
+      drawerOpenVisual.value = false
+      liveOffset = 0
+      void nextTick(applyDragFrame)
     } else if (gesture.kind === 'back') {
       backRendered.value = true
+      liveOffset = 0
+    } else {
+      liveOffset = extent
     }
     drawerDragging.value = true
   }
@@ -412,41 +446,50 @@ function moveMobileGesture(event: TouchEvent) {
   gesture.lastTime = event.timeStamp
   const extent = drawerExtent()
   if (gesture.kind === 'back') {
-    backOffset.value = Math.max(0, Math.min(distance, extent))
+    liveOffset = Math.max(0, Math.min(distance, extent))
   } else {
     const raw = gesture.kind === 'close' ? extent - distance : distance
-    drawerOffset.value = Math.max(0, Math.min(raw, extent))
+    liveOffset = Math.max(0, Math.min(raw, extent))
   }
+  scheduleDragFrame()
 }
 
 function endMobileGesture(cancelled = false) {
   const gesture = mobileGesture
   mobileGesture = undefined
   if (!gesture) return
+  if (dragRaf !== undefined) {
+    cancelAnimationFrame(dragRaf)
+    dragRaf = undefined
+  }
   if (gesture.kind === 'back') {
     drawerDragging.value = false
-    const offset = backOffset.value
-    const shouldGoBack = !cancelled && gesture.active && (offset > drawerExtent() * 0.3 || gesture.velocityX > 0.45)
+    const shouldGoBack = !cancelled && gesture.active && (liveOffset > drawerExtent() * 0.3 || gesture.velocityX > 0.45)
     endBackGesture(!shouldGoBack)
     return
   }
   if (cancelled || !gesture.active) {
     drawerDragging.value = false
-    if (navigationOpen.value) drawerOffset.value = drawerExtent()
+    clearDragDom()
+    if (navigationOpen.value) drawerOpenVisual.value = true
     else {
-      drawerOffset.value = 0
+      drawerOpenVisual.value = false
       drawerCloseTimer = setTimeout(finishDrawerClose, 260)
     }
     return
   }
   const extent = drawerExtent()
-  const travelled = drawerOffset.value
   const shouldOpen = gesture.kind === 'sidebar'
-    ? (travelled > extent * 0.3 || gesture.velocityX > 0.45)
-    : !(travelled < extent * 0.78 || gesture.velocityX > 0.45)
+    ? (liveOffset > extent * 0.3 || gesture.velocityX > 0.45)
+    : !(liveOffset < extent * 0.78 || gesture.velocityX > 0.45)
   drawerDragging.value = false
-  if (shouldOpen) openDrawer()
-  else closeDrawer()
+  if (shouldOpen) {
+    openDrawer(true)
+    void nextTick(clearDragDom)
+  } else {
+    closeDrawer()
+    void nextTick(clearDragDom)
+  }
 }
 
 watch([routePath, desktop, () => props.searching], () => {
@@ -534,8 +577,7 @@ const pageHeading = computed(() => {
     case 'tasks': return props.route.href ? '任务详情' : props.route.kind === 'research' ? '外部研究' : '任务'
     case 'settings':
       if (props.route.path === '/settings/connections') return '连接'
-      if (props.route.path === '/settings/models') return '文字模型'
-      if (props.route.path === '/settings/art') return '绘图服务'
+      if (props.route.path === '/settings/models' || props.route.path === '/settings/art') return 'AI 模型'
       return '设置'
     case 'legacy-resource': return '历史归档'
     case 'not-found': return '未找到页面'
@@ -654,7 +696,7 @@ function onMobileTab(tab: PrimaryTab) {
   navigate(path, {
     transition: sameTab ? 'pop' : 'lateral',
     popTo: sameTab,
-    replace: props.searching,
+    replace: props.searching || (!sameTab && routeDepthOf(props.route) === 0),
   })
 }
 
@@ -720,7 +762,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(blurTimer)
+  clearTimeout(drawerCloseTimer)
   clearSettleTimers()
+  clearDragDom()
   window.removeEventListener('keydown', onGlobalKey)
   railRo?.disconnect()
   STUDIO_SHELL.sidebarOpen = false
@@ -974,11 +1018,13 @@ defineExpose({
       </div>
     </aside>
 
-    <div class="workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
+    <div ref="workspaceSheetRef" class="workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
       :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
-      :class="{ 'workspace-sheet--shifted': !desktop && navigationOpen }"
-      :inert="!desktop && (navigationOpen || drawerDragging) || undefined"
-      :style="workspaceMotionStyle">
+      :class="{
+        'workspace-sheet--shifted': !desktop && drawerOpenVisual,
+        'workspace-sheet--dragging': !desktop && drawerDragging,
+      }"
+      :inert="!desktop && (navigationOpen || drawerDragging) || undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">
           <slot name="search" />
@@ -1117,8 +1163,8 @@ defineExpose({
 
     <MobileHistory
       v-if="!desktop && drawerRendered"
-      :offset="drawerOffset"
-      :extent="drawerMaxWidth"
+      ref="mobileHistoryRef"
+      :open="drawerOpenVisual"
       :dragging="drawerDragging"
       :active="navigationOpen"
       @close="closeDrawer"
@@ -1142,12 +1188,7 @@ defineExpose({
 
 <style scoped>
 .workspace-sheet--shifted {
-  transform: translateX(min(80%, 320px));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .workspace-sheet {
-    transition: transform 220ms var(--ease-out-expo);
-  }
+  transform: translate3d(min(80%, 320px), 0, 0);
 }
 .mobile-project-trigger {
   display: flex;

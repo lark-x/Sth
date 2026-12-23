@@ -187,7 +187,17 @@ export function useAppRouter(options: { openSearch: () => void }) {
       navDirection.value = inferDirection(target, navOptions?.transition)
       // 侧栏选中后直接进入内容，搜索结果则保留原面板以便继续查找。
       if (navOptions?.replace || navOptions?.popTo || (panel.value === 'history' && target !== '/settings')) {
-        history.replaceState({ ...history.state, sthPanel: undefined, sthPanelVisit: panel.value === 'history' }, '', target)
+        const targetRoute = matchRoute(target)
+        if (routeDepthOf(targetRoute) === 0) {
+          history.replaceState({
+            sthNavIndex: currentNavIndex,
+            sthRoot: { path: target, index: currentNavIndex },
+            sthPanel: undefined,
+            sthPanelVisit: panel.value === 'history',
+          }, '', target)
+        } else {
+          history.replaceState({ ...history.state, sthPanel: undefined, sthPanelVisit: panel.value === 'history' }, '', target)
+        }
       } else {
         const inheritedRoot = currentRoot()
         currentNavIndex++

@@ -17,11 +17,15 @@ const secret = 'test-only-secret-1234';
 async function providers(t, configured = true) {
   const models = [], search = [];
   const server = createServer(async (request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    if (request.method === 'GET' && request.url === '/v1/models') {
+      response.end(JSON.stringify({ data: [] }));
+      return;
+    }
     let raw = '';
     request.setEncoding('utf8');
     for await (const chunk of request) raw += chunk;
     const data = JSON.parse(raw);
-    response.setHeader('Content-Type', 'application/json');
     if (request.url === '/v1/chat/completions') {
       const input = JSON.parse(data.messages[1].content);
       models.push({ name: data.model, input, key: request.headers.authorization });

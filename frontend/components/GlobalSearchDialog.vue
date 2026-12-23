@@ -127,7 +127,7 @@ const emptyQuery = computed(() => !query.value.trim())
 const showQuickActions = computed(() => !props.embedded && !query.value.trim() && kindKey.value === 'all' && statusKey.value === 'all')
 
 function cycleTheme() {
-  const order = ['day', 'book', 'night'] as const
+  const order = ['day', 'night'] as const
   const current = order.indexOf(reader.theme as (typeof order)[number])
   reader.theme = order[(current + 1) % order.length] ?? 'day'
 }

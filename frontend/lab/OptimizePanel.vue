@@ -25,7 +25,7 @@ const versions = computed(() => state.optimize.targetKind === 'skill'
 const versionOptions = computed(() => versionChoices(versions.value))
 
 const modelOptions = computed<SelectOption[]>(() => [
-  { value: '', label: '默认文字模型' },
+  { value: '', label: '默认通用模型' },
   ...bootstrap.value.models.map(item => ({ value: item.modelId, label: item.model })),
 ])
 

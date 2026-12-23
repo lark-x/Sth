@@ -8,7 +8,6 @@ import {
   ChevronRightIcon as IconChevronRight,
   GlobeAltIcon as IconGlobe,
   LinkIcon as IconLink,
-  PhotoIcon as IconGallery,
   SparklesIcon as IconModels,
   WifiIcon as IconWifi,
 } from '@heroicons/vue/24/outline'
@@ -66,23 +65,21 @@ function chooseDefault(kind: PreferredOrigin) {
   void setPreferredOrigin(kind)
 }
 
-const textModelSummary = computed(() => {
-  if (currentTextModel.value) return `默认 · ${currentTextModel.value.model}`
-  if (textModelState.loading) return '读取中…'
-  return textModelState.error || '配置文字模型与路由'
-})
-
-const artSummary = computed(() => {
+const aiModelsSummary = computed(() => {
+  const parts: string[] = []
+  if (currentTextModel.value) parts.push(`通用 · ${currentTextModel.value.model}`)
+  else if (textModelState.loading) parts.push('读取中…')
+  else if (textModelState.error) parts.push(textModelState.error)
   const s = artSettings.value
-  if (!s) return '配置绘图引擎与提示词确认'
-  if (s.router.activeSource === 'router' && s.router.model) {
-    const mode = s.defaultService === 'comfyui' ? 'ComfyUI' : s.router.model
-    return `${mode} · ${s.promptPreview ? '生成前查看提示词' : '直接生成'}`
+  if (s) {
+    if (s.defaultService === 'comfyui') parts.push('生图 · ComfyUI')
+    else if (s.router.activeSource === 'router' && s.router.model) parts.push(`生图 · ${s.router.model}`)
+    else if (s.services.some(item => item.available)) {
+      const label = s.services.find(item => item.id === s.defaultService)?.label ?? '已就绪'
+      parts.push(`生图 · ${label}`)
+    }
   }
-  const label = s.defaultService === 'auto'
-    ? '自动选择'
-    : s.services.find(item => item.id === s.defaultService)?.label ?? '自动选择'
-  return `${label} · ${s.promptPreview ? '生成前查看提示词' : '直接生成'}`
+  return parts.join(' · ') || '配置模型路由、通用模型与生图模型'
 })
 
 const mediaLabel = computed(() => {
@@ -137,28 +134,15 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
             <a
               href="/settings/models"
+              data-ai-models
               data-text-models
               :class="rowClass"
               @click.prevent="navigate('/settings/models', { transition: 'push' })"
             >
               <IconModels class="size-5 shrink-0 text-ink-2" />
               <span class="min-w-0 flex-1">
-                <span class="block text-row font-medium text-ink">文字模型</span>
-                <span class="mt-0.5 block truncate text-meta text-ink-3">{{ textModelSummary }}</span>
-              </span>
-              <IconChevronRight class="size-4 flex-none text-ink-3/70 transition md:group-hover:translate-x-0.5" />
-            </a>
-
-            <a
-              href="/settings/art"
-              data-art-settings
-              :class="rowClass"
-              @click.prevent="navigate('/settings/art', { transition: 'push' })"
-            >
-              <IconGallery class="size-5 shrink-0 text-ink-2" />
-              <span class="min-w-0 flex-1">
-                <span class="block text-row font-medium text-ink">绘图服务</span>
-                <span class="mt-0.5 block truncate text-meta text-ink-3">{{ artSummary }}</span>
+                <span class="block text-row font-medium text-ink">AI 模型</span>
+                <span class="mt-0.5 block truncate text-meta text-ink-3">{{ aiModelsSummary }}</span>
               </span>
               <IconChevronRight class="size-4 flex-none text-ink-3/70 transition md:group-hover:translate-x-0.5" />
             </a>

@@ -1,5 +1,11 @@
 # Sth 写作界面设计
 
+## 2026-12-23 v0.1.5 流畅滑动手势、双主题精简与统一「AI 模型」页（用户拍板）
+
+- **GPU 丝滑抽屉与边缘防连滑**：`StudioShell` 与 `MobileHistory` 拖动过程改为非响应式 `requestAnimationFrame` 直接写 DOM `translate3d` 与遮罩 `opacity`，松手统一由 `--ease-spring` 过渡收敛并补齐 `will-change` 与遮罩渐变；`ios-pwa.ts` 在移动端屏幕左右边缘 `20px` 非交互区执行 `touchstart` `preventDefault()` 压制浏览器边缘滑返/前进；四个一级标签（`今天 / 记录 / 作品 / 图库`）切换改用 `replaceState` 保持 depth-0 历史栈平坦，避免无限左滑。
+- **删除「阅读」主题，仅保留 `浅色 / 深色`**：移除 `book` 主题色板、`THEME_META_COLORS.book` 与快捷键循环项；历史已存 `theme: "book"` 经 `normalizeReaderValue` 自动无感回落为 `day`（浅色）。
+- **合并为单一「AI 模型」页（`/settings/models`，兼容 `/settings/art`）**：顶部统一配置一次模型路由并拉取全量列表，下方通过 `通用模型`（对话、理解、找注释、提示词整理）与 `生图模型`（图像生成与原图编辑）两行直接弹出 `ModelPickerSheet` 搜索式选择器（顶部搜索框 + 自动提取厂商前缀胶囊 + 当前使用置顶 + 分页加载 + 支持直接输入自定义模型名，点选即保存生效）；低频项（生图引擎、接口协议、多连接/OpenRouter 管理、环境变量说明）收纳至「高级设置」折叠区，不再用「文本模型 / 绘图服务」误导多模态模型。
+
 ## 2026-12-23 Claude-Atelier 质感升级：定制极简核心图标、原生字体、暖陶土配色与内嵌分组表单（用户拍板）
 
 - **品牌标保留原版蓝色 `S` 折带矢量（`web/assets/app-icon.svg`），全站 UI 图标统一迁移至 `@heroicons/vue`**：应用内（今天页、抽屉、桌面导航轨、登录页）与主屏幕统一沿用原版 `web/assets/app-icon.svg`；彻底移除手写 `frontend/components/icons/CoreIcons.ts` 与 `@phosphor-icons/vue`，全站统一采用 `@heroicons/vue`（`24/outline` 细线常规态 + `24/solid` 实心选中态用于底部标签栏、桌面导航轨及图库收藏心形）。

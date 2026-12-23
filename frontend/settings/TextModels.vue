@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
 import {
   CheckIcon as IconCheck,
@@ -25,6 +25,12 @@ const { settings, state, current, editing, sameAddress, hosted, load, edit, rese
 const discovering = ref(false)
 const discoverError = ref('')
 const discovered = ref<DiscoveredModel[]>([])
+const discoverQuery = ref('')
+const visibleDiscovered = computed(() => {
+  const q = discoverQuery.value.trim().toLowerCase()
+  if (!q) return discovered.value
+  return discovered.value.filter(item => `${item.id} ${item.ownedBy ?? ''}`.toLowerCase().includes(q))
+})
 
 onMounted(() => { if (!props.compact) void load() })
 
@@ -42,6 +48,7 @@ watch(dialogOpen, value => {
   if (value) {
     discovered.value = []
     discoverError.value = ''
+    discoverQuery.value = ''
     void load().then(() => {
       if (dialogOpen.value && state.ready && !settings.value.items.length && !state.editing) edit()
     })
@@ -62,9 +69,8 @@ async function fetchModels() {
       ...(state.key.trim() ? { apiKey: state.key.trim() } : editing.value && sameAddress.value ? { reuseSavedFrom: 'text', modelId: editing.value.modelId } : {}),
     })
     state.baseUrl = result.baseUrl
-    discovered.value = result.models.filter(item => item.suggestedKind === 'text').length
-      ? result.models.filter(item => item.suggestedKind === 'text')
-      : result.models
+    discovered.value = result.models
+    discoverQuery.value = ''
   } catch (cause) {
     discoverError.value = cause instanceof Error ? cause.message : '拉取模型列表失败。'
     discovered.value = []
@@ -78,12 +84,12 @@ async function fetchModels() {
   <Dialog :open="dialogOpen" @update:open="toggle">
     <DialogTrigger as-child>
       <slot name="trigger">
-        <Button v-if="compact" type="button" size="sm" variant="outline">配置文字模型</Button>
+        <Button v-if="compact" type="button" size="sm" variant="outline">配置通用模型</Button>
         <Button v-else variant="ghost" type="button" class="group h-auto min-h-14 w-full justify-start gap-3.5 rounded-none px-4 py-3 text-left whitespace-normal has-[>svg]:px-4 active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:min-h-12 md:px-5 md:py-3.5 md:has-[>svg]:px-5 md:hover:bg-sel-side" data-text-models>
           <IconModels class="size-5 shrink-0 text-ink-2" />
           <span class="min-w-0 flex-1">
-            <span class="block text-row font-medium text-ink">文字模型</span>
-            <span class="mt-0.5 block truncate text-meta font-normal text-ink-3">{{ current ? '默认 · ' + current.model : state.loading ? '读取中…' : state.error || '选择查找注释时使用的模型' }}</span>
+            <span class="block text-row font-medium text-ink">通用模型</span>
+            <span class="mt-0.5 block truncate text-meta font-normal text-ink-3">{{ current ? '默认 · ' + current.model : state.loading ? '读取中…' : state.error || '选择查找注释与对话时使用的模型' }}</span>
           </span>
           <IconChevronRight class="size-4 shrink-0 text-ink-3/70 md:group-hover:translate-x-0.5" />
         </Button>
@@ -96,7 +102,7 @@ async function fetchModels() {
       <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
       <header class="relative flex min-h-13 shrink-0 items-center justify-end border-b border-line px-4">
         <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-8rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">
-          {{ state.editing ? (editing ? '编辑文字模型' : '添加文字模型') : '文字模型' }}
+          {{ state.editing ? (editing ? '编辑通用模型' : '添加通用模型') : '通用模型' }}
         </DialogTitle>
         <Button v-if="state.editing && settings.items.length" type="button" variant="ghost" size="sm" class="min-h-10 rounded-full px-3 text-ui text-ink-2" :disabled="state.saving" @click="reset">取消</Button>
         <Button v-else type="button" variant="ghost" size="sm" class="min-h-10 rounded-full px-3 text-ui font-semibold text-accent-brand" :disabled="state.saving" @click="toggle(false)">{{ state.editing ? '取消' : '完成' }}</Button>
@@ -123,23 +129,34 @@ async function fetchModels() {
                 <Input id="text-model-base-url" v-model="state.baseUrl" required type="url" maxlength="512" autocomplete="off" spellcheck="false" class="h-9 min-w-0 border-0 bg-transparent px-0 text-row shadow-none focus-visible:ring-0 sm:h-9" @update:model-value="state.confirmedLocal = false; state.key = ''" />
                 <p v-if="discoverError" role="alert" class="text-meta text-brand">{{ discoverError }}</p>
               </div>
-              <div v-if="discovered.length" class="ios-list max-h-40 overflow-y-auto px-2 py-1 [--ios-divider-inset:0.625rem]">
-                <button
-                  v-for="item in discovered"
-                  :key="item.id"
-                  type="button"
-                  class="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-meta transition active:bg-chip hover:bg-sel-side"
-                  @click="state.model = item.id; state.confirmedLocal = true"
-                >
-                  <span class="min-w-0 flex-1 truncate text-ink">{{ item.id }}</span>
-                  <span
-                    v-if="state.model === item.id"
-                    class="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
-                    aria-hidden="true"
+              <div v-if="discovered.length" class="space-y-1.5 px-2 py-2">
+                <Input
+                  v-if="discovered.length > 6"
+                  v-model="discoverQuery"
+                  type="search"
+                  aria-label="筛选已拉取模型"
+                  placeholder="搜索模型名…"
+                  class="h-9 rounded-full border-0 bg-chip px-3.5 text-meta shadow-none focus-visible:ring-1"
+                />
+                <div class="ios-list max-h-40 overflow-y-auto [--ios-divider-inset:0.625rem]">
+                  <button
+                    v-for="item in visibleDiscovered"
+                    :key="item.id"
+                    type="button"
+                    class="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-meta transition active:bg-chip hover:bg-sel-side"
+                    @click="state.model = item.id; state.confirmedLocal = true"
                   >
-                    <IconCheck class="size-3 stroke-[2.5]" />
-                  </span>
-                </button>
+                    <span class="min-w-0 flex-1 truncate text-ink">{{ item.id }}</span>
+                    <span
+                      v-if="state.model === item.id"
+                      class="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
+                      aria-hidden="true"
+                    >
+                      <IconCheck class="size-3 stroke-[2.5]" />
+                    </span>
+                  </button>
+                  <p v-if="!visibleDiscovered.length" class="px-2.5 py-2 text-meta text-ink-3">没有匹配的模型。</p>
+                </div>
               </div>
               <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
                 <span class="w-16 shrink-0 text-ui text-ink-2">模型名</span>
@@ -187,7 +204,7 @@ async function fetchModels() {
               <Button v-if="item.modelId !== settings.defaultId || settings.items.length === 1" size="sm" variant="ghost" class="min-h-10 rounded-full px-3 text-ink-2 md:min-h-8" :disabled="state.saving || state.pending" @click="state.removeId = item.modelId">移除</Button>
             </div>
           </div>
-          <p v-if="!settings.items.length" class="px-4 py-5 text-ui text-ink-2">还没有文字模型。添加的第一个模型将自动设为默认。</p>
+          <p v-if="!settings.items.length" class="px-4 py-5 text-ui text-ink-2">还没有通用模型。添加的第一个模型将自动设为默认。</p>
         </div>
         <div v-if="state.error" role="alert" class="space-y-1 rounded-2xl bg-brand/5 px-4 py-3 text-ui text-brand">
           <p class="break-words">{{ state.error }}</p>

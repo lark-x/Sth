@@ -10,9 +10,22 @@ export function installMobileViewportGuards(): () => void {
     if (event.cancelable) event.preventDefault()
   }
 
+  const INTERACTIVE_EDGE_SELECTOR = 'button, a, input, textarea, select, label, [role="button"], [role="slider"], [contenteditable], [data-no-edge-gesture]'
+
   const onTouchStart = (event: TouchEvent) => {
     if (!isMobileViewport()) return
-    if (event.touches.length > 1 && event.cancelable) event.preventDefault()
+    if (event.touches.length > 1 && event.cancelable) {
+      event.preventDefault()
+      return
+    }
+    if (event.touches.length === 1 && event.cancelable) {
+      const touch = event.touches[0]!
+      const nearEdge = touch.clientX <= 20 || touch.clientX >= window.innerWidth - 20
+      if (!nearEdge) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest(INTERACTIVE_EDGE_SELECTOR)) return
+      event.preventDefault()
+    }
   }
 
   const options: AddEventListenerOptions = { passive: false }

@@ -12,13 +12,11 @@ function store(k: string, v: string) {
 }
 export const THEME_META_COLORS: Record<string, string> = {
   day: '#ffffff',
-  book: '#fbf9f4',
   night: '#1c1b18',
 }
 
 export const THEME_GROUPED_META_COLORS: Record<string, string> = {
   day: '#f5f3ec',
-  book: '#f4efe6',
   night: '#1c1b18',
 }
 
@@ -32,12 +30,17 @@ export function syncThemeMeta(theme: string, surface?: 'paper' | 'grouped') {
     ?.setAttribute('content', theme === 'night' ? 'black' : 'default')
 }
 
-export const themes = { day: '浅色', night: '深色', book: '阅读' }
+export const themes = { day: '浅色', night: '深色' }
 export const sizes = { small: '小', normal: '标准', large: '大', xl: '特大' }
 export const measures = { short: '窄', normal: '标准', wide: '宽' }
 export const spacing = { compact: '紧凑', normal: '标准', relaxed: '舒展' }
 const options = { theme: themes, size: sizes, measure: measures, spacing }
 type ReaderField = keyof typeof options
+export function normalizeReaderValue(field: ReaderField, val: unknown): string | undefined {
+  if (field === 'theme' && val === 'book') return 'day'
+  if (typeof val === 'string' && Object.hasOwn(options[field], val)) return val
+  return undefined
+}
 export const reader = reactive({ theme: 'day', size: 'normal', measure: 'normal', spacing: 'normal' })
 const syncedReader = { ...reader }
 
@@ -87,9 +90,10 @@ function scheduleSync() {
 try {
   const saved = JSON.parse(read(key))
   for (const k of Object.keys(options) as ReaderField[]) {
-    if (typeof saved[k] === 'string' && Object.hasOwn(options[k], saved[k])) {
-      reader[k] = saved[k]
-      syncedReader[k] = saved[k]
+    const normalized = normalizeReaderValue(k, saved[k])
+    if (normalized) {
+      reader[k] = normalized
+      syncedReader[k] = normalized
     }
   }
 } catch { /* Invalid preferences use the defaults. */ }
@@ -99,6 +103,9 @@ let themeTimer: ReturnType<typeof setTimeout> | undefined
 watch(
   reader,
   (_next, prev) => {
+    if (!Object.hasOwn(themes, reader.theme)) {
+      reader.theme = 'day'
+    }
     const prevTheme = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined
     if (prev && prevTheme && prevTheme !== reader.theme && typeof document !== 'undefined') {
       document.documentElement.classList.add('theme-transitioning')
@@ -182,8 +189,8 @@ export async function hydratePreferences(forceFromServer = false): Promise<void>
     try {
       if (data.reader) {
         for (const k of Object.keys(options) as ReaderField[]) {
-          const val = data.reader[k]
-          if (typeof val !== 'string' || !Object.hasOwn(options[k], val)) continue
+          const val = normalizeReaderValue(k, data.reader[k])
+          if (!val) continue
           if (!forceFromServer && localTouched.reader.has(k)) continue
           reader[k] = val
           syncedReader[k] = val

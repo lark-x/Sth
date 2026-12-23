@@ -19,13 +19,26 @@ import { projectTitle } from '../library/library'
 import { APP_VERSION_LABEL } from '../lib/version'
 import { currentVisit, forgetVisit, visitHref, visitKey, visits, type Visit } from './visits'
 
-const props = defineProps<{ offset: number; dragging?: boolean; active: boolean; extent?: number }>()
+const props = defineProps<{ open: boolean; dragging?: boolean; active: boolean }>()
 const emit = defineEmits<{ close: []; search: []; go: [path: string] }>()
-const progress = computed(() => {
-  const width = props.extent && props.extent > 0 ? props.extent : Math.min(window.innerWidth * 0.8, 320)
-  return Math.max(0, Math.min(1, props.offset / width))
-})
+const scrim = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
+defineExpose({
+  setDragOffset(offset: number, extent: number) {
+    const safeExtent = Math.max(1, extent)
+    const clamped = Math.max(0, Math.min(offset, safeExtent))
+    if (panel.value) {
+      panel.value.style.transform = `translate3d(${clamped - safeExtent}px, 0, 0)`
+    }
+    if (scrim.value) {
+      scrim.value.style.opacity = String((clamped / safeExtent) * 0.42)
+    }
+  },
+  clearDragStyle() {
+    if (panel.value) panel.value.style.transform = ''
+    if (scrim.value) scrim.value.style.opacity = ''
+  },
+})
 const query = ref('')
 const searchOpen = ref(false)
 const menu = ref('')
@@ -121,10 +134,10 @@ watch(() => props.active, active => {
     :class="{ 'mobile-library--dragging': dragging }"
     :inert="!active || undefined"
     @click.self="emit('close')">
-    <div class="pointer-events-none absolute inset-0 bg-black" :style="{ opacity: progress * 0.42 }" aria-hidden="true" />
+    <div ref="scrim" class="mobile-library-scrim pointer-events-none absolute inset-0 bg-black" :class="{ 'mobile-library-scrim--open': open }" aria-hidden="true" />
     <aside ref="panel" role="dialog" tabindex="-1" data-state="open" aria-label="Sth 最近访问"
       class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col border-r border-line bg-side shadow-2xl outline-none"
-      :style="{ transform: 'translate3d(calc(' + offset + 'px - 100%), 0, 0)' }">
+      :class="{ 'mobile-library--open': open }">
       <header class="mobile-header border-b border-line">
         <h2 class="flex min-w-0 items-center gap-2 text-row font-semibold tracking-tight">
           <img src="../../web/assets/app-icon.svg" class="size-7 shrink-0" alt="" />

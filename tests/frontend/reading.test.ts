@@ -20,17 +20,24 @@ describe('reading theme meta synchronization', () => {
     expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.day)
     expect(statusBar.getAttribute('content')).toBe('default')
 
-    reader.theme = 'book'
-    expect(document.documentElement.dataset.theme).toBe('book')
-    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.book)
-    expect(statusBar.getAttribute('content')).toBe('default')
-
     reader.theme = 'night'
     expect(document.documentElement.dataset.theme).toBe('night')
     expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.night)
     expect(statusBar.getAttribute('content')).toBe('black')
 
-    reader.theme = 'day'
+    // Legacy "book" theme coerces smoothly to "day".
+    reader.theme = 'book'
+    expect(reader.theme).toBe('day')
+    expect(document.documentElement.dataset.theme).toBe('day')
+    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.day)
+  })
+
+  it('normalizes legacy book theme values from storage and server preferences', async () => {
+    const { normalizeReaderValue } = await import('../../frontend/workbench/reading')
+    expect(normalizeReaderValue('theme', 'book')).toBe('day')
+    expect(normalizeReaderValue('theme', 'night')).toBe('night')
+    expect(normalizeReaderValue('theme', 'day')).toBe('day')
+    expect(normalizeReaderValue('theme', 'unknown')).toBeUndefined()
   })
 
   it('switches theme-color between paper and grouped mobile surfaces', async () => {
@@ -40,14 +47,12 @@ describe('reading theme meta synchronization', () => {
     document.documentElement.dataset.mobileSurface = 'grouped'
     syncThemeMeta('day')
     expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.day)
-    syncThemeMeta('book')
-    expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.book)
     syncThemeMeta('night')
     expect(themeColor.getAttribute('content')).toBe(THEME_GROUPED_META_COLORS.night)
 
     delete document.documentElement.dataset.mobileSurface
-    syncThemeMeta('book')
-    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.book)
+    syncThemeMeta('night')
+    expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.night)
     syncThemeMeta('day')
     expect(themeColor.getAttribute('content')).toBe(THEME_META_COLORS.day)
   })

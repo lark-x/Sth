@@ -82,7 +82,7 @@ function recentTime(item: RecentItem) {
             </button>
             <button type="button" class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition hover:bg-sel-paper/70 focus-visible:outline-2 focus-visible:outline-ring" @click="go('/settings')">
               <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-chip text-ink-2"><Settings class="size-4" aria-hidden="true" /></span>
-              <span class="min-w-0 flex-1"><span class="block text-row font-semibold">设置与连接</span><span class="mt-0.5 block text-meta text-ink-3">文字模型、访问入口和账户</span></span>
+              <span class="min-w-0 flex-1"><span class="block text-row font-semibold">设置与连接</span><span class="mt-0.5 block text-meta text-ink-3">AI 模型、访问入口和账户</span></span>
               <ChevronRight class="size-4 text-ink-3" aria-hidden="true" />
             </button>
           </div>
@@ -98,7 +98,7 @@ function recentTime(item: RecentItem) {
             </button>
             <div class="flex min-h-14 items-center gap-3.5 px-4 py-3">
               <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-chip text-ink-2"><BookOpenText class="size-4" aria-hidden="true" /></span>
-              <span class="min-w-0 flex-1"><span class="block text-row font-semibold">文字模型</span><span class="mt-0.5 block text-meta text-ink-3">管理找注释时使用的模型</span></span>
+              <span class="min-w-0 flex-1"><span class="block text-row font-semibold">AI 模型</span><span class="mt-0.5 block text-meta text-ink-3">管理通用模型与生图模型</span></span>
               <TextModels compact>
                 <template #trigger><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full px-3 sm:min-h-8">管理</Button></template>
               </TextModels>

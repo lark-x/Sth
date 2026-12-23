@@ -92,13 +92,13 @@ const serviceSupported = computed(() => {
   return candidates.some(item => item.available && item.capabilities[method])
 })
 const serviceWarning = computed(() => {
-  if (!settings.value) return '正在读取绘图服务配置…'
+  if (!settings.value) return '正在读取生图引擎配置…'
   if (serviceSupported.value) return ''
   if (selectedServiceInfo.value) {
     if (!selectedServiceInfo.value.available) return selectedServiceInfo.value.message
-    return `${selectedServiceInfo.value.label} 不支持当前方式，请切换服务或改用按词重画。`
+    return `${selectedServiceInfo.value.label} 不支持当前方式，请切换引擎或改用按词重画。`
   }
-  return '当前没有可用绘图服务支持这个操作，请先配置 ComfyUI 或 GPT Image。'
+  return '当前没有可用生图引擎支持这个操作，请先配置 ComfyUI 或 GPT Image。'
 })
 function goToSettings() {
   navigate('/settings', { transition: 'push' })
@@ -345,7 +345,7 @@ async function sendChat(purpose: 'chat' | 'prompt') {
     }
     if (purpose === 'chat' && composer.value.trim() === text) composer.value = ''
     if (purpose === 'prompt') refiningMessageId.value = result.assistantMessage.messageId
-    notice.value = purpose === 'prompt' ? '已交给文字模型整理提示词。' : '已交给文字模型，正在回复。'
+    notice.value = purpose === 'prompt' ? '已交给通用模型整理提示词。' : '已交给通用模型，正在回复。'
     scrollToBottom()
     schedulePoll()
   } catch (cause) {
@@ -747,8 +747,8 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="space-y-1.5">
-              <div class="text-meta font-medium text-ink-2">绘图服务</div>
-              <div class="flex flex-wrap gap-1.5" role="group" aria-label="绘图服务">
+              <div class="text-meta font-medium text-ink-2">生图引擎</div>
+              <div class="flex flex-wrap gap-1.5" role="group" aria-label="生图引擎">
                 <Button
                   size="sm"
                   :variant="selectedService === 'auto' ? 'default' : 'outline'"
@@ -793,7 +793,7 @@ onBeforeUnmount(() => {
               class="min-h-16 resize-y rounded-xl text-field lg:min-h-28"
               placeholder="这里是可以继续修改的完整提示词"
             />
-            <p class="text-meta leading-5 text-ink-3">切换绘图服务或方式时，这段手改稿会保留。</p>
+            <p class="text-meta leading-5 text-ink-3">切换生图引擎或方式时，这段手改稿会保留。</p>
           </div>
         </div>
         <div class="art-actions flex shrink-0 gap-1 px-3 pb-3 sm:px-4 sm:pb-4">
@@ -802,7 +802,7 @@ onBeforeUnmount(() => {
           </Button>
           <template v-else>
             <Button v-if="settings?.textModelReady" variant="ghost" :disabled="busy || !state || hasPending || draftConflict" @click="sendChat('chat')">聊聊</Button>
-            <Button v-if="!settings?.textModelReady" variant="ghost" @click="goToSettings">配置文字模型</Button>
+            <Button v-if="!settings?.textModelReady" variant="ghost" @click="goToSettings">配置 AI 模型</Button>
             <Button
               v-if="!previewOpen && settings?.promptPreview"
               class="ml-auto"

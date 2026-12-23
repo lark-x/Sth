@@ -6,8 +6,7 @@ import { lazyView } from '../navigation/lazy'
 import { isAndroidHost } from './origins'
 import SettingsHome from './SettingsHome.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
-import TextModelsPage from './TextModelsPage.vue'
-import ArtSettingsPage from './ArtSettingsPage.vue'
+import AiModelsPage from './AiModelsPage.vue'
 
 const LabPage = lazyView(() => import('../lab/LabPage.vue'))
 const { replace, navDirection } = useRouter()
@@ -30,8 +29,7 @@ const transitionName = computed(() => {
   <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-grouped-bg">
     <Transition :name="transitionName">
       <ConnectionsPage v-if="props.path === '/settings/connections'" key="connections" />
-      <TextModelsPage v-else-if="props.path === '/settings/models'" key="models" />
-      <ArtSettingsPage v-else-if="props.path === '/settings/art'" key="art" />
+      <AiModelsPage v-else-if="props.path === '/settings/models' || props.path === '/settings/art'" key="models" />
       <div v-else-if="props.path === '/settings/lab' && showLab" key="lab" data-lab-host class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <LabPage />
       </div>
