@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { Operations, OperationError } from './core/index.ts';
 import { discoverOperations } from './core/discovery.ts';
+import { seedPrompts } from './lab/index.ts';
 import { workspaceOperations, workspaceResourcePaths, workspaceSchemaVersion } from './workspace.ts';
 import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './jobs/index.ts';
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
@@ -20,6 +21,12 @@ import { parseLegacyResourcePath, resolveCanonicalResourceTarget, resolveSyncRed
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const frontendRoot = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
+let appVersion = '0.0.0';
+try {
+  appVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version ?? appVersion;
+} catch {
+  // Minimal portable installs may copy src/ without package.json.
+}
 const personal = '/api/v1/personal-operations/';
 const contentTypes: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.html': 'text/html', '.webmanifest': 'application/manifest+json' };
 
@@ -108,6 +115,7 @@ export interface ServerSettings extends NetworkSettings {
 
 export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
   const events = createWebEvents();
+  seedPrompts(db);
   const operations = new Operations(db, workspaceOperations, {
     onWrite: recordProvenanceWrite,
     onCommit: event => events.broadcastWrite(event),
@@ -158,7 +166,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
       if (!rawPath.startsWith('/') || rawPath.startsWith('//')) fail(400, 'invalid_path', '路径无效。');
       const url = new URL(rawPath, origin);
       const path = url.pathname;
-      if (req.method === 'GET' && path === '/api/health') return json(res, { name: 'Sth', status: 'ok', schemaVersion: workspaceSchemaVersion });
+      if (req.method === 'GET' && path === '/api/health') return json(res, { name: 'Sth', version: appVersion, status: 'ok', schemaVersion: workspaceSchemaVersion });
       if ((req.method === 'GET' || req.method === 'HEAD') && path === '/.well-known/assetlinks.json' && settings.androidAssetLinksJson) {
         const payload = Buffer.from(settings.androidAssetLinksJson, 'utf8');
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': payload.byteLength });

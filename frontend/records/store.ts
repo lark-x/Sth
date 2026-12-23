@@ -76,11 +76,15 @@ const isNewKey = (key: string) => key === 'new'
 
 function upsertList(note: Diary) {
   const index = RECORDS.items.findIndex(item => item.noteId === note.noteId)
-  if (index >= 0) RECORDS.items[index] = note
+  // Single-note responses omit edit times. Keep the list timestamp for the same revision.
+  const previous = RECORDS.items[index]
+  const updatedAt = previous?.revision === note.revision ? previous.updatedAt : Date.now()
+  const row = { ...note, updatedAt: note.updatedAt ?? updatedAt }
+  if (index >= 0) RECORDS.items[index] = row
   // 只有服务器知道记录是否已编入场景或属于某个故事团。
   if (RECORDS.scope !== 'all' || RECORDS.activeTag || RECORDS.activeClusterId || RECORDS.filter !== 'all') {
     void loadRecordList()
-  } else if (index < 0) RECORDS.items.unshift(note)
+  } else if (index < 0) RECORDS.items.unshift(row)
 }
 
 function applyLoaded(note: Diary, readonly: boolean) {
@@ -223,6 +227,25 @@ export function isRecordDirty(): boolean {
   )
 }
 
+// Annotation-only revisions share the diary revision counter, without rewriting the editor.
+export function advanceAnnotationRevision(noteId: string, base: number, revision: number) {
+  if (RECORDS.readonly || RECORDS.loaded?.noteId !== noteId || RECORDS.baselineRevision !== base) return
+  RECORDS.loaded = { ...RECORDS.loaded, revision }
+  RECORDS.baselineRevision = revision
+  RECORDS.savedAt = Date.now()
+  upsertList(RECORDS.loaded)
+  if (isRecordDirty()) writeLocalDraft<RecordDraft>('diary', noteId, revision, {
+    title: RECORDS.title, diaryDate: RECORDS.diaryDate, body: RECORDS.body,
+  })
+}
+
+export function acceptRecordRefresh(note: Diary) {
+  if (RECORDS.readonly || RECORDS.loaded?.noteId !== note.noteId || note.revision < RECORDS.baselineRevision || hasUnsavedRecords()) return false
+  applyLoaded(note, false)
+  upsertList(note)
+  return true
+}
+
 export function hasUnsavedRecords(): boolean {
   return isRecordDirty() || RECORDS.write.saving || RECORDS.write.uncertain || RECORDS.write.conflict
 }
@@ -296,6 +319,7 @@ export async function loadRecordList(): Promise<void> {
   RECORDS.listError = ''
   try {
     const items = await all<Diary>('diary.list', {
+      includeUpdatedAt: true,
       ...(RECORDS.filter === 'unused' ? { unusedOnly: true } : RECORDS.filter === 'used' ? { usedOnly: true } : {}),
       ...(RECORDS.scope === 'unassigned'
         ? { unassignedOnly: true }

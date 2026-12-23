@@ -62,7 +62,7 @@ function providerMessages(messages: Message[], readMedia: GenerationProviderRequ
   }) }));
 }
 
-async function readJson(response: Response): Promise<unknown> {
+export async function readModelJson(response: Response): Promise<unknown> {
   if (!response.body) throw new SyntaxError('Provider returned an empty body.');
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -155,7 +155,7 @@ export function createOpenAICompatibleProvider(env: NodeJS.ProcessEnv = process.
           }
           let data: Record<string, unknown> | undefined;
           try {
-            data = jsonObject(await readJson(response));
+            data = jsonObject(await readModelJson(response));
           } catch (error) {
             if (!(error instanceof SyntaxError)) throw error;
           }

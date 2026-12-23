@@ -1,7 +1,7 @@
-import type { SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { Type, type TSchema } from '@sinclair/typebox';
+import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { defineOperation, OperationError } from '../core/index.ts';
 import { SourcePinsSchema } from '../sources/contracts.ts';
 import {
@@ -14,8 +14,10 @@ import { readRecordBacklinks } from './record-pins.ts';
 import { diarySchema, diaryTagsSchema, tagSchema } from './record-studio-contracts.ts';
 import { normalizeTagKey, writeDiaryTags } from './record-studio-storage.ts';
 import { recordStudioOperations } from './record-studio.ts';
+import { moveAnnotations } from '../annotations/storage.ts';
+import { annotationOperations } from '../annotations/index.ts';
 import {
-  assertStorableText, currentCharacters, diaryDetails, diaryRecencyOrder, diaryUsedSql, nameKey, readCharacter, readCharacterRow, readDiary,
+  assertStorableText, currentCharacters, diaryDetails, diaryRecencyOrder, diaryUpdatedAt, diaryUsedSql, nameKey, readCharacter, readCharacterRow, readDiary,
   requireProject, toCharacter, toDiary,
   writeCharacterRevision, writeDiaryRevision, type CharacterRow, type DiaryRow,
 } from './storage.ts';
@@ -42,6 +44,12 @@ const pagination = {
 };
 
 const project = Type.Object({ projectId: id, title }, strict);
+const editTime = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+const book = Type.Object({
+  ...project.properties,
+  sceneCount: Type.Optional(Type.Integer({ minimum: 0 })),
+  recentScene: Type.Optional(Type.Object({ sceneId: id, chapterTitle: title, title, updatedAt: editTime }, strict)),
+}, strict);
 const diary = diarySchema;
 
 function itemList<T extends TSchema>(item: T) {
@@ -68,6 +76,43 @@ function assertDiaryDate(date: string | undefined) {
 const resultLink = { hrefField: 'href', labelField: 'title', revisionField: 'revision' };
 const characterResultLink = { hrefField: 'href', labelField: 'name' };
 
+const diaryCreateInput = Type.Object({
+  title: optionalDiaryTitle, body: text, diaryDate: optionalDiaryDate, characterId: Type.Optional(id), expectedCharacterRevision: Type.Optional(revision), projectId,
+  tags: Type.Optional(diaryTagsSchema),
+  sourcePins: Type.Optional(SourcePinsSchema),
+}, strict);
+type DiaryCreateInput = Static<typeof diaryCreateInput>;
+
+export function createDiaryRecord(db: DatabaseSync, input: DiaryCreateInput) {
+  assertStorableText(input.title, input.body);
+  assertDiaryDate(input.diaryDate);
+  let projectId = input.projectId;
+  if (input.characterId === undefined) {
+    if (input.expectedCharacterRevision !== undefined) {
+      throw new OperationError(400, 'diary_character_required', 'Provide characterId with expectedCharacterRevision.');
+    }
+  } else {
+    if (input.expectedCharacterRevision === undefined) {
+      throw new OperationError(400, 'diary_character_revision_required', 'Provide expectedCharacterRevision with characterId.');
+    }
+    const current = readCharacterRow(db, input.characterId);
+    if (current.project_id !== null && projectId !== undefined && current.project_id !== projectId) {
+      throw new OperationError(409, 'character_project_mismatch', 'The character belongs to a different project.');
+    }
+    if (current.revision !== input.expectedCharacterRevision) {
+      throw new OperationError(409, 'character_revision_conflict', `Character is at revision ${current.revision}. Read it before creating a diary.`);
+    }
+    projectId ??= current.project_id ?? undefined;
+  }
+  if (projectId !== undefined) requireProject(db, projectId);
+  const noteId = randomUUID();
+  db.prepare(`INSERT INTO library_diaries (note_id, project_id, character_id, character_revision)
+    VALUES (?, ?, ?, ?)`).run(noteId, projectId ?? null, input.characterId ?? null, input.expectedCharacterRevision ?? null);
+  writeDiaryRevision(db, { ...input, noteId, revision: 1, title: (input.title ?? '').trim(), diaryDate: input.diaryDate ?? '', projectId });
+  if (input.tags?.length) writeDiaryTags(db, noteId, input.tags);
+  return readDiary(db, noteId);
+}
+
 export const libraryOperations = [
   defineOperation({
     id: 'project.create', effect: 'write', description: 'Create a project with a title.',
@@ -80,9 +125,40 @@ export const libraryOperations = [
     },
   }),
   defineOperation({
-    id: 'project.list', effect: 'read', description: 'List projects in ID order. Use limit and offset to get more projects.',
-    inputSchema: Type.Object(pagination, strict), outputSchema: itemList(project),
-    run({ limit = defaultLimit, offset = 0 }, { db }) {
+    id: 'project.list', effect: 'read', description: 'List projects in ID order. Set includeProgress for scene counts and the last edited scene (updatedAt in Unix milliseconds).',
+    inputSchema: Type.Object({ ...pagination, includeProgress: Type.Optional(Type.Boolean()) }, strict), outputSchema: itemList(book),
+    run({ limit = defaultLimit, offset = 0, includeProgress }, { db }) {
+      if (includeProgress) {
+        const rows = db.prepare(`WITH page AS (
+          SELECT project_id, title FROM library_projects ORDER BY project_id LIMIT ? OFFSET ?
+        ), scenes AS (
+          SELECT c.project_id, c.title AS chapter_title, m.scene_id
+          FROM page JOIN story_chapters c USING (project_id) JOIN story_chapter_scenes m USING (chapter_id)
+        ), edits AS (
+          SELECT s.*, a.updated_at, a.sequence FROM scenes s
+          JOIN manuscript_activity a ON a.kind = 'scene' AND a.resource_id = s.scene_id
+          UNION ALL
+          SELECT s.*, a.updated_at, a.sequence FROM scenes s JOIN story_drafts d USING (scene_id)
+          JOIN manuscript_activity a ON a.kind = 'draft' AND a.resource_id = d.draft_id
+        ), ranked AS (
+          SELECT *, ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY updated_at DESC, sequence DESC) AS position
+          FROM edits WHERE updated_at > 0
+        )
+        SELECT p.*, (SELECT COUNT(*) FROM scenes s WHERE s.project_id = p.project_id) AS scene_count,
+          r.scene_id, r.chapter_title, r.updated_at,
+          (SELECT title FROM story_scene_revisions WHERE scene_id = r.scene_id ORDER BY revision DESC LIMIT 1) AS scene_title
+        FROM page p LEFT JOIN ranked r ON r.project_id = p.project_id AND r.position = 1 ORDER BY p.project_id`)
+          .all(limit, offset) as {
+            project_id: string; title: string; scene_count: number; scene_id: string | null;
+            chapter_title: string; updated_at: number; scene_title: string;
+          }[];
+        return { items: rows.map(row => ({
+          projectId: row.project_id, title: row.title, sceneCount: row.scene_count,
+          ...(row.scene_id ? { recentScene: {
+            sceneId: row.scene_id, chapterTitle: row.chapter_title, title: row.scene_title, updatedAt: row.updated_at,
+          } } : {}),
+        })) };
+      }
       const rows = db.prepare('SELECT project_id, title FROM library_projects ORDER BY project_id LIMIT ? OFFSET ?')
         .all(limit, offset) as { project_id: string; title: string }[];
       return { items: rows.map(row => ({ projectId: row.project_id, title: row.title })) };
@@ -181,41 +257,9 @@ export const libraryOperations = [
     id: 'diary.create', effect: 'write',
     description: 'Save a record (a diary entry or a quick note). title and diaryDate are optional: omit them or pass "" for an untitled or undated record. The output title then falls back to the first line of the body and untitled is true. When given, diaryDate is YYYY-MM-DD. For a character diary, use character.read and supply both its characterId and current expectedCharacterRevision. An assigned character sets the diary project if omitted. A personal character can be used in any project. To cite sources, provide sourcePins with a sourceId, revision, and exact excerpt from source.read.',
     interaction: { localDateField: 'diaryDate', resultLink },
-    inputSchema: Type.Object({
-      title: optionalDiaryTitle, body: text, diaryDate: optionalDiaryDate, characterId: Type.Optional(id), expectedCharacterRevision: Type.Optional(revision), projectId,
-      tags: Type.Optional(diaryTagsSchema),
-      sourcePins: Type.Optional(SourcePinsSchema),
-    }, strict),
+    inputSchema: diaryCreateInput,
     outputSchema: diary,
-    run(input, { db }) {
-      assertStorableText(input.title, input.body);
-      assertDiaryDate(input.diaryDate);
-      let projectId = input.projectId;
-      if (input.characterId === undefined) {
-        if (input.expectedCharacterRevision !== undefined) {
-          throw new OperationError(400, 'diary_character_required', 'Provide characterId with expectedCharacterRevision.');
-        }
-      } else {
-        if (input.expectedCharacterRevision === undefined) {
-          throw new OperationError(400, 'diary_character_revision_required', 'Provide expectedCharacterRevision with characterId.');
-        }
-        const current = readCharacterRow(db, input.characterId);
-        if (current.project_id !== null && projectId !== undefined && current.project_id !== projectId) {
-          throw new OperationError(409, 'character_project_mismatch', 'The character belongs to a different project.');
-        }
-        if (current.revision !== input.expectedCharacterRevision) {
-          throw new OperationError(409, 'character_revision_conflict', `Character is at revision ${current.revision}. Read it before creating a diary.`);
-        }
-        projectId ??= current.project_id ?? undefined;
-      }
-      if (projectId !== undefined) requireProject(db, projectId);
-      const noteId = randomUUID();
-      db.prepare(`INSERT INTO library_diaries (note_id, project_id, character_id, character_revision)
-        VALUES (?, ?, ?, ?)`).run(noteId, projectId ?? null, input.characterId ?? null, input.expectedCharacterRevision ?? null);
-      writeDiaryRevision(db, { ...input, noteId, revision: 1, title: (input.title ?? '').trim(), diaryDate: input.diaryDate ?? '', projectId });
-      if (input.tags?.length) writeDiaryTags(db, noteId, input.tags);
-      return readDiary(db, noteId);
-    },
+    run: (input, { db }) => createDiaryRecord(db, input),
   }),
   defineOperation({
     id: 'diary.read', effect: 'read', description: 'Read the latest diary by its noteId or supply revision to read a historical version. Includes pinned character and linked source versions when present.',
@@ -225,7 +269,7 @@ export const libraryOperations = [
   }),
   defineOperation({
     id: 'diary.list', effect: 'read',
-    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId, unassignedOnly (universal pool), unusedOnly / usedOnly, tag, or clusterId.',
+    description: 'List records (diary entries and quick notes) by most recent edit first, across web, assistants and generation. Filter by projectId, unassignedOnly (universal pool), unusedOnly / usedOnly, tag, or clusterId. Request includeUpdatedAt for Unix milliseconds (0 for unknown).',
     inputSchema: Type.Object({
       projectId,
       unassignedOnly: Type.Optional(Type.Boolean()),
@@ -233,10 +277,11 @@ export const libraryOperations = [
       usedOnly: Type.Optional(Type.Boolean()),
       tag: Type.Optional(tagSchema),
       clusterId: Type.Optional(id),
+      includeUpdatedAt: Type.Optional(Type.Boolean()),
       ...pagination,
     }, strict),
-    outputSchema: itemList(diary),
-    run({ projectId, unassignedOnly = false, unusedOnly = false, usedOnly = false, tag, clusterId, limit = defaultLimit, offset = 0 }, { db }) {
+    outputSchema: itemList(Type.Object({ ...diary.properties, updatedAt: Type.Optional(editTime) }, strict)),
+    run({ projectId, includeUpdatedAt, unassignedOnly = false, unusedOnly = false, usedOnly = false, tag, clusterId, limit = defaultLimit, offset = 0 }, { db }) {
       if (projectId !== undefined && unassignedOnly) {
         throw new OperationError(400, 'diary_filter_conflict', 'Cannot combine projectId with unassignedOnly.');
       }
@@ -271,10 +316,11 @@ export const libraryOperations = [
       }
       const where = conditions.length ? `AND ${conditions.join(' AND ')}` : '';
       const orderBy = clusterId !== undefined ? 'ci.position ASC, d.note_id ASC' : diaryRecencyOrder;
-      const baseQuery = clusterJoin ? diaryDetails.replace('JOIN library_diary_revisions', `${clusterJoin} JOIN library_diary_revisions`) : diaryDetails;
+      const details = includeUpdatedAt ? diaryDetails.replace('SELECT d.note_id', `SELECT ${diaryUpdatedAt} AS updated_at, d.note_id`) : diaryDetails;
+      const baseQuery = clusterJoin ? details.replace('JOIN library_diary_revisions', `${clusterJoin} JOIN library_diary_revisions`) : details;
       const rows = db.prepare(`${baseQuery} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
-        .all(...parameters, limit, offset) as DiaryRow[];
-      return { items: rows.map(row => toDiary(db, row)) };
+        .all(...parameters, limit, offset) as (DiaryRow & { updated_at?: number })[];
+      return { items: rows.map(row => ({ ...toDiary(db, row), ...(includeUpdatedAt ? { updatedAt: row.updated_at } : {}) })) };
     },
   }),
   defineOperation({
@@ -300,6 +346,7 @@ export const libraryOperations = [
       const samePins = isDeepStrictEqual(sourcePins, previousPins);
       if (title === storedTitle && input.body === current.body && diaryDate === (current.diaryDate ?? '') && samePins) return current;
       writeDiaryRevision(db, { ...input, revision: current.revision + 1, title, diaryDate, projectId: current.projectId, sourcePins });
+      moveAnnotations(db, current.noteId, current.revision + 1, current.body, input.body);
       return readDiary(db, input.noteId);
     },
   }),
@@ -319,4 +366,5 @@ export const libraryOperations = [
     run: (input, { db }) => readRecordBacklinks(db, input),
   }),
   ...recordStudioOperations,
+  ...annotationOperations,
 ];

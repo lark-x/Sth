@@ -58,7 +58,7 @@ function affected(event: OperationWriteEvent): Descriptor[] {
   else if (['story.fact.set', 'story.fact.delete'].includes(op)) { kind = 'fact'; id = value.factId; }
   else if (op === 'asset.import') { kind = 'asset'; id = value.assetId; action = 'imported'; }
   else if (['source.create', 'source.revise'].includes(op)) { kind = 'source'; id = value.sourceId; }
-  else if (['diary.create', 'diary.revise', 'diary.save'].includes(op)) { kind = 'diary'; id = value.noteId ?? value.diaryId; }
+  else if (['diary.create', 'diary.revise', 'diary.save', 'diary.annotations.change', 'research.reflection.create'].includes(op)) { kind = 'diary'; id = value.noteId ?? value.diaryId; }
   else return [];
   if (typeof id !== 'string') throw new Error(`Missing provenance resource identity for ${op}.`);
   if (op.endsWith('.create') || op === 'scene.branch' || (op === 'decision.propose' && !input.decisionId)

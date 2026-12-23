@@ -3,6 +3,9 @@ import { createApp } from './server.ts';
 import { createMediaProviderFromEnv, startJobsWorker } from './jobs/index.ts';
 import { startGenerationWorker } from './generation/index.ts';
 import { startExternalWorker } from './sources/external.ts';
+import { startArtWorker } from './art/worker.ts';
+import { startLabWorker } from './lab/worker.ts';
+import { startAnnotationWorker } from './annotations/worker.ts';
 import { listenHost, networkFromEnv } from './network.ts';
 
 const port = Number(process.env.STH_PORT || 9321);
@@ -21,7 +24,10 @@ catch {
 }
 const server = createApp(db, { ...network,
   mediaProvider: media, invalidMediaConfig });
-const workers = [startGenerationWorker(db), startExternalWorker(db)];
+const workers = [
+  startGenerationWorker(db), startExternalWorker(db), startAnnotationWorker(db),
+  { stop: startArtWorker(db) }, { stop: startLabWorker(db) },
+];
 if (media) workers.push(startJobsWorker(db, { provider: media }));
 server.once('close', async () => {
   try { await Promise.all(workers.map(worker => worker.stop())); }

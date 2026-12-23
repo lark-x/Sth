@@ -2,9 +2,12 @@
 // 作品页「人物与地点」工作区：统筹名单切换、继承校验、基本档案、参考素材、笔记关系与冲突解决。
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { ArrowLeft, PanelLeft } from '@lucide/vue'
+import { ChevronLeft, PanelLeft } from '@lucide/vue'
 import { assetContentHref } from '../api/assets'
 import { STUDIO_SHELL } from '../layouts/studio-state'
+import { useVisit } from '../layouts/visits'
+import { useRouter } from '../navigation/context'
+import { workbenchHref } from '../router'
 import { AtelierDisclosure, AtelierSelect } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
@@ -54,6 +57,12 @@ const entityNames = reactive<Record<string, string>>({})
 let disposed = false, listSequence = 0, selectionSequence = 0
 
 const editor = computed(() => castEditors[selectedKey.value])
+const detailPane = ref<HTMLElement>()
+useVisit(() => {
+  const item = editor.value
+  if (!detailShown.value || !item?.id || !item.document) return
+  return { kind: item.kind, id: item.id, title: item.document.name, projectId: props.projectId }
+}, detailPane)
 const cardModel = computed(() => editor.value?.form.media)
 const dirty = computed(() => (editor.value ? dirtyEditor(editor.value) : false))
 const blocked = computed(() => Boolean(editor.value && (editor.value.write.saving || editor.value.write.conflict || editor.value.relationBusy)))
@@ -208,7 +217,22 @@ function switchTab(kind: CastKind) {
   detailShown.value = false; detailLoading.value = false; detailError.value = ''
 }
 
-function backToList() { detailShown.value = false; focusPart('search') }
+const { navigate, back } = useRouter()
+
+function openItem(kind: CastKind, id: string) {
+  if (desktop.value) return selectItem(kind, id)
+  navigate(workbenchHref(props.projectId, 'cast', { resourceKind: kind, resourceId: id }), { transition: 'push' })
+}
+
+function openCached(item: CastEditor) {
+  if (item.id && !desktop.value) openItem(item.kind, item.id)
+  else selectCached(item)
+}
+
+function backToList() {
+  if (props.focusId) back(workbenchHref(props.projectId, 'cast'))
+  else detailShown.value = false
+}
 
 function revert() {
   const e = editor.value
@@ -315,7 +339,12 @@ watch(() => [props.projectId, props.focusKind, props.focusId] as const, async ([
     void loadRoster()
   }
   if (kind) tab.value = kind
-  if (kind && id) { query.value = ''; await selectItem(kind, id) }
+  if (kind && id) await selectItem(kind, id)
+  else if (!projectChanged && previous?.[2] && !desktop.value) {
+    selectionSequence++
+    detailLoading.value = false
+    detailShown.value = false
+  }
   else if (projectChanged) {
     const draft = Object.values(castEditors).find(e => e.projectId === projectId && (dirtyEditor(e) || !e.id || e.write.uncertain || e.write.conflict || e.relationPending))
     if (draft) selectCached(draft, false)
@@ -375,24 +404,29 @@ onBeforeUnmount(() => {
         :media-errors="mediaErrors"
         @switch-tab="switchTab"
         @create-item="createItem"
-        @select-cached="selectCached"
-        @select-item="selectItem"
+        @select-cached="openCached"
+        @select-item="openItem"
         @reload-roster="loadRoster"
       />
     </Teleport>
 
     <section
+      ref="detailPane"
       class="mobile-stack-detail scroll-sth min-h-0 min-w-0 flex-1 overflow-y-auto bg-paper"
       aria-label="角色与设定工作台"
       :data-stack-inactive="(!desktop && !detailShown) || undefined"
       :inert="(!desktop && !detailShown) || undefined"
     >
-      <div class="mx-auto max-w-4xl space-y-8 px-5 py-6 pb-12 sm:px-10 sm:py-10">
-        <div v-if="!desktop || !STUDIO_SHELL.sidebarOpen" class="flex items-center justify-between gap-2">
-          <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg text-ui lg:hidden" @click="backToList">
-            <ArrowLeft class="size-4" aria-hidden="true" />返回列表
-          </Button>
-          <Button v-if="desktop && !STUDIO_SHELL.sidebarOpen" type="button" variant="outline" size="sm" class="rounded-lg text-meta" @click="STUDIO_SHELL.openSidebar()">
+      <header v-if="!desktop" class="mobile-header sticky top-0 z-10 bg-paper">
+        <Button type="button" variant="ghost" size="icon" aria-label="返回列表"
+          class="size-11 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11" @click="backToList">
+          <ChevronLeft class="size-6" aria-hidden="true" />
+        </Button>
+        <h1 class="mobile-title">{{ tab === 'character' ? '人物' : '地点与设定' }}</h1>
+      </header>
+      <div class="mx-auto max-w-4xl space-y-6 px-5 py-4 pb-12 sm:px-10 sm:py-10 lg:space-y-8">
+        <div v-if="desktop && !STUDIO_SHELL.sidebarOpen" class="flex items-center justify-between gap-2">
+          <Button type="button" variant="outline" size="sm" class="rounded-lg text-meta" @click="STUDIO_SHELL.openSidebar()">
             <PanelLeft class="size-3.5" aria-hidden="true" />展开人物名录
           </Button>
         </div>

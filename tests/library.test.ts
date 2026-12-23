@@ -50,6 +50,7 @@ test('diaries retain the character version they were written with across both ki
     ['diary.organize', 'write'], ['diary.organize-batch', 'write'], ['diary.tags.list', 'read'],
     ['diary.link.save', 'write'], ['diary.link.respond', 'write'], ['diary.link.remove', 'write'], ['diary.related', 'read'],
     ['diary.cluster.list', 'read'], ['diary.cluster.read', 'read'], ['diary.cluster.create', 'write'], ['diary.cluster.revise', 'write'], ['diary.cluster.delete', 'write'],
+    ['diary.annotations.find', 'write'], ['diary.annotations.get', 'read'], ['diary.annotations.read', 'read'], ['diary.annotations.change', 'write'],
   ]);
   assert.deepEqual(operations.find(operation => operation.id === 'diary.create')?.interaction, {
     localDateField: 'diaryDate', resultLink: { hrefField: 'href', labelField: 'title', revisionField: 'revision' },

@@ -110,6 +110,10 @@ describe('router helpers', () => {
     expect(routeTabOf(matchRoute('/'))).toBe('today')
     expect(routeTabOf(matchRoute('/diaries/d1'))).toBe('records')
     expect(routeTabOf(matchRoute('/projects/p1?step=story'))).toBe('projects')
+    expect(routeTabOf(matchRoute('/gallery'))).toBe('gallery')
+    expect(routeTabOf(matchRoute('/gallery?compose=asset%3Atest'))).toBe('gallery')
+    expect(matchRoute('/settings/lab').name).toBe('settings')
+    expect(routeDepthOf(matchRoute('/settings/lab'))).toBe(2)
     expect(routeTabOf(matchRoute('/jobs'))).toBe('more')
     expect(routeTabOf(matchRoute('/settings/connections'))).toBe('more')
 
@@ -117,6 +121,11 @@ describe('router helpers', () => {
     expect(routeDepthOf(matchRoute('/diaries'))).toBe(0)
     expect(routeDepthOf(matchRoute('/diaries/n1'))).toBe(2)
     expect(routeDepthOf(matchRoute('/projects/p1?step=story'))).toBe(1)
+    expect(routeDepthOf(matchRoute('/projects/p1?step=story&sceneId=s1'))).toBe(2)
+    expect(routeDepthOf(matchRoute('/gallery'))).toBe(0)
+    expect(routeDepthOf(matchRoute('/gallery?image=i1'))).toBe(1)
+    expect(routeDepthOf(matchRoute('/gallery?image=i1&compare=1'))).toBe(2)
+    expect(routeDepthOf(matchRoute('/gallery?compose='))).toBe(1)
     expect(routeDepthOf(matchRoute('/jobs'))).toBe(1)
     expect(routeDepthOf(matchRoute('/jobs/j1'))).toBe(2)
     expect(routeDepthOf(matchRoute('/settings'))).toBe(1)
@@ -230,6 +239,15 @@ describe('router helpers', () => {
     })
     expect(matchRoute('/research')).toEqual({ name: 'tasks', layout: 'page', path: '/research', kind: 'research', href: undefined })
     expect(matchRoute('/research/r1')).toEqual({ name: 'tasks', layout: 'page', path: '/research/r1', kind: 'research', href: '/research/r1' })
+    for (const view of ['stories', 'questions', 'find']) {
+      const path = `/research/${view}`
+      expect(matchRoute(path)).toEqual({ name: 'research', layout: 'page', path, view })
+    }
+    expect(matchRoute('/research/stories/s1')).toMatchObject({ name: 'research', view: 'story', id: 's1' })
+    expect(matchRoute('/research/questions/q1')).toMatchObject({ name: 'research', view: 'question', id: 'q1' })
+    for (const path of ['/research/find/not-a-job', '/research/stories/%2F', '/research/questions/a/b', '/research/stories?revision=3']) {
+      expect(matchRoute(path).name).toBe('not-found')
+    }
 
     expect(matchRoute('/settings')).toEqual({ name: 'settings', layout: 'page', path: '/settings', projectId: undefined })
     expect(matchRoute('/settings?projectId=p1')).toEqual({ name: 'settings', layout: 'page', path: '/settings', projectId: 'p1' })

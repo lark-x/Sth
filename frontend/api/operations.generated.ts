@@ -23,8 +23,8 @@ export interface OperationContracts {
   };
   "project.list": {
     effect: "read";
-    input: { limit?: number; offset?: number };
-    output: { items: Array<{ projectId: string; title: string }> };
+    input: { limit?: number; offset?: number; includeProgress?: boolean };
+    output: { items: Array<{ projectId: string; title: string; sceneCount?: number; recentScene?: { sceneId: string; chapterTitle: string; title: string; updatedAt: number } }> };
   };
   "project.profile.read": {
     effect: "read";
@@ -83,8 +83,8 @@ export interface OperationContracts {
   };
   "diary.list": {
     effect: "read";
-    input: { projectId?: string; unassignedOnly?: boolean; unusedOnly?: boolean; usedOnly?: boolean; tag?: string; clusterId?: string; limit?: number; offset?: number };
-    output: { items: Array<{ noteId: string; title: string; untitled?: true; body: string; diaryDate?: string; revision: number; href: string; projectId?: string; tags?: Array<string>; character?: { characterId: string; name: string; revision: number }; sourcePins?: Array<{ sourceId: string; revision: number; excerpt: string; range?: { start: number; end: number }; href: string }> }> };
+    input: { projectId?: string; unassignedOnly?: boolean; unusedOnly?: boolean; usedOnly?: boolean; tag?: string; clusterId?: string; includeUpdatedAt?: boolean; limit?: number; offset?: number };
+    output: { items: Array<{ noteId: string; title: string; untitled?: true; body: string; diaryDate?: string; revision: number; href: string; projectId?: string; tags?: Array<string>; character?: { characterId: string; name: string; revision: number }; sourcePins?: Array<{ sourceId: string; revision: number; excerpt: string; range?: { start: number; end: number }; href: string }>; updatedAt?: number }> };
   };
   "diary.revise": {
     effect: "write";
@@ -155,6 +155,26 @@ export interface OperationContracts {
     effect: "write";
     input: { clusterId: string; expectedRevision: number };
     output: { clusterId: string; deleted: true };
+  };
+  "diary.annotations.find": {
+    effect: "write";
+    input: { noteId: string; expectedRevision: number; selection?: { start: number; end: number }; count?: number };
+    output: { jobId: string; noteId: string; revision: number; count: number; selection: { start: number; end: number } | null; status: "queued" | "running" | "failed" | "succeeded"; items: Array<{ title: string; quote: string | null; note: string; source: string; url: string; range: { start: number; end: number } | null; capturedAt: string }>; message?: string };
+  };
+  "diary.annotations.get": {
+    effect: "read";
+    input: { jobId: string };
+    output: { jobId: string; noteId: string; revision: number; count: number; selection: { start: number; end: number } | null; status: "queued" | "running" | "failed" | "succeeded"; items: Array<{ title: string; quote: string | null; note: string; source: string; url: string; range: { start: number; end: number } | null; capturedAt: string }>; message?: string };
+  };
+  "diary.annotations.read": {
+    effect: "read";
+    input: { noteId: string; revision?: number; offset?: number };
+    output: { noteId: string; revision: number; items: Array<{ title: string; quote: string | null; note: string; source: string; url: string; range: { start: number; end: number } | null; capturedAt: string; annotationId: string; original: { title: string; quote: string | null; note: string; source: string; url: string }; deleted: boolean }>; nextOffset?: number };
+  };
+  "diary.annotations.change": {
+    effect: "write";
+    input: { noteId: string; expectedRevision: number; change: { action: "add"; jobId: string; indexes: Array<number> } | { action: "edit"; annotationId: string; content: { title: string; quote: string | null; note: string; source: string; url: string } } | { action: "move"; annotationId: string; range: { start: number; end: number } | null } | { action: "delete" | "restore" | "reset"; annotationId: string } };
+    output: { noteId: string; revision: number; annotationIds: Array<string> };
   };
   "source.create": {
     effect: "write";
@@ -255,6 +275,91 @@ export interface OperationContracts {
     effect: "write";
     input: { provider: string; docId: string; title: string; origin: string; url?: string; upstreamRevision?: string; license?: string; body: string; projectIds?: Array<string> };
     output: { provider: string; docId: string; sourceId: string; revision: number; href: string; title: string; projectIds: Array<string>; start?: number; end?: number };
+  };
+  "research.story.create": {
+    effect: "write";
+    input: { title: string; summary?: string; body: string; aliases?: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; tellingTitle?: string; sources?: Array<{ title: string; pending?: boolean; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string }>; external?: { jobId: string; docId: string; start: number; end: number }; questionId?: string; noteId?: string };
+    output: { storyId: string; revision: number; title: string; summary: string; aliases: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; href: string; noteCount: number; questionCount: number; tellingCount: number; body: string; tellings: Array<{ storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }>; relatedQuestions: Array<{ questionId: string; revision: number; title: string; href: string }> };
+  };
+  "research.story.list": {
+    effect: "read";
+    input: { query?: string; limit?: number; offset?: number };
+    output: { items: Array<{ storyId: string; revision: number; title: string; summary: string; aliases: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; href: string; noteCount: number; questionCount: number; tellingCount: number }> };
+  };
+  "research.story.read": {
+    effect: "read";
+    input: { storyId: string; revision?: number };
+    output: { storyId: string; revision: number; title: string; summary: string; aliases: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; href: string; noteCount: number; questionCount: number; tellingCount: number; body: string; tellings: Array<{ storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }>; relatedQuestions: Array<{ questionId: string; revision: number; title: string; href: string }> };
+  };
+  "research.story.revise": {
+    effect: "write";
+    input: { storyId: string; expectedRevision: number; title?: string; summary?: string; aliases?: Array<string> };
+    output: { storyId: string; revision: number; title: string; summary: string; aliases: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; href: string; noteCount: number; questionCount: number; tellingCount: number; body: string; tellings: Array<{ storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }>; relatedQuestions: Array<{ questionId: string; revision: number; title: string; href: string }> };
+  };
+  "research.telling.create": {
+    effect: "write";
+    input: { storyId: string; title: string; body: string; sources?: Array<{ title: string; pending?: boolean; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string }>; external?: { jobId: string; docId: string; start: number; end: number }; questionId?: string; noteId?: string };
+    output: { storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> };
+  };
+  "research.telling.revise": {
+    effect: "write";
+    input: { tellingId: string; expectedRevision: number; body: string; sources?: Array<{ title: string; pending?: boolean; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string }> };
+    output: { storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> };
+  };
+  "research.telling.read": {
+    effect: "read";
+    input: { tellingId: string; revision?: number };
+    output: { storyId: string; tellingId: string; title: string; revision: number; body: string; sources: Array<{ sourceId: string; status: "checked" | "pending"; title: string; provider?: string; location?: string; href?: string; version?: string; readAt?: string; excerpt?: string; archivedSourceId?: string; archivedRevision?: number }> };
+  };
+  "research.question.create": {
+    effect: "write";
+    input: { title: string };
+    output: { questionId: string; revision: number; title: string; href: string; stories: Array<{ storyId: string; revision: number; title: string; summary: string; href: string }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.question.list": {
+    effect: "read";
+    input: { query?: string; limit?: number; offset?: number };
+    output: { items: Array<{ questionId: string; revision: number; title: string; href: string; stories: Array<{ storyId: string; revision: number; title: string; summary: string; href: string }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> }> };
+  };
+  "research.question.read": {
+    effect: "read";
+    input: { questionId: string };
+    output: { questionId: string; revision: number; title: string; href: string; stories: Array<{ storyId: string; revision: number; title: string; summary: string; href: string }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.question.revise": {
+    effect: "write";
+    input: { questionId: string; expectedRevision: number; title: string };
+    output: { questionId: string; revision: number; title: string; href: string; stories: Array<{ storyId: string; revision: number; title: string; summary: string; href: string }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.question.relate": {
+    effect: "write";
+    input: { questionId: string; storyId: string; action: "add" | "remove" };
+    output: { questionId: string; revision: number; title: string; href: string; stories: Array<{ storyId: string; revision: number; title: string; summary: string; href: string }>; notes: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.note.link": {
+    effect: "write";
+    input: { noteId: string; targetKind: "story" | "question"; targetId: string; action: "add" | "set" | "remove"; storyRevision?: number; tellingId?: string; tellingRevision?: number; sourceId?: string; excerpt?: string };
+    output: { links: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.note.links": {
+    effect: "read";
+    input: { targetKind: "story" | "question"; targetId: string };
+    output: { links: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.note.targets": {
+    effect: "read";
+    input: { noteId: string };
+    output: { links: Array<{ noteId: string; title: string; preview: string; revision: number; href: string; targetKind: "story" | "question"; targetId: string; targetTitle: string; storyRevision?: number; tellingId?: string; tellingTitle?: string; tellingRevision?: number; sourceId?: string; sourceVersion?: string; excerpt?: string }> };
+  };
+  "research.reflection.create": {
+    effect: "write";
+    input: { title?: string; body: string; targetKind: "story" | "question"; targetId: string; tellingId?: string; tellingRevision?: number; sourceId?: string };
+    output: { noteId: string; href: string };
+  };
+  "research.search": {
+    effect: "read";
+    input: { query: string; mode: "recall" | "discover"; limit?: number; offset?: number };
+    output: { items: Array<{ story: { storyId: string; revision: number; title: string; summary: string; aliases: Array<string>; origin?: string; excerpt?: string; sourceHref?: string; href: string; noteCount: number; questionCount: number; tellingCount: number }; matchKind: "exact" | "related"; matchReason: string }> };
   };
   "entity.create": {
     effect: "write";
@@ -666,6 +771,16 @@ export interface OperationContracts {
     input: { batchId: string; positions?: Array<number> };
     output: { batchId: string; title: string; href: string; createdAt: string; status: "queued" | "running" | "succeeded" | "failed" | "uncertain" | "canceled" | "partial"; counts: { queued: number; running: number; succeeded: number; failed: number; uncertain: number; canceled: number }; plan: { planId: string; revision: number; href: string; title: string; executor: "openai-compatible"; provider: string; model: string; parameters: { temperature?: number; topP?: number; maxOutputTokens?: number; responseFormat?: "json-object" | "json-schema" } }; items: Array<{ position: number; attempt: number; generation: { generationId: string; title: string; href: string; projectId?: string; mode: "current-chat" | "delegation"; status: "prepared" | "queued" | "running" | "succeeded" | "failed" | "uncertain" | "canceled"; sourceGenerationId?: string; createdAt: string; startedAt?: string; finishedAt?: string; result?: { resultId: string; title: string; href: string }; error?: { code: string; message: string } } }>; attempts: Array<{ position: number; attempt: number; generation: { generationId: string; title: string; href: string; projectId?: string; mode: "current-chat" | "delegation"; status: "prepared" | "queued" | "running" | "succeeded" | "failed" | "uncertain" | "canceled"; sourceGenerationId?: string; createdAt: string; startedAt?: string; finishedAt?: string; result?: { resultId: string; title: string; href: string }; error?: { code: string; message: string } } }>; nextAttemptOffset?: number };
   };
+  "generation.models.read": {
+    effect: "read";
+    input: Record<string, never>;
+    output: { revision: number; defaultId: string | null; items: Array<{ modelId: string; baseUrl: string; model: string; hasKey: boolean }> };
+  };
+  "generation.models.change": {
+    effect: "write";
+    input: { expectedRevision: number; change: { action: "save"; modelId?: string; baseUrl: string; model: string; apiKey?: string; selfHosted?: boolean } | { action: "default" | "remove"; modelId: string } };
+    output: { revision: number; defaultId: string | null; items: Array<{ modelId: string; baseUrl: string; model: string; hasKey: boolean }> };
+  };
   "composition.create": {
     effect: "write";
     input: { projectId: string; sceneId: string; sceneRevision: number; candidates: Array<{ title: string; prompt: string }> };
@@ -755,6 +870,221 @@ export interface OperationContracts {
     effect: "read";
     input: { reviewLimit?: number; recordLimit?: number; projectLimit?: number };
     output: { reviewItems: Array<{ resourceKind: "project" | "character" | "entity" | "chapter" | "scene" | "draft" | "decision" | "question" | "fact" | "asset" | "source" | "diary"; resourceId: string; projectId?: string; title: string; createdByKind: "human" | "harness" | "legacy"; createdByLabel: string; createdAt: string; lastEditedByKind: "human" | "harness" | "legacy"; lastEditedByLabel: string; lastEditedAt: string; lastRevision?: number; hasHumanEdit: boolean; hasHarnessEdit: boolean; coAuthored: boolean; reviewStatus: "unseen_ai" | "human_draft" | "discuss" | "reviewed"; reviewNote?: string; reviewUpdatedAt?: string; reviewUpdatedByLabel?: string }>; unusedRecords: Array<{ noteId: string; title: string; untitled?: true; body: string; diaryDate?: string; revision: number; href: string; projectId?: string }>; projects: Array<{ projectId: string; title: string; summary: string; counts: { scenes: number; adoptedScenes: number; pendingDecisions: number; openQuestions: number } }>; totalProjects: number };
+  };
+  "gallery.list": {
+    effect: "read";
+    input: { scope?: "all" | "favorites" | "album" | "trash"; albumId?: string; kind?: "asset" | "media"; query?: string; limit?: number; offset?: number };
+    output: { items: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; total: number };
+  };
+  "gallery.read": {
+    effect: "read";
+    input: { key: string };
+    output: { item: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; source?: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; derived: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; versions: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; albums: Array<{ albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number }>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }> };
+  };
+  "gallery.favorite": {
+    effect: "write";
+    input: { keys: Array<string>; favorite: boolean; expectedRevisions?: Record<string, number> };
+    output: { items: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }> };
+  };
+  "gallery.trash": {
+    effect: "write";
+    input: { keys: Array<string>; expectedRevisions?: Record<string, number> };
+    output: { items: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }> };
+  };
+  "gallery.restore": {
+    effect: "write";
+    input: { keys: Array<string>; expectedRevisions?: Record<string, number> };
+    output: { items: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }> };
+  };
+  "gallery.metadata.set": {
+    effect: "write";
+    input: { key: string; parentKey?: string | null; prompt?: string | null; service?: string | null; method?: string | null; groupId?: string | null; parameters?: Record<string, string | number | boolean> | null; sourceText?: string | null; createdAt?: string | null; expectedRevision?: number };
+    output: { item: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string } };
+  };
+  "gallery.album.list": {
+    effect: "read";
+    input: Record<string, never>;
+    output: { items: Array<{ albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number }> };
+  };
+  "gallery.album.create": {
+    effect: "write";
+    input: { name: string };
+    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+  };
+  "gallery.album.rename": {
+    effect: "write";
+    input: { albumId: string; name: string; expectedRevision?: number };
+    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+  };
+  "gallery.album.delete": {
+    effect: "write";
+    input: { albumId: string; expectedRevision?: number };
+    output: { albumId: string };
+  };
+  "gallery.album.add": {
+    effect: "write";
+    input: { albumId: string; keys: Array<string> };
+    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+  };
+  "gallery.album.remove": {
+    effect: "write";
+    input: { albumId: string; keys: Array<string> };
+    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+  };
+  "art.settings.read": {
+    effect: "read";
+    input: Record<string, never>;
+    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }> };
+  };
+  "art.settings.change": {
+    effect: "write";
+    input: { expectedRevision: number; promptPreview?: boolean; defaultService?: "auto" | "comfyui" | "gpt-image" };
+    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }> };
+  };
+  "art.branch.open": {
+    effect: "write";
+    input: { conceptId?: string; imageKey?: string; initialText?: string; title?: string; source?: { kind: "diary" | "draft" | "text"; id: string; revision: number; text: string } };
+    output: { concept: { conceptId: string; title: string; sourceKind?: string; sourceId?: string; sourceRevision?: number; sourceText?: string; createdAt: number; updatedAt: number }; branch: { branchId: string; conceptId: string; imageKey?: string; parentKey?: string; href?: string; createdAt: number }; draft: { branchId: string; revision: number; text: string; updatedAt: number }; messages: Array<{ messageId: string; role: "user" | "assistant" | "system"; kind: "chat" | "prompt" | "result" | "error"; content: string; status: "complete" | "pending" | "failed"; imageKeys: Array<string>; createdAt: number; updatedAt: number; jobId?: string }>; groups: Array<{ groupId: string; conceptId: string; branchId: string; referenceKey?: string; prompt: string; service: "comfyui" | "gpt-image"; method: "generate" | "edit" | "redraw"; count: 1 | 2 | 4; status: "queued" | "running" | "succeeded" | "partial" | "failed" | "unknown" | "canceled"; parameters: Record<string, unknown>; createdAt: number; completedAt?: number; items: Array<{ itemId: string; position: number; status: "queued" | "running" | "succeeded" | "failed" | "unknown" | "canceled"; error?: string; imageKey?: string; href?: string; createdAt: number; updatedAt: number }> }> };
+  };
+  "art.idea.list": {
+    effect: "read";
+    input: Record<string, never>;
+    output: { items: Array<{ conceptId: string; title: string; sourceKind?: string; sourceId?: string; sourceRevision?: number; sourceText?: string; createdAt: number; updatedAt: number; branchId: string; lastImageKey?: string }> };
+  };
+  "art.branch.read": {
+    effect: "read";
+    input: { branchId: string };
+    output: { concept: { conceptId: string; title: string; sourceKind?: string; sourceId?: string; sourceRevision?: number; sourceText?: string; createdAt: number; updatedAt: number }; branch: { branchId: string; conceptId: string; imageKey?: string; parentKey?: string; href?: string; createdAt: number }; draft: { branchId: string; revision: number; text: string; updatedAt: number }; messages: Array<{ messageId: string; role: "user" | "assistant" | "system"; kind: "chat" | "prompt" | "result" | "error"; content: string; status: "complete" | "pending" | "failed"; imageKeys: Array<string>; createdAt: number; updatedAt: number; jobId?: string }>; groups: Array<{ groupId: string; conceptId: string; branchId: string; referenceKey?: string; prompt: string; service: "comfyui" | "gpt-image"; method: "generate" | "edit" | "redraw"; count: 1 | 2 | 4; status: "queued" | "running" | "succeeded" | "partial" | "failed" | "unknown" | "canceled"; parameters: Record<string, unknown>; createdAt: number; completedAt?: number; items: Array<{ itemId: string; position: number; status: "queued" | "running" | "succeeded" | "failed" | "unknown" | "canceled"; error?: string; imageKey?: string; href?: string; createdAt: number; updatedAt: number }> }> };
+  };
+  "art.draft.save": {
+    effect: "write";
+    input: { branchId: string; expectedRevision: number; text: string };
+    output: { branchId: string; revision: number; text: string; updatedAt: number };
+  };
+  "art.chat.send": {
+    effect: "write";
+    input: { branchId: string; text: string; generate?: { mode: "generate" | "edit" | "redraw"; referenceKey?: string; service?: "auto" | "comfyui" | "gpt-image"; count?: 1 | 2 | 4; parameters?: { width?: number; height?: number; steps?: number; cfg?: number; seed?: number; negativePrompt?: string; size?: string; quality?: string } }; purpose?: "chat" | "prompt" };
+    output: { jobId: string; groupId?: string; branchId: string; userMessage: { messageId: string; role: "user" | "assistant" | "system"; kind: "chat" | "prompt" | "result" | "error"; content: string; status: "complete" | "pending" | "failed"; imageKeys: Array<string>; createdAt: number; updatedAt: number; jobId?: string }; assistantMessage: { messageId: string; role: "user" | "assistant" | "system"; kind: "chat" | "prompt" | "result" | "error"; content: string; status: "complete" | "pending" | "failed"; imageKeys: Array<string>; createdAt: number; updatedAt: number; jobId?: string } };
+  };
+  "art.generate": {
+    effect: "write";
+    input: { branchId: string; prompt: string; thought?: string; promptJob?: string; mode: "generate" | "edit" | "redraw"; referenceKey?: string; service?: "auto" | "comfyui" | "gpt-image"; count?: 1 | 2 | 4; parameters?: { width?: number; height?: number; steps?: number; cfg?: number; seed?: number; negativePrompt?: string; size?: string; quality?: string } };
+    output: { groupId: string; conceptId: string; branchId: string; referenceKey?: string; prompt: string; service: "comfyui" | "gpt-image"; method: "generate" | "edit" | "redraw"; count: 1 | 2 | 4; status: "queued" | "running" | "succeeded" | "partial" | "failed" | "unknown" | "canceled"; parameters: Record<string, unknown>; createdAt: number; completedAt?: number; items: Array<{ itemId: string; position: number; status: "queued" | "running" | "succeeded" | "failed" | "unknown" | "canceled"; error?: string; imageKey?: string; href?: string; createdAt: number; updatedAt: number }> };
+  };
+  "art.group.get": {
+    effect: "read";
+    input: { groupId: string };
+    output: { groupId: string; conceptId: string; branchId: string; referenceKey?: string; prompt: string; service: "comfyui" | "gpt-image"; method: "generate" | "edit" | "redraw"; count: 1 | 2 | 4; status: "queued" | "running" | "succeeded" | "partial" | "failed" | "unknown" | "canceled"; parameters: Record<string, unknown>; createdAt: number; completedAt?: number; items: Array<{ itemId: string; position: number; status: "queued" | "running" | "succeeded" | "failed" | "unknown" | "canceled"; error?: string; imageKey?: string; href?: string; createdAt: number; updatedAt: number }> };
+  };
+  "art.group.retry": {
+    effect: "write";
+    input: { groupId: string; itemIds?: Array<string> };
+    output: { groupId: string; conceptId: string; branchId: string; referenceKey?: string; prompt: string; service: "comfyui" | "gpt-image"; method: "generate" | "edit" | "redraw"; count: 1 | 2 | 4; status: "queued" | "running" | "succeeded" | "partial" | "failed" | "unknown" | "canceled"; parameters: Record<string, unknown>; createdAt: number; completedAt?: number; items: Array<{ itemId: string; position: number; status: "queued" | "running" | "succeeded" | "failed" | "unknown" | "canceled"; error?: string; imageKey?: string; href?: string; createdAt: number; updatedAt: number }> };
+  };
+  "lab.bootstrap": {
+    effect: "read";
+    input: Record<string, never>;
+    output: { prompts: Array<{ promptId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; updatedAt: string }>; skills: Array<{ skillId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; stepCount: number; updatedAt: string }>; cases: Array<{ caseId: string; title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review"; status: "active" | "suggested" | "dismissed"; sourceKind: "manual" | "failure" | "ai"; sourceSnapshot: string | null; revision: number; createdAt: string; updatedAt: string }>; jobs: Array<{ jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null }>; models: Array<{ modelId: string; model: string; isDefault: boolean }> };
+  };
+  "lab.prompts.get": {
+    effect: "read";
+    input: { promptId: string; version?: number };
+    output: { promptId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; updatedAt: string; version: number; system: string; template: string; variables: Array<string>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.prompts.save": {
+    effect: "write";
+    input: { promptId?: string; expectedRevision?: number; title: string; system: string; template: string; variables: Array<string>; note?: string };
+    output: { promptId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; updatedAt: string; version: number; system: string; template: string; variables: Array<string>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.prompts.activate": {
+    effect: "write";
+    input: { promptId: string; version: number; expectedRevision: number };
+    output: { promptId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; updatedAt: string; version: number; system: string; template: string; variables: Array<string>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.prompts.rollback": {
+    effect: "write";
+    input: { promptId: string; expectedRevision: number };
+    output: { promptId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; updatedAt: string; version: number; system: string; template: string; variables: Array<string>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.skills.get": {
+    effect: "read";
+    input: { skillId: string; version?: number };
+    output: { skillId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; stepCount: number; updatedAt: string; version: number; description: string; steps: Array<{ kind: "model"; title: string; template: string; modelId: string | null } | { kind: "tool"; title: string; tool: "normalize_text" | "extract_constraints" | "count_characters" | "validate_json" }>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.skills.save": {
+    effect: "write";
+    input: { skillId?: string; expectedRevision?: number; title: string; description: string; steps: Array<{ kind: "model"; title: string; template: string; modelId: string | null } | { kind: "tool"; title: string; tool: "normalize_text" | "extract_constraints" | "count_characters" | "validate_json" }>; note?: string };
+    output: { skillId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; stepCount: number; updatedAt: string; version: number; description: string; steps: Array<{ kind: "model"; title: string; template: string; modelId: string | null } | { kind: "tool"; title: string; tool: "normalize_text" | "extract_constraints" | "count_characters" | "validate_json" }>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.skills.activate": {
+    effect: "write";
+    input: { skillId: string; version: number; expectedRevision: number };
+    output: { skillId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; stepCount: number; updatedAt: string; version: number; description: string; steps: Array<{ kind: "model"; title: string; template: string; modelId: string | null } | { kind: "tool"; title: string; tool: "normalize_text" | "extract_constraints" | "count_characters" | "validate_json" }>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.skills.rollback": {
+    effect: "write";
+    input: { skillId: string; expectedRevision: number };
+    output: { skillId: string; title: string; revision: number; activeVersion: number; previousVersion: number | null; stepCount: number; updatedAt: string; version: number; description: string; steps: Array<{ kind: "model"; title: string; template: string; modelId: string | null } | { kind: "tool"; title: string; tool: "normalize_text" | "extract_constraints" | "count_characters" | "validate_json" }>; note: string | null; origin: "manual" | "optimize"; createdAt: string; versions: Array<{ version: number; title: string; note: string | null; origin: "manual" | "optimize"; createdAt: string; isActive: boolean }> };
+  };
+  "lab.cases.save": {
+    effect: "write";
+    input: { caseId?: string; expectedRevision?: number; title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review" };
+    output: { caseId: string; title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review"; status: "active" | "suggested" | "dismissed"; sourceKind: "manual" | "failure" | "ai"; sourceSnapshot: string | null; revision: number; createdAt: string; updatedAt: string };
+  };
+  "lab.cases.import_failure": {
+    effect: "write";
+    input: { title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review"; sourceSnapshot: string };
+    output: { caseId: string; title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review"; status: "active" | "suggested" | "dismissed"; sourceKind: "manual" | "failure" | "ai"; sourceSnapshot: string | null; revision: number; createdAt: string; updatedAt: string };
+  };
+  "lab.cases.review": {
+    effect: "write";
+    input: { caseId: string; expectedRevision: number; action: "accept" | "dismiss" };
+    output: { caseId: string; title: string; input: string; expected: string; forbidden: string; allowedActions: string; split: "tuning" | "review"; status: "active" | "suggested" | "dismissed"; sourceKind: "manual" | "failure" | "ai"; sourceSnapshot: string | null; revision: number; createdAt: string; updatedAt: string };
+  };
+  "lab.cases.expand": {
+    effect: "write";
+    input: { topic: string; count: number; split: "tuning" | "review"; modelId?: string };
+    output: { jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null; spec: unknown; result: unknown };
+  };
+  "lab.jobs.create_trial": {
+    effect: "write";
+    input: { targetKind: "prompt" | "skill"; targetId: string; baseVersion: number; candidateVersion?: number; caseIds: Array<string>; repeats?: number; purpose?: "trial" | "review"; budgetCalls?: number };
+    output: { jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null; spec: unknown; result: unknown };
+  };
+  "lab.jobs.optimize": {
+    effect: "write";
+    input: { targetKind: "prompt" | "skill"; targetId: string; baseVersion: number; caseIds: Array<string>; rounds: number; maxCalls: number; modelId?: string };
+    output: { jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null; spec: unknown; result: unknown };
+  };
+  "lab.jobs.get": {
+    effect: "read";
+    input: { jobId: string };
+    output: { jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null; spec: unknown; result: unknown };
+  };
+  "lab.jobs.list": {
+    effect: "read";
+    input: { kind?: "expand_cases" | "trial" | "optimize"; limit?: number };
+    output: { items: Array<{ jobId: string; kind: "expand_cases" | "trial" | "optimize"; targetKind: "prompt" | "skill" | "cases" | null; targetId: string | null; status: "queued" | "running" | "succeeded" | "failed" | "budget_exhausted" | "cancelled"; progress: number; roundsUsed: number; budgetRounds: number; callsUsed: number; budgetCalls: number; createdAt: string; finishedAt: string | null; error: string | null }> };
+  };
+  "lab.reviews.create": {
+    effect: "write";
+    input: { jobId: string };
+    output: { reviewId: string; jobId: string; targetKind: "prompt" | "skill"; targetId: string; purpose: "trial" | "review"; baseVersion: number; candidateVersion: number; total: number; decided: number; createdAt: string; finishedAt: string | null; items: Array<{ itemIndex: number; caseId: string; caseTitle: string; caseInput: string; repeat: number; revision: number; left: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; right: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; decision: "left" | "right" | "tie" | "unqualified" | null; revealed: boolean; reveal: { leftSide: "base" | "candidate"; rightSide: "base" | "candidate"; leftVersion: number; rightVersion: number; left: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number }; right: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number } } | null }> };
+  };
+  "lab.reviews.get": {
+    effect: "read";
+    input: { reviewId: string };
+    output: { reviewId: string; jobId: string; targetKind: "prompt" | "skill"; targetId: string; purpose: "trial" | "review"; baseVersion: number; candidateVersion: number; total: number; decided: number; createdAt: string; finishedAt: string | null; items: Array<{ itemIndex: number; caseId: string; caseTitle: string; caseInput: string; repeat: number; revision: number; left: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; right: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; decision: "left" | "right" | "tie" | "unqualified" | null; revealed: boolean; reveal: { leftSide: "base" | "candidate"; rightSide: "base" | "candidate"; leftVersion: number; rightVersion: number; left: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number }; right: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number } } | null }> };
+  };
+  "lab.reviews.list": {
+    effect: "read";
+    input: { limit?: number };
+    output: { items: Array<{ reviewId: string; jobId: string; targetKind: "prompt" | "skill"; targetId: string; purpose: "trial" | "review"; baseVersion: number; candidateVersion: number; total: number; decided: number; createdAt: string; finishedAt: string | null }> };
+  };
+  "lab.reviews.decide": {
+    effect: "write";
+    input: { reviewId: string; itemIndex: number; decision: "left" | "right" | "tie" | "unqualified"; expectedRevision: number };
+    output: { reviewId: string; jobId: string; targetKind: "prompt" | "skill"; targetId: string; purpose: "trial" | "review"; baseVersion: number; candidateVersion: number; total: number; decided: number; createdAt: string; finishedAt: string | null; items: Array<{ itemIndex: number; caseId: string; caseTitle: string; caseInput: string; repeat: number; revision: number; left: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; right: { status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null }; decision: "left" | "right" | "tie" | "unqualified" | null; revealed: boolean; reveal: { leftSide: "base" | "candidate"; rightSide: "base" | "candidate"; leftVersion: number; rightVersion: number; left: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number }; right: { caseId: string; side: "base" | "candidate"; repeat: number; status: "succeeded" | "failed" | "budget_exhausted"; output: string; error: string | null; durationMs: number; calls: number; reportedModels: Array<string>; checks: { expected: boolean | null; forbidden: boolean | null }; trace: Array<{ step: number; title: string; kind: "model" | "tool"; status: "succeeded" | "failed"; output: string; modelId?: string; reportedModel?: string; usage?: unknown; error?: string }>; version: number } } | null }> };
   };
   "navigation.resolve": {
     effect: "read";

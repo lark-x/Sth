@@ -111,6 +111,26 @@ const prompt = await invoke('generations.prompt', { generationId: prepared.gener
 
 助手可以用 `generations.prompt.page` 分开读取 `messages`（默认）和 `provenance`，适配 Hermes 默认单次工具回包上限。首请求只需 `generationId` 和可选 `section`。续页保持这两个值，传入上一页的 `nextCursor` 并使用新的 `stepId`，直到返回 `null`。按 `start` 顺序拼接 `fragment` 后解析一次 JSON，可恢复与网页相同的完整数组。
 
+## 随手记编号注释
+
+网页在「设置 → 文字模型」通过 `generation.models.read` 和 `generation.models.change` 管理服务端连接，只有网页所有者有权限。首次添加自动设为默认。修改时带配置的 `expectedRevision`，密钥只写入，不回显。原地址下省略密钥会沿用已有密钥，传空串清除。换地址须重新填写。含密钥的请求只在内存里核对回执。
+
+1. 作者点「找注释」时先提交当前正文，取得 `noteId` 和 `revision`。调用 `diary.annotations.find({noteId, expectedRevision, count?, selection?})`。没有选区时省略 `selection`，否则按原正文传 UTF-16 半开区间 `{start, end}`。只接收 1～10 的整数条数，默认 2。
+2. 每次使用新的 `stepId` 调用 `diary.annotations.get({jobId})`，直至 `succeeded` 或 `failed`。返回的 `items` 是候选，`message` 说明结果不足或失败。只有发起查询的调用方能获取任务结果。模型连接在入队时确定，模型被修改或移除后旧任务会报错。
+3. 用 `diary.annotations.change({noteId, expectedRevision, change})` 提交。加入用 `{action:'add',jobId,indexes:[0,1]}`，索引从 0 开始。同一候选重复提交不会再次加入。调整位置用 `{action:'move',annotationId,range}`，`range:null` 表示文末。其他动作有 `edit`、`delete`、`restore` 和 `reset`。查询不改变记录，修改注释成功后更新记录基线修订号。409 保留草稿，读回最新版本再由作者决定。
+4. `diary.annotations.read({noteId, revision?, offset?})` 返回该修订的注释、采集版本与可恢复的删除项。每页最多 50 条，后续页带相同 `revision` 和返回的 `nextOffset`。全站搜索命中时使用结果的 `href` 进入 `/diaries/:id?annotation=:annotationId`。注释无需和正文拼接，`diary.read` 和普通导出仍返回原有内容。
+
+配对助手可用同一组 `diary.annotations.*` 操作。只在作者主动要求找注释时发起查询。提示词、外发范围与来源校验见[注释提示词](RESEARCH_ANNOTATION_PROMPTS.md)。
+
+## 旧版故事与典故
+
+保留 `/research/find` 等旧链接。已有旧版关联的记录可从「关联与线索」回看。`/research/stories` 和 `/research/questions` 分别提供故事库和问题列表，详情在列表地址后加 ID。`/research` 与 `/research/:jobId` 仍是外查任务页。旧版的查询确认和资料入库仅适用于本节操作。
+
+- `research.search` 只查本地。`recall` 可匹配名字、当前讲述、出处、关联记录和部分情节；`discover` 只列有可定位摘录的结果。当前使用文本匹配和有限的情节规则，不是通用语义检索。回应角度是解释，不等于原文。
+- 外查须单独确认接收方和文字。`external.search` 只接收提供方、查询和可选分页游标；`external.read` 预览不等于收录。任务结果保存在工作区。确认收录时把 `external: {jobId, docId, start, end}` 交给 `research.story.create` 或 `research.telling.create`，服务端按 UTF-16 半开区间归档已读原文，不信任改写后的讲述正文。可明确指定 `questionId` 或 `noteId`，不能同时指定。
+- `research.story.revise` 只改名字、别名和摘要。并列讲述用 `research.telling.create`，同一讲述的修订用 `research.telling.revise` 加 `expectedRevision`。当前出处随修订保留，可以追加。回看时用 `research.telling.read({tellingId, revision})`，不用故事版本代替讲述修订。
+- `research.question.relate` 只维护问题与故事的关系。`research.reflection.create` 在同一事务创建普通记录、建立一条指定关系并写回执；原记录仍通过 `diary.*` 编辑。已有记录用 `research.note.link`，`add` 不覆盖已固定的依据，`set` 仅替换这一条关联的讲述修订和出处，`remove` 只解除当前关联。`research.note.targets` 用于从记录反查。
+
 ## 研究、讲述和续写
 
 网页的日常入口为日记、创作、角色、资料和任务。`tasks.list` 按时间分页合并后台检索、独立文字委托、文字批次和媒体任务。每项的 `href` 打开原模块详情，批次内各次尝试在该批次展开。连接位于设置，原有资源链接可直接访问。

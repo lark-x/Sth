@@ -13,6 +13,7 @@ import { hydrateOrigins, resetOrigins } from './settings/origins'
 import StudioShell from './layouts/StudioShell.vue'
 import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
+import { clearArtSource } from './navigation/art-source'
 import { useAppRouter } from './navigation/controller'
 import { lazyView } from './navigation/lazy'
 import { routeLoaders } from './navigation/prefetch'
@@ -20,8 +21,12 @@ import { restorePendingWrites as restoreProfileWrites } from './settings/project
 import WorkbenchShell from './workbench/WorkbenchShell.vue'
 import { hydratePreferences } from './workbench/reading'
 
+const BooksPage = lazyView(routeLoaders.books)
+const GalleryWorkspace = lazyView(routeLoaders.libraryGallery)
+const MorePage = lazyView(routeLoaders.more)
 const TodayPage = lazyView(routeLoaders.today)
 const RecordsPage = lazyView(routeLoaders.records)
+const ResearchPage = lazyView(routeLoaders.research)
 const TaskPage = lazyView(routeLoaders.tasks)
 const SettingsPage = lazyView(routeLoaders.settings)
 const LegacyRedirectPage = lazyView(routeLoaders.legacy)
@@ -40,11 +45,21 @@ const immersive = ref(false)
 let workspaceStarted = false
 let stopMobileSync: (() => void) | undefined
 
-const { route, leaveGuard, navDirection, navigate, confirmLeave, stayForEdit } = useAppRouter({
-  openSearch: () => {
-    searchOpen.value = true
-  },
+const { route, leaveGuard, navDirection, navigate, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
+  openSearch: showSearch,
 })
+
+const mobileSearchOpen = computed(() => mobilePanel.value === 'search')
+
+function showSearch() {
+  if (desktop.value) searchOpen.value = true
+  else mobilePanel.value = 'search'
+}
+
+function closeSearch() {
+  if (mobileSearchOpen.value) mobilePanel.value = undefined
+  searchOpen.value = false
+}
 
 function onBeforeLeave(el: Element) {
   if (el instanceof HTMLElement) {
@@ -75,8 +90,13 @@ watch([activeProjectId, activeStep, () => route.value.name], ([projectId, step, 
   if (name !== 'projects' || step !== 'story' || !projectId) immersive.value = false
 })
 
-watch(searchOpen, open => {
-  if (open) searchLoaded.value = true
+watch(desktop, isDesktop => {
+  if (isDesktop && mobilePanel.value) mobilePanel.value = undefined
+  if (!isDesktop) searchOpen.value = false
+})
+
+watch([searchOpen, mobileSearchOpen], ([open, mobile]) => {
+  if (open || mobile) searchLoaded.value = true
 }, { immediate: true })
 
 watch(() => CREATION.open, open => {
@@ -90,6 +110,7 @@ watch(
       stopMobileSync?.()
       stopLiveEvents()
       resetOrigins()
+      clearArtSource()
       immersive.value = false
       workspaceMounted.value = false
       searchOpen.value = false
@@ -121,7 +142,8 @@ function onKey(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     if (!searchOpen.value && target?.closest('[role="dialog"]')) return
     e.preventDefault()
-    searchOpen.value = !searchOpen.value
+    if (searchOpen.value || mobileSearchOpen.value) closeSearch()
+    else showSearch()
   }
 }
 
@@ -163,11 +185,21 @@ onUnmounted(() => {
       <StudioShell
         ref="studioShell"
         :route="route"
+        :searching="mobileSearchOpen"
         :active-project-id="activeProjectId"
         :active-step="activeStep"
         :immersive="immersive"
         @status-change="activeConnections = $event"
       >
+        <template #search>
+          <GlobalSearchDialog
+            v-if="searchLoaded && (!desktop || mobileSearchOpen)"
+            v-show="mobileSearchOpen"
+            embedded
+            :open="mobileSearchOpen"
+            @update:open="closeSearch"
+          />
+        </template>
         <Transition :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
           <WorkbenchShell
             v-if="isWorkbench && route.name === 'projects'"
@@ -184,7 +216,11 @@ onUnmounted(() => {
             @open-ai-connect="studioShell?.openAi()"
             @create-project="openCreation('project')"
           />
-          <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" />
+          <BooksPage v-else-if="route.name === 'books'" key="books" />
+          <GalleryWorkspace v-else-if="route.name === 'gallery'" key="gallery" />
+          <MorePage v-else-if="route.name === 'more'" key="more" @connect="studioShell?.openAi()" />
+          <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" :annotation="route.annotation" />
+          <ResearchPage v-else-if="route.name === 'research'" key="research" :path="route.path" :view="route.view" :id="route.id" />
           <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
             <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
           </div>
@@ -203,7 +239,7 @@ onUnmounted(() => {
       </StudioShell>
 
       <CreateDialog v-if="creationLoaded" @close="finishLibraryCreation" />
-      <GlobalSearchDialog v-if="searchLoaded" v-model:open="searchOpen" />
+      <GlobalSearchDialog v-if="searchLoaded && desktop && !mobileSearchOpen" v-model:open="searchOpen" />
 
       <AlertDialog :open="!!leaveGuard" @update:open="v => { if (!v && leaveGuard) stayForEdit() }">
         <AlertDialogContent class="gap-5 sm:max-w-[440px]">

@@ -1,7 +1,7 @@
 // 核心端到端主链路：桌面 (1280×800) 与手机 (390×844) 覆盖今天→世界→人物→正文→画廊→拍板→导出全流程与视口/CSP 底线。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertFitsViewport, openContext, startService } from './harness.mjs';
+import { assertFitsViewport, openContext, screenshot, startService } from './harness.mjs';
 import { imagesLoaded, mediaFiles, operation, webInvoke } from './writing-fixture.mjs';
 
 for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }]]) {
@@ -17,7 +17,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const openProjectNav = async () => {
       if (size === 'mobile') {
-        // Exit deep detail/editor pane first so level-2 module strip & level-1 Tab Bar return cleanly.
+        // Deep editors have their own header. Return to the library to switch modules.
         const backToList = page.getByRole('button', { name: '返回列表', exact: true });
         if (await backToList.isVisible().catch(() => false)) {
           await activate(backToList);
@@ -26,6 +26,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
         if (await backToTree.isVisible().catch(() => false)) {
           await activate(backToTree);
         }
+        await activate(page.getByRole('button', { name: '切换作品模块' }));
         const strip = page.locator('[data-mobile-project-steps]');
         await strip.waitFor();
         return strip;
@@ -35,7 +36,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const goStep = async (id, labelRegex) => {
       const nav = await openProjectNav();
-      await activate(nav.getByRole('button', { name: labelRegex }));
+      await activate(nav.getByRole(size === 'mobile' ? 'menuitem' : 'button', { name: labelRegex }));
       await page.waitForURL((url) => url.searchParams.get('step') === id);
       await assertFitsViewport(page);
     };
@@ -44,12 +45,27 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.goto('/');
     await page.locator('[data-today-page]').waitFor();
     const noteInput = page.getByLabel('随手记一笔');
+    if (size === 'mobile') {
+      await page.locator('[data-today-section="records"][aria-busy="false"]').waitFor({ state: 'attached' });
+      await screenshot(page, 'mobile', 'today-start');
+      const input = await noteInput.boundingBox();
+      const tabs = await page.locator('[data-mobile-tabbar]').boundingBox();
+      assert.ok(input.y > tabs.y - 110 && input.y + input.height <= tabs.y);
+      const navButton = page.getByRole('button', { name: '打开导航' });
+      await navButton.press('Enter');
+      const nav = page.getByRole('dialog', { name: 'Sth' });
+      await nav.getByRole('button', { name: '展开搜索' }).waitFor();
+      await page.keyboard.press('Escape');
+      await nav.waitFor({ state: 'detached' });
+      assert.ok(await navButton.evaluate(button => button === document.activeElement));
+    }
     await noteInput.fill('涨潮前的风向变化。');
     await operation(page, 'diary.create', () => noteInput.press('ControlOrMeta+Enter'));
     await assertFitsViewport(page);
 
+    if (size === 'mobile') await activate(page.locator('[data-mobile-tabbar]').getByRole('button', { name: '作品' }));
     const newProjectBtn = size === 'mobile'
-      ? page.locator('[data-today-section="projects"]').getByRole('button', { name: '新建作品', exact: true })
+      ? page.locator('[data-books-page]').getByRole('button', { name: '新建作品', exact: true })
       : page.locator('[data-studio-rail]').getByRole('button', { name: '新建作品', exact: true });
     await activate(newProjectBtn);
     const createDialog = page.getByRole('dialog');
@@ -101,6 +117,12 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const body = Array.from({ length: 12 }, (_, i) => `第 ${i + 1} 段：雾从海堤外侧漫进来，灯塔亮着。`).join('\n\n');
     const draft = await operation(page, 'draft.create', () => prose.fill(body));
 
+    if (size === 'mobile') {
+      await screenshot(page, 'mobile', 'manuscript');
+      await activate(page.getByRole('button', { name: '专注写作', exact: true }));
+      await page.locator('[data-mobile-tabbar] [aria-current="page"]').filter({ hasText: '作品' }).waitFor();
+      await activate(page.getByRole('button', { name: '退出专注', exact: true }));
+    }
     await activate(page.getByRole('button', { name: '本幕设定', exact: true }));
     const drawer = page.getByRole('complementary', { name: '本幕设定' });
     for (const [trigger, name] of [['勾选添加角色', '林舟'], ['勾选添加实体', '旧灯塔']]) {
@@ -132,7 +154,10 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
       const [footerBox, barBox] = await Promise.all([footer.boundingBox(), mobileBar.boundingBox()]);
       assert.ok(footerBox && barBox && footerBox.y + footerBox.height <= barBox.y + 1, 'story footer clears mobile toolbar');
 
-      await activate(page.getByRole('button', { name: '目录', exact: true }));
+      assert.equal(new URL(page.url()).searchParams.get('focusKind'), 'scene');
+      await page.goBack();
+      await page.getByRole('button', { name: '切换作品模块' }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.has('focusId'), false);
       const emptyChapter = page.locator('[data-workbench-step="story"] nav[aria-label="章节目录"] > ol > li').filter({ hasText: '第二章 · 空章' });
       await emptyChapter.waitFor();
       assert.equal(await emptyChapter.locator('ol').count(), 0);
@@ -141,8 +166,8 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     // 候选对比 + 主题切换
     await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: adopted.revision, title: 'AI 候选', body: '另一版潮水声。' });
-    await activate(page.getByRole('button', { name: '刷新版本', exact: true }));
     if (size === 'mobile') await activate(page.getByRole('button', { name: '版本与操作', exact: true }));
+    await activate(page.getByRole('button', { name: '刷新版本', exact: true }));
     await activate(page.getByRole('button', { name: '并排对比', exact: true }));
     await page.getByLabel('版本 2正文，只读').waitFor();
     await page.keyboard.press('Escape');
@@ -183,14 +208,14 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.locator('[data-readable-export]').waitFor();
     await assertFitsViewport(page);
 
-    // 8. 移动端方案 B 底部 Tab Bar 与「更多」Sheet；桌面/移动深链接直达第 2 幕不闪跳第 1 幕
+    // 8. 手机侧栏与任务导航，桌面/移动深链接直达第 2 幕不闪跳第 1 幕
     if (size === 'mobile') {
-      const tabBar = page.locator('[data-mobile-toolbar]');
-      await tabBar.waitFor();
-      await activate(tabBar.getByRole('button', { name: '更多', exact: true }));
-      const moreSheet = page.getByRole('dialog', { name: '更多功能' });
-      await moreSheet.waitFor();
-      await activate(moreSheet.getByRole('button', { name: '任务', exact: true }));
+      await activate(page.locator('[data-mobile-tabbar]').getByRole('button', { name: '作品' }));
+      await activate(page.getByRole('button', { name: '打开导航' }));
+      const navigation = page.getByRole('dialog', { name: 'Sth' });
+      await navigation.waitFor();
+      await screenshot(page, 'mobile', 'navigation');
+      await activate(navigation.getByRole('button', { name: '任务', exact: true }));
       await page.waitForURL('**/jobs');
       await assertFitsViewport(page);
     }

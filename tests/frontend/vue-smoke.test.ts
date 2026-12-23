@@ -75,7 +75,7 @@ describe('Vue SFC smoke mounts', () => {
     expect(wrapper.text()).toContain('雾港来信')
 
     await wrapper.setProps({ immersive: true })
-    expect(wrapper.find('header[aria-label="工作台顶栏"]').classes()).toContain('hidden')
+    expect(wrapper.find('header[aria-label="工作台顶栏"]').exists()).toBe(false)
   })
 
   it('renders NotFoundPage and delegates navigation to provided router', async () => {

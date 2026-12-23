@@ -12,11 +12,12 @@ const catalog = JSON.parse(execFileSync(process.execPath, ['scripts/contract.ts'
 }));
 const groups = [
   ['资产文件', ['asset']], ['作品与世界设定', ['project']], ['角色与日记', ['character', 'diary']],
-  ['资料与研究', ['source', 'judgment', 'external']], ['实体与关系', ['entity']],
+  ['资料与研究', ['source', 'judgment', 'external', 'research']], ['实体与关系', ['entity']],
   ['章节场景与稿件', ['chapter', 'scene', 'draft']], ['事件叙事与分支', ['event', 'narrative', 'branch']],
   ['拍板决定与待决问题', ['decision', 'question', 'story']], ['故事包导出', ['export']],
   ['模板与文字生成', ['templates', 'writing', 'generation', 'generations']],
   ['构图出图与任务', ['composition', 'jobs', 'media', 'tasks']],
+  ['图库与场景构思', ['gallery', 'art']], ['AI 实验室', ['lab']],
   ['最近写作与资产审阅', ['manuscript', 'provenance', 'workspace', 'navigation']],
 ];
 const groupFor = id => groups.find(([, prefixes]) => prefixes.includes(id.split('.')[0]));

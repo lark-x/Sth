@@ -1,9 +1,10 @@
+import { ensureGalleryHooks } from './gallery/index.ts';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { operationsDDL } from './core/index.ts';
-import { workspaceDDL, workspaceSchemaVersion } from './workspace.ts';
+import { creativeWorkspaceDDL, workspaceDDL, workspaceSchemaVersion } from './workspace.ts';
 import { connectionsDDL } from './connections.ts';
 import { migrateDecisions } from './story/decision-schema.ts';
 import { migrateProjectProfiles } from './library/project-profile.ts';
@@ -18,6 +19,8 @@ import { recordStudioDDL } from './library/record-studio-storage.ts';
 import { migrateProvenance } from './provenance/schema.ts';
 import { migrateWebSessions } from './web-session.ts';
 import { migrateWebPreferences } from './web-preferences.ts';
+import { migrateResearch } from './research/index.ts';
+import { annotationDDL } from './annotations/schema.ts';
 
 const applicationId = 0x53746831;
 export const dataDir = () => resolve(process.env.STH_DATA_DIR || fileURLToPath(new URL('../.data', import.meta.url)));
@@ -41,11 +44,15 @@ export function openDatabase(directory = dataDir()) {
     } else if (appId !== applicationId || version !== workspaceSchemaVersion) {
       throw new Error(`Unsupported database. Start Sth with a fresh STH_DATA_DIR or restore a v${workspaceSchemaVersion} snapshot.`);
     }
+    if (version === workspaceSchemaVersion) db.exec(creativeWorkspaceDDL);
     migrateDecisions(db);
     db.exec(manuscriptEvidenceDDL);
     db.exec(manuscriptDDL);
     db.exec(recordPinsDDL);
     db.exec(recordStudioDDL);
+    db.exec(annotationDDL);
+    ensureGalleryHooks(db);
+    migrateResearch(db);
     migrateProjectProfiles(db);
     migrateEntities(db);
     migrateSceneEntityPins(db);

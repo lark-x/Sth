@@ -145,6 +145,8 @@ foreach ($sthRevision in 1, 2) {
 
 ## 回归矩阵
 
+随手记注释使用回环模拟服务，测试不需要公网访问或模型密钥。重点检查作者点按钮前无请求、第二处重复选段的精确范围、先引后述、冲突草稿与复制导出。运行 `node --test tests/annotations.test.ts`、`npm run test:frontend` 和 `npm run test:browser`。安装 WebKit 后可另跑 `node --test tests/mobile/*.test.mjs`。模拟服务的结果只用于验证数据范围和交互，模型的实际中文质量需要用公开样例单独检查。
+
 | 要测的链路 | 手工操作或故障注入 | 通过标准 | 自动化入口 |
 | --- | --- | --- | --- |
 | 日记、正文、候选稿 | 新建和修订，刷新、重开深链接、看历史，输入中文、空行和粘贴正文 | 同一条记录产生预期修订，当前与历史原文逐字读回，历史页只读 | [读写页](../tests/browser/writing.test.mjs) · [稿件库](../tests/manuscripts.test.ts) |
@@ -197,7 +199,7 @@ node scripts/architecture-baseline.mjs --check --skip-build
 
 2026-12-03 数据流修复的隔离验证记录为类型检查通过、后端 132 通过和 1 个按配置跳过、完整浏览器 158 通过。统计包含测试组，比较两轮结果前先看执行命令和测试集合。真实 ComfyUI、真实宿主收发和设备表现分别记结果。
 
-移动 WebKit 用例在 `tests/mobile/`，需安装 WebKit 后单独运行 `node --test tests/mobile/webkit.test.mjs`。本分支的独立复核能打开配对后的日记，随后在等待旧版「编辑」链接时超时。用例需要按当前编辑入口更新，或由手工 WebKit / 实际手机补验。 [移动 WebKit 用例](../tests/mobile/webkit.test.mjs)
+移动 WebKit 用例在 `tests/mobile/`，需安装 WebKit 后单独运行 `node --test tests/mobile/webkit.test.mjs`。2026-12-16 已将用例更新到当前纸面编辑入口，验证配对日记打开、正文编辑保存、第 1 版只读、查看最新版与后退；隔离运行 1 项通过。真实 iPhone 与 WKWebView 仍需单独验收。 [移动 WebKit 用例](../tests/mobile/webkit.test.mjs)
 
 ## 备份恢复和数据库读回
 

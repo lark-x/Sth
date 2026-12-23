@@ -36,6 +36,8 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('./frontend/dist/', import.meta.url)),
     emptyOutDir: true,
     assetsDir: 'vue',
+    // The application CSP permits fonts from this origin, including the smallest CJK subsets.
+    assetsInlineLimit: file => file.endsWith('.woff2') ? false : undefined,
     target: 'es2022',
     rollupOptions: {
       output: {

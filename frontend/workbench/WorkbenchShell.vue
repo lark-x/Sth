@@ -22,6 +22,24 @@ const props = defineProps<{ projectId: string; initialStep?: string }>()
 const immersive = defineModel<boolean>('immersive', { default: false })
 const { navigate, routePath } = useRouter()
 const step = computed(() => workbenchStep(props.initialStep))
+const storyPositionKey = computed(() => 'sth.workbench.story-position.' + encodeURIComponent(props.projectId))
+
+function readStoryPosition() {
+  try {
+    return sessionStorage.getItem(storyPositionKey.value) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberStoryPosition(path: string) {
+  if (!path.startsWith('/projects/' + encodeURIComponent(props.projectId))) return
+  try {
+    sessionStorage.setItem(storyPositionKey.value, path)
+  } catch {
+    // Keep the current session usable when storage is unavailable.
+  }
+}
 
 const body = ref<HTMLElement>()
 const project = computed(() => LIBRARY.projects.find(item => item.projectId === props.projectId))
@@ -49,6 +67,10 @@ function onEnter(el: Element) {
 }
 
 function selectStep(value: WorkbenchStep) {
+  if (value === 'story') {
+    navigate(readStoryPosition() || workbenchHref(props.projectId, value))
+    return
+  }
   navigate(workbenchHref(props.projectId, value))
 }
 
@@ -59,7 +81,7 @@ function handleExportGoStep(value: WorkbenchStep, target?: { resourceKind?: stri
 async function syncFocus() {
   const ticket = ++focusTicket
   const projectId = props.projectId
-  const params = new URLSearchParams(location.search)
+  const params = new URL(routePath.value, location.origin).searchParams
   const kind = params.get('focusKind')
   const id = params.get('focusId') ?? undefined
   const directSceneId = params.get('sceneId') ?? undefined
@@ -125,7 +147,12 @@ watch(
 
 watch(
   () => [props.projectId, props.initialStep, routePath.value],
-  async () => {
+  async ([, , currentPath], previous) => {
+    const previousPath = previous?.[2]
+    if (previousPath && workbenchStep(new URL(previousPath, location.origin).searchParams.get('step')) === 'story') {
+      rememberStoryPosition(previousPath)
+    }
+    if (step.value === 'story' && currentPath) rememberStoryPosition(currentPath)
     void syncFocus()
     refreshCanon()
     body.value?.scrollTo({ top: 0 })
@@ -137,8 +164,6 @@ onMounted(() => {
   timer = setInterval(refreshCanon, 30000)
   window.addEventListener('focus', refreshCanon)
   document.addEventListener('visibilitychange', refreshCanon)
-  window.addEventListener('sth:navigate', syncFocus)
-  window.addEventListener('popstate', syncFocus)
   unsubscribeLiveEvents = subscribeLiveEvents(event => {
     if (event.type !== 'write') return
     if (!event.operationId.startsWith('decision.') && !event.operationId.startsWith('question.') && !event.operationId.startsWith('story.fact.')) return
@@ -158,8 +183,6 @@ onBeforeUnmount(() => {
   unsubscribeLiveEvents?.()
   window.removeEventListener('focus', refreshCanon)
   document.removeEventListener('visibilitychange', refreshCanon)
-  window.removeEventListener('sth:navigate', syncFocus)
-  window.removeEventListener('popstate', syncFocus)
 })
 </script>
 
@@ -210,3 +233,4 @@ onBeforeUnmount(() => {
     </template>
   </section>
 </template>
+

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../src/database.ts';
 import { createApp } from '../src/server.ts';
+import { registerCleanup } from './cleanup.ts';
 import { isLanAddress, listenHost, loopbackOrigin, networkFromEnv, networkOrigins } from '../src/network.ts';
 
 test('LAN opt-in requires a canonical private IP origin and password, preserves HTTPS', () => {
@@ -105,7 +106,7 @@ test('LAN host allowlist, owner auth, pairing and revision conflicts share one w
 
 test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-known/assetlinks.json anonymously', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'sth-assetlinks-test-'));
-  t.after(async () => rm(dir, { recursive: true, force: true }));
+  registerCleanup(t, async () => rm(dir, { recursive: true, force: true }));
 
   const validPath = join(dir, 'assetlinks.json');
   const validPayload = [{
@@ -129,8 +130,18 @@ test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-k
   assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: oversizedPath }), /STH_ANDROID_ASSETLINKS_FILE/);
 
   const symlinkPath = join(dir, 'link.json');
-  await symlink(validPath, symlinkPath);
-  assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: symlinkPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+  let symlinkSupported = true;
+  try {
+    await symlink(validPath, symlinkPath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'EPERM' && code !== 'EACCES' && code !== 'ENOTSUP') throw error;
+    symlinkSupported = false;
+    t.diagnostic(`Skipped symlink rejection check on this host (${code})`);
+  }
+  if (symlinkSupported) {
+    assert.throws(() => networkFromEnv({ STH_ANDROID_ASSETLINKS_FILE: symlinkPath }), /STH_ANDROID_ASSETLINKS_FILE/);
+  }
 
   const httpCall = (targetPort: number, path: string, method = 'GET', host = 'sth.example.test') =>
     new Promise<{ status: number; contentType: string | undefined; setCookie: string[] | undefined; body: string }>((resolve, reject) => {
@@ -150,11 +161,11 @@ test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-k
 
   // Without androidAssetLinksJson, /.well-known/assetlinks.json returns 404.
   const db = openDatabase(dir);
-  t.after(() => db.close());
+  registerCleanup(t, () => db.close());
   const plainServer = createApp(db, { publicOrigin: 'https://sth.example.test', webPassword: 'fixture' });
   plainServer.listen(0, '127.0.0.1');
   await once(plainServer, 'listening');
-  t.after(() => new Promise<void>(resolve => { plainServer.close(() => resolve()); plainServer.closeAllConnections(); }));
+  registerCleanup(t, () => new Promise<void>(resolve => { plainServer.close(() => resolve()); plainServer.closeAllConnections(); }));
   const plainPort = (plainServer.address() as { port: number }).port;
   assert.equal((await httpCall(plainPort, '/.well-known/assetlinks.json')).status, 404);
 
@@ -166,7 +177,7 @@ test('STH_ANDROID_ASSETLINKS_FILE validates file constraints and serves /.well-k
   });
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
-  t.after(() => new Promise<void>(resolve => { app.close(() => resolve()); app.closeAllConnections(); }));
+  registerCleanup(t, () => new Promise<void>(resolve => { app.close(() => resolve()); app.closeAllConnections(); }));
   const port = (app.address() as { port: number }).port;
 
   const getRes = await httpCall(port, '/.well-known/assetlinks.json');

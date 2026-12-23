@@ -77,10 +77,10 @@ function statusLabel(status: string) {
     <ScrollArea class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 flex-none rounded-full text-ink-2" data-nav data-current="true" @click="back()">
+          <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 hidden flex-none rounded-full text-ink-2 lg:inline-flex" data-nav data-current="true" @click="back()">
             <ArrowLeft class="size-4" />
           </Button>
-          <h1 class="page-title min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
+          <h1 class="page-title hidden lg:block min-w-0 flex-1 truncate tracking-tight">任务详情</h1>
           <span v-if="TASK_DETAIL.state === 'ready'" class="flex-none rounded-full bg-chip px-2.5 py-1 text-meta font-medium text-ink-2">
             {{ props.kind === 'media' ? '媒体' : props.kind === 'batch' ? '批次' : props.kind === 'writing' ? '文字' : '研究' }}
           </span>

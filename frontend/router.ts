@@ -169,9 +169,11 @@ export type RouteLayout = 'page' | 'workbench'
 export type TaskKind = 'media' | 'batch' | 'writing' | 'research'
 
 export type MatchedRoute =
+  | { name: 'books' | 'more' | 'gallery'; layout: 'page'; path: string; search?: string }
   | { name: 'today'; layout: 'page'; path: string }
-  | { name: 'projects'; layout: 'workbench'; path: string; id: string; step: WorkbenchStep }
-  | { name: 'records'; layout: 'page'; path: string; id?: string; revision?: number }
+  | { name: 'projects'; layout: 'workbench'; path: string; id: string; step: WorkbenchStep; search?: string }
+  | { name: 'records'; layout: 'page'; path: string; id?: string; revision?: number; annotation?: string }
+  | { name: 'research'; layout: 'page'; path: string; view: 'find' | 'stories' | 'story' | 'questions' | 'question'; id?: string }
   | { name: 'tasks'; layout: 'page'; path: string; kind?: TaskKind; href?: string }
   | { name: 'settings'; layout: 'page'; path: string; projectId?: string }
   | { name: 'legacy-resource'; layout: 'page'; path: string; kind: LegacyResourceKind; id: string; revision?: number }
@@ -186,6 +188,14 @@ interface RouteDefinition {
 const TASK_KINDS = new Set<string>(['media', 'batch', 'writing', 'research'])
 
 const ROUTE_DEFINITIONS: RouteDefinition[] = [
+  ...(['books', 'more', 'gallery'] as const).map((name): RouteDefinition => ({
+    name,
+    layout: 'page',
+    match: ({ pathname, head, segments, invalid, revision }) =>
+      !invalid && head === name && segments.length === 1 && revision === undefined
+        ? { name, layout: 'page', path: pathname }
+        : null,
+  })),
   {
     name: 'today',
     layout: 'page',
@@ -205,18 +215,32 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
   {
     name: 'records',
     layout: 'page',
-    match: ({ pathname, head, segments, id, revision }) =>
+    match: ({ pathname, head, segments, id, revision }, params) =>
       head === 'diaries' && segments.length <= 2
-        ? { name: 'records', layout: 'page', path: pathname, id, revision }
+        ? { name: 'records', layout: 'page', path: pathname, id, revision,
+            ...(id && safeParam(params, 'annotation') ? { annotation: safeParam(params, 'annotation') } : {}) }
         : null,
   },
   {
     name: 'settings',
     layout: 'page',
     match: ({ pathname, head, segments, invalid }, params) =>
-      !invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'connections'))
+      !invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && ['connections', 'lab'].includes(segments[1]!)))
         ? { name: 'settings', layout: 'page', path: pathname, projectId: params.get('projectId') ?? undefined }
         : null,
+  },
+  {
+    name: 'research',
+    layout: 'page',
+    match: ({ pathname, head, segments, invalid, revision }) => {
+      if (invalid || head !== 'research' || revision !== undefined) return null
+      const [, section, id] = segments
+      if (section === 'find' && !id) return { name: 'research', layout: 'page', path: pathname, view: 'find' }
+      if (section !== 'stories' && section !== 'questions') return null
+      if (!id) return { name: 'research', layout: 'page', path: pathname, view: section }
+      if (id.includes('/')) return null
+      return { name: 'research', layout: 'page', path: pathname, view: section === 'stories' ? 'story' : 'question', id }
+    },
   },
   {
     name: 'tasks',
@@ -239,6 +263,7 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
         }
       }
       if (head === 'research') {
+        if (['stories', 'questions', 'find'].includes(segments[1] ?? '')) return null
         if (segments.length === 1) return { name: 'tasks', layout: 'page', path: pathname, kind: 'research', href: undefined }
         if (segments.length === 2) return { name: 'tasks', layout: 'page', path: pathname, kind: 'research', href: pathname }
       }
@@ -255,13 +280,17 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
   },
 ]
 
-export type PrimaryTab = 'today' | 'records' | 'projects' | 'more'
+export type PrimaryTab = 'today' | 'records' | 'projects' | 'more' | 'gallery'
 
 export function routeTabOf(route: MatchedRoute): PrimaryTab {
   switch (route.name) {
     case 'today': return 'today'
+    case 'research':
     case 'records': return 'records'
+    case 'books':
     case 'projects': return 'projects'
+    case 'gallery': return 'gallery'
+    case 'more':
     case 'tasks':
     case 'settings':
       return 'more'
@@ -271,11 +300,22 @@ export function routeTabOf(route: MatchedRoute): PrimaryTab {
 
 export function routeDepthOf(route: MatchedRoute): number {
   switch (route.name) {
+    case 'books':
+    case 'more':
     case 'today': return 0
+    case 'gallery': {
+      const params = new URLSearchParams(route.search ?? '')
+      return params.has('compare') ? 2
+        : params.has('image') || params.has('compose') ? 1 : 0
+    }
     case 'records': return route.id ? 2 : 0
-    case 'projects': return 1
+    case 'research': return route.id ? 2 : 1
+    case 'projects': {
+      const params = new URLSearchParams(route.search ?? '')
+      return params.has('sceneId') || params.has('focusId') ? 2 : 1
+    }
     case 'tasks': return route.href ? 2 : 1
-    case 'settings': return route.path === '/settings/connections' ? 2 : 1
+    case 'settings': return route.path === '/settings' ? 1 : 2
     case 'legacy-resource': return 1
     default: return 0
   }
@@ -290,6 +330,9 @@ export function matchRoute(path: string): MatchedRoute {
   if (parsed.invalid && parsed.revision !== -1) return notFound
   for (const definition of ROUTE_DEFINITIONS) {
     const matched = definition.match(parsed, params)
+    if (matched && parsed.search && (matched.name === 'gallery' || matched.name === 'projects')) {
+      return { ...matched, search: parsed.search }
+    }
     if (matched) return matched
   }
   return notFound

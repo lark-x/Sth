@@ -453,6 +453,10 @@ function comparableBuild({ source: { worktree, ...source }, ...build }) {
   return { ...build, source };
 }
 
+function buildOutput({ bytes, files }) {
+  return { bytes, files };
+}
+
 function compare(before, after) {
   const { build: referenceBuild, ...beforeStatic } = before;
   const { build: currentBuild, ...afterStatic } = after;
@@ -472,7 +476,8 @@ function compare(before, after) {
     ...diffRows(beforeBuild.files, afterBuild.files, item => item.file),
   } : { status: 'skipped' };
   return {
-    stale: digest(beforeStatic) !== digest(afterStatic) || Boolean(afterBuild && digest(beforeBuild) !== digest(afterBuild)),
+    stale: digest(beforeStatic) !== digest(afterStatic) ||
+      Boolean(afterBuild && digest(buildOutput(beforeBuild)) !== digest(buildOutput(afterBuild))),
     inputSha256: { before: before.inputSha256, after: after.inputSha256 },
     method: change(before.method, after.method), files: diffRows([...before.inventory, ...before.inputs], [...after.inventory, ...after.inputs], item => item.file),
     coverage: change(before.coverage, after.coverage), dependencies: { ...dependencies, groups: change(before.dependencies.groups, after.dependencies.groups) },

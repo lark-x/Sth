@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { openDatabase } from '../src/database.ts';
 import { createApp } from '../src/server.ts';
+import { registerCleanup } from './cleanup.ts';
 
 async function startTestApp(
   t: TestContext,
@@ -26,7 +27,7 @@ async function startTestApp(
   const host = options.remote ? 'sth.example.test' : `127.0.0.1:${port}`;
   const origin = options.remote ? 'https://sth.example.test' : `http://127.0.0.1:${port}`;
 
-  t.after(async () => {
+  registerCleanup(t, async () => {
     await new Promise<void>(resolve => {
       server.close(() => resolve());
       server.closeAllConnections();
@@ -248,7 +249,7 @@ test('Remote auth protects /api/web/events and /api/web/preferences without Basi
 
 test('Web preferences keep schema v4, merge partial updates, validate inputs, persist reopen, and notify SSE', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'sth-web-prefs-persist-'));
-  t.after(async () => rm(directory, { recursive: true, force: true }));
+  registerCleanup(t, async () => rm(directory, { recursive: true, force: true }));
 
   const first = await startTestApp(t, { directory, cleanupDir: false });
   assert.equal(first.db.prepare('PRAGMA user_version').get()?.user_version, 4);
@@ -339,7 +340,7 @@ test('Web origins default to lan, enforce owner auth, validate inputs, persist a
   assert.deepEqual(localOrigins.value, { current: 'local', preferred: 'lan' });
 
   const directory = await mkdtemp(join(tmpdir(), 'sth-web-origins-'));
-  t.after(async () => rm(directory, { recursive: true, force: true }));
+  registerCleanup(t, async () => rm(directory, { recursive: true, force: true }));
   const password = 'origins-test-password';
 
   async function openDualApp(dir: string) {
@@ -352,7 +353,7 @@ test('Web origins default to lan, enforce owner auth, validate inputs, persist a
     const lanOrigin = `http://192.168.1.20:${port}`;
     const publicOrigin = 'https://sth.example.test';
     app = createApp(db, { lanOrigin, publicOrigin, webPassword: password });
-    t.after(async () => {
+    registerCleanup(t, async () => {
       app.close();
       await new Promise<void>(resolve => {
         server.close(() => resolve());

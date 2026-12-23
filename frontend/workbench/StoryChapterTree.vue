@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 故事章节目录：桌面嵌入 StudioShell 动态侧栏，手机独占一页展示精美分组目录。
-import { Plus, RefreshCw } from '@lucide/vue'
+// 故事章节目录：桌面嵌入 StudioShell 动态侧栏，手机独占一页展示分组目录。
+import { ChevronRight, Plus, RefreshCw } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Chapter, SceneSummary } from '../api/types'
@@ -39,14 +39,40 @@ function sceneStatus(row: SceneSummary) {
     :class="
       embedded
         ? 'w-full space-y-2'
-        : 'mobile-stack-list scroll-sth w-full overflow-y-auto bg-paper px-4 py-5 pb-8'
+        : 'mobile-stack-list scroll-sth w-full overflow-y-auto bg-paper px-4 pt-1 pb-6'
     "
     :data-stack-inactive="(!embedded && !showing) || undefined"
     :inert="(!embedded && !showing) || undefined"
     aria-label="章节目录"
   >
-    <div class="flex items-center justify-between gap-2 px-1">
-      <h2 class="text-cap font-semibold tracking-wide text-ink-3">章节大纲</h2>
+    <div v-if="!embedded" class="flex items-center justify-between gap-2 px-1 pb-1">
+      <h1 class="min-w-0 flex-1 truncate text-title font-semibold tracking-[-0.025em] text-ink">章节目录</h1>
+      <div class="flex shrink-0 items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="刷新目录"
+          title="刷新目录"
+          class="text-ink-2 hover:text-ink"
+          :disabled="project.loading || locked"
+          @click="emit('refreshTree')"
+        >
+          <RefreshCw class="size-5" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="min-h-11 rounded-full px-2.5 text-row font-medium text-accent-brand hover:bg-accent-brand-soft"
+          :disabled="!!project.creating || locked"
+          @click="emit('showChapterForm')"
+        >
+          <Plus class="size-4" aria-hidden="true" />新建章节
+        </Button>
+      </div>
+    </div>
+
+    <div v-else class="flex items-center justify-between gap-2 px-1">
+      <h2 class="text-head font-semibold text-ink md:text-ui">章节目录</h2>
       <div class="flex items-center gap-0.5">
         <Button
           variant="ghost"
@@ -62,7 +88,7 @@ function sceneStatus(row: SceneSummary) {
         <Button
           variant="ghost"
           size="sm"
-          class="min-h-11 rounded-lg px-2 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft sm:min-h-7"
+          class="min-h-11 rounded-lg px-2 text-row font-medium text-accent-brand hover:bg-accent-brand-soft md:min-h-7 md:text-meta"
           :disabled="!!project.creating || locked"
           @click="emit('showChapterForm')"
         >
@@ -94,15 +120,20 @@ function sceneStatus(row: SceneSummary) {
       <p class="text-ui text-ink-2">从第一章开始，把故事写成一幕一幕。</p>
       <Button variant="default" size="sm" class="rounded-full" :disabled="!!project.creating" @click="emit('showChapterForm')">新建第一章</Button>
     </div>
-    <ol v-else class="mt-3 space-y-4">
+    <ol v-else class="mt-2 space-y-5">
       <li v-for="chapter in project.chapters" :key="chapter.chapterId" class="min-w-0">
-        <div class="mb-1 flex items-center justify-between gap-1 px-1">
-          <h3 class="min-w-0 flex-1 truncate text-meta font-semibold text-ink-3">{{ chapter.title }}</h3>
+        <div class="mb-1 flex items-center justify-between gap-1 px-3 md:px-1">
+          <h3
+            class="min-w-0 flex-1 truncate"
+            :class="embedded ? 'text-meta font-semibold text-ink-2' : 'mobile-section text-head font-semibold text-ink md:text-meta md:text-ink-2'"
+          >
+            {{ chapter.title }}
+          </h3>
           <Button
             :id="`${uid}-add-${chapter.chapterId}`"
             variant="ghost"
             size="sm"
-            class="min-h-11 shrink-0 px-2 text-meta text-ink-3 hover:text-ink sm:min-h-7"
+            class="min-h-11 shrink-0 rounded-full px-2.5 text-row text-ink-2 hover:text-ink md:min-h-7 md:text-meta"
             :disabled="!!project.creating || locked"
             :aria-label="`在${chapter.title}加一幕`"
             @click="emit('addScene', chapter)"
@@ -110,14 +141,14 @@ function sceneStatus(row: SceneSummary) {
             <Plus class="size-3.5" aria-hidden="true" />{{ project.creating === chapter.chapterId ? '创建中…' : '加一幕' }}
           </Button>
         </div>
-        <p v-if="!chapter.scenes.length" class="px-2 py-1.5 text-meta text-ink-3">还没有幕，点击右侧加一幕。</p>
-        <ol v-else class="space-y-1" :class="!embedded ? 'atelier-card rounded-2xl p-1.5' : ''">
+        <p v-if="!chapter.scenes.length" class="px-3 py-2 text-ui text-ink-3 md:px-2 md:py-1.5">还没有幕</p>
+        <ol v-else class="space-y-1">
           <li v-for="row in chapter.scenes" :key="row.sceneId">
             <button
               :id="`${uid}-scene-${row.sceneId}`"
               type="button"
-              class="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left transition duration-150 active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring sm:min-h-8 sm:py-1.5"
-              :class="activeSceneId === row.sceneId ? 'bg-paper shadow-xs font-semibold text-ink ring-1 ring-line' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
+              class="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition duration-150 active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:min-h-9 md:gap-2 md:rounded-xl md:px-2.5 md:py-1.5"
+              :class="activeSceneId === row.sceneId ? 'bg-chip font-semibold text-ink' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
               :aria-current="activeSceneId === row.sceneId ? 'true' : undefined"
               :disabled="locked"
               @click="emit('selectScene', row.sceneId)"
@@ -127,13 +158,20 @@ function sceneStatus(row: SceneSummary) {
                 :class="row.adopted ? 'bg-prov-ai' : activeSceneId === row.sceneId ? 'bg-accent-brand' : 'bg-ink-3/40'"
                 aria-hidden="true"
               />
-              <span class="min-w-0 flex-1 truncate text-ui">{{ row.title }}</span>
+              <span class="min-w-0 flex-1 truncate text-cmp md:text-ui">{{ row.title }}</span>
               <span
-                class="shrink-0 text-cap"
+                class="shrink-0 text-ui md:hidden"
                 :class="row.adopted ? 'text-prov-ai font-medium' : 'text-ink-3'"
               >
                 {{ sceneStatus(row) }}
               </span>
+              <span
+                class="hidden shrink-0 text-cap md:inline"
+                :class="row.adopted ? 'text-prov-ai font-medium' : 'text-ink-3'"
+              >
+                {{ sceneStatus(row) }}
+              </span>
+              <ChevronRight class="size-4 shrink-0 text-ink-3 md:hidden" aria-hidden="true" />
             </button>
           </li>
         </ol>

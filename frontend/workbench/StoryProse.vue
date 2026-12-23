@@ -15,6 +15,7 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ modelValue: string; readonly?: boolean; immersive?: boolean }>()
 const emit = defineEmits<{
   'update:modelValue': [text: string]
+  selection: [text: string]
   blur: [event: FocusEvent]
   compositionstart: [event: CompositionEvent]
   compositionend: [event: CompositionEvent]
@@ -116,6 +117,10 @@ onMounted(() => {
       if (!view) return
       const next = view.state.apply(tr)
       view.updateState(next)
+      if (tr.selectionSet || tr.docChanged) {
+        const { from, to } = next.selection
+        emit('selection', next.doc.textBetween(from, to, '\n'))
+      }
       if (tr.docChanged) {
         const text = docToText(next.doc, eolHint)
         if (!syncingExternal && !props.readonly && text !== lastText) {

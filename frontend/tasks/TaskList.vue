@@ -21,7 +21,7 @@ const filtersOpen = computed({
   get: () => filtersVisible.value || TASKS.kind !== undefined,
   set: open => {
     filtersVisible.value = open
-    if (!open && TASKS.kind !== undefined) navigate('/jobs')
+    if (!open && TASKS.kind !== undefined) navigate('/jobs', { replace: true })
   },
 })
 
@@ -47,7 +47,7 @@ function pick(item: TaskItem) {
 function setKind(value: string) {
   const params = new URLSearchParams()
   if (value) params.set('kind', value)
-  navigate(`/jobs${params.size ? `?${params}` : ''}`)
+  navigate(`/jobs${params.size ? `?${params}` : ''}`, { replace: true })
 }
 const kindOptions = [
   { value: '', label: '全部类型' },
@@ -66,7 +66,7 @@ function loadMore() {
     <ScrollArea class="min-h-0 flex-1">
       <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex items-center gap-2.5">
-          <h2 class="page-title truncate">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
+          <h2 class="page-title hidden truncate lg:block">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
           <span data-count class="rounded-full bg-chip px-2.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">{{ list.length }}</span>
           <span class="ml-auto flex-none">
             <Button variant="outline" size="sm" class="min-h-11 rounded-lg px-3.5 text-ui text-ink-2 sm:min-h-8" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
@@ -108,7 +108,7 @@ function loadMore() {
 
         <div v-else-if="!list.length" class="space-y-1.5 rounded-xl bg-side/60 px-5 py-6 text-ui text-ink-2">
           <p class="font-medium text-ink">还没有任务。</p>
-          <p class="text-meta text-ink-3">通过 AI 助手发起生图、批处理或外部研究后，进度与结果会出现在这里。</p>
+          <p class="hidden text-meta text-ink-3 lg:block">通过 AI 助手发起生图、批处理或外部研究后，进度与结果会出现在这里。</p>
         </div>
 
         <div v-else role="listbox" aria-label="任务" class="divide-y divide-line border-y border-line">

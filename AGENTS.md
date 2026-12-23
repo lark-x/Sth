@@ -55,6 +55,7 @@ node scripts/architecture-baseline.mjs --check
 
 ## 开发约定
 
+- 每次更新或部署用户可见改动前，递增 `package.json` 和 `package-lock.json` 中的 `version`（侧栏、设置页、登录页与 `/api/health` 会自动读取该版本号）。
 - 颜色和字号只走 token，领域组件里不写十六进制色值，也不写 `text-[..px]`。
 - 业务状态放在 store，组件不负责保存、采用、历史或焦点恢复。
 - 调用后端：每次新请求都生成新的 `stepId`；超时后先查 `receipt` 再决定是否重发；修订提交带 `expectedRevision`；遇到 `409` 保留草稿，不得覆盖用户输入。

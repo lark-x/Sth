@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { devices, webkit } from 'playwright';
+import { assertFitsViewport, screenshot } from '../browser/harness.mjs';
+import { ideas, providers, quote } from '../browser/annotation-fixture.mjs';
+import { pairPersonalAgent } from '../browser/writing-fixture.mjs';
+
+test('WebKit keeps the second selected passage on tap and opens saved marks from another client', { timeout: 75_000 }, async t => {
+  const { origin, models } = await providers(t);
+  const agent = await pairPersonalAgent(origin, 'WebKit annotation fixture');
+  const selected = ideas[0].anchor;
+  const body = `仅供本人阅读，${selected}。\n这一回，${selected}。`;
+  const note = await agent.invoke('diary.create', { title: '雪夜', body });
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ ...devices['iPhone 13'], baseURL: origin, locale: 'zh-CN' });
+  const errors = [];
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(note.href);
+  const editor = page.locator('#record-body');
+  await editor.tap();
+  await editor.evaluate((area, text) => {
+    const start = area.value.lastIndexOf(text);
+    area.setSelectionRange(start, start + text.length);
+    area.dispatchEvent(new Event('select'));
+  }, selected);
+  await page.getByRole('button', { name: '给选段找注释' }).tap();
+  await page.locator('[data-annotation-candidate]').nth(1).waitFor();
+  assert.deepEqual(models.map(m => m.input.text), [selected, selected]);
+  await page.getByRole('checkbox', { name: '选择 ' + ideas[0].title }).tap();
+  await page.getByRole('button', { name: '加入所选 1 条' }).tap();
+  await page.locator('[data-annotation-detail]').getByText(quote).waitFor();
+  const received = await agent.invoke('diary.annotations.read', { noteId: note.noteId });
+  assert.equal(received.items.length, 1);
+  assert.equal(received.items[0].range.start, body.lastIndexOf(selected));
+  assert.equal(received.items[0].quote, quote);
+  await page.reload();
+  const marker = editor.locator('p').nth(1).locator('button');
+  await marker.tap();
+  await page.locator('[data-annotation-detail]').getByText(quote).waitFor();
+  await assertFitsViewport(page);
+  await screenshot(page, 'webkit', 'annotation-reading');
+  await page.getByRole('button', { name: '收起注释' }).tap();
+  assert.equal((await agent.invoke('diary.read', { noteId: note.noteId })).body, body);
+  assert.deepEqual(errors, []);
+});

@@ -12,6 +12,7 @@ import type {
 import { createOpenAICompatibleProvider, generationDDL, generationOperations, processNextGeneration } from '../src/generation/index.ts';
 import { libraryDDL, libraryOperations } from '../src/library/index.ts';
 import { createApp } from '../src/server.ts';
+import { labDDL, labOperations, seedPrompts } from '../src/lab/index.ts';
 import { sourcesDDL, sourceOperations } from '../src/sources/index.ts';
 import { storyDDL } from '../src/story/index.ts';
 
@@ -52,6 +53,33 @@ function fixture(t: TestContext) {
   }
   return { db, call, inspect, start, asset };
 }
+
+test('activated writing prompts preserve source offsets and prepared tasks survive rollback', t => {
+  const { db, call, inspect } = fixture(t);
+  db.exec(labDDL);
+  seedPrompts(db);
+  const lab = new Operations(db, labOperations);
+  const promptId = 'writing_draft';
+  const change = (operationId: string, input: object) =>
+    lab.invoke('web:owner', { operationId, stepId: operationId, input: { promptId, ...input } });
+  const prepare = () => call<Generation>('generations.prepare', prepareInput).generationId;
+  const original = inspect(prepare()).messages;
+  change('lab.prompts.save', {
+    expectedRevision: 1, title: '视角', system: '第一人称', template: '雨🌧️\n{{ input }}\n保留原意', variables: ['input'],
+  });
+  assert.deepEqual(inspect(prepare()).messages, original);
+  change('lab.prompts.activate', { expectedRevision: 2, version: 2 });
+  const prepared = prepare();
+  change('lab.prompts.rollback', { expectedRevision: 3 });
+  assert.deepEqual(inspect(prepare()).messages, original);
+  const trace = inspect(prepared);
+  const row = trace.provenance.find(item => item.path === '/brief');
+  const part = trace.messages[1].parts[0];
+  assert.ok(row && part.type === 'text');
+  assert.ok(part.text.startsWith('雨🌧️\n'));
+  assert.equal(JSON.parse(part.text.slice(row.start, row.end)), prepareInput.brief);
+  assert.equal(trace.provenance.find(item => item.id === promptId)?.revision, 2);
+});
 
 test('current-chat inspector pins exact text and provenance for the selected character blocks', t => {
   const { call, inspect, asset } = fixture(t);

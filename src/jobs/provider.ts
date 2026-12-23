@@ -48,7 +48,7 @@ function object(value: unknown): JsonObject | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as JsonObject : undefined;
 }
 
-async function readBounded(response: Response, limit: number) {
+export async function readBounded(response: Response, limit: number) {
   const length = Number(response.headers.get('content-length'));
   if (!response.body) throw new Error('Empty response');
   if (length > limit) {

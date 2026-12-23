@@ -5,6 +5,7 @@ import { readSourcePins, writeSourcePins } from '../sources/pins.ts';
 import type { CharacterBlock, CharacterEntry } from './character-contracts.ts';
 import { characterEntryMetaDDL } from './character-entry-meta.ts';
 import { readDiaryTags, recordStudioDDL } from './record-studio-storage.ts';
+import { annotationDDL } from '../annotations/schema.ts';
 
 /**
  * 稿件最近编辑表。记录列表按它排序，所以随资料库一起建表；
@@ -43,7 +44,8 @@ CREATE INDEX IF NOT EXISTS record_pins_by_record ON record_pins(note_id, note_re
 `;
 
 /** 记录按最近一次编辑倒序（网页、助手与生成写入都会更新）；没有编辑时间的旧记录按创建顺序靠后。library_diaries 的别名须为 d。 */
-export const diaryRecencyOrder = `COALESCE((SELECT a.updated_at FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC,
+export const diaryUpdatedAt = `COALESCE((SELECT a.updated_at FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0)`;
+export const diaryRecencyOrder = `${diaryUpdatedAt} DESC,
   COALESCE((SELECT a.sequence FROM manuscript_activity a WHERE a.kind = 'diary' AND a.resource_id = d.note_id), 0) DESC, d.rowid DESC`;
 
 /**
@@ -133,7 +135,7 @@ CREATE INDEX IF NOT EXISTS library_characters_by_project ON library_characters(p
 CREATE INDEX IF NOT EXISTS library_character_revisions_by_name ON library_character_revisions(name_key, character_id);
 CREATE INDEX IF NOT EXISTS library_diary_revisions_by_date ON library_diary_revisions(diary_date DESC, note_id);
 CREATE INDEX IF NOT EXISTS library_diaries_by_project ON library_diaries(project_id, note_id);
-` + characterEntryMetaDDL + manuscriptActivityDDL + recordPinsDDL + recordStudioDDL;
+` + characterEntryMetaDDL + manuscriptActivityDDL + recordPinsDDL + recordStudioDDL + annotationDDL;
 
 const characterRevisions = `
   SELECT c.character_id, c.project_id, r.name, r.name_key, r.persona, r.revision

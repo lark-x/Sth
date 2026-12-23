@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { devices, webkit } from 'playwright';
 import { assertFitsViewport, startService } from '../browser/harness.mjs';
-import { pairPersonalClient } from '../browser/personal-api.mjs';
+import { operation, pairPersonalAgent } from '../browser/writing-fixture.mjs';
 
 test('WebKit opens the paired diary link, edits it and reopens the original revision', { timeout: 75_000 }, async t => {
   const origin = await startService(t);
-  const agent = await pairPersonalClient(origin);
+  const agent = await pairPersonalAgent(origin, 'Mobile WebKit');
   const first = await agent.invoke('diary.create', { title: '码头便笺', body: '风从桥洞里过。', diaryDate: '2026-11-27' });
   const browser = await webkit.launch();
   t.after(() => browser.close());
@@ -16,23 +16,30 @@ test('WebKit opens the paired diary link, edits it and reopens the original revi
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
   const page = await context.newPage();
   await page.goto(first.href);
-  await page.getByRole('article').getByText(first.body, { exact: true }).waitFor();
+  const body = page.locator('#record-body');
+  await body.waitFor();
+  assert.equal(await body.inputValue(), first.body);
   await assertFitsViewport(page);
-  await page.getByRole('link', { name: '编辑', exact: true }).click();
   const ending = `远处有一盏灯。${randomUUID().slice(0, 8)}`;
-  await page.getByRole('textbox', { name: '正文', exact: true }).fill(ending);
-  await page.getByRole('button', { name: '保存修改', exact: true }).click();
-  await page.getByRole('article').getByText(ending, { exact: true }).waitFor();
+  await body.fill(ending);
+  const saved = await operation(page, 'diary.revise', () =>
+    page.getByRole('button', { name: '保存', exact: true }).click());
+  assert.equal(saved.body, ending);
   await page.close();
 
   const reopened = await context.newPage();
   const historical = `${first.href}?revision=1`;
   await reopened.goto(historical);
-  await reopened.getByRole('article').getByText(first.body, { exact: true }).waitFor();
-  await reopened.getByRole('link', { name: '查看当前版本' }).click();
-  await reopened.getByRole('article').getByText(ending, { exact: true }).waitFor();
+  const historicalBody = reopened.locator('#record-body');
+  await historicalBody.waitFor();
+  assert.equal(await historicalBody.inputValue(), first.body);
+  assert.equal(await historicalBody.getAttribute('readonly'), '');
+  await reopened.getByRole('button', { name: '查看最新版', exact: true }).click();
+  await historicalBody.waitFor();
+  assert.equal(await historicalBody.inputValue(), ending);
   await reopened.goBack();
-  await reopened.getByRole('article').getByText(first.body, { exact: true }).waitFor();
+  await historicalBody.waitFor();
+  assert.equal(await historicalBody.inputValue(), first.body);
   assert.equal(new URL(reopened.url()).searchParams.get('revision'), '1');
   const current = await agent.invoke('diary.read', { noteId: first.noteId });
   assert.deepEqual([current.revision, current.body], [2, ending]);

@@ -69,7 +69,7 @@ const summary = computed(() => currentCount.value
       <p class="text-brand">{{ error }}</p>
       <Button type="button" variant="ghost" size="sm" @click="load()">重新读取</Button>
     </div>
-    <p v-else-if="!items.length" class="mt-2 text-ink-2">还没编入故事。可直接点击上方「交给 AI」复制指令交给助手。</p>
+    <p v-else-if="!items.length" class="mt-2 text-ink-2">还没编入故事。</p>
     <template v-else>
       <p class="mt-2 text-ink-2">{{ summary }}</p>
       <ul role="list" class="mt-2 space-y-2">

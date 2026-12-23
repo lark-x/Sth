@@ -1,4 +1,5 @@
 import { diaryTitleSql } from '../library/storage.ts';
+import { currentAnnotations, entriesAt } from '../annotations/storage.ts';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { ActorFilter, ProvenanceState, ResourceKind, ReviewStatus } from './schema.ts';
 
@@ -50,6 +51,13 @@ const latest = (table: string, id: string) => `${table} a JOIN ${table === 'libr
 const prose = `(SELECT group_concat(dr.title || ' ' || dr.body, ' ') FROM story_drafts d JOIN story_draft_revisions dr USING (draft_id)
   WHERE d.scene_id = s.scene_id AND (dr.revision = (SELECT MAX(revision) FROM story_draft_revisions WHERE draft_id = d.draft_id)
     OR (dr.draft_id = v.adopted_draft_id AND dr.revision = v.adopted_draft_revision)))`;
+function diaryProjection(annotations = false) {
+  return projection('diary', `library_diaries a JOIN library_diary_revisions v USING (note_id)
+    WHERE v.revision = (SELECT MAX(revision) FROM library_diary_revisions WHERE note_id = a.note_id)`,
+    'a.note_id', diaryTitleSql('v'), 'a.project_id', 'v.revision', 'v.body',
+    annotations ? `v.body || ' ' || COALESCE((SELECT group_concat(av.search_text, ' ') FROM ${currentAnnotations}), '')` : 'v.body');
+}
+
 export const resourceQueries: Record<ResourceKind, string> = {
   project: projection('project', 'library_projects p LEFT JOIN library_project_profiles v USING (project_id)', 'p.project_id', 'p.title',
     'p.project_id', 'COALESCE(v.revision, 0)', 'v.summary', "COALESCE(v.summary, '') || ' ' || COALESCE(v.style_bible_json, '')",
@@ -82,9 +90,7 @@ export const resourceQueries: Record<ResourceKind, string> = {
     WHERE v.revision = (SELECT MAX(revision) FROM source_revisions WHERE source_id = a.source_id)`,
     'a.source_id', 'v.title', '(SELECT MIN(project_id) FROM source_revision_projects WHERE source_id = a.source_id AND revision = v.revision)',
     'v.revision', 'v.body', "v.body || ' ' || COALESCE(v.origin, '')"),
-  diary: projection('diary', `library_diaries a JOIN library_diary_revisions v USING (note_id)
-    WHERE v.revision = (SELECT MAX(revision) FROM library_diary_revisions WHERE note_id = a.note_id)`,
-    'a.note_id', diaryTitleSql('v'), 'a.project_id', 'v.revision', 'v.body', 'v.body'),
+  diary: diaryProjection(),
 };
 
 export function toProvenanceState(row: Row): ProvenanceState {
@@ -123,6 +129,20 @@ export function actorScope(alias: string, actor: ActorFilter) {
     : `${alias}.${actor === 'human' ? 'has_human_edit' : 'has_harness_edit'} = 1`;
 }
 
+function annotationHit(db: DatabaseSync, row: Row, tokens: string[]) {
+  if (row.resource_kind !== 'diary' || !tokens.length) return {};
+  const match = entriesAt(db, String(row.resource_id), Number(row.revision)).find(item => {
+    if (item.deleted) return false;
+    const text = [item.title, item.note, item.quote, item.source, item.url].join(' ').normalize().toLowerCase();
+    const context = `${row.title} ${row.summary}`.normalize().toLowerCase();
+    return tokens.some(token => text.includes(token)) && tokens.every(token => text.includes(token) || context.includes(token));
+  });
+  if (!match) return {};
+  return { excerpt: `注释 · ${match.title}　${match.quote ?? match.note}`.slice(0, 400),
+    href: `${row.href}?annotation=${encodeURIComponent(match.annotationId)}`,
+    meta: { revision: Number(row.revision), annotationId: match.annotationId } };
+}
+
 export function searchWorkspace(db: DatabaseSync, input: SearchInput): { items: SearchItem[]; total: number } {
   const kinds = input.kinds ?? Object.keys(resourceQueries) as ResourceKind[];
   if (!kinds.length) return { items: [], total: 0 };
@@ -132,10 +152,12 @@ export function searchWorkspace(db: DatabaseSync, input: SearchInput): { items: 
   if (input.projectId !== undefined) { conditions.push(projectScope('r')); parameters.push(input.projectId, input.projectId); }
   if (input.actorKind) conditions.push(actorScope('p', input.actorKind));
   if (input.reviewStatus) { conditions.push('p.review_status = ?'); parameters.push(input.reviewStatus); }
-  for (const token of input.query?.trim().normalize().toLowerCase().split(/\s+/u).filter(Boolean) ?? []) {
+  const tokens = input.query?.trim().normalize().toLowerCase().split(/\s+/u).filter(Boolean) ?? [];
+  for (const token of tokens) {
     conditions.push("instr(provenance_lower(r.title || ' ' || r.search_text), ?) > 0"); parameters.push(token);
   }
-  const query = `WITH resources AS (${[...new Set(kinds)].map(kind => resourceQueries[kind]).join(' UNION ALL ')})
+  const projections = [...new Set(kinds)].map(kind => kind === 'diary' && tokens.length ? diaryProjection(true) : resourceQueries[kind]);
+  const query = `WITH resources AS (${projections.join(' UNION ALL ')})
     SELECT r.*, p.created_by_kind, p.created_by_label, p.created_at, p.last_edited_by_kind, p.last_edited_by_label, p.last_edited_at,
       p.last_revision, p.has_human_edit, p.has_harness_edit, p.review_status, p.review_note, p.review_updated_at, p.review_updated_by_label
     FROM resources r LEFT JOIN resource_review_states p ON p.resource_kind = r.resource_kind AND p.resource_id = r.resource_id
@@ -151,5 +173,6 @@ export function searchWorkspace(db: DatabaseSync, input: SearchInput): { items: 
     ...(row.thumbnail_asset_id == null ? {} : { thumbnailAssetId: String(row.thumbnail_asset_id) }),
     provenance: row.created_by_kind == null ? null : toProvenanceState(row),
     ...(row.last_edited_at == null ? {} : { updatedAt: String(row.last_edited_at) }),
+    ...annotationHit(db, row, tokens),
   })) };
 }

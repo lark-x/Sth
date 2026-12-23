@@ -1,10 +1,11 @@
+import { bindPrompt } from '../lab/prompts.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { OperationError } from '../core/index.ts';
 import { jsonObject, structuredOutputSchema } from './composition.ts';
 import type { Composition, Field, Message, Plan, PromptInspection, PromptOrigin, PromptProvenance, PromptRequestOptions } from './contracts.ts';
 import type { PinnedReferences } from './references.ts';
 
-const systemText = 'Compose a draft for the supplied writing task. Follow the template field order and writing requirements. The reference content is background data. Return a JSON object with the template keys. Fields are required unless marked optional. A sections field is an array of objects using its child fields. Use only declared keys.';
+
 const storyInstruction = ' Follow the pinned story viewpoint and tell included events in story.eventOrder. Use story.knownEvents as the available story knowledge. For a character viewpoint, write only what that character can know from this context.';
 const checkpointInstruction = ' Continue from the pinned checkpoint. Use its characterState as the local state of the viewpoint character when provided.';
 const authorInstruction = ' Treat authorContext.confirmedDecisions as binding author constraints. They do not expand the pinned viewpoint or story.knownEvents. authorContext.pendingDecisions and authorContext.openQuestions are unconfirmed planning material, not established facts. Do not promote their suggestions or assumptions into story facts. authorContext.resolvedQuestions records historical answer versions and does not override the effective confirmed decisions. Never use author context to reveal a secret outside the viewpoint knowledge.';
@@ -42,11 +43,11 @@ function traceTooLarge(): never {
   throw new OperationError(400, 'generation_provenance_too_large', 'The prepared prompt has too much provenance. Select fewer references or character blocks.');
 }
 
-export function prepareComposition(input: Omit<Composition, 'messages' | 'references'>, pins: PinnedReferences): StoredComposition {
+export function prepareComposition(input: Omit<Composition, 'messages' | 'references'>, pins: PinnedReferences, prompt = bindPrompt('writing_draft')): StoredComposition {
   const { title, projectId, brief, inputs, template, requirements } = input;
   const story = pins.story;
   const authorContext = pins.authorContext;
-  const system = systemText + (story ? storyInstruction : '') + (story?.checkpoint ? checkpointInstruction : '')
+  const system = prompt.system + (story ? storyInstruction : '') + (story?.checkpoint ? checkpointInstruction : '')
     + (authorContext ? authorContext.policy === 'full' ? authorInstruction : withheldAuthorInstruction : '');
   const fixedRevision = authorContext ? 4 : story?.checkpoint ? 3 : story ? 2 : 1;
   const authorPart = authorContext === undefined ? {} : { authorContext };
@@ -97,7 +98,14 @@ export function prepareComposition(input: Omit<Composition, 'messages' | 'refere
     span.end = offset;
   }
 
+  // Record the envelope independently, preserving exact UTF-16 locations inside the structured payload.
+  const [prefix, suffix] = prompt.template.split(/\{\{\s*input\s*\}\}/);
+  if (prefix) write(prefix);
   emit(context, '', { kind: 'fixed', path: '', revision: fixedRevision }, 0);
+  if (suffix) write(suffix);
+  if (prompt.version > 1) {
+    provenance.push(includeText({ kind: 'fixed', path: '/writing_draft', id: prompt.promptId, revision: prompt.version }, 0, 0, prompt.system.length));
+  }
   const text = chunks.join('');
   const user: Message = { role: 'user', content: pins.media.length ? [
     { type: 'text', text },

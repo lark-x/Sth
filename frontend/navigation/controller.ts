@@ -1,7 +1,7 @@
 // 应用级路由控制器：维护地址同步、方向感知、Tab 路由记忆、同步旧链接重定向与离开确认守卫。
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { matchRoute, resolveSyncRedirect, routeDepthOf, routeTabOf, type PrimaryTab } from '../router'
-import { provideRouter, type NavDirection, type NavigateOptions } from './context'
+import { provideRouter, type MobilePanel, type NavDirection, type NavigateOptions } from './context'
 import { allDirtyGuards, blockingGuards, discardBlockingGuards, hasAnyUnsaved, type LeaveGuard } from './guards'
 
 function normalizedCurrentPath(): string {
@@ -27,10 +27,44 @@ export function useAppRouter(options: { openSearch: () => void }) {
     today: '/',
     records: '/diaries',
     projects: '',
+    gallery: '/gallery',
     more: '/jobs',
   })
   const leaveGuard = ref<{ proceed: () => void; guards: LeaveGuard[] } | null>(null)
   let currentNavIndex = readHistoryNavIndex() ?? 0
+
+  // 手机面板占用同一地址上的一条历史，系统返回只收起面板。
+  const panel = ref<MobilePanel | undefined>(history.state?.sthPanel)
+  function currentRoot() {
+    if (!panel.value && routeDepthOf(route.value) === 0) {
+      return { path: routePath.value, index: currentNavIndex }
+    }
+    return history.state?.sthRoot
+  }
+
+  const mobilePanel = computed({
+    get: () => panel.value,
+    set(next: MobilePanel | undefined) {
+      if (next === panel.value) return
+      if (!next) {
+        history.back()
+        return
+      }
+      if (panel.value) {
+        history.replaceState({ ...history.state, sthPanel: next }, '', location.href)
+      } else {
+        const sthRoot = currentRoot()
+        currentNavIndex++
+        history.pushState({ sthNavIndex: currentNavIndex, sthFrom: routePath.value, sthPanel: next, sthRoot }, '', location.href)
+      }
+      panel.value = next
+    },
+  })
+
+  function back(fallback: string) {
+    if (history.state?.sthFrom) history.back()
+    else navigate(fallback, { transition: 'pop', replace: true })
+  }
 
   function inferDirection(toPath: string, explicit?: NavDirection): NavDirection {
     if (explicit) return explicit
@@ -48,10 +82,13 @@ export function useAppRouter(options: { openSearch: () => void }) {
 
   function rememberCurrentRoute() {
     const matched = route.value
-    if (matched.name === 'legacy-resource' || matched.name === 'not-found') return
+    if (panel.value || history.state?.sthPanelVisit || matched.name === 'legacy-resource' || matched.name === 'not-found') return
     const tab = routeTabOf(matched)
-    if (tab === 'today') tabMemory.today = '/'
-    else tabMemory[tab] = routePath.value
+    // Auxiliary pages keep the last primary workspace selected before entering them.
+    // This gives the bottom bar one source of truth for both its highlight and its return target.
+    if (matched.name === 'settings' || matched.name === 'tasks' || matched.name === 'more') return
+    if (tab === 'today') tabMemory.today = routePath.value === '/' ? '/' : routePath.value
+    else if (tab === 'records' || tab === 'projects' || tab === 'gallery') tabMemory[tab] = routePath.value
   }
 
   watch(
@@ -62,6 +99,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
 
   function syncRoute() {
     routePath.value = normalizedCurrentPath()
+    panel.value = history.state?.sthPanel
   }
 
   function requestLeave(toPath: string, proceed: () => void) {
@@ -95,7 +133,9 @@ export function useAppRouter(options: { openSearch: () => void }) {
       if (!leaveGuard.value) return
       leaveGuard.value = null
       if (routePath.value !== location.pathname + location.search) {
-        history.pushState({ sthNavIndex: currentNavIndex }, '', routePath.value)
+        const index = readHistoryNavIndex()
+        if (index !== undefined && index !== currentNavIndex) history.go(currentNavIndex - index)
+        else history.replaceState({ sthNavIndex: currentNavIndex }, '', routePath.value)
       }
     }, 0)
   }
@@ -104,10 +144,49 @@ export function useAppRouter(options: { openSearch: () => void }) {
     const hash = path.indexOf('#')
     const redirect = resolveSyncRedirect(hash < 0 ? path : path.slice(0, hash))
     const target = redirect ? redirect + (hash < 0 ? '' : path.slice(hash)) : path
+    if (target === routePath.value) {
+      if (panel.value) history.back()
+      return
+    }
+    // A pop is a history operation. Never push a new entry while showing a pop animation.
+    // Callers with no in-app predecessor use back(fallback), which replaces the direct URL.
+    if (navOptions?.transition === 'pop' && !navOptions.replace && !navOptions.popTo) {
+      if (history.state?.sthFrom) {
+        requestLeave(target, () => {
+          navDirection.value = 'pop'
+          history.back()
+        })
+        return
+      }
+      navOptions = { ...navOptions, replace: true }
+    }
+    if (navOptions?.popTo) {
+      const root = history.state?.sthRoot
+      if (root?.path === target && root.index < currentNavIndex) {
+        history.go(root.index - currentNavIndex)
+        return
+      }
+      if (history.state?.sthFrom === target) {
+        history.back()
+        return
+      }
+    }
     requestLeave(target, () => {
       navDirection.value = inferDirection(target, navOptions?.transition)
-      currentNavIndex += 1
-      history.pushState({ sthNavIndex: currentNavIndex }, '', target)
+      // 侧栏选中后直接进入内容，搜索结果则保留原面板以便继续查找。
+      if (navOptions?.replace || navOptions?.popTo || (panel.value === 'history' && target !== '/settings')) {
+        history.replaceState({ ...history.state, sthPanel: undefined, sthPanelVisit: panel.value === 'history' }, '', target)
+      } else {
+        const inheritedRoot = currentRoot()
+        currentNavIndex++
+        const targetRoute = matchRoute(target)
+        const sthRoot = routeDepthOf(targetRoute) === 0
+          ? { path: target, index: currentNavIndex }
+          : inheritedRoot
+        history.pushState({
+          sthNavIndex: currentNavIndex, sthFrom: routePath.value, sthRoot, sthPanelVisit: panel.value === 'search',
+        }, '', target)
+      }
       syncRoute()
     })
   }
@@ -123,6 +202,11 @@ export function useAppRouter(options: { openSearch: () => void }) {
 
   function onPopState(event: PopStateEvent) {
     const nextPath = location.pathname + location.search
+    if (nextPath === routePath.value) {
+      currentNavIndex = readHistoryNavIndex() ?? currentNavIndex
+      panel.value = event.state?.sthPanel
+      return
+    }
     requestLeave(nextPath, () => {
       const incomingIndex = typeof (event.state as { sthNavIndex?: unknown } | null)?.sthNavIndex === 'number'
         ? (event.state as { sthNavIndex: number }).sthNavIndex
@@ -169,12 +253,14 @@ export function useAppRouter(options: { openSearch: () => void }) {
   })
 
   provideRouter({
+    mobilePanel,
     routePath,
     route,
     navDirection,
     tabMemory,
     navigate,
     replace,
+    back,
     openSearch: options.openSearch,
     requestExternalLeave,
   })
@@ -185,6 +271,8 @@ export function useAppRouter(options: { openSearch: () => void }) {
     navDirection,
     tabMemory,
     leaveGuard,
+    mobilePanel,
+    back,
     navigate,
     replace,
     requestExternalLeave,

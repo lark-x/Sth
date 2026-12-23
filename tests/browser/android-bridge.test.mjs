@@ -26,9 +26,10 @@ test('Android 工作台：链接保留历史修订、草稿离开保护、分块
   const draft = page.getByLabel('随手记一笔');
   await draft.fill('还没有保存的灵感');
   assert.equal(await page.evaluate(() => window.sthWorkspace.back()), 'dirty');
-  const toolbar = page.locator('[data-mobile-toolbar]');
+  const toolbar = page.locator('[data-mobile-tabbar]');
   await page.evaluate(() => window.sthWorkspace.keyboard(true));
-  await toolbar.waitFor({ state: 'hidden' });
+  await toolbar.waitFor({ state: 'visible' });
+  assert.equal(await toolbar.getByRole('button').count(), 4);
   await page.evaluate(() => window.sthWorkspace.keyboard(false));
   await toolbar.waitFor();
 
@@ -50,6 +51,7 @@ test('Android 工作台：链接保留历史修订、草稿离开保护、分块
   assert.equal(decodeURIComponent(page.url()), url);
   assert.equal(await editor.inputValue(), body);
 
+  await page.getByRole('button', { name: '记录更多操作' }).press('Enter');
   const downloadBtn = page.getByRole('button', { name: /导出 Markdown/ });
   await page.evaluate(() => { window.cancelSave = true; });
   await downloadBtn.press('Enter');

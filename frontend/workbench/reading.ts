@@ -11,9 +11,9 @@ function store(k: string, v: string) {
   try { localStorage.setItem(k, v) } catch { /* Session-only in restricted browsers. */ }
 }
 export const THEME_META_COLORS: Record<string, string> = {
-  day: '#f4f4f7',
-  book: '#efe9de',
-  night: '#0b0c10',
+  day: '#ffffff',
+  book: '#fbf9f4',
+  night: '#191919',
 }
 
 export function syncThemeMeta(theme: string) {

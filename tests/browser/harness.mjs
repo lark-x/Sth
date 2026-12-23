@@ -10,6 +10,28 @@ const root = resolve(import.meta.dirname, '../..');
 const artifacts = join(import.meta.dirname, '.artifacts');
 
 let sharedBrowserPromise;
+const testCleanups = new WeakMap();
+
+function registerCleanup(t, cleanup) {
+  let pending = testCleanups.get(t);
+  if (!pending) {
+    pending = [];
+    testCleanups.set(t, pending);
+    t.after(async () => {
+      const tasks = pending.splice(0).reverse();
+      let failure;
+      for (const task of tasks) {
+        try {
+          await task();
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      if (failure !== undefined) throw failure;
+    });
+  }
+  pending.push(cleanup);
+}
 
 async function getSharedBrowser() {
   if (!sharedBrowserPromise) {
@@ -55,7 +77,7 @@ export async function startService(t, environment = {}) {
       output = (output + text).slice(-5000);
     });
   }
-  t.after(async () => {
+  registerCleanup(t, async () => {
     if (!closed) server.kill();
     await serverClosed;
     assert.equal(dirname(resolve(dataDir)), tempRoot);
@@ -137,7 +159,7 @@ export async function openContext(t, origin, viewport = { width: 1280, height: 8
   };
   context.on('page', attachPage);
   const page = await context.newPage();
-  t.after(async () => {
+  registerCleanup(t, async () => {
     try {
       assert.deepEqual({ errors, violations }, { errors: [], violations: [] }, 'browser errors and CSP violations must be empty');
     } finally {

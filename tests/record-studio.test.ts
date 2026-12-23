@@ -347,7 +347,10 @@ test('diary.cluster lifecycle (create, list, read, revise, delete without deleti
 });
 
 test('existing v4 database upgrades seamlessly with additive Stage A tables', t => {
-  const dir = makeTempDir(t);
+  let db: DatabaseSync;
+  const dir = makeTempDir(t, () => {
+    if (db?.isOpen) db.close();
+  });
   const raw = new DatabaseSync(join(dir, 'sth.sqlite'));
   raw.exec(`
     ${operationsDDL}
@@ -365,8 +368,7 @@ test('existing v4 database upgrades seamlessly with additive Stage A tables', t 
   `);
   raw.close();
 
-  const db = openDatabase(dir);
-  t.after(() => db.close());
+  db = openDatabase(dir);
   assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, workspaceSchemaVersion);
 
   const core = new Operations(db, workspaceOperations, { onWrite: recordProvenanceWrite });

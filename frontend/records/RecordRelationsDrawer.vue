@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { callOperation } from '../api/invoke'
 import type { Diary } from '../api/types'
 import { useRouter } from '../navigation/context'
+import RecordResearchPanel from '@/research/records/RecordResearchPanel.vue'
 import {
   RECORDS,
   addNoteToCluster,
@@ -169,7 +170,7 @@ async function copyAnalyzePrompt() {
         v-if="open"
         type="button"
         aria-label="关闭关联与线索"
-        class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs lg:hidden"
+        class="fixed max-md:absolute inset-0 z-30 bg-ink/25 backdrop-blur-xs lg:hidden"
         @click="emit('close')"
       />
     </Transition>
@@ -179,7 +180,7 @@ async function copyAnalyzePrompt() {
         v-if="open"
         aria-label="关联与线索"
         data-record-relations-drawer
-        class="atelier-drawer fixed inset-x-0 bottom-0 z-40 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line pb-safe lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-76 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:border-line lg:bg-side/85 lg:pb-0 lg:shadow-none lg:backdrop-blur-none xl:w-96"
+        class="atelier-drawer fixed max-md:absolute inset-x-0 bottom-0 z-40 flex max-h-[82dvh] max-md:max-h-[90%] flex-col rounded-t-3xl border-t border-line pb-safe max-md:pb-3 lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-76 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:border-line lg:bg-side/85 lg:pb-0 lg:shadow-none lg:backdrop-blur-none xl:w-96"
       >
       <div class="mx-auto mt-2.5 h-1 w-10 rounded-full bg-input lg:hidden" aria-hidden="true" />
 
@@ -197,6 +198,9 @@ async function copyAnalyzePrompt() {
         <p v-if="RECORDS.studioActionError" role="alert" class="rounded-xl border border-brand/40 bg-paper px-3 py-2 text-meta text-brand">
           {{ RECORDS.studioActionError }}
         </p>
+
+        <RecordResearchPanel legacy-only :note-id="note.noteId" :record-body="RECORDS.body" />
+        <div class="border-t border-line" aria-hidden="true" />
 
         <p v-if="RECORDS.relatedState === 'loading' && !RECORDS.related" role="status" class="text-ui text-ink-3">
           正在查找相关碎片…

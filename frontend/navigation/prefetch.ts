@@ -4,8 +4,12 @@ import { AUTH } from '../auth/store'
 import { prefetchView } from './lazy'
 
 export const routeLoaders = {
+  libraryGallery: () => import('../layouts/GalleryWorkspace.vue'),
+  books: () => import('../layouts/BooksPage.vue'),
+  more: () => import('../layouts/MorePage.vue'),
   today: () => import('../today/TodayPage.vue'),
   records: () => import('../records/RecordsPage.vue'),
+  research: () => import('../research/ResearchPage.vue'),
   tasks: () => import('../tasks/TaskPage.vue'),
   settings: () => import('../settings/SettingsPage.vue'),
   legacy: () => import('../components/LegacyRedirectPage.vue'),
@@ -20,7 +24,7 @@ export const routeLoaders = {
   export: () => import('../workbench/ExportStep.vue'),
 } as const
 
-export type PrefetchTarget = 'today' | 'records' | 'tasks' | 'settings' | 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
+export type PrefetchTarget = 'today' | 'records' | 'tasks' | 'settings' | 'libraryGallery' | 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
 
 export function prefetchRoute(target: PrefetchTarget, projectId?: string): void {
   prefetchView(routeLoaders[target])

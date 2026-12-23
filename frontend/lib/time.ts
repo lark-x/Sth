@@ -15,3 +15,16 @@ export function formatRelativeTime(iso?: string): string {
   if (days > 1 && days < 7) return `${days} 天前`
   return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`
 }
+
+export function dayLabel(time?: number, groupWeek = false): string {
+  if (!time) return '更早'
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  const date = new Date(time)
+  const now = new Date()
+  const age = (day(now) - day(date)) / 86_400_000
+  if (age === 0) return '今天'
+  if (age === 1) return '昨天'
+  if (groupWeek) return age <= 7 ? '过去七天' : '更早'
+  const year = date.getFullYear() === now.getFullYear() ? '' : date.getFullYear() + '年'
+  return year + (date.getMonth() + 1) + '月' + date.getDate() + '日'
+}

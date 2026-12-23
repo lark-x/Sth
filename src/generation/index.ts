@@ -1,3 +1,4 @@
+import { bindPrompt } from '../lab/prompts.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { Type } from '@sinclair/typebox';
 import { defineOperation, OperationError } from '../core/index.ts';
@@ -173,7 +174,7 @@ export const generationOperations = [
       const context = prepareComposition({
         ...parts, ...(projectId === undefined ? {} : { projectId }), title: parts.title.trim(), template: readTemplate(db, templateId, templateRevision),
         ...(requirementId === undefined ? {} : { requirements: readRequirements(db, requirementId, requirementRevision) }),
-      }, pinReferences(db, references, story, projectId, authorContext));
+      }, pinReferences(db, references, story, projectId, authorContext), bindPrompt('writing_draft', db));
       if (manuscript) validateManuscriptTarget(db, manuscript, context);
       const generationId = insertGeneration(db, context);
       if (manuscript) saveManuscriptTarget(db, generationId, manuscript);

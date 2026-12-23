@@ -86,7 +86,7 @@ async function* responseText(response: Response) {
   }
 }
 
-async function responseJson(response: Response): Promise<JsonObject> {
+export async function responseJson(response: Response): Promise<JsonObject> {
   let text = '';
   for await (const part of responseText(response)) text += part;
   return record(parseJson(text)) ?? invalidResponse();
@@ -152,7 +152,7 @@ export function createMediaWikiProvider({ apiUrl = defaultWiki, provider = 'wiki
   };
 }
 
-async function sseReply(response: Response, id: number): Promise<JsonObject> {
+export async function sseReply(response: Response, id: number): Promise<JsonObject> {
   let buffer = '';
   let data: string[] = [];
   for await (const part of responseText(response)) {

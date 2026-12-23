@@ -30,6 +30,33 @@ export async function pairPersonalClient(origin, code, clientName = 'Browser Tes
   return body.token;
 }
 
+export async function pairPersonalAgent(origin, clientName = 'Browser Test Harness') {
+  const codeResponse = await fetch(`${origin}/api/web/connections/code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const codeBody = await codeResponse.json();
+  assert.equal(codeResponse.status, 200, `pairing code: ${JSON.stringify(codeBody)}`);
+  const token = await pairPersonalClient(origin, codeBody.code, clientName);
+  return {
+    async invoke(operationId, input = {}) {
+      const stepId = `fixture:${randomUUID()}`;
+      const response = await fetch(`${origin}/api/v1/personal-operations/invoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ operationId, stepId, input }),
+      });
+      const body = await response.json();
+      assert.equal(response.status, 200, `${operationId}: ${body.code} ${body.message}`);
+      assert.equal(body.operationId, operationId);
+      assert.equal(body.stepId, stepId);
+      assert.equal(body.replayed, false);
+      return body.result;
+    },
+  };
+}
+
 export async function mediaFiles(t) {
   const root = resolve(tmpdir());
   const folder = await mkdtemp(join(root, 'sth-ux-media-'));

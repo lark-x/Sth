@@ -15,6 +15,7 @@ import { storyDDL, type Branch, type Decision, type Question, type StoryContext 
 import type { Draft, Scene } from '../src/story/contracts.ts';
 import { sceneDDL } from '../src/story/schema.ts';
 import { workspaceDDL, workspaceOperations, workspaceSchemaVersion } from '../src/workspace.ts';
+import { registerCleanup } from './cleanup.ts';
 
 type Project = { projectId: string };
 type List<T> = { items: T[] };
@@ -33,7 +34,7 @@ function setup(t: TestContext) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(operationsDDL + workspaceDDL + connectionsDDL);
-  t.after(() => db.close());
+  registerCleanup(t, () => db.close());
   const caller = client(db);
   const { projectId } = caller.run<Project>('project.create', { title: '北港' });
   return { db, ...caller, projectId };
@@ -441,7 +442,7 @@ test('web author and paired sessions discover and share the same versioned decis
   const app = createApp(db);
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
-  t.after(async () => {
+  registerCleanup(t, async () => {
     const closed = once(app, 'close');
     app.close(); app.closeAllConnections(); await closed;
   });

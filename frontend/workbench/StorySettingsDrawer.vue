@@ -48,7 +48,7 @@ const evidence = computed(() =>
         v-if="open && scene.scene"
         type="button"
         aria-label="关闭本幕设定"
-        class="fixed inset-0 z-30 bg-ink/25 backdrop-blur-xs md:hidden"
+        class="absolute inset-0 z-30 bg-ink/25 backdrop-blur-xs md:hidden"
         @click="emit('close')"
       />
     </Transition>
@@ -56,7 +56,7 @@ const evidence = computed(() =>
       <aside
         v-if="open && scene.scene"
         :id="`${uid}-drawer`"
-        class="scroll-sth atelier-drawer fixed inset-x-0 bottom-0 z-40 max-h-[82dvh] w-full min-w-0 overflow-y-auto rounded-t-3xl border-t border-line p-5 pb-safe md:static md:z-auto md:h-full md:max-h-none md:w-80 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:border-line md:bg-canvas/75 md:shadow-none md:backdrop-blur-none"
+        class="scroll-sth atelier-drawer absolute inset-x-0 bottom-0 z-40 max-h-[90%] w-full min-w-0 overflow-y-auto rounded-t-3xl border-t border-line p-5 md:static md:z-auto md:h-full md:max-h-none md:w-80 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:border-line md:bg-canvas/75 md:shadow-none md:backdrop-blur-none"
         aria-label="本幕设定"
       >
       <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-input md:hidden" aria-hidden="true" />
