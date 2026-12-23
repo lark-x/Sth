@@ -3,10 +3,33 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import {
-  BookOpen, Check, ChevronDown, Compass, Download, FileText, Globe, Image as ImageIcon, Images,
-  Link2, ListTodo, MoreHorizontal, House, PanelLeftClose, PanelLeftOpen, Plus,
-  Scale, Search, Settings, Users, Wifi,
-} from '@lucide/vue'
+  PhCheck as Check,
+  PhCaretDown as ChevronDown,
+  PhCompass as Compass,
+  PhDownloadSimple as Download,
+  PhFileText as FileText,
+  PhGlobe as Globe,
+  PhImage as ImageIcon,
+  PhImages as Images,
+  PhLinkSimple as Link2,
+  PhDotsThree as MoreHorizontal,
+  PhSidebarSimple as PanelLeftClose,
+  PhSidebarSimple as PanelLeftOpen,
+  PhPlus as Plus,
+  PhScales as Scale,
+  PhUsers as Users,
+  PhWifiHigh as Wifi,
+} from '@phosphor-icons/vue'
+import {
+  IconBooks,
+  IconGallery,
+  IconRecords,
+  IconSearch,
+  IconSettings,
+  IconTasks,
+  IconToday,
+  SthMark,
+} from '../components/icons/CoreIcons'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
@@ -109,6 +132,34 @@ const showMobileHeader = computed(() =>
 )
 const showShellMobileHeader = computed(() =>
   showMobileHeader.value && !MOBILE_SELF_HEADER_ROUTES.has(props.route.name),
+)
+const isStandaloneMobileRoute = computed(() =>
+  !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
+)
+const showMobileTabBar = computed(() => !desktop.value && !isStandaloneMobileRoute.value)
+const isStandaloneRoot = computed(() =>
+  (props.route.name === 'settings' && props.route.path === '/settings')
+  || (props.route.name === 'tasks' && !props.route.href),
+)
+const mobileBackKind = computed<'back' | 'close'>(() => isStandaloneRoot.value ? 'close' : 'back')
+const mobileBackLabel = computed(() => {
+  if (!isStandaloneRoot.value) return '返回'
+  return props.route.name === 'settings' ? '关闭设置' : '关闭任务'
+})
+watch(
+  [desktop, showMobileTabBar, keyboardBounds],
+  ([isDesktop, hasTabBar, bounds], _, onCleanup) => {
+    const data = document.documentElement.dataset
+    if (!isDesktop && !hasTabBar) data.mobileTabs = 'hidden'
+    else delete data.mobileTabs
+    if (!isDesktop && bounds) data.mobileKeyboard = 'open'
+    else delete data.mobileKeyboard
+    onCleanup(() => {
+      delete data.mobileTabs
+      delete data.mobileKeyboard
+    })
+  },
+  { immediate: true, flush: 'sync' },
 )
 const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   const current = routeTabOf(props.route)
@@ -350,11 +401,11 @@ const activeRailSection = computed<RailSection>(() => {
 })
 
 const railPrimaryItems = [
-  { id: 'today', label: '今天', short: '今天', path: '/', icon: House, prefetch: 'today' },
-  { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: FileText, prefetch: 'records' },
-  { id: 'projects', label: '作品', short: '作品', path: '', icon: BookOpen, prefetch: 'story' },
-  { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: Images, prefetch: 'libraryGallery' },
-  { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: ListTodo, prefetch: 'tasks' },
+  { id: 'today', label: '今天', short: '今天', path: '/', icon: IconToday, prefetch: 'today' },
+  { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: IconRecords, prefetch: 'records' },
+  { id: 'projects', label: '作品', short: '作品', path: '', icon: IconBooks, prefetch: 'story' },
+  { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: IconGallery, prefetch: 'libraryGallery' },
+  { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: IconTasks, prefetch: 'tasks' },
 ] as const
 
 const mobileParent = computed(() => {
@@ -363,7 +414,7 @@ const mobileParent = computed(() => {
     case 'projects': return '/books'
     case 'records': return '/diaries'
     case 'gallery': return '/gallery'
-    case 'settings': return route.path === '/settings/connections' ? '/settings' : '/'
+    case 'settings': return route.path === '/settings' ? '/' : '/settings'
     case 'tasks': return route.href ? '/jobs' : '/'
     case 'research':
       if (route.view === 'story') return '/research/stories'
@@ -380,7 +431,11 @@ const pageHeading = computed(() => {
     case 'records': return '全部记录'
     case 'research': return props.route.id ? (props.route.view === 'story' ? '故事详情' : '问题详情') : '故事与典故'
     case 'tasks': return props.route.href ? '任务详情' : props.route.kind === 'research' ? '外部研究' : '任务'
-    case 'settings': return props.route.path === '/settings/connections' ? '连接' : '设置'
+    case 'settings':
+      if (props.route.path === '/settings/connections') return '连接'
+      if (props.route.path === '/settings/models') return '文字模型'
+      if (props.route.path === '/settings/art') return '绘图服务'
+      return '设置'
     case 'legacy-resource': return '历史归档'
     case 'not-found': return '未找到页面'
     default: return '今天'
@@ -600,7 +655,7 @@ defineExpose({
         @pointerenter="prefetchRail('today')"
         @click.prevent="go('/', 'lateral')"
       >
-        <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
+        <SthMark class="size-7 text-accent-brand" />
       </a>
 
       <nav
@@ -630,7 +685,7 @@ defineExpose({
           @focus="prefetchRail(item.prefetch)"
           @click="onRailClick(item.id)"
         >
-          <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
+          <component :is="item.icon" class="size-5 shrink-0" :active="activeRailSection === item.id" />
           <span class="leading-none">{{ item.short }}</span>
         </button>
       </nav>
@@ -658,7 +713,7 @@ defineExpose({
           class="size-10 rounded-xl text-ink-2 hover:bg-sel-side hover:text-ink"
           @click="openSearch()"
         >
-          <Search class="size-4" aria-hidden="true" />
+          <IconSearch class="size-4" />
         </Button>
 
         <ReadingOptions />
@@ -709,7 +764,7 @@ defineExpose({
           @focus="prefetchRail('settings')"
           @click="go('/settings', 'lateral')"
         >
-          <Settings class="size-4" aria-hidden="true" />
+          <IconSettings class="size-4" :active="activeRailSection === 'settings'" />
         </button>
       </div>
     </aside>
@@ -816,6 +871,7 @@ defineExpose({
     </aside>
 
     <div class="workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
+      :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
       :class="{ 'workspace-sheet--shifted': !desktop && navigationOpen }"
       :inert="!desktop && (navigationOpen || drawerDragging) || undefined"
       :style="workspaceMotionStyle">
@@ -880,10 +936,11 @@ defineExpose({
           <header
             v-if="showShellMobileHeader"
             class="mobile-header"
+            :class="isStandaloneMobileRoute && 'border-b border-line/70 bg-grouped-bg/92 backdrop-blur-md'"
             data-mobile-toolbar
             aria-label="工作台顶栏"
           >
-            <MobileBackButton :fallback="mobileParent" />
+            <MobileBackButton :fallback="mobileParent" :kind="mobileBackKind" :label="mobileBackLabel" :bare="isStandaloneMobileRoute" />
             <DropdownMenu v-if="activeProjectId" :modal="false">
               <DropdownMenuTrigger as-child>
                 <button type="button" class="mobile-project-trigger" aria-label="切换作品模块">
@@ -944,14 +1001,14 @@ defineExpose({
             </div>
           </header>
 
-          <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+          <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" :class="isStandaloneMobileRoute ? 'bg-grouped-bg' : 'bg-paper'">
             <slot />
           </div>
         </div>
 
       </div>
 
-      <MobileTabBar v-if="!desktop" :active="activeMobileTab" :keyboard="Boolean(keyboardBounds)" @select="onMobileTab" />
+      <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" :keyboard="Boolean(keyboardBounds)" @select="onMobileTab" />
     </div>
 
     <MobileHistory

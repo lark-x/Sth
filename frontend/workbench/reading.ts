@@ -13,7 +13,7 @@ function store(k: string, v: string) {
 export const THEME_META_COLORS: Record<string, string> = {
   day: '#ffffff',
   book: '#fbf9f4',
-  night: '#191919',
+  night: '#1c1b18',
 }
 
 export function syncThemeMeta(theme: string) {

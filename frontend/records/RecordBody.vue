@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { BookOpenText, Check, ChevronDown, Copy, ImagePlus, LoaderCircle, MoreHorizontal, Pencil, RotateCcw, X } from '@lucide/vue'
+import { PhBookOpenText as BookOpenText, PhCheck as Check, PhCaretDown as ChevronDown, PhCopy as Copy, PhImageSquare as ImagePlus, PhCircleNotch as LoaderCircle, PhDotsThree as MoreHorizontal, PhPencilSimple as Pencil, PhArrowCounterClockwise as RotateCcw, PhX as X } from '@phosphor-icons/vue'
 import { AtelierCheckbox, AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -112,7 +112,7 @@ function escape(event: KeyboardEvent) {
             <DropdownMenu v-if="!s.activeJob && !s.searching" :modal="false">
               <DropdownMenuTrigger as-child>
                 <Button type="button" variant="ghost" size="sm" class="min-h-11 min-w-11 px-2 text-row font-normal text-ink-2 max-md:rounded-full md:min-h-8 md:text-ui"
-                  :aria-label="'返回条数，当前 ' + s.count + ' 条'"><span class="max-md:text-meta">{{ s.count }} 条</span><ChevronDown class="size-4" aria-hidden="true" /></Button>
+                  :aria-label="'返回条数，当前 ' + s.count + ' 条'"><span class="max-md:text-meta">{{ s.count }} 条</span><ChevronDown class="size-4" data-caret aria-hidden="true" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" class="max-h-[min(18rem,var(--reka-dropdown-menu-content-available-height))]">
                 <p v-if="!desktop" class="px-3 py-2 text-ui text-ink-2">查找条数</p>

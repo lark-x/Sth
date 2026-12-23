@@ -78,7 +78,7 @@ watch(() => [props.modelValue, props.options], () => {
     <span
       v-if="thumbReady"
       aria-hidden="true"
-      class="pointer-events-none absolute top-0 left-0 rounded-[7px] bg-paper shadow-xs transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
+      class="pointer-events-none absolute top-0 left-0 rounded-[7px] bg-seg-thumb shadow-xs ring-1 ring-line/60 transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
       :style="thumbStyle"
     />
     <button
@@ -95,7 +95,7 @@ watch(() => [props.modelValue, props.options], () => {
         modelValue === opt.value
           ? thumbReady
             ? 'font-semibold text-ink'
-            : 'bg-paper font-semibold text-ink shadow-xs'
+            : 'bg-seg-thumb font-semibold text-ink shadow-xs ring-1 ring-line/60'
           : 'font-medium text-ink-2 hover:text-ink',
       ]"
       @click="emit('update:modelValue', opt.value)"

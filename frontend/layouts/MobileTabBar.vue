@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { BookOpen, FileText, House, Images } from '@lucide/vue'
+import { IconBooks, IconGallery, IconRecords, IconToday } from '../components/icons/CoreIcons'
 import type { PrimaryTab } from '../router'
 
 defineProps<{ active?: PrimaryTab; keyboard?: boolean }>()
 const emit = defineEmits<{ select: [tab: PrimaryTab] }>()
 
 const tabs = [
-  { id: 'today', label: '今天', icon: House },
-  { id: 'records', label: '记录', icon: FileText },
-  { id: 'projects', label: '作品', icon: BookOpen },
-  { id: 'gallery', label: '图库', icon: Images },
+  { id: 'today', label: '今天', icon: IconToday },
+  { id: 'records', label: '记录', icon: IconRecords },
+  { id: 'projects', label: '作品', icon: IconBooks },
+  { id: 'gallery', label: '图库', icon: IconGallery },
 ] as const
 </script>
 
@@ -25,7 +25,7 @@ const tabs = [
       @click="emit('select', tab.id)"
     >
       <span class="mobile-tabbar__pill">
-        <component :is="tab.icon" class="mobile-tabbar__icon" aria-hidden="true" />
+        <component :is="tab.icon" class="mobile-tabbar__icon" :active="tab.id === active" />
       </span>
       <span class="mobile-tabbar__label">{{ tab.label }}</span>
     </button>
@@ -39,7 +39,9 @@ const tabs = [
   flex: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background-color: var(--side);
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -54,18 +56,18 @@ const tabs = [
   justify-content: center;
   gap: 2px;
   min-height: 60px;
-  padding: 6px 8px 5px;
+  padding: 5px 8px 5px;
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: var(--text-cap);
+  font-size: var(--text-tab);
   font-weight: 450;
-  line-height: 1.25;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   cursor: pointer;
   touch-action: manipulation;
-  transition: color 150ms ease, background-color 120ms ease;
+  transition: color 150ms ease;
 }
-.mobile-tabbar__item:active { background-color: var(--sel-side); }
 .mobile-tabbar__item:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -3px;
@@ -73,31 +75,34 @@ const tabs = [
 }
 .mobile-tabbar__item[aria-current] {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 560;
 }
 .mobile-tabbar__pill {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 30px;
-  border-radius: 999px;
+  width: 44px;
+  height: 28px;
   background: transparent;
-  transition: background-color 180ms var(--ease-out-expo);
+  transition: transform 140ms var(--ease-spring);
 }
-.mobile-tabbar__item[aria-current] .mobile-tabbar__pill {
-  background-color: color-mix(in srgb, var(--ink) 12%, transparent);
+.mobile-tabbar__item:active .mobile-tabbar__pill {
+  transform: scale(0.92);
 }
 .mobile-tabbar__icon {
-  width: 21px;
-  height: 21px;
-  stroke-width: 1.75;
+  width: 23px;
+  height: 23px;
 }
-.mobile-tabbar__item[aria-current] .mobile-tabbar__icon {
-  stroke-width: 2.15;
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tabbar__pill {
+    transition: none;
+  }
+  .mobile-tabbar__item:active .mobile-tabbar__pill {
+    transform: none;
+  }
 }
 @media (max-height: 500px) {
   .mobile-tabbar__item { min-height: 50px; padding-block: 3px; }
-  .mobile-tabbar__pill { height: 26px; }
+  .mobile-tabbar__pill { height: 24px; }
 }
 </style>

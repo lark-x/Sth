@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check, FlaskConical, Plus, Save, Sparkles, X } from '@lucide/vue'
+import { PhCheck as Check, PhFlask as FlaskConical, PhPlus as Plus, PhFloppyDisk as Save, PhSparkle as Sparkles, PhX as X } from '@phosphor-icons/vue'
 import { AtelierSegmented, AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

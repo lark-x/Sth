@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Filter } from '@lucide/vue'
+import { PhFunnel as Filter } from '@phosphor-icons/vue'
 import { AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -64,7 +64,7 @@ function loadMore() {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
+      <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-safe sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex items-center gap-2.5">
           <h2 class="page-title hidden truncate md:block">{{ props.presetKind === 'research' ? '研究' : '任务' }}</h2>
           <span data-count class="rounded-full bg-chip px-2.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">{{ list.length }}</span>

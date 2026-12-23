@@ -3,9 +3,25 @@
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import {
-  BookOpenText, Check, ChevronDown, ChevronRight, Copy, FolderTree, Layers, Link2, ListChecks, ListFilter, MoreHorizontal,
-  Plus, Save, Search, Sparkles, SquarePen, Tag, X,
-} from '@lucide/vue'
+  PhBookOpenText as BookOpenText,
+  PhCheck as Check,
+  PhCaretDown as ChevronDown,
+  PhCaretRight as ChevronRight,
+  PhCopy as Copy,
+  PhTreeStructure as FolderTree,
+  PhStack as Layers,
+  PhLinkSimple as Link2,
+  PhListChecks as ListChecks,
+  PhFadersHorizontal as ListFilter,
+  PhDotsThree as MoreHorizontal,
+  PhPlus as Plus,
+  PhFloppyDisk as Save,
+  PhMagnifyingGlass as Search,
+  PhSparkle as Sparkles,
+  PhNotePencil as SquarePen,
+  PhTag as Tag,
+  PhX as X,
+} from '@phosphor-icons/vue'
 import { AtelierSegmented } from '@/components/atelier'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { Button } from '@/components/ui/button'

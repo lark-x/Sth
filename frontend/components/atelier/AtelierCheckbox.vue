@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 客户端精工复选框：自定义弹性对勾动效与 44px 触控热区，取代原生 <input type="checkbox">。
-import { Check } from '@lucide/vue'
+import { PhCheck as Check } from '@phosphor-icons/vue'
 
 const props = withDefaults(defineProps<{
   id?: string

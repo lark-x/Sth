@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Sparkles } from '@lucide/vue'
+import { PhSparkle as Sparkles } from '@phosphor-icons/vue'
 import { AtelierSegmented, AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

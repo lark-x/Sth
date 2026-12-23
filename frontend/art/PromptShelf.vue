@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { BookOpen, LoaderCircle, Search } from '@lucide/vue'
+import { PhBookOpen as BookOpen, PhCircleNotch as LoaderCircle, PhMagnifyingGlass as Search } from '@phosphor-icons/vue'
 import { invoke } from '../api/invoke'
 import { Button } from '../components/ui/button'
 import {

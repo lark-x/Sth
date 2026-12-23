@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { Eye, ShieldCheck } from '@lucide/vue'
+import { PhEye as Eye, PhShieldCheck as ShieldCheck } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import { diffLines } from './diff'
 import { useLabStore } from './lab-store'

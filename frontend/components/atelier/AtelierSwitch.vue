@@ -36,12 +36,12 @@ function toggle() {
   >
     <span
       aria-hidden="true"
-      class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 ease-[var(--ease-out-expo)]"
-      :class="modelValue ? 'border-accent-brand bg-accent-brand' : 'border-input bg-chip group-hover:border-ink-3'"
+      class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ease-[var(--ease-out-expo)] md:h-5 md:w-9"
+      :class="modelValue ? 'bg-accent-brand' : 'bg-switch-off'"
     >
       <span
-        class="block size-3.5 rounded-full bg-paper shadow-xs transition-transform duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
-        :class="modelValue ? 'translate-x-4' : 'translate-x-0'"
+        class="block size-5 rounded-full bg-switch-thumb shadow-xs transition-transform duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none md:size-4"
+        :class="modelValue ? 'translate-x-5 md:translate-x-4' : 'translate-x-0'"
       />
     </span>
     <span v-if="label || $slots.default" class="min-w-0 text-ui text-ink-2 group-hover:text-ink">

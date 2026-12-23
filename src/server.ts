@@ -8,6 +8,7 @@ import { Operations, OperationError } from './core/index.ts';
 import { discoverOperations } from './core/discovery.ts';
 import { seedPrompts } from './lab/index.ts';
 import { workspaceOperations, workspaceResourcePaths, workspaceSchemaVersion } from './workspace.ts';
+import { discoverRouterModels } from './annotations/models.ts';
 import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './jobs/index.ts';
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
 import { maxAssetBytes, readAssetRange, readAssetMetadata } from './assets/index.ts';
@@ -258,6 +259,7 @@ export function createApp(db: DatabaseSync, settings: ServerSettings = {}) {
           const input = await body(req, path === '/api/web/invoke');
           if (path === '/api/web/invoke') return json(res, operations.invoke('web:owner', input));
           if (path === '/api/web/receipt') return json(res, operations.receipt('web:owner', input));
+          if (path === '/api/web/models/discover') return json(res, await discoverRouterModels(db, input));
           if (path === '/api/web/connections/code') return json(res, issueCode(db));
           const match = /^\/api\/web\/connections\/([a-f0-9-]{36})\/revoke$/.exec(path);
           if (match) return json(res, revoke(db, match[1]));

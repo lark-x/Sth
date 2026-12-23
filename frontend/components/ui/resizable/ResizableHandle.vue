@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SplitterResizeHandleEmits, SplitterResizeHandleProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { GripVertical } from "@lucide/vue"
+import { PhDotsSixVertical as GripVertical } from "@phosphor-icons/vue"
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import { SplitterResizeHandle, useForwardPropsEmits } from "reka-ui"

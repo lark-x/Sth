@@ -149,6 +149,11 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
     const sidebar = document.querySelector('.mobile-library');
     return Math.abs(tabs.getBoundingClientRect().left - sidebar.getBoundingClientRect().right) < 1;
   });
+  await page.waitForFunction(() => {
+    const tabs = document.querySelector('[data-mobile-tabbar]');
+    const footer = document.querySelector('.mobile-library-footer');
+    return tabs && footer && Math.abs(footer.getBoundingClientRect().top - tabs.getBoundingClientRect().top) < 1;
+  });
   assert.ok(Math.abs(panel.y + panel.height - mobile.height) <= 1);
   assert.equal(await page.locator('[data-mobile-tabbar]').evaluate(el => !!el.closest('[inert]')), true);
   assert.ok(panel.width < mobile.width);
@@ -200,15 +205,17 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await button(page, '打开导航').tap();
   await button(nav, '设置').press('Enter');
   await page.waitForURL('**/settings');
-  await page.waitForFunction(() => Math.abs(document.querySelector('[data-mobile-tabbar]').getBoundingClientRect().left) < 0.5);
-  assert.equal(await page.locator('[data-mobile-tabbar] [aria-current]').count(), 0);
+  await page.waitForFunction(() => document.querySelectorAll('[data-mobile-tabbar]').length === 0);
+  await page.locator('[data-mobile-layer="standalone"]').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.mobileTabs), 'hidden');
+  await button(page, '关闭设置').waitFor();
   const versionText = await page.locator('section [data-app-version]').innerText();
   assert.equal(versionText.trim(), appVersionLabel);
   const settingRows = [
     page.locator('a[href="/settings/connections"]'),
     page.locator('[data-text-models]'),
     page.locator('[data-art-settings]'),
-    page.getByRole('button', { name: /外观与排版/ }),
+    page.locator('[data-appearance-card]'),
   ];
   const rowBoxes = await Promise.all(settingRows.map(row => row.boundingBox()));
   for (const box of rowBoxes) {
@@ -217,30 +224,63 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   assert.equal(await page.locator('[data-media-status]').count(), 0);
   await page.locator('section [data-app-version]').scrollIntoViewIfNeeded();
   await screenshot(page, 'mobile', 'settings-version');
-  await page.getByRole('button', { name: /外观与排版/ }).press('Enter');
-  await button(page, '完成').waitFor();
-  await page.goBack();
-  await page.getByRole('dialog', { name: '主题与排版' }).waitFor({ state: 'detached' });
+  const appearance = page.locator('[data-appearance-card]');
+  await button(appearance, '深色').press('Enter');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'night');
+  assert.equal(await page.locator('[role=dialog]').count(), 0);
+  await button(appearance, '大').press('Enter');
+  assert.equal(await page.locator('html').getAttribute('data-size'), 'large');
+  await button(appearance, '浅色').press('Enter');
+  await button(appearance, '标准').first().press('Enter');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'day');
+  assert.equal(await page.locator('html').getAttribute('data-size'), 'normal');
   const connections = page.locator('a[href="/settings/connections"]');
   await connections.waitFor();
   await screenshot(page, 'mobile', 'settings');
   await page.locator('[data-text-models]').press('Enter');
-  await page.getByRole('dialog').waitFor();
-  await page.goBack();
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.waitForURL('**/settings/models');
+  await page.locator('[data-text-models-page]').waitFor();
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  await button(page, '返回').press('Enter');
   await page.waitForURL('**/settings');
+  await connections.waitFor();
+  const mockRouter = createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/v1/models') {
+      res.end(JSON.stringify({ data: [
+        { id: 'auto/deepseek-v4.1-flash', owned_by: 'magpie' },
+        { id: 'auto/gemini-2.5-flash-image', owned_by: 'magpie' },
+      ] }));
+      return;
+    }
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  await new Promise(resolve => mockRouter.listen(0, '127.0.0.1', resolve));
+  t.after(() => mockRouter.close());
+  const routerUrl = `http://127.0.0.1:${mockRouter.address().port}/v1`;
   await page.locator('[data-art-settings]').press('Enter');
-  const art = page.getByRole('dialog', { name: '绘图服务' });
-  await art.waitFor();
-  const [artBox, tabBox] = await Promise.all([art.boundingBox(), tabs.boundingBox()]);
-  assert.ok(artBox.y + artBox.height <= tabBox.y + 1, `art settings sheet overlaps tabbar: ${artBox.y + artBox.height} > ${tabBox.y}`);
-  await art.getByRole('switch').press('Space');
-  await art.locator('[role=switch][aria-checked=true]').waitFor();
-  await page.goBack();
-  await art.waitFor({ state: 'detached' });
-  assert.equal((await invoke('art.settings.read')).promptPreview, true);
+  await page.waitForURL('**/settings/art');
+  const artPage = page.locator('[data-art-settings-page]');
+  await artPage.waitFor();
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  await artPage.getByRole('switch').press('Space');
+  await artPage.locator('[role=switch][aria-checked=true]').waitFor();
+  await artPage.getByLabel('路由地址').fill(routerUrl);
+  await button(artPage, '拉取模型').press('Enter');
+  await artPage.getByRole('button', { name: /auto\/gemini-2\.5-flash-image/ }).press('Enter');
+  await button(artPage, '保存绘图路由').press('Enter');
+  await artPage.getByText('已保存绘图路由。').waitFor();
+  const savedArt = await invoke('art.settings.read');
+  assert.equal(savedArt.promptPreview, true);
+  assert.equal(savedArt.router.activeSource, 'router');
+  assert.equal(savedArt.router.model, 'auto/gemini-2.5-flash-image');
+  await button(page, '返回').press('Enter');
+  await page.waitForURL('**/settings');
+  await connections.waitFor();
   await connections.press('Enter');
   await page.waitForURL('**/settings/connections');
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   assert.equal(await page.locator('details').count(), 0);
   const helpToggle = page.getByRole('button', { name: '如何连接助手' });
   assert.equal(await helpToggle.getAttribute('aria-expanded'), 'false');
@@ -248,8 +288,11 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   assert.equal(await helpToggle.getAttribute('aria-expanded'), 'true');
   await button(page, '返回').press('Enter');
   await connections.waitFor();
-  await page.goBack();
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  await button(page, '关闭设置').press('Enter');
   await nav.waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('[data-mobile-tabbar]').length === 1);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.mobileTabs ?? null), null);
   await button(nav, '关闭导航').tap();
   await nav.waitFor({ state: 'detached' });
   await page.waitForURL('**/gallery');
@@ -373,13 +416,14 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   await button(page, '新建记录').waitFor();
 });
 
-async function addModel(dialog, baseUrl, name, key = '') {
-  await dialog.getByLabel('服务地址', { exact: true }).fill(baseUrl);
-  await dialog.getByLabel('模型名', { exact: true }).fill(name);
-  if (key) await dialog.locator('input[type=password]').fill(key);
-  await dialog.getByRole('checkbox', { name: /自托管推理/ }).press('Space');
-  await button(dialog, '保存模型').press('Enter');
-  await button(dialog, '完成').waitFor();
+async function addModel(root, baseUrl, name, key = '', waitDone = true) {
+  await root.getByLabel('服务地址', { exact: true }).fill(baseUrl);
+  await root.getByLabel('模型名', { exact: true }).fill(name);
+  if (key) await root.locator('form input[type=password]').first().fill(key);
+  await root.getByRole('checkbox', { name: /自托管推理/ }).press('Space');
+  await button(root, '保存模型').press('Enter');
+  if (waitDone) await button(root, '完成').waitFor();
+  else await root.locator('form').waitFor({ state: 'detached' });
 }
 
 async function addBoth(page) {
@@ -414,19 +458,21 @@ test('无模型时从随手记配置，设置页切换默认模型，密钥不�
   assert.equal(models.length, 0);
   await page.goto('/settings');
   await page.locator('[data-text-models]').click();
-  await button(dialog, '添加模型').click();
-  await addModel(dialog, baseUrl, 'second', secret);
-  await button(dialog, '设为默认').click();
-  await dialog.getByText(/second/).filter({ hasText: '默认' }).first().waitFor();
+  await page.waitForURL('**/settings/models');
+  const modelsPage = page.locator('[data-text-models-page]');
+  await modelsPage.waitFor();
+  await button(modelsPage, '添加模型').click();
+  await addModel(modelsPage, baseUrl, 'second', secret, false);
+  await button(modelsPage, '设为默认').click();
+  await modelsPage.getByText(/second/).filter({ hasText: '默认' }).first().waitFor();
   await screenshot(page, 'desktop', 'annotation-models');
-  await button(dialog, '编辑').last().click();
-  assert.equal(await dialog.locator('input[type=password]').inputValue(), '');
+  await button(modelsPage, '编辑').last().click();
+  assert.equal(await modelsPage.locator('form input[type=password]').inputValue(), '');
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage])), new RegExp(secret));
   const settings = await invoke('generation.models.read');
   assert.equal(settings.items.find(item => item.modelId === settings.defaultId).model, 'second');
   assert.ok(!JSON.stringify(settings).includes(secret));
-  await button(dialog, '取消').click();
-  await button(dialog, '完成').click();
+  await button(modelsPage, '取消').click();
   await page.goto('/diaries/' + noteId);
   await button(page, '找注释').click();
   await page.locator('[data-annotation-candidate]').last().waitFor();

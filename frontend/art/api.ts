@@ -1,6 +1,16 @@
 import { ApiError, describe, invoke } from '../api/invoke'
 
 export type ArtServiceId = 'comfyui' | 'gpt-image'
+export type ArtRouterProtocol = 'auto' | 'images' | 'chat'
+export type ArtRouterSettings = {
+  baseUrl: string
+  model: string
+  protocol: ArtRouterProtocol
+  size: string
+  quality: string
+  hasKey: boolean
+  activeSource: 'router' | 'env' | 'none'
+}
 export type ArtMethod = 'generate' | 'edit' | 'redraw'
 export type ArtCandidateCount = 1 | 2 | 4
 export type ArtCapabilities = { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }
@@ -17,6 +27,7 @@ export type ArtSettings = {
   promptPreview: boolean
   defaultService: 'auto' | ArtServiceId
   services: ArtServiceInfo[]
+  router: ArtRouterSettings
 }
 export type ArtConcept = {
   conceptId: string
@@ -156,7 +167,18 @@ export function readArtSettings(): Promise<ArtSettings> {
 
 export function changeArtSettings(
   expectedRevision: number,
-  change: { promptPreview?: boolean; defaultService?: 'auto' | ArtServiceId },
+  change: {
+    promptPreview?: boolean
+    defaultService?: 'auto' | ArtServiceId
+    router?: {
+      baseUrl: string
+      model: string
+      protocol?: ArtRouterProtocol
+      size?: string
+      quality?: string
+      apiKey?: string
+    }
+  },
 ): Promise<ArtSettings> {
   return invoke<ArtSettings>('art.settings.change', { expectedRevision, ...change }, { write: true })
 }

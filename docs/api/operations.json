@@ -65046,7 +65046,8 @@
           "promptPreview",
           "textModelReady",
           "defaultService",
-          "services"
+          "services",
+          "router"
         ],
         "properties": {
           "revision": {
@@ -65136,13 +65137,75 @@
                 }
               }
             }
+          },
+          "router": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "baseUrl",
+              "model",
+              "protocol",
+              "size",
+              "quality",
+              "hasKey",
+              "activeSource"
+            ],
+            "properties": {
+              "baseUrl": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "protocol": {
+                "anyOf": [
+                  {
+                    "const": "auto",
+                    "type": "string"
+                  },
+                  {
+                    "const": "images",
+                    "type": "string"
+                  },
+                  {
+                    "const": "chat",
+                    "type": "string"
+                  }
+                ]
+              },
+              "size": {
+                "type": "string"
+              },
+              "quality": {
+                "type": "string"
+              },
+              "hasKey": {
+                "type": "boolean"
+              },
+              "activeSource": {
+                "anyOf": [
+                  {
+                    "const": "router",
+                    "type": "string"
+                  },
+                  {
+                    "const": "env",
+                    "type": "string"
+                  },
+                  {
+                    "const": "none",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
           }
         }
       }
     },
     {
       "id": "art.settings.change",
-      "description": "Change prompt preview and the default image service using optimistic revision checks.",
+      "description": "Change prompt preview, default image service, and optional OpenAI-compatible image router configuration using optimistic revision checks.",
       "effect": "write",
       "inputSchema": {
         "additionalProperties": false,
@@ -65174,6 +65237,52 @@
                 "type": "string"
               }
             ]
+          },
+          "router": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "baseUrl",
+              "model"
+            ],
+            "properties": {
+              "baseUrl": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "model": {
+                "maxLength": 200,
+                "type": "string"
+              },
+              "protocol": {
+                "anyOf": [
+                  {
+                    "const": "auto",
+                    "type": "string"
+                  },
+                  {
+                    "const": "images",
+                    "type": "string"
+                  },
+                  {
+                    "const": "chat",
+                    "type": "string"
+                  }
+                ]
+              },
+              "size": {
+                "maxLength": 32,
+                "type": "string"
+              },
+              "quality": {
+                "maxLength": 32,
+                "type": "string"
+              },
+              "apiKey": {
+                "maxLength": 4096,
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -65185,7 +65294,8 @@
           "promptPreview",
           "textModelReady",
           "defaultService",
-          "services"
+          "services",
+          "router"
         ],
         "properties": {
           "revision": {
@@ -65273,6 +65383,68 @@
                 "message": {
                   "type": "string"
                 }
+              }
+            }
+          },
+          "router": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "baseUrl",
+              "model",
+              "protocol",
+              "size",
+              "quality",
+              "hasKey",
+              "activeSource"
+            ],
+            "properties": {
+              "baseUrl": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "protocol": {
+                "anyOf": [
+                  {
+                    "const": "auto",
+                    "type": "string"
+                  },
+                  {
+                    "const": "images",
+                    "type": "string"
+                  },
+                  {
+                    "const": "chat",
+                    "type": "string"
+                  }
+                ]
+              },
+              "size": {
+                "type": "string"
+              },
+              "quality": {
+                "type": "string"
+              },
+              "hasKey": {
+                "type": "boolean"
+              },
+              "activeSource": {
+                "anyOf": [
+                  {
+                    "const": "router",
+                    "type": "string"
+                  },
+                  {
+                    "const": "env",
+                    "type": "string"
+                  },
+                  {
+                    "const": "none",
+                    "type": "string"
+                  }
+                ]
               }
             }
           }

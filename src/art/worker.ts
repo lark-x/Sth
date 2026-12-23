@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { OperationError } from '../core/index.ts';
 import { freeRouter, resolveModel } from '../annotations/models.ts';
 import { readModelJson } from '../generation/provider.ts';
-import { queueGeneration, readArtImageBinary, type GenerationPlan } from './index.ts';
+import { queueGeneration, readArtImageBinary, readArtRouterRuntime, type GenerationPlan } from './index.ts';
 import {
   ArtServiceError, generateArtImage, validatedArtImage,
   type ArtMethod, type ArtServiceId,
@@ -269,7 +269,7 @@ async function runImageItem(db: DatabaseSync, item: { item_id: string; group_id:
     const result = await generateArtImage(group.service, {
       requestId: item.item_id, method: group.method, prompt: group.prompt,
       ...(reference ? { reference } : {}), parameters, signal: callSignal, request,
-    }, env);
+    }, env, readArtRouterRuntime(db));
     transaction(db, () => {
       const claimed = db.prepare('SELECT 1 FROM art_generation_items WHERE item_id=? AND lease_token=?').get(item.item_id, item.lease_token);
       if (!claimed) return;

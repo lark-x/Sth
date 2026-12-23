@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { AlertCircle, BookmarkPlus, Check, Image as ImageIcon, LoaderCircle, ThumbsDown } from '@lucide/vue'
+import { PhWarningCircle as AlertCircle, PhBookmarkSimple as BookmarkPlus, PhCheck as Check, PhImage as ImageIcon, PhCircleNotch as LoaderCircle, PhThumbsDown as ThumbsDown } from '@phosphor-icons/vue'
 import { AtelierSegmented, type SegmentOption } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import {

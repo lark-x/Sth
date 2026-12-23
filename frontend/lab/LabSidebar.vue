@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { useRouter } from '../navigation/context'
-import { ChevronLeft, BookOpen, Braces, Eye, FlaskConical, History, Plus, Scale, Sparkles } from '@lucide/vue'
+import { PhCaretLeft as ChevronLeft, PhBookOpen as BookOpen, PhBracketsCurly as Braces, PhEye as Eye, PhFlask as FlaskConical, PhClockCounterClockwise as History, PhPlus as Plus, PhScales as Scale, PhSparkle as Sparkles } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import { useLabStore, type LabSection } from './lab-store'
 

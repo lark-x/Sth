@@ -303,3 +303,91 @@ test('startArtWorker returns a stop function that shuts down cleanly', async t =
   await stop();
   await stop();
 });
+
+test('DB-stored model router supports optional empty key, encrypted secret, auto fallback to chat, and clear', async t => {
+  const { db, call } = setup(t);
+  const initial = call<{
+    revision: number;
+    router: { baseUrl: string; model: string; protocol: string; size: string; hasKey: boolean; activeSource: string };
+    services: { id: string; label: string; available: boolean }[];
+  }>('art.settings.read', {});
+  assert.equal(initial.router.activeSource, 'none');
+
+  const secret = 'magpie-secret-test-key';
+  const saved = call<typeof initial>('art.settings.change', {
+    expectedRevision: initial.revision,
+    router: {
+      baseUrl: 'http://127.0.0.1:3425/v1/',
+      model: 'auto/gemini-image',
+      protocol: 'auto',
+      size: '1024x1536',
+      apiKey: secret,
+    },
+  });
+  assert.equal(saved.router.baseUrl, 'http://127.0.0.1:3425/v1');
+  assert.equal(saved.router.model, 'auto/gemini-image');
+  assert.equal(saved.router.protocol, 'auto');
+  assert.equal(saved.router.size, '1024x1536');
+  assert.equal(saved.router.hasKey, true);
+  assert.equal(saved.router.activeSource, 'router');
+  assert.equal(saved.services.find(item => item.id === 'gpt-image')?.label, '模型路由');
+  assert.equal(saved.services.find(item => item.id === 'gpt-image')?.available, true);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM art_router_config').all()).includes(secret));
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM operation_receipts').all()).includes(secret));
+
+  // Changing URL without apiKey clears saved secret instead of leaking it to another endpoint.
+  const moved = call<typeof initial>('art.settings.change', {
+    expectedRevision: saved.revision,
+    router: { baseUrl: 'http://127.0.0.1:3426/v1', model: 'flux-dev', protocol: 'auto' },
+  });
+  assert.equal(moved.router.hasKey, false);
+
+  // Auto protocol falls back from 404 /images/generations to /chat/completions and omits Authorization when key is empty.
+  const seen: { url: string; auth: string | null }[] = [];
+  const fallbackFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    seen.push({ url, auth: new Headers(init?.headers).get('Authorization') });
+    if (url.endsWith('/images/generations')) return new Response('not found', { status: 404 });
+    if (url.endsWith('/chat/completions')) {
+      return Response.json({
+        choices: [{ message: { content: `![img](data:image/png;base64,${pngVariant(3)})` } }],
+      });
+    }
+    throw new Error(`Unexpected url: ${url}`);
+  };
+  const router = { baseUrl: 'http://127.0.0.1:3426/v1', model: 'flux-dev', protocol: 'auto' as const, size: '1024x1024', quality: 'auto' };
+  const gen = await generateArtImage('gpt-image', {
+    requestId: 'router-auto-1', method: 'generate', prompt: '雪夜灯塔',
+    signal: new AbortController().signal, request: fallbackFetch,
+  }, {}, router);
+  assert.equal(gen.contentType, 'image/png');
+  assert.equal(gen.parameters.protocol, 'chat');
+  assert.deepEqual(seen.map(s => s.url), [
+    'http://127.0.0.1:3426/v1/images/generations',
+    'http://127.0.0.1:3426/v1/chat/completions',
+  ]);
+  assert.ok(seen.every(s => s.auth === null));
+
+  // Explicit chat edit sends multimodal reference image.
+  let editBody = '';
+  const editFetch: typeof fetch = async (_input, init) => {
+    editBody = String(init?.body ?? '');
+    return Response.json({
+      choices: [{ message: { images: [{ image_url: { url: `data:image/png;base64,${pngVariant(4)}` } }] } }],
+    });
+  };
+  const edited = await generateArtImage('gpt-image', {
+    requestId: 'router-chat-edit-1', method: 'edit', prompt: '把天色改暗',
+    reference: { bytes: png, contentType: 'image/png' },
+    signal: new AbortController().signal, request: editFetch,
+  }, {}, { ...router, protocol: 'chat' });
+  assert.equal(edited.contentType, 'image/png');
+  assert.match(editBody, /"type":"image_url"/);
+
+  const cleared = call<typeof initial>('art.settings.change', {
+    expectedRevision: moved.revision,
+    router: { baseUrl: '', model: '' },
+  });
+  assert.equal(cleared.router.activeSource, 'none');
+  assert.equal(cleared.router.hasKey, false);
+});

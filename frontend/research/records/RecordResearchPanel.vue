@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { BookOpen, Plus, Search, Unlink } from '@lucide/vue'
+import { PhBookOpen as BookOpen, PhPlus as Plus, PhMagnifyingGlass as Search, PhLinkBreak as Unlink } from '@phosphor-icons/vue'
 import { AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 平滑 CSS grid-template-rows 手风琴：彻底取代浏览器原生 <details>，零 CSP 违规并支持表单 invalid 自动展开。
 import { ref, watch } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { PhCaretRight as ChevronRight } from '@phosphor-icons/vue'
 
 const props = withDefaults(defineProps<{
   open?: boolean

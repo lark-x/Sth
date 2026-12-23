@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink } from '@lucide/vue'
+import { PhArrowSquareOut as ExternalLink } from '@phosphor-icons/vue'
 import { computed } from 'vue'
 import { annotationSource, type Annotation } from './annotation-store'
 const props = defineProps<{ item: Annotation['original']; editedQuote?: boolean }>()

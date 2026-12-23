@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDown, ArrowUp, Play, Plus, RotateCcw, Save, Trash2 } from '@lucide/vue'
+import { PhArrowDown as ArrowDown, PhArrowUp as ArrowUp, PhPlay as Play, PhPlus as Plus, PhArrowCounterClockwise as RotateCcw, PhFloppyDisk as Save, PhTrash as Trash2 } from '@phosphor-icons/vue'
 import { AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

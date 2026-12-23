@@ -934,12 +934,12 @@ export interface OperationContracts {
   "art.settings.read": {
     effect: "read";
     input: Record<string, never>;
-    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }> };
+    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }>; router: { baseUrl: string; model: string; protocol: "auto" | "images" | "chat"; size: string; quality: string; hasKey: boolean; activeSource: "router" | "env" | "none" } };
   };
   "art.settings.change": {
     effect: "write";
-    input: { expectedRevision: number; promptPreview?: boolean; defaultService?: "auto" | "comfyui" | "gpt-image" };
-    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }> };
+    input: { expectedRevision: number; promptPreview?: boolean; defaultService?: "auto" | "comfyui" | "gpt-image"; router?: { baseUrl: string; model: string; protocol?: "auto" | "images" | "chat"; size?: string; quality?: string; apiKey?: string } };
+    output: { revision: number; promptPreview: boolean; textModelReady: boolean; defaultService: "auto" | "comfyui" | "gpt-image"; services: Array<{ id: "comfyui" | "gpt-image"; label: string; available: boolean; capabilities: { generate: boolean; edit: boolean; redraw: boolean; multi: boolean }; message: string }>; router: { baseUrl: string; model: string; protocol: "auto" | "images" | "chat"; size: string; quality: string; hasKey: boolean; activeSource: "router" | "env" | "none" } };
   };
   "art.branch.open": {
     effect: "write";

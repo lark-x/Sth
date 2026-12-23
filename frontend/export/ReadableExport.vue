@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AtelierSegmented, AtelierSwitch } from '../components/atelier'
 import { Button } from '../components/ui/button'
-import { Download } from '@lucide/vue'
+import { PhDownloadSimple as Download } from '@phosphor-icons/vue'
 import { computed } from 'vue'
 import { downloadUrl, preferences, useProjectExport } from './store'
 

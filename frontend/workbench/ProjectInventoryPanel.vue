@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作品内容盘点面板（吸收自 VaultInventoryView）：按作品读取全量盘点、缺漏清单与归属统计。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { BookOpen, ChevronDown, FileText, RefreshCw, Scale, Users } from '@lucide/vue'
+import { PhBookOpen as BookOpen, PhCaretDown as ChevronDown, PhFileText as FileText, PhArrowsClockwise as RefreshCw, PhScales as Scale, PhUsers as Users } from '@phosphor-icons/vue'
 import { AtelierSegmented } from '@/components/atelier'
 import { describe } from '../api/invoke'
 import { getProjectInventory } from '../api/query-cache'

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLongPress, useEventListener } from '@vueuse/core'
-import { BookOpen, BookOpenText, Ellipsis, FileText, Images, ListTodo, MapPin, NotebookPen, Search, Settings, SquarePen, UserRound, X } from '@lucide/vue'
+import { PhBookOpenText as BookOpenText, PhDotsThree as Ellipsis, PhMapPin as MapPin, PhNotebook as NotebookPen, PhUser as UserRound } from '@phosphor-icons/vue'
+import { IconBooks, IconClose, IconCompose, IconGallery, IconRecords, IconSearch, IconSettings, IconTasks, SthMark } from '../components/icons/CoreIcons'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
@@ -22,7 +23,7 @@ const menu = ref('')
 const editing = ref('')
 const alias = ref('')
 const showAll = ref(false)
-const icons = { art: Images, project: BookOpen, scene: FileText, story: BookOpenText, question: BookOpenText, character: UserRound, entity: MapPin, diary: NotebookPen }
+const icons = { art: IconGallery, project: IconBooks, scene: IconRecords, story: BookOpenText, question: BookOpenText, character: UserRound, entity: MapPin, diary: NotebookPen }
 const labels = { art: '构思', project: '作品', scene: '正文', story: '故事', question: '问题', character: '人物', entity: '设定', diary: '记录' }
 const matches = computed(() => {
   const search = query.value.trim().toLocaleLowerCase()
@@ -113,11 +114,11 @@ watch(() => props.active, active => {
     @click.self="emit('close')">
     <div class="pointer-events-none absolute inset-0 bg-black" :style="{ opacity: progress * 0.42 }" aria-hidden="true" />
     <aside ref="panel" role="dialog" tabindex="-1" data-state="open" aria-label="Sth 最近访问"
-      class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col bg-side shadow-2xl outline-none"
+      class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col border-r border-line bg-side shadow-2xl outline-none"
       :style="{ transform: 'translate3d(calc(' + offset + 'px - 100%), 0, 0)' }">
       <header class="mobile-header border-b border-line">
         <h2 class="flex min-w-0 items-center gap-2 text-row font-semibold tracking-tight">
-          <img src="../../web/assets/app-icon.svg" class="size-7 shrink-0" alt="" />
+          <SthMark class="size-6 shrink-0 text-accent-brand" />
           <span>Sth</span>
           <span class="text-meta font-normal text-ink-3" data-app-version>{{ APP_VERSION_LABEL }}</span>
         </h2>
@@ -125,17 +126,17 @@ watch(() => props.active, active => {
           <Button type="button" variant="ghost" size="icon" data-search-toggle aria-controls="mobile-history-search"
             :aria-expanded="searchOpen" aria-label="展开搜索" title="搜索最近访问 (Ctrl+F)"
             class="size-11 rounded-full sm:size-11" @click="toggleSearch">
-            <Search class="size-5" aria-hidden="true" />
+            <IconSearch class="size-5" />
           </Button>
           <Button type="button" variant="ghost" size="icon" aria-label="关闭导航"
             class="size-11 rounded-full sm:size-11" @click="emit('close')">
-            <X class="size-5" aria-hidden="true" />
+            <IconClose class="size-5" />
           </Button>
         </div>
       </header>
       <div v-if="searchOpen" id="mobile-history-search" class="shrink-0 border-b border-line px-4 py-2.5">
         <label class="relative block">
-          <Search class="pointer-events-none absolute top-3 left-3.5 size-5 text-ink-3" aria-hidden="true" />
+          <IconSearch class="pointer-events-none absolute top-3 left-3.5 size-5 text-ink-3" />
           <Input v-model="query" data-search-input type="search" aria-label="搜索最近访问" placeholder="搜索最近访问"
             class="mobile-search" @keydown.esc.stop.prevent="closeSearch" />
         </label>
@@ -143,10 +144,10 @@ watch(() => props.active, active => {
       <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2">
         <div v-if="!searchOpen" class="border-b border-line pb-2">
           <Button variant="ghost" class="h-12 w-full justify-start gap-2.5 px-3 text-row font-normal sm:h-12" @click="emit('search')">
-            <Search class="size-4.5 text-ink-3" aria-hidden="true" />全站搜索
+            <IconSearch class="size-4.5 text-ink-3" />全站搜索
           </Button>
           <Button variant="ghost" class="h-12 w-full justify-start gap-2.5 px-3 text-row font-normal sm:h-12" @click="emit('go', '/jobs')">
-            <ListTodo class="size-4.5 text-ink-3" aria-hidden="true" />任务
+            <IconTasks class="size-4.5 text-ink-3" />任务
           </Button>
         </div>
         <p v-if="!groups.length" class="px-3 py-8 text-ui text-ink-3">{{ query ? '没有匹配的内容' : '还没有访问记录' }}</p>
@@ -190,14 +191,14 @@ watch(() => props.active, active => {
           </Button>
         </section>
       </div>
-      <footer class="mobile-library-footer flex shrink-0 items-center justify-between gap-2 border-t border-line px-4 py-3">
+      <footer class="mobile-library-footer flex shrink-0 items-center justify-between gap-2 border-t border-line px-4 py-2">
         <Button type="button" variant="ghost" size="icon" aria-label="设置" title="设置"
-          class="size-12 rounded-2xl text-ink-2 sm:size-12" @click="emit('go', '/settings')">
-          <Settings class="size-5" aria-hidden="true" />
+          class="size-11 rounded-2xl text-ink-2 sm:size-11" @click="emit('go', '/settings')">
+          <IconSettings class="size-5" />
         </Button>
-        <Button type="button" class="h-12 gap-2.5 rounded-full px-4 sm:h-12"
+        <Button type="button" class="h-11 gap-2 rounded-full px-4 sm:h-11"
           @click="emit('go', '/diaries/new')">
-          <SquarePen class="size-5" aria-hidden="true" />
+          <IconCompose class="size-5" />
           新建记录
         </Button>
       </footer>
@@ -206,5 +207,15 @@ watch(() => props.active, active => {
 </template>
 
 <style scoped>
-footer { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+.mobile-library-footer {
+  min-height: calc(61px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-height: 500px) {
+  .mobile-library-footer {
+    min-height: calc(51px + env(safe-area-inset-bottom, 0px));
+    padding-top: 0.1875rem;
+    padding-bottom: calc(0.1875rem + env(safe-area-inset-bottom, 0px));
+  }
+}
 </style>

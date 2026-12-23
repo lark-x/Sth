@@ -225,7 +225,7 @@ const ROUTE_DEFINITIONS: RouteDefinition[] = [
     name: 'settings',
     layout: 'page',
     match: ({ pathname, head, segments, invalid }, params) =>
-      !invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && ['connections', 'lab'].includes(segments[1]!)))
+      !invalid && head === 'settings' && (segments.length === 1 || (segments.length === 2 && ['connections', 'models', 'art', 'lab'].includes(segments[1]!)))
         ? { name: 'settings', layout: 'page', path: pathname, projectId: params.get('projectId') ?? undefined }
         : null,
   },

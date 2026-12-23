@@ -49,7 +49,7 @@ node scripts/architecture-baseline.mjs --check
   2. `DESIGN.md`：视觉取值和用户已拍板的决定。
   3. `docs/FRONTEND_DESIGN_GUIDELINES.md`：Sth 的交互模型、界面克制规则、令牌、组件、契约对接规则、检查清单。
   4. `docs/FRONTEND_PLAYBOOK.md`：Vue + shadcn-vue + Tailwind v4 的通用做法和已知坑。
-- 技术栈：shadcn-vue 全套 + Tailwind v4 + `@lucide/vue`。通用控件只用 `components/ui` 里的组件。
+- 技术栈：shadcn-vue 全套 + Tailwind v4 + `@phosphor-icons/vue`。通用控件只用 `components/ui` 里的组件。
 - 用户已否决、不要再提的方案：数字快捷键、宋体或衬线正文、多个独立面板按钮、多种底色、常驻快捷键条。
 - 读写页回归是 `tests/browser/writing.test.mjs`，交互改动要在这里补用例。原型和计划在 `.pai/` 下，不进 git。
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeft, ChevronRight, Library, Minus, RotateCcw, Search, Sparkles } from '@lucide/vue'
+import { PhCaretLeft as ChevronLeft, PhCaretRight as ChevronRight, PhBooks as Library, PhMinus as Minus, PhArrowCounterClockwise as RotateCcw, PhMagnifyingGlass as Search, PhSparkle as Sparkles } from '@phosphor-icons/vue'
 import { AtelierCheckbox } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

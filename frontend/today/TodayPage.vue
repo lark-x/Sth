@@ -2,7 +2,8 @@
 // 首页「今天」（PRODUCT.md）：极简排版阅读流 —— 速记 → 待我过目 → 还没编入的记录 → 我的作品。
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
-import { ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleCheck, Copy, FileText, MoreHorizontal, Plus, Search, SquarePen, X } from '@lucide/vue'
+import { PhArrowRight as ArrowRight, PhCheckCircle as CircleCheck, PhCopy as Copy, PhDotsThree as MoreHorizontal } from '@phosphor-icons/vue'
+import { IconArrowUp, IconBooks, IconCheck, IconChevronRight, IconClose, IconPlus, IconRecords, IconSearch, SthMark } from '../components/icons/CoreIcons'
 import { ApiError, callOperation, describe, newStep, receipt, type PendingOp } from '../api/invoke'
 import { mobileSync } from '../api/mobile-sync'
 import { subscribeLiveEvents } from '../api/live-events'
@@ -409,7 +410,7 @@ onUnmounted(() => {
         <h1 id="today-title-mobile" class="sr-only">今天</h1>
         <div class="mobile-pill">
           <Button type="button" variant="ghost" size="icon" class="size-11 sm:size-11" data-global-search-trigger aria-label="全站搜索" @click="openSearch()">
-            <Search class="size-5" aria-hidden="true" />
+            <IconSearch class="size-5" />
           </Button>
         </div>
       </header>
@@ -437,18 +438,18 @@ onUnmounted(() => {
             <p class="min-w-0 flex-1 text-meta text-brand">{{ saveError }}</p>
             <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-full px-3 text-accent-brand" :disabled="saving" @click="saveNote">重试</Button>
           </div>
-          <div class="mx-4 mt-2 mb-1.5 rounded-[30px] border border-input bg-paper p-1.5 shadow-pill transition-shadow focus-within:border-input md:mx-0 md:mt-0 md:mb-0 md:block md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          <div class="mx-4 mt-2 mb-1.5 rounded-[28px] border border-line bg-grouped-card p-1.5 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input md:mx-0 md:mt-0 md:mb-0 md:block md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
             <p v-if="metaSummary" class="truncate px-2.5 pt-1 pb-0.5 text-meta text-ink-3 md:hidden">{{ metaSummary }}</p>
             <div class="flex items-end gap-2.5 md:block">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                class="size-11 shrink-0 rounded-full bg-chip text-ink-2 sm:size-11 md:hidden"
+                class="size-11 shrink-0 rounded-full text-ink-2 hover:bg-chip sm:size-11 md:hidden"
                 aria-label="速记选项"
                 @click="metaOpen = true"
               >
-                <Plus class="size-6" aria-hidden="true" />
+                <IconPlus class="size-5.5" />
               </Button>
               <label for="today-note-input" class="sr-only">随手记一笔</label>
               <Textarea
@@ -470,12 +471,12 @@ onUnmounted(() => {
                   variant="ghost"
                   size="sm"
                   class="size-11 rounded-full px-0 disabled:opacity-100 sm:size-11 md:h-9 md:min-h-9 md:w-auto md:bg-transparent md:px-4 md:disabled:opacity-70"
-                  :class="draft.trim() ? 'bg-primary text-primary-foreground' : 'bg-primary text-primary-foreground/75 md:bg-transparent md:text-ink-2'"
+                  :class="draft.trim() ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92 md:bg-transparent md:text-ink md:hover:bg-sel-side' : 'bg-chip text-ink-3 md:bg-transparent md:text-ink-2'"
                   :aria-label="saving ? '正在保存…' : '记下'"
                   :disabled="saving || !draft.trim()"
                   @click="saveNote"
                 >
-                  <ArrowUp class="size-6 md:hidden" aria-hidden="true" />
+                  <IconArrowUp class="size-5.5 md:hidden" />
                   <span class="hidden md:inline">{{ saving ? '正在保存…' : '记下' }}</span><ArrowRight class="hidden size-3.5 md:block" aria-hidden="true" />
                 </Button>
               </div>
@@ -485,7 +486,7 @@ onUnmounted(() => {
 
         <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pt-0 pb-2 sm:px-9 md:contents md:gap-6 md:pt-2">
           <section class="flex min-h-24 flex-1 flex-col items-center justify-center py-4 text-center md:hidden" aria-label="今天">
-            <img src="../../web/assets/app-icon.svg" class="mb-4 size-11" alt="" />
+            <SthMark class="mb-3.5 size-9 text-accent-brand" />
             <h2 class="mobile-greeting">今天想写点什么？</h2>
           </section>
 
@@ -507,43 +508,43 @@ onUnmounted(() => {
               <button
                 v-if="firstProject"
                 type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-1 py-2 text-left transition active:bg-chip"
+                class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition active:bg-chip"
                 @click="continueFirstProject"
               >
-                <BookOpen class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+                <IconBooks class="size-5 shrink-0 text-ink-3" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-row font-medium text-ink">继续写《{{ resumeScene?.title || firstProject.title }}》</span>
                   <span class="block truncate text-meta text-ink-3">
                     {{ resumeScene ? firstProject.title : mobileProgress(firstProject.projectId) }}
                   </span>
                 </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <IconChevronRight class="size-4 shrink-0 text-ink-3/70" />
               </button>
               <button
                 v-if="review.state !== 'ready' || review.items.length"
                 type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-1 py-2 text-left transition active:bg-chip"
+                class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition active:bg-chip"
                 :aria-expanded="expandedSection === 'review'" @click="toggleSection('review')"
               >
-                <CircleCheck class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+                <CircleCheck class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-row text-ink">待我过目</span>
                 <span class="shrink-0 text-meta text-ink-3">
                   {{ review.state === 'ready' ? `${review.items.length} 项` : review.state === 'error' ? '重新读取' : '读取中' }}
                 </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <IconChevronRight class="size-4 shrink-0 text-ink-3/70" />
               </button>
               <button
                 v-if="records.state !== 'ready' || records.items.length"
                 type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-1 py-2 text-left transition active:bg-chip"
+                class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition active:bg-chip"
                 :aria-expanded="expandedSection === 'records'" @click="toggleSection('records')"
               >
-                <FileText class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+                <IconRecords class="size-5 shrink-0 text-ink-3" />
                 <span class="min-w-0 flex-1 truncate text-row text-ink">还没编入的记录</span>
                 <span class="shrink-0 text-meta text-ink-3">
                   {{ records.state === 'ready' ? `${records.items.length} 条` : records.state === 'error' ? '重新读取' : '读取中' }}
                 </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <IconChevronRight class="size-4 shrink-0 text-ink-3/70" />
               </button>
             </div>
           </section>
@@ -603,7 +604,7 @@ onUnmounted(() => {
                   :disabled="reviewingKeys.has(reviewKey(item))"
                   @click="markReviewed(item)"
                 >
-                  <Check class="size-4 md:size-3.5" aria-hidden="true" /><span class="hidden md:inline">已阅</span>
+                  <IconCheck class="size-4 md:size-3.5" /><span class="hidden md:inline">已阅</span>
                 </Button>
               </li>
             </ul>
@@ -616,7 +617,7 @@ onUnmounted(() => {
                 id="today-records"
                 :class="STUDIO_SHELL.desktop ? 'text-head font-semibold tracking-tight text-ink' : 'mobile-section'"
               ><span class="md:hidden">还没编入的记录</span><span class="hidden md:inline">未编入的记录</span></h2>
-              <Button as="a" href="/diaries" variant="ghost" size="sm" class="min-h-11 rounded-lg text-ui text-accent-brand" @click.prevent="navigate('/diaries')">全部记录<ChevronRight aria-hidden="true" class="size-4 md:hidden" /></Button>
+              <Button as="a" href="/diaries" variant="ghost" size="sm" class="min-h-11 rounded-lg text-ui text-accent-brand" @click.prevent="navigate('/diaries')">全部记录<IconChevronRight class="size-4 md:hidden" /></Button>
             </div>
             <div v-if="records.state === 'loading'" role="status" class="space-y-2.5 border-t border-line pt-3">
               <span class="sr-only">正在读取…</span>
@@ -638,7 +639,7 @@ onUnmounted(() => {
                   <DropdownMenu :modal="false">
                     <DropdownMenuTrigger as-child>
                       <Button variant="ghost" size="icon" class="size-11 rounded-full text-ink-2 sm:size-11 md:hidden" :aria-label="'记录操作：' + note.title">
-                        <Check v-if="copiedId === note.noteId" class="size-5" aria-hidden="true" />
+                        <IconCheck v-if="copiedId === note.noteId" class="size-5" />
                         <MoreHorizontal v-else class="size-5" aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -656,7 +657,7 @@ onUnmounted(() => {
                     @click="copyPrompt(note)"
                   >
                     <Transition name="icon-pop" mode="out-in">
-                      <Check v-if="copiedId === note.noteId" key="copied" class="size-3.5 text-accent-brand" aria-hidden="true" />
+                      <IconCheck v-if="copiedId === note.noteId" key="copied" class="size-3.5 text-accent-brand" />
                       <Copy v-else key="copy" class="size-3.5" aria-hidden="true" />
                     </Transition>
                     <span>{{ copiedId === note.noteId ? '已复制' : '交给 AI' }}</span>
@@ -682,7 +683,7 @@ onUnmounted(() => {
                 class="text-head font-semibold tracking-tight text-ink"
               >我的作品</h2>
               <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg px-2.5 text-accent-brand hover:bg-accent-brand-soft sm:min-h-8" @click="emit('createProject')">
-                <Plus class="size-3.5" aria-hidden="true" />新建作品
+                <IconPlus class="size-3.5" />新建作品
               </Button>
             </div>
             <div v-if="projectsState === 'loading'" role="status" class="space-y-3">
@@ -767,62 +768,61 @@ onUnmounted(() => {
     <Dialog v-model:open="metaOpen">
       <DialogContent
         :show-close-button="false"
-        class="mobile-sheet atelier-drawer flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden border-0 p-0 max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:pb-safe-inset md:max-w-xl"
+        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-xl md:border md:border-line"
         @close-auto-focus.prevent
       >
-        <div aria-hidden="true" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-        <div class="flex shrink-0 items-center justify-between gap-3 pt-2 pr-4 pl-5 md:pt-4">
-          <DialogTitle class="text-head font-semibold">速记选项</DialogTitle>
-          <Button type="button" variant="ghost" size="icon" class="size-11 rounded-full bg-chip sm:size-11" aria-label="关闭速记选项" @click="metaOpen = false">
-            <X class="size-5" aria-hidden="true" />
+        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+        <div class="relative flex shrink-0 items-center justify-end border-b border-line px-4 min-h-13">
+          <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">速记选项</DialogTitle>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-10" aria-label="关闭速记选项" @click="metaOpen = false">
+            <IconClose class="size-4.5" />
           </Button>
         </div>
         <DialogDescription class="sr-only">为这条速记添加可选的标题、日期、标签和作品归属。</DialogDescription>
-        <div class="scroll-sth min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
-          <label class="block">
-            <span class="mb-1.5 block text-meta text-ink-2">标题</span>
-            <Input v-model="meta.title" maxlength="300" placeholder="可选" class="border-0 bg-chip shadow-none" />
-          </label>
-          <label class="block">
-            <span class="mb-1.5 block text-meta text-ink-2">日期</span>
-            <Input v-model="meta.diaryDate" type="date" class="border-0 bg-chip shadow-none" />
-          </label>
-          <label class="block">
-            <span class="mb-1.5 block text-meta text-ink-2">标签</span>
-            <Input v-model="meta.tags" maxlength="800" placeholder="用逗号分隔，可选" class="border-0 bg-chip shadow-none" />
-            <span v-if="tagError" role="alert" class="mt-1.5 block text-meta text-brand">{{ tagError }}</span>
-            <span v-else class="mt-1.5 block text-meta text-ink-3">最多 20 个，每个不超过 40 字。</span>
-          </label>
-          <fieldset>
-            <legend class="text-meta text-ink-2">归属作品</legend>
-            <div class="mt-2 max-h-52 space-y-1 overflow-y-auto">
-              <Button
+        <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+          <div class="ios-group ios-list">
+            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
+              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">标题</span>
+              <Input v-model="meta.title" maxlength="300" placeholder="可选" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+            </label>
+            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
+              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">日期</span>
+              <Input v-model="meta.diaryDate" type="date" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+            </label>
+            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
+              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">标签</span>
+              <Input v-model="meta.tags" maxlength="800" placeholder="用逗号分隔，可选" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+            </label>
+          </div>
+          <p v-if="tagError" role="alert" class="px-4 text-meta text-brand">{{ tagError }}</p>
+          <p v-else class="px-4 text-meta text-ink-3">标签最多 20 个，每个不超过 40 字。</p>
+
+          <fieldset class="space-y-2">
+            <legend class="px-4 text-meta font-medium text-ink-3">归属作品</legend>
+            <div class="ios-group ios-list max-h-52 overflow-y-auto">
+              <button
                 type="button"
-                variant="ghost"
-                class="h-11 w-full justify-start rounded-xl px-3 text-row font-normal sm:h-11"
-                :class="!meta.projectId && 'bg-chip'"
+                class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
                 @click="meta.projectId = ''"
               >
-                <span class="min-w-0 flex-1 truncate text-left">未归属</span>
-                <Check v-if="!meta.projectId" class="size-4 text-accent-brand" aria-hidden="true" />
-              </Button>
-              <Button
+                <span class="min-w-0 flex-1 truncate">未归属</span>
+                <IconCheck v-if="!meta.projectId" class="size-4.5 shrink-0 text-accent-brand" />
+              </button>
+              <button
                 v-for="project in projects"
                 :key="project.projectId"
                 type="button"
-                variant="ghost"
-                class="h-11 w-full justify-start rounded-xl px-3 text-row font-normal sm:h-11"
-                :class="meta.projectId === project.projectId && 'bg-chip'"
+                class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
                 @click="meta.projectId = project.projectId"
               >
-                <span class="min-w-0 flex-1 truncate text-left">{{ project.title }}</span>
-                <Check v-if="meta.projectId === project.projectId" class="size-4 text-accent-brand" aria-hidden="true" />
-              </Button>
+                <span class="min-w-0 flex-1 truncate">{{ project.title }}</span>
+                <IconCheck v-if="meta.projectId === project.projectId" class="size-4.5 shrink-0 text-accent-brand" />
+              </button>
             </div>
           </fieldset>
         </div>
-        <div class="shrink-0 border-t border-line px-5 py-3">
-          <Button type="button" class="h-12 w-full rounded-full text-row sm:h-12" :disabled="!!tagError" @click="metaOpen = false">完成</Button>
+        <div class="shrink-0 border-t border-line px-4 py-3">
+          <Button type="button" class="h-11 w-full rounded-full text-row font-medium sm:h-11" :disabled="!!tagError" @click="metaOpen = false">完成</Button>
         </div>
       </DialogContent>
     </Dialog>

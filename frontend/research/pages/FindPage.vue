@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Bookmark, ChevronRight, CornerDownRight, ExternalLink, FilePenLine, RotateCcw, Search, Sparkles } from '@lucide/vue'
+import { PhBookmarkSimple as Bookmark, PhCaretRight as ChevronRight, PhArrowElbowDownRight as CornerDownRight, PhArrowSquareOut as ExternalLink, PhNotePencil as FilePenLine, PhArrowCounterClockwise as RotateCcw, PhMagnifyingGlass as Search, PhSparkle as Sparkles } from '@phosphor-icons/vue'
 import { AtelierCheckbox, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'

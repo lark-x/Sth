@@ -2,7 +2,7 @@
 // 碎片「关联与线索」按需抽屉：桌面固定右侧微透抽屉，移动端化作底部滑升玻璃 Sheet。
 import { computed, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Check, Copy, Link2, Plus, Search, Sparkles, Unlink, X } from '@lucide/vue'
+import { PhCheck as Check, PhCopy as Copy, PhLinkSimple as Link2, PhPlus as Plus, PhMagnifyingGlass as Search, PhSparkle as Sparkles, PhLinkBreak as Unlink, PhX as X } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { callOperation } from '../api/invoke'

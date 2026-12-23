@@ -1,5 +1,26 @@
 # Sth 写作界面设计
 
+## 2026-12-23 Claude-Atelier 质感升级：定制极简核心图标、原生字体、暖陶土配色与内嵌分组表单（用户拍板）
+
+- **定制极简核心图标（`frontend/components/icons/CoreIcons.ts`）**：核心导航栏（`今天 / 记录 / 作品 / 图库 / 任务`）、设置与顶栏 chrome（返回、关闭、前进箭头、搜索、设置齿轮、新建记录、连接、模型、外观、Wifi、地球、加号、发送、勾选）以及无底框缎带 `SthMark` 字标统一采用手绘 24×24 极简矢量（未选中 `1.65px` 圆头描边，选中态干净实心镂空）；次要语义图标继续复用 `@phosphor-icons/vue`。
+- **移除底部标签栏 Material 3 灰椭圆底托**：`MobileTabBar` 保留透明居中 44×28 光学容器以兼容布局基准，取消灰色椭圆药丸背景，改用毛玻璃半透明底栏（`--glass-strong` + `blur(24px) saturate(180%)`）、`1px` 顶部分隔线与干净的未选/选中字重与图标实心切换。停靠高度严格保持 `61px` / 矮屏 `51px`（含安全区），与抽屉底栏保持 `0px` 接缝对齐。
+- **原生 Apple 字体优先与暖陶土统一色板**：`--font-sans` 将 `-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC"` 提前至 `"Inter Local"` 与 `"Noto Sans SC Variable"` 之前，iOS/macOS 优先使用原生系统字体。Day / Night / Book 全站收敛为温润文学陶土体系（Day `#b85633`、Night `#d97757`、Book `#9a5532`），删除旧冷灰与高亮蓝覆写；危险/错误红 `--brand` 与品牌陶土强调色清晰分离。
+- **反转分组抬升与内嵌分隔线（Inset Grouped Elevation）**：新增 `--grouped-bg`、`--grouped-card`、`--sheet-bg`、`--seg-thumb`、`--switch-thumb`、`--switch-off` 令牌以及 `.ios-group`、`.ios-list`、`.ios-list-icon` 样式——Day 下纯白卡片浮于温润米白底面（`#f5f3ec`），Night 下暖炭灰卡片（`#252420`）浮于深炭底面（`#1c1b18`），分隔线精确缩进至文字起点（带图标行 `3.125rem` / 桌面 `3.375rem`）。
+- **去框中框表单与无框独立顶栏**：移动端设置首页去掉彩色方底托徽标，改用裸露 `size-5` 细线图标；独立全屏工具层（设置/任务）左上返回/关闭按钮使用无边框 `bare` 触控区；`/settings/art`、`/settings/models`、`/settings/connections` 及各半屏 Sheet 全部采用无边框行内表单与紧凑 `拉取模型` 胶囊按钮；`AtelierSwitch` 升级为白圆点 iOS 胶囊开关，`AtelierSegmented` 滑块使用 `--seg-thumb` 保证暗色下层次清晰。
+- **直接内联外观切换（移除 `Aa` 预览弹层）**：设置页「外观」分组改为直接内联的 `主题 / 字体大小 / 行距`（桌面另含 `正文宽度`）分段控件，不再打开半屏弹层；正文/导航轨里的 `ReadingOptions` 同样去掉 3 张 `Aa` 色卡与示例句框，收紧为同样简洁的分段行。
+
+## 2026-12-23 Phosphor 图标、原生设置二级页与统一模型路由（用户拍板）
+
+- **全站图标库切换为 `@phosphor-icons/vue`**：淘汰线框后台感的 `@lucide/vue`；底部标签栏与桌面导航轨启用「未选中 `regular` / 选中 `fill`」实心切换，图库收藏同步使用 `fill` 心形；设置页统一采用 `weight="duotone"` 搭配 `size-8 rounded-[10px]` 柔和底托徽标。移除 `theme.css` 中 Lucide `stroke-width` 规则。
+- **原生 iOS 设置分层与半屏 Sheet 精修**：「文字模型」（`/settings/models`）与「绘图服务」（`/settings/art`）升级为独立推入式二级全屏页（横向 `nav-push` / `nav-pop` 转场，无底部标签栏，Inset Grouped `--side` 分组卡片）。「绘图服务」合并重复引擎按钮与状态列表为单一 `✓` 勾选列表，隐藏手机端环境变量说明；「主题与排版」「速记选项」「记录弹层」「紧凑文字模型」重做为带抓手、居中标题、发丝分隔线与分组卡片的原生半屏 Sheet。
+- **统一 Magpie / OpenAI 兼容模型路由**：新增 `POST /api/web/models/discover` 拉取路由 `/v1/models` 并按命名特征推荐「文本 / 绘图」模型（复用密钥严格绑定同地址）；放宽本机/局域网自托管文本模型以 `cloud` 结尾的限制；`art_router_config` 支持在网页端直接配置免密或带密钥的绘图路由（AES-256-GCM 外置密钥加密，仅同地址复用），支持 `auto | images | chat` 协议（`auto` 仅在 `/images/*` 返回 `404/405/501` 时回退 `/chat/completions`），保留本地 ComfyUI 与环境变量回退兼容。
+
+## 2026-12-23 抽屉接缝对齐与独立工具层（用户反馈）
+
+- **保留停靠式底部标签栏（Docked Tab Bar），修正抽屉接缝**：创作/输入工作台在移动端仍使用停靠式 `MobileTabBar`，避免悬浮胶囊与速记框/编辑工具栏产生双层浮岛冲突。侧栏抽屉 `.mobile-library` 增加 `border-r border-line` 建立垂直边界，底部 `.mobile-library-footer` 高度精确对齐底栏（`61px` / 矮屏 `51px` + `env(safe-area-inset-bottom)`），使两者顶部 `1px` 分隔线连贯成同一水平基线。
+- **移动端设置与任务升级为独立全屏工具层**：进入设置（`/settings`、`/settings/connections`）与任务（`/jobs` 及任务详情）时隐藏底部 `MobileTabBar`，采用纵向模态覆层转场（`nav-modal-in` / `nav-modal-out`）；根页顶栏左上角显示关闭按钮 `×`（`关闭设置` / `关闭任务`），子页保持返回 `<`；顶栏附带 `border-b border-line bg-paper` 明确层级边界；通过 `data-mobile-tabs="hidden"`（无动态 `<style>` 注入）让设置页底部弹层直接停靠视口底部并避让安全区。
+- **设置页内嵌分组列表（Inset Grouped List）**：移动端设置页各分组统一采用 `--paper` 画布上的 `rounded-2xl bg-side` 分组容器与 `px-4` 行内留白，「连接」「文字模型」「绘图服务」「外观与排版」四行左边缘严格对齐，底部预留 `pb-safe`。
+
 ## 2026-12-23 iOS 主屏幕 PWA 限制、设置页与移动导航修正
 
 - **iOS Safari / 添加到主屏幕原生约束**：`viewport` 锁定为 `initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover`，关闭 `format-detection`（telephone/email/address）；移动/粗指针环境下拦截 `gesture*` 与多指 `touchstart` 缩放，全局 `-webkit-text-size-adjust: 100%`、`overflow-x: hidden` 与 `touch-action: manipulation`。导航、顶栏与按钮禁用长按系统菜单与误选，保留输入区、正文和 `.select-all` 正常选择复制。

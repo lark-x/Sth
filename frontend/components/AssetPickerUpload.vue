@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { ChevronDown, Upload } from '@lucide/vue'
+import { PhCaretDown as ChevronDown, PhUploadSimple as Upload } from '@phosphor-icons/vue'
 import { Button } from './ui/button'
 import { describe } from '../api/invoke'
 import { ASSET_ACCEPT, assetContentHref, listAssets, readAsset, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'

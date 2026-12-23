@@ -2,9 +2,9 @@ import { bindPrompt, messagesForPrompt } from '../lab/prompts.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Type, type Static } from '@sinclair/typebox';
-import { defaultModel } from '../annotations/models.ts';
+import { defaultModel, openModelSecret, sealModelSecret } from '../annotations/models.ts';
 import { defineOperation, OperationError } from '../core/index.ts';
-import { artRuntime, type ArtMethod, type ArtServiceId } from './providers.ts';
+import { artRuntime, type ArtMethod, type ArtRouterProtocol, type ArtServiceId, type StoredArtRouter } from './providers.ts';
 
 const strict = { additionalProperties: false };
 const id = Type.String({ minLength: 1, maxLength: 128, pattern: '^[^\\s\\x00-\\x1f\\x7f]+$' });
@@ -114,12 +114,25 @@ const serviceInfoSchema = Type.Object({
   message: Type.String(),
 }, strict);
 
+const protocolSchema = Type.Union([Type.Literal('auto'), Type.Literal('images'), Type.Literal('chat')]);
+
+const routerSettingsSchema = Type.Object({
+  baseUrl: Type.String(),
+  model: Type.String(),
+  protocol: protocolSchema,
+  size: Type.String(),
+  quality: Type.String(),
+  hasKey: Type.Boolean(),
+  activeSource: Type.Union([Type.Literal('router'), Type.Literal('env'), Type.Literal('none')]),
+}, strict);
+
 const settingsSchema = Type.Object({
   revision,
   promptPreview: Type.Boolean(),
   textModelReady: Type.Boolean(),
   defaultService: serviceId,
   services: Type.Array(serviceInfoSchema),
+  router: routerSettingsSchema,
 }, strict);
 
 const ideaSchema = Type.Object({
@@ -143,6 +156,17 @@ CREATE TABLE IF NOT EXISTS art_settings (
   default_service TEXT NOT NULL DEFAULT 'auto' CHECK(default_service IN ('auto', 'comfyui', 'gpt-image'))
 ) STRICT;
 INSERT OR IGNORE INTO art_settings(singleton, revision, prompt_preview, default_service) VALUES (1, 0, 0, 'auto');
+
+CREATE TABLE IF NOT EXISTS art_router_config (
+  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+  base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  protocol TEXT NOT NULL DEFAULT 'auto' CHECK(protocol IN ('auto', 'images', 'chat')),
+  size TEXT NOT NULL DEFAULT '1024x1024',
+  quality TEXT NOT NULL DEFAULT 'auto',
+  secret TEXT
+) STRICT;
+INSERT OR IGNORE INTO art_router_config(singleton) VALUES (1);
 
 CREATE TABLE IF NOT EXISTS art_concepts (
   concept_id TEXT PRIMARY KEY,
@@ -369,14 +393,72 @@ function readSettingsRow(db: DatabaseSync) {
     { revision: number; prompt_preview: number; default_service: 'auto' | ArtServiceId };
 }
 
+type RouterRow = {
+  base_url: string;
+  model: string;
+  protocol: ArtRouterProtocol;
+  size: string;
+  quality: string;
+  secret: string | null;
+};
+
+function readRouterRow(db: DatabaseSync): RouterRow {
+  const exists = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='art_router_config'").get();
+  if (!exists) {
+    return { base_url: '', model: '', protocol: 'auto', size: '1024x1024', quality: 'auto', secret: null };
+  }
+  const row = db.prepare(`SELECT base_url, model, protocol, size, quality, secret
+    FROM art_router_config WHERE singleton = 1`).get() as RouterRow | undefined;
+  return row ?? { base_url: '', model: '', protocol: 'auto', size: '1024x1024', quality: 'auto', secret: null };
+}
+
+export function readArtRouterRuntime(db: DatabaseSync): StoredArtRouter | undefined {
+  const row = readRouterRow(db);
+  if (!row.base_url.trim() || !row.model.trim()) return undefined;
+  const apiKey = row.secret ? openModelSecret(db, 'art-router:' + row.base_url, String(row.secret)) : undefined;
+  return {
+    baseUrl: String(row.base_url),
+    model: String(row.model),
+    protocol: row.protocol === 'images' || row.protocol === 'chat' ? row.protocol : 'auto',
+    size: String(row.size || '1024x1024'),
+    quality: String(row.quality || 'auto'),
+    ...(apiKey ? { apiKey } : {}),
+  };
+}
+
 function readSettings(db: DatabaseSync, env: NodeJS.ProcessEnv = process.env) {
   const row = readSettingsRow(db);
+  const routerRow = readRouterRow(db);
+  const protocol: ArtRouterProtocol = routerRow.protocol === 'images' || routerRow.protocol === 'chat'
+    ? routerRow.protocol : 'auto';
+  const router: StoredArtRouter | undefined = routerRow.base_url.trim() && routerRow.model.trim()
+    ? {
+        baseUrl: String(routerRow.base_url),
+        model: String(routerRow.model),
+        protocol,
+        size: String(routerRow.size || '1024x1024'),
+        quality: String(routerRow.quality || 'auto'),
+      }
+    : undefined;
+  const runtime = artRuntime(env, router);
+  const activeSource: 'router' | 'env' | 'none' = router && runtime.gpt
+    ? 'router'
+    : runtime.gpt ? 'env' : 'none';
   return {
     revision: Number(row.revision),
     promptPreview: Boolean(row.prompt_preview),
     textModelReady: Boolean(db.prepare('SELECT default_id FROM text_model_settings WHERE singleton=1').get()?.default_id),
     defaultService: row.default_service,
-    services: artRuntime(env).services,
+    services: runtime.services,
+    router: {
+      baseUrl: String(routerRow.base_url),
+      model: String(routerRow.model),
+      protocol,
+      size: String(routerRow.size || '1024x1024'),
+      quality: String(routerRow.quality || 'auto'),
+      hasKey: Boolean(routerRow.secret),
+      activeSource,
+    },
   };
 }
 
@@ -533,7 +615,7 @@ function addInitialThought(db: DatabaseSync, branchId: string, text: string | un
 }
 
 function chooseService(db: DatabaseSync, requested: string | undefined, requestedMethod: ArtMethod): ArtServiceId {
-  const runtime = artRuntime();
+  const runtime = artRuntime(process.env, readArtRouterRuntime(db));
   const settings = readSettingsRow(db);
   const explicit = requested && requested !== 'auto' ? requested : (settings.default_service !== 'auto' ? settings.default_service : undefined);
   const candidateIds: ArtServiceId[] = explicit
@@ -623,7 +705,7 @@ function prepareGeneration(db: DatabaseSync, branchId: string, input: Static<typ
   const service = chooseService(db, input.service, input.mode);
   const candidateCount = input.count ?? 1;
   const parameters = input.parameters ?? {};
-  const runtime = artRuntime();
+  const runtime = artRuntime(process.env, readArtRouterRuntime(db));
   const allowed = service === 'comfyui' ? ['width', 'height', 'steps', 'cfg', 'seed', 'negativePrompt'] : ['size', 'quality'];
   if (Object.keys(parameters).some(key => !allowed.includes(key))) invalid('所选服务不支持这些绘图参数。');
   const storedParameters = runtime.describe(service, parameters);
@@ -661,11 +743,19 @@ export const artOperations = [
   }),
   defineOperation({
     id: 'art.settings.change', effect: 'write',
-    description: 'Change prompt preview and the default image service using optimistic revision checks.',
+    description: 'Change prompt preview, default image service, and optional OpenAI-compatible image router configuration using optimistic revision checks.',
     inputSchema: Type.Object({
       expectedRevision: revision,
       promptPreview: Type.Optional(Type.Boolean()),
       defaultService: Type.Optional(serviceId),
+      router: Type.Optional(Type.Object({
+        baseUrl: Type.String({ maxLength: 512 }),
+        model: Type.String({ maxLength: 200 }),
+        protocol: Type.Optional(protocolSchema),
+        size: Type.Optional(Type.String({ maxLength: 32 })),
+        quality: Type.Optional(Type.String({ maxLength: 32 })),
+        apiKey: Type.Optional(Type.String({ maxLength: 4096 })),
+      }, strict)),
     }, strict),
     outputSchema: settingsSchema,
     run(input, { db, namespace }) {
@@ -673,6 +763,50 @@ export const artOperations = [
       const current = readSettingsRow(db);
       if (Number(current.revision) !== input.expectedRevision) {
         throw new OperationError(409, 'art_settings_conflict', '绘图设置已在别处更新，请重新读取。');
+      }
+      if (input.router) {
+        const rawUrl = input.router.baseUrl.trim();
+        const model = input.router.model.trim();
+        if (!rawUrl && !model) {
+          db.prepare(`INSERT INTO art_router_config(singleton, base_url, model, protocol, size, quality, secret)
+            VALUES (1, '', '', 'auto', '1024x1024', 'auto', NULL)
+            ON CONFLICT(singleton) DO UPDATE SET base_url='', model='', protocol='auto', size='1024x1024', quality='auto', secret=NULL`).run();
+        } else {
+          const url = URL.parse(rawUrl);
+          if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || /[?#]/.test(rawUrl)) {
+            throw new OperationError(400, 'art_router_invalid', '请填写有效的模型路由地址（如 http://192.168.1.2:3425/v1）。');
+          }
+          if (!model || !/^[^\s\p{Cc}\p{Surrogate}]{1,200}$/u.test(model)) {
+            throw new OperationError(400, 'art_router_invalid', '请选择或填写有效的绘图模型名。');
+          }
+          const size = input.router.size?.trim() || '1024x1024';
+          if (!/^\d{2,5}x\d{2,5}$/.test(size)) {
+            throw new OperationError(400, 'art_router_invalid', '画幅尺寸格式应为 宽x高（如 1024x1024）。');
+          }
+          const quality = input.router.quality?.trim() || 'auto';
+          if (!/^[A-Za-z0-9_-]{1,32}$/.test(quality)) {
+            throw new OperationError(400, 'art_router_invalid', '画质参数格式无效。');
+          }
+          const protocol: ArtRouterProtocol = input.router.protocol === 'images' || input.router.protocol === 'chat'
+            ? input.router.protocol : 'auto';
+          const normalized = url.href.replace(/\/+$/, '');
+          const rawKey = input.router.apiKey?.trim();
+          if (rawKey && !/^[\x21-\x7e]+$/.test(rawKey)) {
+            throw new OperationError(400, 'art_router_invalid', '请检查密钥格式。');
+          }
+          const existing = readRouterRow(db);
+          let secret: string | null = null;
+          if (rawKey) {
+            secret = sealModelSecret(db, 'art-router:' + normalized, rawKey);
+          } else if (input.router.apiKey === undefined && existing.secret && String(existing.base_url) === normalized) {
+            secret = String(existing.secret);
+          }
+          db.prepare(`INSERT INTO art_router_config(singleton, base_url, model, protocol, size, quality, secret)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(singleton) DO UPDATE SET base_url=excluded.base_url, model=excluded.model,
+              protocol=excluded.protocol, size=excluded.size, quality=excluded.quality, secret=excluded.secret`)
+            .run(normalized, model, protocol, size, quality, secret);
+        }
       }
       db.prepare(`UPDATE art_settings SET revision = revision + 1, prompt_preview = ?, default_service = ? WHERE singleton = 1`)
         .run(input.promptPreview === undefined ? current.prompt_preview : Number(input.promptPreview),

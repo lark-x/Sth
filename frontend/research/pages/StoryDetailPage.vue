@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeft, ChevronRight, ExternalLink, History, Link2, PenLine, Plus, RotateCcw } from '@lucide/vue'
+import { PhCaretLeft as ChevronLeft, PhCaretRight as ChevronRight, PhArrowSquareOut as ExternalLink, PhClockCounterClockwise as History, PhLinkSimple as Link2, PhPencilLine as PenLine, PhPlus as Plus, PhArrowCounterClockwise as RotateCcw } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

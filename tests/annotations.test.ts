@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { annotationNumber, relocateAnchor, uniqueAnchor, validRange } from '../src/annotations/anchors.ts';
-import { resolveModel } from '../src/annotations/models.ts';
+import { discoverRouterModels, resolveModel } from '../src/annotations/models.ts';
 import { checkedCandidates, publicQueries } from '../src/annotations/pipeline.ts';
 import { collectSources } from '../src/annotations/search.ts';
 import { queryPrompt, annotationPrompt } from '../src/annotations/prompts.ts';
@@ -341,4 +341,47 @@ test('long documents are located by highlights, but citations must be in one con
   const gap = source.text.indexOf('[…]');
   const joined = source.text.slice(gap - 9, gap + 15);
   assert.equal(checkedCandidates([{ ...suggestions[0], quote: joined }], body, null, 1, sources)[0].quote, null);
+});
+
+test('discoverRouterModels lists and classifies /v1/models and only reuses saved keys for exact endpoint match', async t => {
+  const { db, configure } = setup(t);
+  const saved = configure({ ...selfHosted, baseUrl: 'http://127.0.0.1:3425/v1', model: 'magpie-text', apiKey: secret });
+  const authSeen: (string | null)[] = [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    authSeen.push(new Headers(init?.headers).get('Authorization'));
+    assert.ok(url.endsWith('/models'), url);
+    return Response.json({
+      data: [
+        { id: 'auto/deepseek-v4.1-flash', owned_by: 'magpie' },
+        { id: 'flux-1-dev', owned_by: 'magpie' },
+        { id: 'auto/gemini-2.5-flash-image', owned_by: 'magpie' },
+        { id: 'flux-1-dev', owned_by: 'duplicate' },
+      ],
+    });
+  };
+  const same = await discoverRouterModels(db, {
+    baseUrl: 'http://127.0.0.1:3425/v1/',
+    reuseSavedFrom: 'text',
+    modelId: saved.defaultId,
+  }, mockFetch);
+  assert.equal(same.baseUrl, 'http://127.0.0.1:3425/v1');
+  assert.deepEqual(same.models.map(m => [m.id, m.suggestedKind]), [
+    ['auto/deepseek-v4.1-flash', 'text'],
+    ['auto/gemini-2.5-flash-image', 'image'],
+    ['flux-1-dev', 'image'],
+  ]);
+  assert.equal(authSeen[0], 'Bearer ' + secret);
+
+  await discoverRouterModels(db, {
+    baseUrl: 'http://127.0.0.1:9999/v1',
+    reuseSavedFrom: 'text',
+    modelId: saved.defaultId,
+  }, mockFetch);
+  assert.equal(authSeen[1], null);
+
+  await assert.rejects(
+    discoverRouterModels(db, { baseUrl: 'http://user:pass@127.0.0.1:3425/v1' }, mockFetch),
+    { code: 'model_url_invalid' },
+  );
 });

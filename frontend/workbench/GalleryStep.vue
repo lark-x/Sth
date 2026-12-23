@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作品页「素材画廊」标签（PRODUCT.md）：按作品隔离状态，承接素材检索、归属筛选、上传、大图预览、设封面与审阅。
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { ChevronDown, Maximize2, Music2, Upload } from '@lucide/vue'
+import { PhCaretDown as ChevronDown, PhArrowsOutSimple as Maximize2, PhMusicNote as Music2, PhUploadSimple as Upload } from '@phosphor-icons/vue'
 import { AtelierSegmented } from '@/components/atelier'
 import { ASSET_ACCEPT, assetContentHref, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'

@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ChevronLeft } from '@lucide/vue'
+import { computed } from 'vue'
+import { IconBack, IconClose } from '../components/icons/CoreIcons'
 import { Button } from '../components/ui/button'
 import { useRouter } from '../navigation/context'
 
-defineProps<{ fallback: string }>()
+const props = defineProps<{ fallback: string; kind?: 'back' | 'close'; label?: string; bare?: boolean }>()
 const { back } = useRouter()
+const ariaLabel = computed(() => props.label ?? (props.kind === 'close' ? '关闭' : '返回'))
 </script>
 
 <template>
-  <Button type="button" variant="ghost" size="icon" aria-label="返回"
-    class="size-11 shrink-0 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11"
+  <Button type="button" variant="ghost" size="icon" :aria-label="ariaLabel"
+    class="size-11 shrink-0 rounded-full sm:size-11"
+    :class="bare ? '-ml-2 bg-transparent text-ink shadow-none hover:bg-chip/60 active:bg-chip' : 'bg-paper shadow-(--mobile-tool-shadow)'"
     @click="back(fallback)">
-    <ChevronLeft class="size-6" aria-hidden="true" />
+    <IconClose v-if="kind === 'close'" class="size-5.5" />
+    <IconBack v-else class="size-6" />
   </Button>
 </template>

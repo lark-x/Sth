@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
-import { ArrowLeft } from '@lucide/vue'
+import { PhArrowLeft as ArrowLeft } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useRouter } from '../navigation/context'
@@ -75,7 +75,7 @@ function statusLabel(status: string) {
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-paper text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-10 sm:px-8 sm:pt-8 sm:pb-12">
+      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-5 pb-safe sm:px-8 sm:pt-8 sm:pb-12">
         <header class="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="icon-sm" aria-label="返回任务列表" class="-ml-2 hidden flex-none rounded-full text-ink-2 md:inline-flex" data-nav data-current="true" @click="back()">
             <ArrowLeft class="size-4" />

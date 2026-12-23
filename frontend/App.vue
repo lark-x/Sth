@@ -18,6 +18,7 @@ import { useAppRouter } from './navigation/controller'
 import { lazyView } from './navigation/lazy'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
+import type { MatchedRoute } from './router'
 import WorkbenchShell from './workbench/WorkbenchShell.vue'
 import { hydratePreferences } from './workbench/reading'
 
@@ -75,8 +76,20 @@ function onEnter(el: Element) {
   }
 }
 
+const STANDALONE_MOBILE_ROUTES = new Set<MatchedRoute['name']>(['settings', 'tasks'])
+const lastRouteName = ref<MatchedRoute['name']>(route.value.name)
+watch(
+  () => route.value.name,
+  (_next, prev) => { if (prev) lastRouteName.value = prev },
+  { flush: 'sync' },
+)
+
 const routeTransition = computed(() => {
   if (desktop.value) return 'view-crossfade'
+  const enteringStandalone = STANDALONE_MOBILE_ROUTES.has(route.value.name) && !STANDALONE_MOBILE_ROUTES.has(lastRouteName.value)
+  const leavingStandalone = !STANDALONE_MOBILE_ROUTES.has(route.value.name) && STANDALONE_MOBILE_ROUTES.has(lastRouteName.value)
+  if (enteringStandalone) return 'nav-modal-in'
+  if (leavingStandalone) return 'nav-modal-out'
   if (navDirection.value === 'push') return 'nav-push'
   if (navDirection.value === 'pop') return 'nav-pop'
   return 'view-crossfade'

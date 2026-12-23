@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { Check, ChevronDown, Copy } from '@lucide/vue'
+import { PhCheck as Check, PhCaretDown as ChevronDown, PhCopy as Copy } from '@phosphor-icons/vue'
 import { AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

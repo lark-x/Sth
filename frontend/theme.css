@@ -34,36 +34,43 @@
  * 阅读偏好在文件末尾覆盖默认排版。
  */
 :root {
-  --canvas: #f4f4f7;
-  --side: #f6f7f9;
+  --canvas: #f2f0e9;
+  --side: #f5f3ec;
   --paper: #ffffff;
   --popover: #ffffff;
-  --glass: rgb(255 255 255 / 0.86);
-  --glass-strong: rgb(255 255 255 / 0.96);
-  --glass-border: rgb(255 255 255 / 0.80);
-  --drawer: rgb(249 250 252 / 0.97);
-  --dock: rgb(255 255 255 / 0.96);
-  --ink: #0f1115;
-  --ink-2: #4b505c;
-  --ink-3: #848a98;
-  --line: rgb(15 23 42 / 0.075);
-  --input: rgb(15 23 42 / 0.14);
-  --chip: rgb(15 23 42 / 0.05);
-  --sel-side: rgb(15 23 42 / 0.045);
-  --sel-side-strong: rgb(36 87 229 / 0.10);
-  --sel-paper: #f4f5f8;
-  --sel-paper-strong: rgb(36 87 229 / 0.09);
-  --mark: rgb(36 87 229 / 0.11);
+  --glass: rgb(252 251 248 / 0.84);
+  --glass-strong: rgb(252 251 248 / 0.90);
+  --glass-border: rgb(255 255 255 / 0.85);
+  --drawer: #f5f3ec;
+  --dock: rgb(252 251 248 / 0.90);
+  --grouped-bg: #f5f3ec;
+  --grouped-card: #ffffff;
+  --grouped-shadow: 0 1px 2px rgb(28 25 20 / 0.035), 0 0 0 1px rgb(28 25 20 / 0.055);
+  --sheet-bg: #f5f3ec;
+  --seg-thumb: #ffffff;
+  --switch-thumb: #ffffff;
+  --switch-off: rgb(28 25 20 / 0.16);
+  --ink: #1a1917;
+  --ink-2: #57544e;
+  --ink-3: #736f67;
+  --line: rgb(28 25 20 / 0.08);
+  --input: rgb(28 25 20 / 0.14);
+  --chip: rgb(28 25 20 / 0.055);
+  --sel-side: rgb(28 25 20 / 0.045);
+  --sel-side-strong: rgb(184 86 51 / 0.11);
+  --sel-paper: #f3f1ea;
+  --sel-paper-strong: rgb(184 86 51 / 0.10);
+  --mark: rgb(184 86 51 / 0.12);
   --flash: #efe5cf;
 
-  --primary: #111318;
-  --primary-foreground: #ffffff;
+  --primary: #1a1917;
+  --primary-foreground: #faf9f5;
 
-  --accent-brand: #2457e5;
+  --accent-brand: #b85633;
   --accent-brand-ink: #ffffff;
-  --accent-brand-soft: rgb(36 87 229 / 0.085);
+  --accent-brand-soft: rgb(184 86 51 / 0.10);
 
-  --brand: #c94a29;
+  --brand: #c83232;
   --brand-foreground: #ffffff;
   --art-label: rgb(255 255 255 / 0.88);
 
@@ -84,6 +91,7 @@
 
   --chrome-ui-size: 13px;
   --caption-size: 11px;
+  --tab-label-size: 11px;
   --meta-size: 12px;
   --row-size: 14px;
   --excerpt-size: 12.5px;
@@ -136,13 +144,15 @@
 
 
 @theme inline {
-  --font-sans: "Inter Local", "Noto Sans SC Variable", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter Local", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC Variable", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-mono: "SF Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-sun: #dfa678;
   --shadow-paper: var(--shadow-card);
   --text-cap: var(--caption-size);
   --text-cap--line-height: 1.35;
+  --text-tab: var(--tab-label-size);
+  --text-tab--line-height: 1.2;
   --text-meta: var(--meta-size);
   --text-meta--line-height: 1.45;
   --text-ui: var(--chrome-ui-size);
@@ -200,6 +210,12 @@
   --color-canvas: var(--canvas);
   --color-side: var(--side);
   --color-paper: var(--paper);
+  --color-grouped-bg: var(--grouped-bg);
+  --color-grouped-card: var(--grouped-card);
+  --color-sheet-bg: var(--sheet-bg);
+  --color-seg-thumb: var(--seg-thumb);
+  --color-switch-thumb: var(--switch-thumb);
+  --color-switch-off: var(--switch-off);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -238,6 +254,32 @@
   box-shadow: var(--shadow-card);
   border-radius: 1rem;
   overflow: hidden;
+}
+
+.ios-group {
+  background-color: var(--grouped-card);
+  border-radius: 1rem;
+  box-shadow: var(--grouped-shadow);
+  overflow: hidden;
+}
+
+.ios-list > :not(:first-child) {
+  position: relative;
+}
+
+.ios-list > :not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--ios-divider-inset, 1rem);
+  right: 0;
+  height: 1px;
+  background-color: var(--line);
+  pointer-events: none;
+}
+
+.ios-list-icon {
+  --ios-divider-inset: 3.125rem;
 }
 
 .atelier-inset {
@@ -460,6 +502,48 @@
   opacity: 0.92;
 }
 
+.nav-modal-in-enter-active {
+  position: relative;
+  z-index: 3;
+  transition: transform 260ms var(--ease-out-expo), opacity 200ms ease;
+  will-change: transform;
+}
+.nav-modal-in-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.nav-modal-in-enter-from {
+  transform: translate3d(0, 100%, 0);
+  opacity: 1;
+}
+.nav-modal-in-leave-to {
+  opacity: 0.82;
+}
+
+.nav-modal-out-enter-active {
+  position: relative;
+  z-index: 1;
+  transition: opacity 240ms ease;
+}
+.nav-modal-out-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: transform 240ms var(--ease-out-expo), opacity 200ms ease;
+  will-change: transform;
+}
+.nav-modal-out-enter-from {
+  opacity: 0.82;
+}
+.nav-modal-out-leave-to {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0.96;
+}
+
 .tabbar-slide-enter-active,
 .tabbar-slide-leave-active {
   transition: transform 200ms var(--ease-out-expo), opacity 160ms ease;
@@ -610,6 +694,10 @@ html.theme-transitioning * {
   .nav-push-leave-active,
   .nav-pop-enter-active,
   .nav-pop-leave-active,
+  .nav-modal-in-enter-active,
+  .nav-modal-in-leave-active,
+  .nav-modal-out-enter-active,
+  .nav-modal-out-leave-active,
   .tabbar-slide-enter-active,
   .tabbar-slide-leave-active,
   .mobile-stack-list,
@@ -830,49 +918,56 @@ html.theme-transitioning * {
 }
 :root[data-theme="night"] {
   color-scheme: dark;
-  --canvas: #141414;
-  --side: #212121;
-  --paper: #191919;
-  --popover: #262626;
-  --drawer: #191919;
-  --glass: rgb(25 25 25 / 0.9);
-  --glass-strong: rgb(32 32 32 / 0.96);
-  --glass-border: rgb(255 255 255 / 0.11);
-  --dock: #191919;
-  --ink: #f3f2ee;
-  --ink-2: #c5c4c0;
-  --ink-3: #a6a5a1;
-  --line: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.16);
-  --chip: rgb(255 255 255 / 0.07);
-  --sel-side: rgb(255 255 255 / 0.055);
-  --sel-paper: #2b2b2b;
-  --sel-side-strong: rgb(111 151 255 / 0.17);
-  --sel-paper-strong: rgb(111 151 255 / 0.17);
-  --mark: rgb(111 151 255 / 0.18);
+  --canvas: #161513;
+  --side: #252420;
+  --paper: #1c1b18;
+  --popover: #2b2a26;
+  --drawer: #201f1c;
+  --glass: rgb(28 27 24 / 0.84);
+  --glass-strong: rgb(32 31 28 / 0.90);
+  --glass-border: rgb(255 251 245 / 0.09);
+  --dock: rgb(28 27 24 / 0.90);
+  --grouped-bg: #1c1b18;
+  --grouped-card: #252420;
+  --grouped-shadow: inset 0 0.5px 0 rgb(255 251 245 / 0.07), 0 0 0 1px rgb(255 251 245 / 0.065);
+  --sheet-bg: #201f1c;
+  --seg-thumb: #35342f;
+  --switch-thumb: #ffffff;
+  --switch-off: rgb(255 251 245 / 0.18);
+  --ink: #f3f1ea;
+  --ink-2: #c5c2b9;
+  --ink-3: #928f86;
+  --line: rgb(255 251 245 / 0.085);
+  --input: rgb(255 251 245 / 0.14);
+  --chip: rgb(255 251 245 / 0.07);
+  --sel-side: rgb(255 251 245 / 0.055);
+  --sel-paper: #2c2b27;
+  --sel-side-strong: rgb(217 119 87 / 0.16);
+  --sel-paper-strong: rgb(217 119 87 / 0.16);
+  --mark: rgb(217 119 87 / 0.18);
   --flash: #36322b;
-  --primary: #eef1f7;
-  --primary-foreground: #0e1016;
-  --accent-brand: #6f97ff;
-  --accent-brand-ink: #081022;
-  --accent-brand-soft: rgb(111 151 255 / 0.16);
-  --ring: #6f97ff;
-  --brand: #fb7185;
+  --primary: #f3f1ea;
+  --primary-foreground: #1a1916;
+  --accent-brand: #d97757;
+  --accent-brand-ink: #1a120e;
+  --accent-brand-soft: rgb(217 119 87 / 0.15);
+  --ring: #d97757;
+  --brand: #f26d78;
   --brand-foreground: #1b0a0e;
-  --destructive: #fb7185;
+  --destructive: #f26d78;
   --prov-ai: #4ade80;
   --prov-ai-soft: rgb(74 222 128 / 0.15);
   --prov-human: #fbbf24;
   --prov-human-soft: rgb(251 191 36 / 0.15);
   --prov-discuss: #fda48b;
-  --prov-discuss-soft: rgb(251 113 133 / 0.16);
-  --prov-muted: #9097aa;
-  --prov-muted-soft: rgb(255 255 255 / 0.07);
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -10px rgb(0 0 0 / 0.55);
-  --shadow-popover: 0 16px 40px -8px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.10);
-  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(0 0 0 / 0.45);
-  --shadow-btn-outline: inset 0 1px 0 rgb(255 255 255 / 0.06);
-  --shadow-pill: 0 4px 14px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.10);
+  --prov-discuss-soft: rgb(242 109 120 / 0.16);
+  --prov-muted: #928f86;
+  --prov-muted-soft: rgb(255 251 245 / 0.07);
+  --shadow-card: inset 0 1px 0 rgb(255 251 245 / 0.05), 0 8px 24px -10px rgb(0 0 0 / 0.55);
+  --shadow-popover: 0 16px 40px -8px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 251 245 / 0.10);
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-btn-outline: inset 0 1px 0 rgb(255 251 245 / 0.06);
+  --shadow-pill: 0 4px 14px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 251 245 / 0.08);
   --shadow-sheet: 0 -10px 36px rgb(0 0 0 / 0.68);
 }
 :root[data-theme="book"] {
@@ -881,10 +976,17 @@ html.theme-transitioning * {
   --side: #f4efe6;
   --popover: #fbf9f4;
   --glass: rgb(251 249 244 / 0.86);
-  --glass-strong: rgb(252 250 246 / 0.96);
+  --glass-strong: rgb(252 250 246 / 0.92);
   --glass-border: rgb(255 252 245 / 0.78);
   --drawer: rgb(244 239 230 / 0.97);
-  --dock: rgb(251 249 244 / 0.95);
+  --dock: rgb(251 249 244 / 0.94);
+  --grouped-bg: var(--side);
+  --grouped-card: var(--paper);
+  --grouped-shadow: 0 1px 2px rgb(48 34 20 / 0.04), 0 0 0 1px rgb(54 38 22 / 0.07);
+  --sheet-bg: var(--side);
+  --seg-thumb: var(--paper);
+  --switch-thumb: #ffffff;
+  --switch-off: rgb(54 38 22 / 0.18);
   --ink: #241e18;
   --ink-2: #5b4f43;
   --ink-3: #786a5c;
@@ -928,19 +1030,11 @@ html.theme-transitioning * {
     --mobile-tab-height: calc(61px + env(safe-area-inset-bottom, 0px));
     --mobile-tool-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent),
       0 0 0 0.75px color-mix(in srgb, var(--ink) 9%, transparent);
+    --mobile-composer-shadow: 0 2px 12px rgb(28 25 20 / 0.06), 0 0 0 0.5px var(--line);
   }
-  :root[data-theme="day"], :root:not([data-theme]) {
-    --ink: #171716;
-    --ink-2: #484846;
-    --ink-3: #6c6b67;
-    --side: #f7f7f5;
-    --line: #e8e8e5;
-    --input: #dcdcd8;
-    --chip: #f2f2f0;
-    --primary: var(--ink);
-    --sel-paper: var(--chip);
+  :root[data-theme="night"] {
+    --mobile-composer-shadow: 0 4px 16px rgb(0 0 0 / 0.35), inset 0 0.5px 0 rgb(255 251 245 / 0.08);
   }
-  :where(.lucide) { stroke-width: 1.75; }
   .mobile-header {
     position: relative;
     display: flex;
@@ -955,15 +1049,23 @@ html.theme-transitioning * {
     padding-bottom: 0;
     max-height: min(85dvh, calc(var(--visible-height, 100dvh) - var(--mobile-tab-height) - 12px));
   }
+  :root[data-mobile-tabs="hidden"] [data-slot="dialog-content"].mobile-sheet {
+    bottom: var(--keyboard-bottom, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    max-height: min(85dvh, calc(var(--visible-height, 100dvh) - 12px));
+  }
+  :root[data-mobile-tabs="hidden"][data-mobile-keyboard="open"] [data-slot="dialog-content"].mobile-sheet {
+    padding-bottom: 0;
+  }
   .mobile-greeting {
     font-size: var(--mobile-greeting);
-    font-weight: 430;
-    color: var(--ink-2);
-    letter-spacing: 0.015em;
-    line-height: 1.45;
-    padding-inline-start: 0.5em;
+    font-weight: 450;
+    color: var(--ink);
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    padding-inline-start: 0.4em;
   }
-  #record-body, #record-body .prose-sth p, .reader-sample {
+  #record-body, #record-body .prose-sth p {
     font-size: max(16px, var(--reader-size));
     line-height: var(--reader-leading);
   }
@@ -991,8 +1093,8 @@ html.theme-transitioning * {
   .mobile-pill:empty { display: none; }
   .mobile-pill > button { border-radius: 999px; min-width: 44px; min-height: 44px; }
   .mobile-pill > button:has(> svg:only-child) { width: 44px; padding: 0; }
-  .mobile-pill svg.lucide { width: 21px; height: 21px; }
-  :is([data-annotation-toolbar], [data-workbench-step="story"] [data-mobile-toolbar]) button > svg.lucide:not(.lucide-chevron-down) {
+  .mobile-pill > button > svg { width: 21px; height: 21px; }
+  :is([data-annotation-toolbar], [data-workbench-step="story"] [data-mobile-toolbar]) button > svg:not([data-caret]) {
     width: 20px;
     height: 20px;
   }
@@ -1035,41 +1137,22 @@ html.theme-transitioning * {
     --doc-title-size: 28px;
     --title-weight: 600;
     --radius: 0.6875rem;
-    --shadow-composer: 0 4px 14px -6px rgb(24 25 32 / 0.14);
+    --shadow-composer: 0 4px 14px -6px rgb(28 25 20 / 0.14);
   }
   :root[data-theme="day"], :root:not([data-theme]) {
-    --canvas: #f4f4f7;
-    --side: #f8f8f9;
-    --ink: #1c1c20;
-    --ink-2: #4d4e55;
-    --ink-3: #686971;
-    --primary: #202023;
-    --line: rgb(30 31 39 / 0.09);
-    --input: rgb(30 31 39 / 0.16);
-    --sel-paper: #f4f4f6;
-    --chip: rgb(28 29 33 / 0.055);
-    --accent-brand: #2854cc;
-    --accent-brand-soft: rgb(47 91 234 / 0.095);
-    --shadow-btn: 0 1px 2px rgb(25 25 31 / 0.08);
+    --shadow-btn: 0 1px 2px rgb(28 25 20 / 0.08);
     --shadow-btn-outline: none;
-    --shadow-card: 0 3px 8px -5px rgb(25 25 31 / 0.1);
+    --shadow-card: 0 3px 8px -5px rgb(28 25 20 / 0.10);
   }
   :root[data-theme="book"] {
     --ink-3: #706255;
   }
   :root[data-theme="night"] {
-    --accent-brand: #93afff;
-    --shadow-composer: 0 4px 16px -6px rgb(0 0 0 / 0.4);
+    --shadow-composer: 0 4px 16px -6px rgb(0 0 0 / 0.42);
   }
-  :where(button, a, [role="menuitem"]) > svg.lucide {
-    stroke-width: 1.75;
-  }
-  [data-studio-rail] > div button svg.lucide {
+  [data-studio-rail] > div button > svg {
     width: 1.125rem;
     height: 1.125rem;
-  }
-  [data-studio-rail] nav [aria-current] svg.lucide {
-    stroke-width: 2.15;
   }
   .atelier-seg, .atelier-seg > :is(button, span) {
     border-radius: 999px;
@@ -1093,10 +1176,6 @@ html.theme-transitioning * {
   }
 }
 
-.reading-swatch[data-swatch="day"] { background: #fff; color: #202020; }
-.reading-swatch[data-swatch="night"] { background: #191919; color: #f3f2ee; }
-.reading-swatch[data-swatch="book"] { background: #fbf9f4; color: #4c4034; }
-
 :root[data-size="small"] { --reader-size: 15.5px }
 :root[data-size="large"] { --reader-size: 20px }
 :root[data-size="xl"] { --reader-size: 23px }
@@ -1104,7 +1183,7 @@ html.theme-transitioning * {
 :root[data-spacing="relaxed"] { --reader-leading: 2.2 }
 :root[data-measure="short"] { --reader-width: 42rem }
 :root[data-measure="wide"] { --reader-width: 72rem }
-.prose-sth p, .reader-sample { font-size: var(--reader-size); line-height: var(--reader-leading) }
+.prose-sth p { font-size: var(--reader-size); line-height: var(--reader-leading) }
 .reader-measure {
   max-width: var(--reader-width);
   margin-inline: auto;

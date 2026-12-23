@@ -2,22 +2,22 @@
 // 全站搜索与客户端命令面板（Ctrl/Cmd+K）：支持 ↑↓/Enter 键盘直达、快捷动作与跨资源筛选。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  Bookmark,
-  BookOpen,
-  CircleHelp,
-  CornerDownLeft,
-  FileText,
-  Image as ImageIcon,
-  Link2,
-  MapPin,
-  NotebookPen,
-  Palette,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  User,
-  X,
-} from '@lucide/vue'
+  PhBookmarkSimple as Bookmark,
+  PhBookOpen as BookOpen,
+  PhQuestion as CircleHelp,
+  PhArrowElbowDownLeft as CornerDownLeft,
+  PhFileText as FileText,
+  PhImage as ImageIcon,
+  PhLinkSimple as Link2,
+  PhMapPin as MapPin,
+  PhNotebook as NotebookPen,
+  PhPalette as Palette,
+  PhPlus as Plus,
+  PhMagnifyingGlass as Search,
+  PhSlidersHorizontal as SlidersHorizontal,
+  PhUser as User,
+  PhX as X,
+} from '@phosphor-icons/vue'
 import { assetContentHref } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import type { ResourceKind, ReviewStatus, SearchItem } from '../api/provenance-types'

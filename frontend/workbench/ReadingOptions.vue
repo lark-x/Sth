@@ -1,110 +1,84 @@
 <script setup lang="ts">
 import { useMobilePanel } from '../navigation/context'
 import { useMediaQuery } from '@vueuse/core'
-import { Check, Type, X } from '@lucide/vue'
+import { IconAppearance, IconClose } from '../components/icons/CoreIcons'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
 import { reader, themes, sizes, spacing, measures } from './reading'
+
 const mobile = useMediaQuery('(width < 64rem)')
 const open = useMobilePanel('reading')
-const groups = [
-  ['theme', '主题', themes], ['size', '正文字号', sizes],
-  ['measure', '正文宽度', measures], ['spacing', '行距', spacing],
-] as const
+const themeOptions = Object.entries(themes).map(([value, label]) => ({ value, label }))
 const sizeOptions = Object.entries(sizes).map(([value, label]) => ({ value, label }))
 const spacingOptions = Object.entries(spacing).map(([value, label]) => ({ value, label }))
+const measureOptions = Object.entries(measures).map(([value, label]) => ({ value, label }))
 </script>
 <template>
   <Dialog :open="mobile ? open : undefined" @update:open="mobile && (open = $event)">
     <DialogTrigger as-child>
       <slot name="trigger">
-        <Button variant="ghost" size="icon" aria-label="主题与排版" title="主题与排版"><Type aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label="主题与排版" title="主题与排版" class="size-10 rounded-xl text-ink-2 hover:bg-sel-side hover:text-ink"><IconAppearance class="size-4" /></Button>
       </slot>
     </DialogTrigger>
     <DialogContent
       :show-close-button="false"
-      class="mobile-sheet atelier-drawer max-h-[90dvh] overflow-y-auto bg-paper max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:flex max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:flex-col max-md:gap-0 max-md:overflow-hidden max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:p-0 md:max-w-lg"
+      class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line md:max-w-md md:rounded-2xl md:border md:border-line"
     >
-      <header class="relative flex shrink-0 items-center justify-end max-md:min-h-14 max-md:px-3 md:block">
-        <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:text-left md:text-lg">主题与排版</DialogTitle>
+      <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <header class="relative flex min-h-13 shrink-0 items-center justify-end border-b border-line px-4">
+        <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">主题与排版</DialogTitle>
         <DialogClose as-child>
-          <Button type="button" variant="ghost" size="sm" class="text-ink md:hidden">完成</Button>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-transparent text-ink-2 hover:bg-chip/60 sm:size-10 md:size-8" aria-label="关闭">
+            <IconClose class="size-4.5" />
+          </Button>
         </DialogClose>
       </header>
-      <DialogClose as-child>
-        <Button type="button" variant="ghost" size="icon" class="absolute top-4 right-4 hidden md:inline-flex" aria-label="关闭"><X aria-hidden="true" /></Button>
-      </DialogClose>
-      <DialogDescription class="hidden md:block">同步保存在当前工作区。字号、宽度与行距用于正文。</DialogDescription>
+      <DialogDescription class="sr-only">切换主题、字体大小、行距与正文宽度，同步保存在当前工作区。</DialogDescription>
 
-      <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-5 md:hidden">
-        <fieldset>
-          <legend class="mb-2 text-meta font-medium text-ink-2">主题</legend>
-          <div class="grid grid-cols-3 gap-2">
-            <Button
-              v-for="(title, id) in themes"
-              :key="id"
-              type="button"
-              variant="ghost"
-              class="relative h-auto min-h-0 flex-col gap-2 rounded-2xl border p-1.5 text-ink sm:h-auto coarse:h-auto"
-              :class="reader.theme === id ? 'border-ink bg-chip hover:bg-chip' : 'border-line bg-paper hover:bg-side'"
-              :aria-label="title"
-              :aria-pressed="reader.theme === id"
-              @click="reader.theme = String(id)"
-            >
-              <span
-                aria-hidden="true"
-                class="reading-swatch relative flex h-16 w-full items-center justify-center rounded-xl border border-line text-title"
-                :data-swatch="id"
-              >
-                Aa
-                <span v-if="reader.theme === id" class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Check class="size-3" />
-                </span>
-              </span>
-              <span aria-hidden="true" class="block w-full text-center text-meta font-medium text-ink">{{ title }}</span>
-            </Button>
+      <div class="p-4">
+        <div class="ios-group ios-list">
+          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+            <span class="shrink-0 text-row font-medium text-ink md:text-ui">主题</span>
+            <AtelierSegmented
+              :model-value="reader.theme"
+              :options="themeOptions"
+              aria-label="主题"
+              size="xs"
+              @update:model-value="reader.theme = $event"
+            />
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend class="mb-2 text-meta font-medium text-ink-2">正文字号</legend>
-          <AtelierSegmented
-            :model-value="reader.size"
-            :options="sizeOptions"
-            aria-label="正文字号"
-            size="xs"
-            full-width
-            @update:model-value="reader.size = $event"
-          />
-        </fieldset>
-
-        <fieldset>
-          <legend class="mb-2 text-meta font-medium text-ink-2">行距</legend>
-          <AtelierSegmented
-            :model-value="reader.spacing"
-            :options="spacingOptions"
-            aria-label="行距"
-            size="xs"
-            full-width
-            @update:model-value="reader.spacing = $event"
-          />
-        </fieldset>
-
-        <div class="rounded-2xl border border-line bg-side px-4 py-4">
-          <p class="prose-sth m-0"><span class="reader-sample">风从雾港吹来，远处的帆慢慢亮了。</span></p>
+          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+            <span class="shrink-0 text-row font-medium text-ink md:text-ui">字体大小</span>
+            <AtelierSegmented
+              :model-value="reader.size"
+              :options="sizeOptions"
+              aria-label="字体大小"
+              size="xs"
+              @update:model-value="reader.size = $event"
+            />
+          </div>
+          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+            <span class="shrink-0 text-row font-medium text-ink md:text-ui">行距</span>
+            <AtelierSegmented
+              :model-value="reader.spacing"
+              :options="spacingOptions"
+              aria-label="行距"
+              size="xs"
+              @update:model-value="reader.spacing = $event"
+            />
+          </div>
+          <div class="hidden min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:flex">
+            <span class="shrink-0 text-row font-medium text-ink md:text-ui">正文宽度</span>
+            <AtelierSegmented
+              :model-value="reader.measure"
+              :options="measureOptions"
+              aria-label="正文宽度"
+              size="xs"
+              @update:model-value="reader.measure = $event"
+            />
+          </div>
         </div>
-      </div>
-
-      <div class="hidden md:contents">
-        <fieldset v-for="[field, label, choices] in groups" :key="field">
-          <legend class="mb-2 text-ui font-medium">{{ label }}</legend>
-          <div class="flex flex-wrap gap-2">
-            <Button v-for="(title, id) in choices" :key="id" :aria-pressed="reader[field] === id"
-              :variant="reader[field] === id ? 'default' : 'outline'" @click="reader[field] = String(id)">{{ title }}</Button>
-          </div>
-        </fieldset>
-        <p class="prose-sth rounded-lg border border-line p-4"><span class="reader-sample">风从雾港吹来，远处的帆慢慢亮了。</span></p>
       </div>
     </DialogContent>
   </Dialog>

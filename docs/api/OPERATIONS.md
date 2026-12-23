@@ -5916,6 +5916,7 @@ Read image creation preferences and whether ComfyUI and GPT Image are configured
 | `textModelReady` | 是 | boolean | — |
 | `defaultService` | 是 | "auto" / "comfyui" / "gpt-image" | — |
 | `services` | 是 | array&lt;object { id, label, available, capabilities, message }&gt; | 元素约束：不接受额外属性 |
+| `router` | 是 | object { baseUrl, model, protocol, size, quality, hasKey, activeSource } | 不接受额外属性 |
 
 <a id="art-settings-change"></a>
 
@@ -5923,7 +5924,7 @@ Read image creation preferences and whether ComfyUI and GPT Image are configured
 
 类型：**写入**。契约位置：`operations[187]`。
 
-Change prompt preview and the default image service using optimistic revision checks.
+Change prompt preview, default image service, and optional OpenAI-compatible image router configuration using optimistic revision checks.
 
 **输入 input**
 
@@ -5932,6 +5933,7 @@ Change prompt preview and the default image service using optimistic revision ch
 | `expectedRevision` | 是 | integer | 最小值 0；最大值 9007199254740991 |
 | `promptPreview` | 否 | boolean | — |
 | `defaultService` | 否 | "auto" / "comfyui" / "gpt-image" | — |
+| `router` | 否 | object { baseUrl, model, protocol, size, quality, apiKey } | 不接受额外属性 |
 
 **输出 result**
 
@@ -5942,6 +5944,7 @@ Change prompt preview and the default image service using optimistic revision ch
 | `textModelReady` | 是 | boolean | — |
 | `defaultService` | 是 | "auto" / "comfyui" / "gpt-image" | — |
 | `services` | 是 | array&lt;object { id, label, available, capabilities, message }&gt; | 元素约束：不接受额外属性 |
+| `router` | 是 | object { baseUrl, model, protocol, size, quality, hasKey, activeSource } | 不接受额外属性 |
 
 <a id="art-branch-open"></a>
 

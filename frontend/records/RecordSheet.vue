@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { X } from '@lucide/vue'
+import { IconClose } from '../components/icons/CoreIcons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
@@ -10,14 +10,15 @@ const emit = defineEmits<{ close: []; keydown: [event: KeyboardEvent] }>()
 <template>
   <Dialog :open="true" @update:open="!$event && !busy && emit('close')">
     <DialogContent :show-close-button="false" :aria-describedby="undefined"
-      class="mobile-sheet atelier-drawer flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden border-0 p-0 max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:pb-safe-inset md:max-w-xl"
+      class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-xl md:border md:border-line md:bg-paper"
       @keydown="emit('keydown', $event)" @close-auto-focus.prevent>
-      <div class="flex shrink-0 items-center justify-between gap-3 pt-3 pr-4 pl-5 sm:border-b sm:border-line sm:pb-3">
+      <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <div class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
         <DialogTitle class="text-head font-semibold">{{ title }}</DialogTitle>
         <div class="flex items-center gap-1">
           <slot name="action" />
-          <Button type="button" variant="ghost" size="icon" class="rounded-full bg-chip" :aria-label="closeLabel" :disabled="busy" @click="emit('close')">
-            <X class="size-5" aria-hidden="true" />
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-10" :aria-label="closeLabel" :disabled="busy" @click="emit('close')">
+            <IconClose class="size-4.5" />
           </Button>
         </div>
       </div>

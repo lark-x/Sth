@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ChevronRight, FilePlus2, RotateCcw, Search, Sparkles, X } from '@lucide/vue'
+import { PhCaretRight as ChevronRight, PhFilePlus as FilePlus2, PhArrowCounterClockwise as RotateCcw, PhMagnifyingGlass as Search, PhSparkle as Sparkles, PhX as X } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

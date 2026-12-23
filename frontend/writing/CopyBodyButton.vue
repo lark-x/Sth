@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy } from '@lucide/vue'
+import { PhCopy as Copy } from '@phosphor-icons/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '../components/ui/button'
 

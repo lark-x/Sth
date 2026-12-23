@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Eye, RefreshCw } from '@lucide/vue'
+import { PhEye as Eye, PhArrowsClockwise as RefreshCw } from '@phosphor-icons/vue'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 import {

@@ -3,6 +3,15 @@ import { createHash, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export type ArtServiceId = 'comfyui' | 'gpt-image';
+export type ArtRouterProtocol = 'auto' | 'images' | 'chat';
+export type StoredArtRouter = {
+  baseUrl: string;
+  model: string;
+  protocol: ArtRouterProtocol;
+  size: string;
+  quality: string;
+  apiKey?: string;
+};
 export type ArtMethod = 'generate' | 'edit' | 'redraw';
 export type ArtCapabilities = { generate: boolean; edit: boolean; redraw: boolean; multi: boolean };
 export type ArtServiceInfo = {
@@ -63,6 +72,8 @@ type GptRuntime = {
   model: string;
   size: string;
   quality: string;
+  protocol: ArtRouterProtocol;
+  source: 'router' | 'env';
 };
 
 export type ArtRuntime = {
@@ -211,15 +222,37 @@ function gptRuntime(env: NodeJS.ProcessEnv): { runtime?: GptRuntime; message: st
     const quality = env.STH_GPT_IMAGE_QUALITY?.trim() || 'auto';
     if (!/^[\w./:-]{1,200}$/.test(model)) return { message: 'GPT Image 模型名格式无效。' };
     if (!/^\d{2,5}x\d{2,5}$/.test(size)) return { message: 'GPT Image 尺寸格式应为宽x高。' };
-    return { message: 'GPT Image 已配置。', runtime: { endpoint, apiKey, model, size, quality } };
+    return { message: 'GPT Image 已配置。', runtime: { endpoint, apiKey, model, size, quality, protocol: 'images', source: 'env' } };
   } catch (error) {
     return { message: error instanceof Error ? error.message : 'GPT Image 配置无效。' };
   }
 }
 
-export function artRuntime(env: NodeJS.ProcessEnv = process.env): ArtRuntime {
+function routerGptRuntime(router: StoredArtRouter): { runtime?: GptRuntime; message: string } {
+  try {
+    const endpoint = cleanUrl(router.baseUrl, '模型路由地址');
+    endpoint.pathname = endpoint.pathname.replace(/\/+$/, '');
+    const model = router.model.trim();
+    const size = router.size?.trim() || '1024x1024';
+    const quality = router.quality?.trim() || 'auto';
+    const apiKey = router.apiKey?.trim() || '';
+    if (!/^[^\s\p{Cc}\p{Surrogate}]{1,200}$/u.test(model)) return { message: '绘图模型名格式无效。' };
+    if (!/^\d{2,5}x\d{2,5}$/.test(size)) return { message: '尺寸格式应为宽x高。' };
+    if (apiKey && !/^[\x21-\x7e]+$/.test(apiKey)) return { message: '模型路由密钥格式无效。' };
+    const protocol: ArtRouterProtocol = router.protocol === 'images' || router.protocol === 'chat' ? router.protocol : 'auto';
+    return {
+      message: `已连接模型路由（${model}）。`,
+      runtime: { endpoint, apiKey, model, size, quality, protocol, source: 'router' },
+    };
+  } catch (error) {
+    return { message: error instanceof Error ? error.message : '模型路由配置无效。' };
+  }
+}
+
+export function artRuntime(env: NodeJS.ProcessEnv = process.env, router?: StoredArtRouter): ArtRuntime {
   const comfy = comfyRuntime(env);
-  const gpt = gptRuntime(env);
+  const gpt = router?.baseUrl?.trim() && router?.model?.trim() ? routerGptRuntime(router) : gptRuntime(env);
+  const gptLabel = gpt.runtime?.source === 'router' ? '模型路由' : 'GPT Image';
   const services: ArtServiceInfo[] = [
     {
       id: 'comfyui',
@@ -235,7 +268,7 @@ export function artRuntime(env: NodeJS.ProcessEnv = process.env): ArtRuntime {
     },
     {
       id: 'gpt-image',
-      label: 'GPT Image',
+      label: gptLabel,
       available: Boolean(gpt.runtime),
       capabilities: { generate: Boolean(gpt.runtime), edit: Boolean(gpt.runtime), redraw: Boolean(gpt.runtime), multi: Boolean(gpt.runtime) },
       message: gpt.message,
@@ -434,19 +467,63 @@ function gptUrl(runtime: GptRuntime, path: string) {
   return new URL(`${base}/${path}`);
 }
 
-async function parseGptImage(response: Response, request: typeof fetch, signal: AbortSignal, providerJobId?: string) {
+function gptHeaders(runtime: GptRuntime): Record<string, string> {
+  return runtime.apiKey ? { Authorization: `Bearer ${runtime.apiKey}` } : {};
+}
+
+class UnsupportedProtocolError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+async function decodeImageSource(
+  source: string,
+  request: typeof fetch,
+  signal: AbortSignal,
+  label: string,
+): Promise<Uint8Array | undefined> {
+  const dataMatch = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i.exec(source.trim());
+  if (dataMatch) {
+    return Buffer.from(dataMatch[1]!.replace(/\s+/g, ''), 'base64');
+  }
+  const url = URL.parse(source.trim());
+  if (!url || !['http:', 'https:'].includes(url.protocol)) {
+    throw new ArtServiceError('failed', `${label} 返回了无效的图片下载地址。`);
+  }
+  const download = await request(url, { redirect: 'error', signal });
+  if (!download.ok) {
+    await download.body?.cancel().catch(() => {});
+    throw new ArtServiceError('unknown', `${label} 图片下载失败（HTTP ${download.status}）。`);
+  }
+  return readBounded(download, maxImageBytes);
+}
+
+async function parseGptImage(
+  response: Response,
+  request: typeof fetch,
+  signal: AbortSignal,
+  label: string,
+  allowProtocolFallback: boolean,
+  providerJobId?: string,
+) {
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
+    if (allowProtocolFallback && [404, 405, 501].includes(response.status)) {
+      throw new UnsupportedProtocolError(response.status);
+    }
     if (response.status === 401 || response.status === 403) {
-      throw new ArtServiceError('failed', 'GPT Image 连接被拒绝，请检查密钥和模型权限。');
+      throw new ArtServiceError('failed', `${label} 连接被拒绝，请检查密钥和模型权限。`);
     }
     if (response.status === 429 || response.status === 402) {
-      throw new ArtServiceError('failed', 'GPT Image 额度暂时用完，请稍后重试。');
+      throw new ArtServiceError('failed', `${label} 额度暂时用完，请稍后重试。`);
     }
     if (response.status === 400 || response.status === 413) {
-      throw new ArtServiceError('failed', 'GPT Image 拒绝了本次请求，请检查提示词、尺寸或参考图。');
+      throw new ArtServiceError('failed', `${label} 拒绝了本次请求，请检查提示词、尺寸或参考图。`);
     }
-    throw new ArtServiceError(response.status >= 500 ? 'unknown' : 'failed', `GPT Image 返回 HTTP ${response.status}。`);
+    throw new ArtServiceError(response.status >= 500 ? 'unknown' : 'failed', `${label} 返回 HTTP ${response.status}。`);
   }
   const data = await readJson(response, maxJsonBytes);
   const first = Array.isArray(data.data) ? object(data.data[0]) : undefined;
@@ -454,30 +531,23 @@ async function parseGptImage(response: Response, request: typeof fetch, signal: 
   if (typeof first?.b64_json === 'string' && first.b64_json.length > 0) {
     bytes = Buffer.from(first.b64_json, 'base64');
   } else if (typeof first?.url === 'string') {
-    const url = URL.parse(first.url);
-    if (!url || !['http:', 'https:'].includes(url.protocol)) {
-      throw new ArtServiceError('failed', 'GPT Image 返回了无效的图片下载地址。');
-    }
-    const download = await request(url, { redirect: 'error', signal });
-    if (!download.ok) {
-      await download.body?.cancel().catch(() => {});
-      throw new ArtServiceError('unknown', `GPT Image 图片下载失败（HTTP ${download.status}）。`);
-    }
-    bytes = await readBounded(download, maxImageBytes);
+    bytes = await decodeImageSource(first.url, request, signal, label);
   }
-  if (!bytes) throw new ArtServiceError('failed', 'GPT Image 响应中没有图片数据。');
+  if (!bytes) throw new ArtServiceError('failed', `${label} 响应中没有图片数据。`);
   const checked = validatedArtImage(bytes);
   return { ...checked, ...(providerJobId ? { providerJobId } : {}) };
 }
 
-async function runGpt(runtime: GptRuntime, input: ArtImageRequest, env: NodeJS.ProcessEnv): Promise<ArtImageResult> {
-  if (input.parameters?.model && input.parameters.model !== runtime.model) {
-    throw new ArtServiceError('failed', '排队期间绘图模型已更改，请确认当前设置后重新生成。');
-  }
-  const parameters = artRuntime(env).describe('gpt-image', input.parameters);
-  const size = typeof input.parameters?.size === 'string' ? input.parameters.size : runtime.size;
-  const quality = typeof input.parameters?.quality === 'string' ? input.parameters.quality : runtime.quality;
-  const headers = { Authorization: `Bearer ${runtime.apiKey}` };
+async function runGptImages(
+  runtime: GptRuntime,
+  input: ArtImageRequest,
+  parameters: ArtProviderParameters,
+  size: string,
+  quality: string,
+  label: string,
+  allowProtocolFallback: boolean,
+): Promise<ArtImageResult> {
+  const headers = gptHeaders(runtime);
   if (input.method === 'edit') {
     if (!input.reference) throw new ArtServiceError('failed', '原图修改缺少参考图片。');
     const form = new FormData();
@@ -493,25 +563,169 @@ async function runGpt(runtime: GptRuntime, input: ArtImageRequest, env: NodeJS.P
     const response = await input.request(gptUrl(runtime, 'images/edits'), {
       method: 'POST', headers, body: form, redirect: 'error', signal: input.signal,
     });
-    const image = await parseGptImage(response, input.request, input.signal);
-    return { ...image, parameters: { ...parameters, size, quality } };
+    const image = await parseGptImage(response, input.request, input.signal, label, allowProtocolFallback);
+    return { ...image, parameters: { ...parameters, size, quality, protocol: 'images' } };
   }
   const response = await input.request(gptUrl(runtime, 'images/generations'), {
     method: 'POST', redirect: 'error', signal: input.signal,
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: runtime.model, prompt: input.prompt, n: 1, size, quality }),
   });
-  const image = await parseGptImage(response, input.request, input.signal);
-  return { ...image, parameters: { ...parameters, size, quality } };
+  const image = await parseGptImage(response, input.request, input.signal, label, allowProtocolFallback);
+  return { ...image, parameters: { ...parameters, size, quality, protocol: 'images' } };
+}
+
+async function parseChatImage(
+  response: Response,
+  request: typeof fetch,
+  signal: AbortSignal,
+  label: string,
+) {
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status === 401 || response.status === 403) {
+      throw new ArtServiceError('failed', `${label} 连接被拒绝，请检查密钥和模型权限。`);
+    }
+    if (response.status === 429 || response.status === 402) {
+      throw new ArtServiceError('failed', `${label} 额度暂时用完，请稍后重试。`);
+    }
+    if (response.status === 400 || response.status === 413) {
+      throw new ArtServiceError('failed', `${label} 拒绝了本次请求，请检查提示词或参考图。`);
+    }
+    throw new ArtServiceError(response.status >= 500 ? 'unknown' : 'failed', `${label} 返回 HTTP ${response.status}。`);
+  }
+  const data = await readJson(response, maxJsonBytes);
+  const choice = object(Array.isArray(data.choices) ? data.choices[0] : undefined);
+  const message = object(choice?.message);
+  let bytes: Uint8Array | undefined;
+
+  if (Array.isArray(message?.images)) {
+    for (const rawItem of message.images) {
+      const item = object(rawItem);
+      const imageUrl = object(item?.image_url);
+      if (typeof imageUrl?.url === 'string' && imageUrl.url) {
+        bytes = await decodeImageSource(imageUrl.url, request, signal, label);
+        break;
+      }
+      if (typeof item?.url === 'string' && item.url) {
+        bytes = await decodeImageSource(item.url, request, signal, label);
+        break;
+      }
+      if (typeof item?.b64_json === 'string' && item.b64_json) {
+        bytes = Buffer.from(item.b64_json, 'base64');
+        break;
+      }
+    }
+  }
+
+  if (!bytes && Array.isArray(message?.content)) {
+    for (const rawPart of message.content) {
+      const part = object(rawPart);
+      if (part?.type === 'image_url') {
+        const imageUrl = object(part.image_url);
+        if (typeof imageUrl?.url === 'string' && imageUrl.url) {
+          bytes = await decodeImageSource(imageUrl.url, request, signal, label);
+          break;
+        }
+      }
+      if (part?.type === 'image') {
+        const source = object(part.source);
+        if (typeof source?.data === 'string' && source.data) {
+          bytes = Buffer.from(source.data, 'base64');
+          break;
+        }
+        if (typeof part.b64_json === 'string' && part.b64_json) {
+          bytes = Buffer.from(part.b64_json, 'base64');
+          break;
+        }
+      }
+    }
+  }
+
+  if (!bytes && typeof message?.content === 'string') {
+    const dataUri = /data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)/i.exec(message.content);
+    if (dataUri) {
+      bytes = Buffer.from(dataUri[1]!, 'base64');
+    } else {
+      const mdImage = /!\[[^\]]*]\((https?:\/\/[^\s)]+)\)/i.exec(message.content);
+      if (mdImage) bytes = await decodeImageSource(mdImage[1]!, request, signal, label);
+    }
+  }
+
+  if (!bytes) throw new ArtServiceError('failed', `${label} 的 Chat 响应中没有找到图片数据。`);
+  return validatedArtImage(bytes);
+}
+
+async function runGptChat(
+  runtime: GptRuntime,
+  input: ArtImageRequest,
+  parameters: ArtProviderParameters,
+  size: string,
+  quality: string,
+  label: string,
+): Promise<ArtImageResult> {
+  const headers = { ...gptHeaders(runtime), 'Content-Type': 'application/json' };
+  const messages = input.method === 'edit' && input.reference
+    ? [{
+        role: 'user',
+        content: [
+          { type: 'text', text: input.prompt },
+          {
+            type: 'image_url',
+            image_url: {
+              url: `data:${input.reference.contentType};base64,${Buffer.from(input.reference.bytes).toString('base64')}`,
+            },
+          },
+        ],
+      }]
+    : [{ role: 'user', content: input.prompt }];
+  if (input.method === 'edit' && !input.reference) {
+    throw new ArtServiceError('failed', '原图修改缺少参考图片。');
+  }
+  const response = await input.request(gptUrl(runtime, 'chat/completions'), {
+    method: 'POST', redirect: 'error', signal: input.signal, headers,
+    body: JSON.stringify({ model: runtime.model, stream: false, messages }),
+  });
+  const image = await parseChatImage(response, input.request, input.signal, label);
+  return { ...image, parameters: { ...parameters, size, quality, protocol: 'chat' } };
+}
+
+async function runGpt(
+  runtime: GptRuntime,
+  input: ArtImageRequest,
+  env: NodeJS.ProcessEnv,
+  router?: StoredArtRouter,
+): Promise<ArtImageResult> {
+  if (input.parameters?.model && input.parameters.model !== runtime.model) {
+    throw new ArtServiceError('failed', '排队期间绘图模型已更改，请确认当前设置后重新生成。');
+  }
+  const label = runtime.source === 'router' ? '模型路由' : 'GPT Image';
+  const parameters = artRuntime(env, router).describe('gpt-image', input.parameters);
+  const size = typeof input.parameters?.size === 'string' ? input.parameters.size : runtime.size;
+  const quality = typeof input.parameters?.quality === 'string' ? input.parameters.quality : runtime.quality;
+  if (runtime.protocol === 'chat') {
+    return runGptChat(runtime, input, parameters, size, quality, label);
+  }
+  if (runtime.protocol === 'images') {
+    return runGptImages(runtime, input, parameters, size, quality, label, false);
+  }
+  try {
+    return await runGptImages(runtime, input, parameters, size, quality, label, true);
+  } catch (error) {
+    if (error instanceof UnsupportedProtocolError) {
+      return runGptChat(runtime, input, parameters, size, quality, label);
+    }
+    throw error;
+  }
 }
 
 export async function generateArtImage(service: ArtServiceId, input: ArtImageRequest,
-  env: NodeJS.ProcessEnv = process.env): Promise<ArtImageResult> {
-  const runtime = artRuntime(env);
+  env: NodeJS.ProcessEnv = process.env, router?: StoredArtRouter): Promise<ArtImageResult> {
+  const runtime = artRuntime(env, router);
   if (service === 'comfyui') {
     if (!runtime.comfy) throw new ArtServiceError('unsupported', 'ComfyUI 尚未配置。');
     return runComfy(runtime.comfy, input, env);
   }
-  if (!runtime.gpt) throw new ArtServiceError('unsupported', 'GPT Image 尚未配置。');
-  return runGpt(runtime.gpt, input, env);
+  if (!runtime.gpt) throw new ArtServiceError('unsupported', '尚未配置绘图服务或模型路由。');
+  return runGpt(runtime.gpt, input, env, router);
 }

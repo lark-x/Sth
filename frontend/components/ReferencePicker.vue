@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { PhCaretDown as ChevronDown } from '@phosphor-icons/vue'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
