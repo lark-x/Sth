@@ -1,39 +1,34 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { ChevronDownIcon as ChevronDown, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { LIBRARY } from './library'
 import { CREATION, closeCreation, submitCreation } from './creation'
 
 defineEmits<{ close: [event: Event] }>()
 const id = useId()
-const sheetDrag = useSheetDrag({ onClose: closeCreation, disabled: () => CREATION.busy })
 </script>
 
 <template>
   <Dialog :open="CREATION.open" @update:open="!$event && closeCreation()">
-    <DialogContent
-      :show-close-button="false"
-      class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
-      @touchstart.passive="sheetDrag.onTouchStart"
-      @touchmove="sheetDrag.onTouchMove"
-      @touchend="sheetDrag.onTouchEnd()"
-      @touchcancel="sheetDrag.onTouchCancel"
+    <AtelierSheet
+      :disabled="CREATION.busy"
+      class="md:max-w-md"
+      @close="closeCreation"
       @close-auto-focus="$emit('close', $event)"
     >
-      <div data-sheet-handle class="shrink-0">
-        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <template #header>
         <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
           <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">{{ CREATION.kind === 'project' ? '新建作品' : '新建章节' }}</DialogTitle>
           <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭" @click="closeCreation">
             <X class="size-4.5" aria-hidden="true" />
           </Button>
         </div>
-      </div>
+      </template>
       <form class="scroll-sth min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4" :aria-label="CREATION.kind === 'project' ? '新建作品' : '新建章节'" :aria-busy="CREATION.busy" @submit.prevent="submitCreation">
         <DialogDescription class="px-1 text-meta text-ink-3">{{ CREATION.kind === 'project' ? '为作品取一个名字。' : '章节建好后，就可以开始写第一幕。' }}</DialogDescription>
         <div class="ios-group ios-list">
@@ -64,6 +59,6 @@ const sheetDrag = useSheetDrag({ onClose: closeCreation, disabled: () => CREATIO
           <Button type="submit" variant="default" class="h-11 flex-1 rounded-full font-medium" :disabled="CREATION.busy">{{ CREATION.busy ? '正在创建…' : CREATION.uncertain ? '重试' : '创建' }}</Button>
         </div>
       </form>
-    </DialogContent>
+    </AtelierSheet>
   </Dialog>
 </template>

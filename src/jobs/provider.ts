@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { readBounded } from '../ai/index.ts';
 import { maxImageBytes, sha256 } from './storage.ts';
+
+export { readBounded } from '../ai/index.ts';
 
 export type ProviderParameters = Record<string, string | number | boolean>;
 export type ProviderRequest = { requestId: string; prompt: string };
@@ -46,32 +49,6 @@ type WorkflowNode = { class_type: string; inputs: JsonObject };
 
 function object(value: unknown): JsonObject | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as JsonObject : undefined;
-}
-
-export async function readBounded(response: Response, limit: number) {
-  const length = Number(response.headers.get('content-length'));
-  if (!response.body) throw new Error('Empty response');
-  if (length > limit) {
-    await response.body.cancel();
-    throw new Error('Response exceeds size limit');
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return Buffer.concat(chunks, total);
-      total += value.byteLength;
-      if (total > limit) {
-        await reader.cancel();
-        throw new Error('Response exceeds size limit');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 async function readJson(response: Response) {

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { readAssetBinary } from '../assets/index.ts';
-import { OperationError } from '../core/index.ts';
+import { createPollingWorker, OperationError } from '../core/index.ts';
 import { parseProviderOutput } from './composition.ts';
 import type { Generation } from './contracts.ts';
 import { createOpenAICompatibleProvider, GenerationProviderError, type GenerationProvider } from './provider.ts';
@@ -131,34 +131,9 @@ export function startGenerationWorker(db: DatabaseSync, options: GenerationWorke
     onError = error => console.error('Generation worker error', error) } = options;
   requireInterval(pollIntervalMs, 'pollIntervalMs');
   requireInterval(timeoutMs, 'timeoutMs');
-  let stopped = false;
-  let timer: ReturnType<typeof setTimeout>;
-  let current: Promise<void> | undefined;
-
-  function schedule(delay: number) {
-    timer = setTimeout(() => {
-      current = tick();
-    }, delay);
-    timer.unref();
-  }
-
-  async function tick() {
-    let processed = false;
-    try {
-      processed = await processNextGeneration(db, provider, timeoutMs);
-    } catch (error) {
-      onError(error);
-    } finally {
-      if (!stopped) schedule(processed ? 0 : pollIntervalMs);
-    }
-  }
-
-  schedule(0);
-  return {
-    async stop() {
-      stopped = true;
-      clearTimeout(timer);
-      await current;
-    },
-  };
+  return createPollingWorker({
+    pollIntervalMs,
+    onError,
+    run: () => processNextGeneration(db, provider, timeoutMs),
+  });
 }

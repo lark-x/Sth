@@ -3,6 +3,7 @@ import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged }
 import type { CharacterSummary } from '../characters/types'
 import type { Entity } from '../entities/types'
 import { all } from '../api/paginate'
+import { fetchProjectTargets } from '../library/targets'
 import type { SetFactInput, StoryFact } from '../../src/story/fact-contracts.ts'
 
 // Type-only imports keep the exact backend contract without bundling server code.
@@ -82,13 +83,10 @@ export async function loadFactTargets(projectId: string) {
   state.targetsLoading = true
   state.targetsError = ''
   try {
-    const [characters, entities] = await Promise.all([
-      all<CharacterSummary>('character.list', {}), all<Entity>('entity.list', {}),
-    ])
+    const { characters, entities } = await fetchProjectTargets(projectId)
     if (targetLoads.get(projectId) !== ticket) return
-    const belongs = (entry: { projectId?: string }) => !entry.projectId || entry.projectId === projectId
-    state.characters = characters.filter(belongs).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
-    state.entities = entities.filter(belongs).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    state.characters = characters
+    state.entities = entities
   } catch (error) {
     if (targetLoads.get(projectId) === ticket) state.targetsError = describe(error)
   } finally {

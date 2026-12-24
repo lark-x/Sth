@@ -12,8 +12,9 @@ import {
   Square3Stack3DIcon as Layers,
   AdjustmentsHorizontalIcon as Type,
 } from '@heroicons/vue/24/outline'
+import { AtelierSheet } from '@/components/atelier'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { reader, themes } from '../workbench/reading'
 import TextModels from '../settings/TextModels.vue'
@@ -21,7 +22,6 @@ import { callOperation } from '../api/invoke'
 import type { RecentItem } from '../api/types'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import { formatRelativeTime } from '../lib/time'
-import { useSheetDrag } from '../lib/sheet-drag'
 import MobileMenuButton from './MobileMenuButton.vue'
 import { STUDIO_SHELL } from './studio-state'
 
@@ -30,7 +30,6 @@ const { navigate, openSearch } = useRouter()
 const recent = ref<RecentItem[]>([])
 const loading = ref(false)
 const recentOpen = useMobilePanel('recent')
-const recentSheetDrag = useSheetDrag({ onClose: () => { recentOpen.value = false } })
 const recentItems = computed(() => recent.value.slice(0, 6))
 const themeLabel = computed(() => themes[reader.theme as keyof typeof themes] ?? '')
 const mobileRowClass = 'flex min-h-13 w-full items-center justify-start gap-3.5 whitespace-normal rounded-none px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
@@ -147,17 +146,13 @@ function recentTime(item: RecentItem) {
                     <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
                   </button>
                 </DialogTrigger>
-                <DialogContent
-                  class="mobile-sheet top-auto bottom-0 left-0 max-h-[70dvh] max-w-none translate-x-0 translate-y-0 gap-3 overflow-y-auto rounded-t-3xl rounded-b-none border-x-0 border-b-0 bg-sheet-bg p-5 sm:max-w-none"
-                  @touchstart.passive="recentSheetDrag.onTouchStart"
-                  @touchmove="recentSheetDrag.onTouchMove"
-                  @touchend="recentSheetDrag.onTouchEnd()"
-                  @touchcancel="recentSheetDrag.onTouchCancel"
+                <AtelierSheet
+                  class="max-h-[70dvh] gap-3 overflow-y-auto p-5 max-md:pb-5 sm:max-w-none md:max-w-md"
+                  @close="recentOpen = false"
                 >
-                  <div data-sheet-handle class="space-y-3">
-                    <div aria-hidden="true" class="mx-auto -mt-2 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-                    <DialogTitle class="text-body font-semibold">最近编辑</DialogTitle>
-                  </div>
+                  <template #header>
+                    <DialogTitle class="mt-3 text-body font-semibold">最近编辑</DialogTitle>
+                  </template>
                   <DialogDescription class="sr-only">打开最近编辑的记录、候选稿或正文。</DialogDescription>
                   <p v-if="loading" role="status" class="py-3 text-meta text-ink-3">正在读取…</p>
                   <p v-else-if="!recentItems.length" class="py-3 text-ui text-ink-2">还没有最近编辑的内容。</p>
@@ -175,7 +170,7 @@ function recentTime(item: RecentItem) {
                       <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
                     </button>
                   </div>
-                </DialogContent>
+                </AtelierSheet>
               </Dialog>
 
               <button type="button" :class="mobileRowClass" @click="go('/jobs')">

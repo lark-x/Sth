@@ -8,7 +8,7 @@ import { Operations, OperationError } from './core/index.ts';
 import { discoverOperations } from './core/discovery.ts';
 import { seedPrompts } from './lab/index.ts';
 import { workspaceOperations, workspaceResourcePaths, workspaceSchemaVersion } from './workspace.ts';
-import { discoverRouterModels } from './annotations/models.ts';
+import { discoverRouterModels } from './ai/index.ts';
 import { getMediaProviderStatus, readMediaBinary, type MediaProvider } from './jobs/index.ts';
 import { authenticate, claim, issueCode, listConnections, revoke } from './connections.ts';
 import { maxAssetBytes, readAssetRange, readAssetMetadata } from './assets/index.ts';

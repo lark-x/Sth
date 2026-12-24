@@ -1,0 +1,299 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import {
+  ArrowsRightLeftIcon as ArrowLeftRight,
+  ChevronLeftIcon as ChevronLeft,
+  ChevronRightIcon as ChevronRight,
+  ClockIcon as Clock,
+  ArrowDownTrayIcon as Download,
+  FolderPlusIcon as FolderPlus,
+  HeartIcon as Heart,
+  PhotoIcon as ImageIcon,
+  PhotoIcon as Images,
+  InformationCircleIcon as Info,
+  EllipsisHorizontalIcon as MoreHorizontal,
+  ArrowPathIcon as RefreshCw,
+  ArrowUturnLeftIcon as RotateCcw,
+  ArrowUpOnSquareIcon as Share2,
+  TrashIcon as Trash2,
+  XMarkIcon as X,
+} from '@heroicons/vue/24/outline'
+import { HeartIcon as HeartSolid } from '@heroicons/vue/24/solid'
+import SaveInspiration from '../art/SaveInspiration.vue'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu'
+import type { GalleryAlbum, GalleryDetail, GalleryItem, GalleryScope } from './gallery-api'
+
+const props = defineProps<{
+  detail: GalleryDetail | null
+  detailLoading: boolean
+  busy: boolean
+  scope: GalleryScope
+  currentAlbum?: GalleryAlbum
+  sharedImageVisible: boolean
+  methodLabels: Record<string, string>
+  imageTitle: (item: GalleryItem) => string
+  fullTime: (item: GalleryItem) => string
+  clockText: (item: GalleryItem, group?: readonly GalleryItem[]) => string
+}>()
+
+const emit = defineEmits<{
+  close: []
+  download: []
+  share: []
+  toggleFavorite: []
+  openAlbumPicker: []
+  removeFromAlbum: [album: GalleryAlbum]
+  removeFromFilterAlbum: []
+  selectIdea: []
+  restore: []
+  askTrash: []
+  openImage: [key: string]
+  openCompare: []
+  composeFrom: [key: string]
+}>()
+
+const infoOpen = ref(false)
+watch(() => props.detail?.item.key, () => {
+  infoOpen.value = false
+})
+</script>
+
+<template>
+  <section data-gallery-detail class="flex min-h-full flex-col">
+    <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line/70 bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
+      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="返回上一级" @click="emit('close')">
+        <ChevronLeft class="size-5" aria-hidden="true" />
+      </Button>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-ui font-semibold text-ink">{{ props.detail ? props.imageTitle(props.detail.item) : '图片详情' }}</p>
+      </div>
+      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="下载原图" :disabled="props.busy || !props.detail" @click="emit('download')">
+        <Download class="size-4" aria-hidden="true" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="分享去元数据图片" :disabled="props.busy || !props.detail" @click="emit('share')">
+        <Share2 class="size-4" aria-hidden="true" />
+      </Button>
+      <Button
+        v-if="props.detail"
+        type="button"
+        variant="ghost"
+        size="icon"
+        class="size-10 rounded-full"
+        :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
+        :disabled="props.busy"
+        @click="emit('toggleFavorite')"
+      >
+        <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
+      </Button>
+      <DropdownMenu v-if="props.detail">
+        <DropdownMenuTrigger as-child>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="更多图片操作">
+            <MoreHorizontal class="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openAlbumPicker')">
+            <FolderPlus class="size-4" aria-hidden="true" />加入相册
+          </DropdownMenuItem>
+          <DropdownMenuItem v-if="props.scope === 'album' && props.currentAlbum" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('removeFromFilterAlbum')">
+            <X class="size-4" aria-hidden="true" />移出「{{ props.currentAlbum.name }}」
+          </DropdownMenuItem>
+          <DropdownMenuItem v-if="props.detail.versions.length > 1" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('selectIdea')">
+            <Images class="size-4" aria-hidden="true" />管理同一构思
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem v-if="props.detail.item.deletedAt" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('restore')">
+            <RotateCcw class="size-4" aria-hidden="true" />从回收站恢复
+          </DropdownMenuItem>
+          <DropdownMenuItem v-else class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('askTrash')">
+            <Trash2 class="size-4" aria-hidden="true" />移入回收站
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+
+    <div v-if="props.detailLoading && !props.detail" class="flex min-h-72 flex-col items-center justify-center gap-3 text-ui text-ink-3" role="status">
+      <RefreshCw class="size-5 animate-spin" aria-hidden="true" />
+      正在读取图片…
+    </div>
+
+    <div v-else-if="props.detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
+      <div class="grid gap-6 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div class="min-w-0">
+          <div class="relative flex max-h-[72dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side">
+            <img
+              :src="props.detail.item.contentHref"
+              :alt="props.detail.item.name || '图库图片'"
+              data-gallery-hero
+              class="max-h-[72dvh] max-w-full object-contain transition-opacity duration-100"
+              :class="props.sharedImageVisible ? '' : 'opacity-0'"
+            />
+            <Badge v-if="props.detail.item.deletedAt" variant="destructive" class="absolute top-3 left-3">回收站</Badge>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3">
+            <span class="inline-flex items-center gap-1"><Clock class="size-3.5" aria-hidden="true" />{{ props.fullTime(props.detail.item) }}</span>
+            <Badge variant="outline">{{ props.detail.item.origin === 'generated' ? 'AI 生成' : '导入图片' }}</Badge>
+            <span v-if="props.detail.item.favorite" class="text-brand">已收藏</span>
+          </div>
+
+          <div v-if="props.detail.source" class="mt-5 rounded-2xl bg-side/70 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-cap font-medium text-ink-3">来源图</p>
+                <p class="truncate text-ui font-medium text-ink">{{ props.imageTitle(props.detail.source) }}</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" @click="emit('openCompare')">
+                <ArrowLeftRight class="size-3.5" aria-hidden="true" />对比
+              </Button>
+            </div>
+            <button
+              type="button"
+              class="mt-3 flex w-full items-center gap-3 rounded-xl bg-paper p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              @click="emit('openImage', props.detail.source.key)"
+            >
+              <img :src="props.detail.source.contentHref" :alt="props.detail.source.name || '来源图'" class="size-16 shrink-0 rounded-lg object-cover" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-ui text-ink">{{ props.imageTitle(props.detail.source) }}</span>
+                <span class="mt-1 block text-meta text-ink-3">{{ props.fullTime(props.detail.source) }}</span>
+              </span>
+              <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div v-if="props.detail.derived.length" class="mt-6">
+            <div class="mb-2 flex items-baseline justify-between gap-3">
+              <h2 class="text-ui font-semibold text-ink">直接衍生</h2>
+              <span class="text-meta text-ink-3">{{ props.detail.derived.length }} 张</span>
+            </div>
+            <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
+              <button
+                v-for="child in props.detail.derived"
+                :key="child.key"
+                type="button"
+                class="w-28 shrink-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                @click="emit('openImage', child.key)"
+              >
+                <img :src="child.contentHref" :alt="child.name || '衍生图片'" class="h-28 w-28 rounded-xl bg-side object-cover" />
+                <span class="mt-1 block truncate text-meta text-ink-3">{{ props.clockText(child, props.detail.derived) }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="props.detail.versions.length > 1" class="mt-6">
+            <div class="mb-2 flex items-baseline justify-between gap-3">
+              <h2 class="text-ui font-semibold text-ink">全部版本</h2>
+              <span class="text-meta text-ink-3">{{ props.detail.versions.length }} 张</span>
+            </div>
+            <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
+              <button
+                v-for="version in props.detail.versions"
+                :key="version.key"
+                type="button"
+                class="w-28 shrink-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                :aria-current="version.key === props.detail.item.key ? 'true' : undefined"
+                @click="emit('openImage', version.key)"
+              >
+                <span class="relative block">
+                  <img :src="version.contentHref" :alt="version.name || '版本图片'" class="h-28 w-28 rounded-xl bg-side object-cover" />
+                  <span v-if="version.key === props.detail.item.key" class="absolute inset-0 rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-paper" />
+                </span>
+                <span class="mt-1 block truncate text-meta text-ink-3">{{ props.clockText(version, props.detail.versions) }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="space-y-5">
+          <div v-if="props.detail.usages.length" class="rounded-2xl bg-side/70 p-4">
+            <h2 class="text-ui font-semibold text-ink">作品用途</h2>
+            <ul class="mt-2 space-y-2">
+              <li v-for="usage in props.detail.usages" :key="`${usage.projectId}:${usage.kind}`" class="flex items-center justify-between gap-3 text-ui text-ink-2">
+                <span class="min-w-0 truncate">{{ usage.title }}</span>
+                <Badge variant="outline">{{ usage.kind === 'illustration' ? '插图' : '参考' }}</Badge>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="text-ui font-semibold text-ink">相册</h2>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <Button
+                v-for="album in props.detail.albums"
+                :key="album.albumId"
+                type="button"
+                variant="secondary"
+                size="sm"
+                class="rounded-full"
+                @click="emit('removeFromAlbum', album)"
+              >
+                {{ album.name }}<X class="size-3" aria-hidden="true" />
+              </Button>
+              <Button type="button" variant="outline" size="sm" class="rounded-full" @click="emit('openAlbumPicker')">
+                <FolderPlus class="size-3.5" aria-hidden="true" />加入相册
+              </Button>
+            </div>
+            <p v-if="!props.detail.albums.length" class="mt-2 text-meta text-ink-3">还没有加入相册。</p>
+          </div>
+
+          <div class="overflow-hidden rounded-2xl bg-side/70">
+            <button
+              type="button"
+              class="flex min-h-12 w-full items-center gap-2 px-4 text-left text-ui font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              :aria-expanded="infoOpen"
+              @click="infoOpen = !infoOpen"
+            >
+              <Info class="size-4 text-ink-2" aria-hidden="true" />
+              <span class="flex-1">详细信息</span>
+              <ChevronRight class="size-4 text-ink-3 transition-transform" :class="infoOpen ? 'rotate-90' : ''" aria-hidden="true" />
+            </button>
+            <div v-if="infoOpen" class="space-y-3 border-t border-line/70 p-4">
+              <div v-if="props.detail.item.prompt">
+                <p class="text-cap font-medium text-ink-3">实际提示词</p>
+                <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ props.detail.item.prompt }}</p>
+                <SaveInspiration
+                  :prompt="props.detail.item.prompt"
+                  :image-key="props.detail.item.key"
+                  :image-href="props.detail.item.contentHref"
+                  :source-text="props.detail.item.sourceText"
+                />
+              </div>
+              <div v-if="props.detail.item.sourceText">
+                <p class="text-cap font-medium text-ink-3">来源文字</p>
+                <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ props.detail.item.sourceText }}</p>
+              </div>
+              <dl class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-ui">
+                <dt class="text-ink-3">图片格式</dt><dd>{{ props.detail.item.contentType.split('/').at(-1)?.toUpperCase() }}</dd>
+                <template v-if="props.detail.item.method">
+                  <dt class="text-ink-3">生图方式</dt><dd>{{ props.methodLabels[props.detail.item.method] || props.detail.item.method }}</dd>
+                </template>
+                <template v-if="props.detail.item.service">
+                  <dt class="text-ink-3">生图通道</dt><dd>{{ props.detail.item.service === 'comfyui' ? 'ComfyUI' : '模型路由' }}</dd>
+                </template>
+                <template v-for="(value, name) in props.detail.item.parameters" :key="name">
+                  <dt class="break-words text-ink-3">{{ name }}</dt><dd class="break-words">{{ value }}</dd>
+                </template>
+              </dl>
+            </div>
+          </div>
+
+          <Button type="button" class="hidden w-full lg:flex" @click="emit('composeFrom', props.detail.item.key)">
+            <img :src="props.detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
+            继续创作
+            <ImageIcon class="size-4" aria-hidden="true" />
+          </Button>
+        </aside>
+      </div>
+      <div class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-line bg-paper px-4 py-3 lg:hidden">
+        <Button type="button" class="w-full" @click="emit('composeFrom', props.detail.item.key)">
+          <img :src="props.detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
+          继续创作
+          <ImageIcon class="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  </section>
+</template>

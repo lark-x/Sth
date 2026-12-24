@@ -10,3 +10,8 @@ export {
   type OperationDefinition,
   type OperationWriteEvent,
 } from './operations.ts';
+export {
+  createPollingWorker,
+  type PollingWorker,
+  type PollingWorkerOptions,
+} from './worker.ts';

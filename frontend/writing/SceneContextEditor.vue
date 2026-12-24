@@ -5,7 +5,7 @@ import type { Scene } from '../../src/story/contracts.ts'
 import type { EntityPin } from '../../src/story/entity-pin-contracts.ts'
 import type { CharacterSummary } from '../characters/types'
 import type { Entity } from '../entities/types'
-import { all } from '../api/paginate'
+import { fetchProjectTargets } from '../library/targets'
 
 // The file boundary is intentionally self-contained for Wave 1. Business state
 // lives at module scope, keyed by scene, so switching props cannot cross drafts.
@@ -104,13 +104,10 @@ async function loadContextTargets(state: SceneContextState, projectId?: string) 
   const ticket = ++state.targetTicket
   state.targetsLoading = true; state.targetsError = ''
   try {
-    const [characters, entities] = await Promise.all([
-      all<CharacterSummary>('character.list', {}), all<Entity>('entity.list', {}),
-    ])
+    const { characters, entities } = await fetchProjectTargets(projectId)
     if (ticket !== state.targetTicket) return
-    const belongs = (entry: { projectId?: string }) => !projectId || !entry.projectId || entry.projectId === projectId
-    state.characters = characters.filter(belongs).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
-    state.entities = entities.filter(belongs).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    state.characters = characters
+    state.entities = entities
   } catch (error) {
     if (ticket === state.targetTicket) state.targetsError = describe(error)
   } finally { if (ticket === state.targetTicket) state.targetsLoading = false }

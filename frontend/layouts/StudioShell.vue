@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 桌面分栏；手机常驻四等分底栏，四个首页自绘顶栏，其余页面由壳层提供顶栏与最近访问抽屉。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
   ChevronDownIcon as ChevronDown,
@@ -38,9 +38,10 @@ import {
   HomeIcon as IconTodaySolid,
   PhotoIcon as IconGallerySolid,
 } from '@heroicons/vue/24/solid'
+import { AtelierSheet } from '../components/atelier'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
@@ -55,7 +56,8 @@ import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
-import { useSheetDrag } from '../lib/sheet-drag'
+import { useEdgeGesture } from './use-edge-gesture'
+import { useMobileKeyboard } from './use-mobile-keyboard'
 import MobileHistory from './MobileHistory.vue'
 import MobileBackButton from './MobileBackButton.vue'
 import MobileTabBar from './MobileTabBar.vue'
@@ -77,120 +79,7 @@ const { navigate, back, openSearch, routePath, requestExternalLeave, tabMemory }
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
-const coverSheetDrag = useSheetDrag({ onClose: () => { coverOpen.value = false } })
-const isIOS = typeof navigator !== 'undefined'
-  && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
-const NON_TEXT_INPUT_TYPES = new Set([
-  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
-])
-function isEditableElement(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false
-  if (el.isContentEditable) return true
-  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled
-  if (el instanceof HTMLInputElement) {
-    return !el.readOnly && !el.disabled && !NON_TEXT_INPUT_TYPES.has(el.type.toLowerCase())
-  }
-  return false
-}
-const viewport = window.visualViewport
-const editableFocused = ref(false)
-const mobileKeyboardOpen = ref(false)
-const keyboardBounds = ref<{ height: string; top: string }>()
-let baselineHeight = Math.max(window.innerHeight, viewport?.height ?? 0)
-let baselineWidth = window.innerWidth
-let blurTimer: ReturnType<typeof setTimeout> | undefined
-let settleRaf: number | undefined
-let settleTimers: ReturnType<typeof setTimeout>[] = []
-
-function clearSettleTimers() {
-  if (settleRaf !== undefined) {
-    cancelAnimationFrame(settleRaf)
-    settleRaf = undefined
-  }
-  for (const timer of settleTimers) clearTimeout(timer)
-  settleTimers = []
-}
-
-function fitKeyboard() {
-  if (desktop.value) {
-    keyboardBounds.value = undefined
-    mobileKeyboardOpen.value = false
-    return
-  }
-  if (Math.abs(window.innerWidth - baselineWidth) >= 2) {
-    baselineWidth = window.innerWidth
-    baselineHeight = Math.max(window.innerHeight, viewport?.height ?? 0)
-  } else if (!editableFocused.value) {
-    baselineHeight = Math.max(baselineHeight, window.innerHeight, viewport?.height ?? 0)
-  }
-  const scaleOk = viewport ? Math.abs(viewport.scale - 1) < 0.02 : true
-  const innerDrop = viewport ? window.innerHeight - viewport.height : 0
-  const baselineDrop = viewport && editableFocused.value ? baselineHeight - viewport.height : 0
-  const viewportShrunk = Boolean(viewport && scaleOk && (innerDrop >= 100 || baselineDrop >= 100))
-  mobileKeyboardOpen.value = viewportShrunk || (isIOS && editableFocused.value)
-  // iOS can pan the visible viewport instead of resizing the layout viewport.
-  if (viewport && viewportShrunk) {
-    if (window.scrollY !== 0) window.scrollTo(0, 0)
-    keyboardBounds.value = { height: viewport.height + 'px', top: viewport.offsetTop + 'px' }
-  } else {
-    keyboardBounds.value = undefined
-  }
-}
-
-function scheduleFitKeyboard() {
-  clearSettleTimers()
-  fitKeyboard()
-  settleRaf = requestAnimationFrame(() => {
-    settleRaf = undefined
-    fitKeyboard()
-  })
-  settleTimers = [
-    setTimeout(fitKeyboard, 120),
-    setTimeout(fitKeyboard, 320),
-  ]
-}
-
-if (viewport) {
-  useEventListener(viewport, ['resize', 'scroll'], fitKeyboard)
-  onMounted(fitKeyboard)
-}
-useEventListener(document, 'focusin', event => {
-  if (desktop.value || !isEditableElement(event.target)) return
-  clearTimeout(blurTimer)
-  blurTimer = undefined
-  editableFocused.value = true
-  scheduleFitKeyboard()
-})
-useEventListener(document, 'focusout', () => {
-  if (desktop.value) return
-  clearTimeout(blurTimer)
-  blurTimer = setTimeout(() => {
-    blurTimer = undefined
-    if (isEditableElement(document.activeElement)) return
-    editableFocused.value = false
-    if (window.scrollY !== 0) window.scrollTo(0, 0)
-    scheduleFitKeyboard()
-  }, 120)
-})
-watch(desktop, () => {
-  clearTimeout(blurTimer)
-  blurTimer = undefined
-  clearSettleTimers()
-  if (desktop.value) editableFocused.value = false
-  fitKeyboard()
-})
-// DialogPortal mounts sheets outside the workspace, so both need the same visible bounds.
-watch([desktop, keyboardBounds], ([isDesktop, bounds], _, onCleanup) => {
-  if (isDesktop || !bounds || !viewport) return
-  const root = document.documentElement.style
-  const bottom = Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
-  root.setProperty('--keyboard-bottom', bottom + 'px')
-  root.setProperty('--visible-height', bounds.height)
-  onCleanup(() => {
-    root.removeProperty('--keyboard-bottom')
-    root.removeProperty('--visible-height')
-  })
-}, { immediate: true, flush: 'sync' })
+const { mobileKeyboardOpen, keyboardBounds } = useMobileKeyboard(desktop)
 const activeConnections = ref<number>()
 const lastProjectId = ref('')
 
@@ -281,238 +170,28 @@ const backScrimRef = ref<HTMLElement>()
 const mobileHistoryRef = ref<{ setDragOffset: (offset: number, extent: number) => void; clearDragStyle: () => void }>()
 const mobileContent = ref<HTMLElement>()
 const navigationOpen = useMobilePanel('history')
-const drawerRendered = ref(false)
-const drawerOpenVisual = ref(false)
-const drawerDragging = ref(false)
-const backRendered = ref(false)
-let drawerCloseTimer: ReturnType<typeof setTimeout> | undefined
-let dragRaf: number | undefined
-let liveOffset = 0
-
-function drawerExtent() {
-  return Math.min(window.innerWidth * 0.8, 320)
-}
-
-function applyDragFrame() {
-  dragRaf = undefined
-  if (!drawerDragging.value) return
-  if (workspaceSheetRef.value) {
-    workspaceSheetRef.value.style.transform = `translate3d(${liveOffset}px, 0, 0)`
-  }
-  if (backRendered.value) {
-    if (backScrimRef.value) {
-      backScrimRef.value.style.opacity = String(Math.max(0, 0.18 * (1 - liveOffset / Math.max(1, window.innerWidth))))
-    }
-  } else {
-    mobileHistoryRef.value?.setDragOffset(liveOffset, drawerExtent())
-  }
-}
-
-function scheduleDragFrame() {
-  if (dragRaf !== undefined) return
-  dragRaf = requestAnimationFrame(applyDragFrame)
-}
-
-function clearDragDom() {
-  if (dragRaf !== undefined) {
-    cancelAnimationFrame(dragRaf)
-    dragRaf = undefined
-  }
-  if (workspaceSheetRef.value) {
-    workspaceSheetRef.value.style.transform = ''
-  }
-  if (backScrimRef.value) {
-    backScrimRef.value.style.opacity = ''
-  }
-  mobileHistoryRef.value?.clearDragStyle()
-}
-
-function openDrawer(fromDrag = false) {
-  clearTimeout(drawerCloseTimer)
-  drawerCloseTimer = undefined
-  if (!drawerRendered.value) {
-    drawerRendered.value = true
-    drawerOpenVisual.value = fromDrag
-  }
-  if (fromDrag) {
-    drawerOpenVisual.value = true
-  }
-  navigationOpen.value = true
-  if (!fromDrag && !drawerOpenVisual.value) {
-    requestAnimationFrame(() => {
-      if (navigationOpen.value) drawerOpenVisual.value = true
-    })
-  }
-}
-
-function closeDrawer() {
-  drawerDragging.value = false
-  drawerOpenVisual.value = false
-  clearTimeout(drawerCloseTimer)
-  drawerCloseTimer = setTimeout(finishDrawerClose, 260)
-  if (navigationOpen.value) navigationOpen.value = false
-}
-
-function finishDrawerClose() {
-  clearTimeout(drawerCloseTimer)
-  drawerCloseTimer = undefined
-  drawerDragging.value = false
-  drawerOpenVisual.value = false
-  clearDragDom()
-  drawerRendered.value = false
-}
-
-watch(navigationOpen, open => {
-  clearTimeout(drawerCloseTimer)
-  drawerCloseTimer = undefined
-  drawerDragging.value = false
-  if (open) {
-    if (!drawerRendered.value) {
-      drawerRendered.value = true
-      drawerOpenVisual.value = false
-      requestAnimationFrame(() => {
-        if (navigationOpen.value) drawerOpenVisual.value = true
-      })
-    } else if (!drawerOpenVisual.value) {
-      requestAnimationFrame(() => {
-        if (navigationOpen.value) drawerOpenVisual.value = true
-      })
-    }
-  } else if (drawerRendered.value) {
-    drawerOpenVisual.value = false
-    drawerCloseTimer = setTimeout(finishDrawerClose, 260)
-  }
-  if (open) return
-  void nextTick(() => {
-    mobileContent.value?.querySelector<HTMLElement>('[aria-label="打开导航"]:not([inert] *)')?.focus({ preventScroll: true })
-  })
-}, { flush: 'sync' })
-
-function endBackGesture(cancelled: boolean) {
-  if (!backRendered.value) return
-  backRendered.value = false
-  if (cancelled) {
-    void nextTick(clearDragDom)
-    return
-  }
-  clearDragDom()
-  back(mobileParent.value)
-}
-
-type MobileGesture = {
-  kind: 'sidebar' | 'back' | 'close'
-  startX: number
-  startY: number
-  lastX: number
-  lastTime: number
-  velocityX: number
-  active: boolean
-}
-let mobileGesture: MobileGesture | undefined
-
-function startMobileGesture(event: TouchEvent) {
-  if (event.touches.length !== 1) return endMobileGesture(true)
-  if (desktop.value || props.immersive || props.searching) return
-  const target = event.target
-  if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable], [role="slider"], [role="menu"], [data-no-edge-gesture], [role="dialog"]:not(.mobile-library)')) return
-  const { clientX: x, clientY: y } = event.touches[0]!
-  let kind: MobileGesture['kind']
-  if (navigationOpen.value || drawerRendered.value) {
-    if (target.closest('[role="dialog"]') && !target.closest('.mobile-library')) return
-    kind = 'close'
-  } else {
-    if (x > 32 || !mobileContent.value?.contains(target)) return
-    if (routeDepthOf(props.route) === 0) kind = 'sidebar'
-    else if (history.state?.sthFrom) kind = 'back'
-    else return
-  }
-  mobileGesture = { kind, startX: x, startY: y, lastX: x, lastTime: event.timeStamp, velocityX: 0, active: false }
-}
-
-function moveMobileGesture(event: TouchEvent) {
-  const gesture = mobileGesture
-  if (!gesture) return
-  if (event.touches.length !== 1) return endMobileGesture(true)
-  const { clientX: x, clientY: y } = event.touches[0]!
-  const direction = gesture.kind === 'close' ? -1 : 1
-  const distance = (x - gesture.startX) * direction
-  const vertical = Math.abs(y - gesture.startY)
-  if (!gesture.active) {
-    if (distance < 8 && vertical < 10) return
-    if (distance < vertical || distance <= 0) {
-      mobileGesture = undefined
-      return
-    }
-    gesture.active = true
-    const extent = drawerExtent()
-    if (gesture.kind === 'sidebar') {
-      drawerRendered.value = true
-      drawerOpenVisual.value = false
-      liveOffset = 0
-      void nextTick(applyDragFrame)
-    } else if (gesture.kind === 'back') {
-      backRendered.value = true
-      liveOffset = 0
-    } else {
-      liveOffset = extent
-    }
-    drawerDragging.value = true
-  }
-  if (event.cancelable) event.preventDefault()
-  gesture.velocityX = direction * (x - gesture.lastX) / Math.max(1, event.timeStamp - gesture.lastTime)
-  gesture.lastX = x
-  gesture.lastTime = event.timeStamp
-  const extent = drawerExtent()
-  if (gesture.kind === 'back') {
-    liveOffset = Math.max(0, Math.min(distance, window.innerWidth))
-  } else {
-    const raw = gesture.kind === 'close' ? extent - distance : distance
-    liveOffset = Math.max(0, Math.min(raw, extent))
-  }
-  scheduleDragFrame()
-}
-
-function endMobileGesture(cancelled = false) {
-  const gesture = mobileGesture
-  mobileGesture = undefined
-  if (!gesture) return
-  if (dragRaf !== undefined) {
-    cancelAnimationFrame(dragRaf)
-    dragRaf = undefined
-  }
-  if (gesture.kind === 'back') {
-    drawerDragging.value = false
-    const shouldGoBack = !cancelled && gesture.active && (liveOffset > drawerExtent() * 0.3 || gesture.velocityX > 0.45)
-    endBackGesture(!shouldGoBack)
-    return
-  }
-  if (cancelled || !gesture.active) {
-    drawerDragging.value = false
-    clearDragDom()
-    if (navigationOpen.value) drawerOpenVisual.value = true
-    else {
-      drawerOpenVisual.value = false
-      drawerCloseTimer = setTimeout(finishDrawerClose, 260)
-    }
-    return
-  }
-  const extent = drawerExtent()
-  const shouldOpen = gesture.kind === 'sidebar'
-    ? (liveOffset > extent * 0.3 || gesture.velocityX > 0.45)
-    : !(liveOffset < extent * 0.78 || gesture.velocityX > 0.45)
-  drawerDragging.value = false
-  if (shouldOpen) {
-    openDrawer(true)
-    void nextTick(clearDragDom)
-  } else {
-    closeDrawer()
-    void nextTick(clearDragDom)
-  }
-}
-
-watch([routePath, desktop, () => props.searching], () => {
-  endMobileGesture(true)
-  if (drawerRendered.value && !navigationOpen.value) finishDrawerClose()
+const {
+  drawerRendered,
+  drawerOpenVisual,
+  drawerDragging,
+  backRendered,
+  closeDrawer,
+  startMobileGesture,
+  moveMobileGesture,
+  endMobileGesture,
+} = useEdgeGesture({
+  desktop,
+  immersive: () => Boolean(props.immersive),
+  searching: () => Boolean(props.searching),
+  route: () => props.route,
+  routePath,
+  navigationOpen,
+  mobileParent: () => mobileParent.value,
+  workspaceSheetRef,
+  backScrimRef,
+  mobileHistoryRef,
+  mobileContent,
+  onBack: fallback => back(fallback),
 })
 
 function setContextSlot(el: unknown) {
@@ -796,10 +475,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(blurTimer)
-  clearTimeout(drawerCloseTimer)
-  clearSettleTimers()
-  clearDragDom()
   window.removeEventListener('keydown', onGlobalKey)
   railRo?.disconnect()
   STUDIO_SHELL.sidebarOpen = false
@@ -1217,29 +892,21 @@ defineExpose({
     />
 
     <Dialog v-model:open="coverOpen">
-      <DialogContent
-        :show-close-button="false"
-        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-lg md:rounded-2xl md:border md:border-line"
-        @touchstart.passive="coverSheetDrag.onTouchStart"
-        @touchmove="coverSheetDrag.onTouchMove"
-        @touchend="coverSheetDrag.onTouchEnd()"
-        @touchcancel="coverSheetDrag.onTouchCancel"
-      >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <AtelierSheet class="md:max-w-lg" @close="coverOpen = false">
+        <template #header>
           <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
             <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">作品封面</DialogTitle>
             <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
               <X class="size-4.5" aria-hidden="true" />
             </Button>
           </div>
-        </div>
+        </template>
         <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
           <DialogDescription class="px-1 text-meta text-ink-3">封面选择同步保存在当前工作区。上传的图片进入共享素材库，作品画风保持不变。</DialogDescription>
           <AssetPickerUpload kind="image" mode="picker" label="选择封面图片" @select="applyCover($event.assetId)" />
           <Button variant="outline" class="h-11 w-full rounded-full" @click="applyCover('')">恢复默认封面</Button>
         </div>
-      </DialogContent>
+      </AtelierSheet>
     </Dialog>
 
     <AiConnectDialog v-model:open="aiOpen" :active-project-title="activeProject?.title" @status-change="statusChange" />

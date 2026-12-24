@@ -1,9 +1,9 @@
 import { bindPrompt, messagesForPrompt } from '../lab/prompts.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { OperationError } from '../core/index.ts';
-import { freeRouter, resolveModel } from '../annotations/models.ts';
-import { readModelJson } from '../generation/provider.ts';
+import { AiChatError, isContextLengthError, requestChatCompletion, stripMarkdownCodeFence } from '../ai/index.ts';
+import { createPollingWorker, OperationError } from '../core/index.ts';
+import { resolveModel } from '../annotations/models.ts';
 import { queueGeneration, readArtImageBinary, readArtRouterRuntime, type GenerationPlan } from './index.ts';
 import {
   ArtServiceError, generateArtImage, validatedArtImage,
@@ -121,13 +121,13 @@ function claimImageItem(db: DatabaseSync, at: number) {
 }
 
 function cleanPromptOutput(value: string) {
-  return value.trim().replace(/^\x60{3}(?:[\w-]+)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1').trim();
+  return stripMarkdownCodeFence(value);
 }
 
 function chatErrorMessage(status: number, body: unknown) {
   if (status === 401 || status === 403) return '文字模型连接被拒绝，请检查密钥和模型权限。';
   if (status === 402 || status === 429) return '文字模型的额度暂时用完，请稍后重试。';
-  if (status === 413 || /context.length|context.window|too.many.tokens|maximum context/i.test(JSON.stringify(body) ?? '')) {
+  if (status === 413 || isContextLengthError(body)) {
     return '文字内容太长，请缩短后再试。';
   }
   return `文字模型返回 HTTP ${status}，请检查服务地址和模型名。`;
@@ -135,33 +135,28 @@ function chatErrorMessage(status: number, body: unknown) {
 
 async function completeChat(model: { baseUrl: string; model: string; key?: string }, messages: { role: string; content: string }[],
   signal: AbortSignal, request: typeof fetch) {
-  let response: Response;
+  let result: Awaited<ReturnType<typeof requestChatCompletion>>;
   try {
-    response = await request(model.baseUrl + '/chat/completions', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(chatTimeoutMs)]),
-      headers: { 'Content-Type': 'application/json', ...(model.key ? { Authorization: `Bearer ${model.key}` } : {}) },
-      body: JSON.stringify({
-        model: model.model, stream: false, messages,
-        ...(model.baseUrl === freeRouter ? { provider: { max_price: { prompt: 0, completion: 0, request: 0 } } } : {}),
-      }),
+    result = await requestChatCompletion({
+      baseUrl: model.baseUrl,
+      model: model.model,
+      apiKey: model.key,
+      messages,
+      signal,
+      timeoutMs: chatTimeoutMs,
+      request,
+      readErrorJsonOn400: true,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof AiChatError) {
+      if (error.kind === 'http') throw new ArtTextError(chatErrorMessage(error.status ?? 0, error.body));
+      if (error.kind === 'invalid_response') throw new ArtTextError('文字模型返回了无法解析的结果。');
+    }
     throw new ArtTextError('无法连接文字模型或等待超时，请检查模型设置后重试。');
   }
-  if (!response.ok) {
-    let detail: unknown;
-    if (response.status === 400) detail = await readModelJson(response).catch(() => null);
-    else void response.body?.cancel().catch(() => {});
-    throw new ArtTextError(chatErrorMessage(response.status, detail));
-  }
-  let data: JsonObject | undefined;
-  try { data = object(await readModelJson(response)); }
-  catch { throw new ArtTextError('文字模型返回了无法解析的结果。'); }
-  const choice = object(Array.isArray(data?.choices) ? data.choices[0] : undefined);
-  if (choice?.finish_reason === 'length') throw new ArtTextError('文字内容太长，模型输出被截断。');
-  const content = object(choice?.message)?.content;
-  if (typeof content !== 'string' || !content.trim()) throw new ArtTextError('文字模型没有返回有效内容。');
-  return content;
+  if (result.finishReason === 'length') throw new ArtTextError('文字内容太长，模型输出被截断。');
+  if (!result.content || !result.content.trim()) throw new ArtTextError('文字模型没有返回有效内容。');
+  return result.content;
 }
 
 async function runChatJob(db: DatabaseSync, job: {
@@ -322,29 +317,11 @@ export async function runArtJob(db: DatabaseSync, shutdown: AbortSignal, request
 }
 
 export function startArtWorker(db: DatabaseSync, options: WorkerOptions = {}) {
-  const shutdown = new AbortController();
   const request = options.request ?? fetch;
   const env = options.env ?? process.env;
-  let active: Promise<void> | undefined;
-  let timer: NodeJS.Timeout | undefined;
-  function schedule(delay: number) {
-    timer = setTimeout(() => { active = tick(); }, delay);
-    timer.unref();
-  }
-  async function tick() {
-    let worked = false;
-    try {
-      worked = await runArtJob(db, shutdown.signal, request, env);
-    } catch {
-      console.error('Could not process the next image creation task.');
-    } finally {
-      if (!shutdown.signal.aborted) schedule(worked ? 0 : 650);
-    }
-  }
-  schedule(0);
-  return async () => {
-    if (timer) clearTimeout(timer);
-    shutdown.abort();
-    await active;
-  };
+  return createPollingWorker({
+    pollIntervalMs: 650,
+    onError: () => console.error('Could not process the next image creation task.'),
+    run: signal => runArtJob(db, signal, request, env),
+  }).stop;
 }

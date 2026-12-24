@@ -1,0 +1,109 @@
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html, body {
+    overscroll-behavior: none;
+    overflow-x: hidden;
+  }
+  html, body, #app { height: 100%; }
+  body {
+    @apply bg-canvas text-foreground font-sans text-ui antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    line-break: strict;
+  }
+  a, button, input, select, textarea, summary, [role="button"], [role="option"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a, button, [role="button"], [role="option"] {
+    touch-action: manipulation;
+  }
+}
+@media (pointer: coarse), (width < 64rem) {
+  html, body {
+    touch-action: manipulation;
+  }
+  nav, header, button, [role="button"], [role="menuitem"], .mobile-tabbar, .mobile-header, .mobile-library {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, [contenteditable], .prose-sth, .select-all {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
+.page-title {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-leading);
+  font-weight: var(--title-weight);
+  letter-spacing: -0.005em;
+}
+
+.prose-sth p {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--ink);
+  transition: opacity .2s;
+}
+
+.ProseMirror {
+  position: relative;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+.ProseMirror p {
+  margin: 0;
+}
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection *::-moz-selection { background: transparent; }
+.ProseMirror-hideselection { caret-color: transparent; }
+
+/* The editor draws non-text footnotes. A finger can tap the number without moving the caret. */
+.ProseMirror .record-annotation-marker {
+  position: relative;
+  height: 1.35em;
+  min-width: 1.4em;
+  padding: 0;
+  vertical-align: .25em;
+  font-size: var(--text-head);
+  line-height: 1;
+  user-select: none;
+  color: var(--accent-brand);
+}
+.record-annotation-marker[aria-expanded="true"] { font-weight: 700; background-color: var(--accent-brand-soft); }
+.record-annotation-highlight {
+  text-decoration: underline;
+  text-underline-offset: .28em;
+  text-decoration-color: var(--accent-brand);
+}
+@media (pointer: coarse), (width < 40rem) {
+  .ProseMirror .record-annotation-marker { min-width: 44px; }
+  .ProseMirror .record-annotation-marker::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 44px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: calc(var(--spacing) * 4 + env(safe-area-inset-bottom, 0px));
+}
+@utility pb-safe-inset {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility pt-safe { padding-top: calc(var(--pt-safe-base, 0px) + env(safe-area-inset-top, 0px)); }
+@utility safe-top-base-2 { --pt-safe-base: calc(var(--spacing) * 2); }
+@utility safe-top-base-3 { --pt-safe-base: calc(var(--spacing) * 3); }
+@utility safe-top-base-4 { --pt-safe-base: calc(var(--spacing) * 4); }
+@utility safe-top-base-8 { --pt-safe-base: calc(var(--spacing) * 8); }

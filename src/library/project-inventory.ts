@@ -6,12 +6,11 @@ import { requireProject } from './storage.ts';
 import { readProjectProfile } from './project-profile.ts';
 import { currentSources, toSourceSummary, type SourceRow } from '../sources/storage.ts';
 import { judgmentHref } from '../sources/judgments.ts';
-import { branchHref } from '../story/branches.ts';
+import { branchHref, listProjectBranches } from '../story/branches.ts';
 import { sceneHref } from '../story/storage.ts';
 import { entityHref } from '../entities/storage.ts';
-import { readBranch } from '../story/branches.ts';
 import { readEvent, readNarrative } from '../story/narrative-storage.ts';
-import { readScene, readSceneSummary } from '../story/storage.ts';
+import { readScene } from '../story/storage.ts';
 
 const strict = { additionalProperties: false };
 const id = Type.String({ minLength: 1, maxLength: 128 });
@@ -318,20 +317,7 @@ export const projectInventoryOperations = [
       countsAcc.diaries = diaries.length;
 
       // ---- Branches, events, narratives ------------------------------------------
-      const branchDetails = db.prepare('SELECT scene_id FROM story_scenes WHERE origin_scene_id IS NOT NULL ORDER BY scene_id').all()
-        .map(row => readBranch(db, String(row.scene_id))).filter(branch => {
-          const owner = db.prepare('SELECT project_id FROM story_context_scopes WHERE branch_id = ?').get(branch.branchId);
-          if (owner) return owner.project_id === projectId;
-          let origin = readSceneSummary(db, branch.branchId);
-          const seen = new Set<string>();
-          while (true) {
-            if (seen.has(origin.sceneId)) throw new Error('Cyclic branch origin.');
-            seen.add(origin.sceneId);
-            if (origin.placement?.projectId === projectId) return true;
-            if (!origin.branchFrom) return false;
-            origin = readSceneSummary(db, origin.branchFrom.sceneId, origin.branchFrom.revision);
-          }
-        });
+      const branchDetails = listProjectBranches(db, projectId);
       const branches = branchDetails.map(branch => ({
         branchId: branch.branchId, name: branch.name, divergence: branch.divergence, href: branchHref(branch.branchId, branch.revision),
       }));

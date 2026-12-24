@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { parseHttpBaseUrl, readModelJson } from '../ai/index.ts';
 import { jsonObject } from './composition.ts';
 import type { Field, MediaPart, Message, Plan } from './contracts.ts';
 import { makeRequestOptions } from './prompt.ts';
+
+export { readModelJson } from '../ai/index.ts';
 
 export interface GenerationProviderRequest {
   requestId: string;
@@ -36,8 +39,6 @@ export class GenerationProviderError extends Error {
   readonly code: string;
 }
 
-const maxResponseBytes = 1_000_000;
-
 function providerMessages(messages: Message[], readMedia: GenerationProviderRequest['readMedia']) {
   return messages.map(({ role, content }) => ({ role, content: typeof content === 'string' ? content : content.map(part => {
     if (part.type === 'text') return part;
@@ -60,27 +61,6 @@ function providerMessages(messages: Message[], readMedia: GenerationProviderRequ
     return part.type === 'image' ? { type: 'image_url', image_url: { url: `data:${contentType};base64,${data}` } }
       : { type: 'input_audio', input_audio: { data, format } };
   }) }));
-}
-
-export async function readModelJson(response: Response): Promise<unknown> {
-  if (!response.body) throw new SyntaxError('Provider returned an empty body.');
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return JSON.parse(Buffer.concat(chunks, bytes).toString('utf8'));
-      bytes += value.byteLength;
-      if (bytes > maxResponseBytes) {
-        void reader.cancel().catch(() => {});
-        throw new SyntaxError('Provider response exceeded 1,000,000 bytes.');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 function reportedString(value: unknown): string | null {
@@ -109,8 +89,8 @@ export function createOpenAICompatibleProvider(env: NodeJS.ProcessEnv = process.
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(alias) || invalidShape) {
       invalidConfiguration('requires valid aliases with baseUrl and an optional apiKeyEnv variable name.');
     }
-    const url = URL.parse(settings.baseUrl as string);
-    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    const url = parseHttpBaseUrl(settings.baseUrl as string);
+    if (!url) {
       invalidConfiguration('requires HTTP(S) base URLs without credentials, queries, or fragments.');
     }
     url.pathname = `${url.pathname.replace(/\/+$/, '')}/chat/completions`;

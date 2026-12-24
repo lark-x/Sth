@@ -1,0 +1,231 @@
+/* Atelier Native Craft 材质与控件微质感 */
+.atelier-card {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.atelier-surface-group {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.ios-group {
+  background-color: var(--grouped-card);
+  border-radius: 1rem;
+  box-shadow: var(--grouped-shadow);
+  overflow: hidden;
+}
+
+.ios-list > :not(:first-child) {
+  position: relative;
+}
+
+.ios-list > :not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--ios-divider-inset, 1rem);
+  right: 0;
+  height: 1px;
+  background-color: var(--line);
+  pointer-events: none;
+}
+
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  .ios-list > :not(:first-child)::before {
+    transform: scaleY(0.5);
+    transform-origin: 0 0;
+  }
+}
+
+.ios-list-icon {
+  --ios-divider-inset: 3.125rem;
+}
+
+.atelier-inset {
+  background-color: var(--side);
+  border: 1px solid var(--line);
+}
+
+.atelier-glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+.atelier-pill {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pill);
+}
+
+.atelier-dock {
+  background-color: var(--dock);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pill);
+}
+
+.atelier-tabbar {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid var(--line);
+}
+
+.atelier-sidebar-rail {
+  overflow: hidden;
+  transition: width 240ms var(--ease-out-expo), opacity 180ms ease;
+}
+
+.story-chrome-quiet {
+  opacity: 0.36;
+  transition: opacity 240ms ease;
+}
+.story-chrome-quiet:hover,
+.story-chrome-quiet:focus-within {
+  opacity: 1;
+}
+
+.row-actions-reveal {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.group:hover .row-actions-reveal,
+.group:focus-within .row-actions-reveal,
+.row-actions-reveal:focus-visible {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .row-actions-reveal {
+    opacity: 1;
+  }
+}
+
+.atelier-seg {
+  background-color: var(--chip);
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.atelier-sheet {
+  background-color: var(--glass-strong);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--shadow-sheet);
+}
+
+.atelier-drawer {
+  background-color: var(--drawer);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+.atelier-btn-primary {
+  box-shadow: var(--shadow-btn);
+}
+
+.atelier-btn-outline {
+  box-shadow: var(--shadow-btn-outline);
+}
+
+.atelier-btn-accent {
+  box-shadow: var(--shadow-btn);
+}
+
+.atelier-disclosure-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out-expo), opacity 180ms ease;
+  opacity: 0;
+}
+
+.atelier-disclosure-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.atelier-disclosure-inner {
+  overflow: hidden;
+}
+
+.atelier-book {
+  box-shadow: var(--shadow-book);
+}
+
+.book-cloth-0 {
+  --cover-a: #223446;
+  --cover-b: #4e6b7c;
+  --cover-c: #131e28;
+  --cover-glow: #ffdfa8;
+}
+.book-cloth-1 {
+  --cover-a: #263c33;
+  --cover-b: #4a6f5e;
+  --cover-c: #14221c;
+  --cover-glow: #f3dfb6;
+}
+.book-cloth-2 {
+  --cover-a: #5c362c;
+  --cover-b: #8a5a49;
+  --cover-c: #2d1813;
+  --cover-glow: #ffe4c4;
+}
+.book-cloth-3 {
+  --cover-a: #38334e;
+  --cover-b: #5c577b;
+  --cover-c: #1d1a2c;
+  --cover-glow: #f0dcb8;
+}
+.book-cloth-4 {
+  --cover-a: #3d382c;
+  --cover-b: #68604d;
+  --cover-c: #201d16;
+  --cover-glow: #f5e2ba;
+}
+.book-cloth-5 {
+  --cover-a: #25364a;
+  --cover-b: #445f7d;
+  --cover-c: #141f2d;
+  --cover-glow: #e9d9b7;
+}
+
+.atelier-book-spine {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.08) 45%, rgb(0 0 0 / 0.24) 82%, transparent 100%);
+}
+
+.cover-stop-a { stop-color: var(--cover-a); }
+.cover-stop-b { stop-color: var(--cover-b); }
+.cover-stop-c { stop-color: var(--cover-c); }
+.cover-stop-glow { stop-color: var(--cover-glow); }
+.cover-fill-c { fill: var(--cover-c); }
+.cover-fill-glow { fill: var(--cover-glow); }
+.cover-fill-ink { fill: var(--cover-ink); }
+
+.scroll-sth { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.scroll-sth:hover { scrollbar-color: var(--sel-side-strong) transparent; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+.toaster[data-sonner-toaster] {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  --border-radius: var(--radius);
+}
+@media (width < 64rem) {
+  .toaster[data-sonner-toaster] {
+    top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+  }
+}
+.progress-sth { appearance: none; border: 0; background: transparent; }
+.progress-sth::-webkit-progress-bar { background: transparent; }
+.progress-sth::-webkit-progress-value { background: var(--primary); transition: width 260ms var(--ease-out-expo); }
+.progress-sth::-moz-progress-bar { background: var(--primary); }

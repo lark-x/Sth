@@ -7,12 +7,11 @@ import {
   PlusIcon as IconPlus,
   SparklesIcon as IconModels,
 } from '@heroicons/vue/24/outline'
-import { AtelierCheckbox } from '@/components/atelier'
+import { AtelierCheckbox, AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@vueuse/core'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { useMobilePanel } from '../navigation/context'
 import { discoverModels, type DiscoveredModel } from './discover'
 import { useTextModels } from './text-models'
@@ -23,10 +22,6 @@ const desktop = useMediaQuery('(min-width: 64rem)')
 const dialogOpen = ref(false)
 const modelPanel = useMobilePanel('models')
 const { settings, state, current, editing, sameAddress, hosted, load, edit, reset, change, save, preset } = useTextModels()
-const sheetDrag = useSheetDrag({
-  onClose: () => toggle(false),
-  disabled: () => Boolean(state.saving),
-})
 const discovering = ref(false)
 const discoverError = ref('')
 const discovered = ref<DiscoveredModel[]>([])
@@ -100,16 +95,12 @@ async function fetchModels() {
         </Button>
       </slot>
     </DialogTrigger>
-    <DialogContent
-      :show-close-button="false"
-      class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-h-[90dvh] md:max-w-lg md:rounded-2xl md:border md:border-line md:bg-sheet-bg"
-      @touchstart.passive="sheetDrag.onTouchStart"
-      @touchmove="sheetDrag.onTouchMove"
-      @touchend="sheetDrag.onTouchEnd()"
-      @touchcancel="sheetDrag.onTouchCancel"
+    <AtelierSheet
+      :disabled="Boolean(state.saving)"
+      class="md:max-h-[90dvh] md:max-w-lg"
+      @close="toggle(false)"
     >
-      <div data-sheet-handle class="shrink-0">
-        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+      <template #header>
         <header class="relative flex min-h-13 shrink-0 items-center justify-end border-b border-line px-4">
           <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-8rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">
             {{ state.editing ? (editing ? '编辑通用模型' : '添加通用模型') : '通用模型' }}
@@ -117,7 +108,7 @@ async function fetchModels() {
           <Button v-if="state.editing && settings.items.length" type="button" variant="ghost" size="sm" class="min-h-10 rounded-full px-3 text-ui text-ink-2" :disabled="state.saving" @click="reset">取消</Button>
           <Button v-else type="button" variant="ghost" size="sm" class="min-h-10 rounded-full px-3 text-ui font-semibold text-accent-brand" :disabled="state.saving" @click="toggle(false)">{{ state.editing ? '取消' : '完成' }}</Button>
         </header>
-      </div>
+      </template>
       <DialogDescription class="sr-only">点「找注释」时，默认模型会收到当前记录正文；选中文字时只发送选段。</DialogDescription>
 
       <div class="scroll-sth min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
@@ -232,6 +223,6 @@ async function fetchModels() {
           <IconPlus class="size-4" />添加模型
         </Button>
       </div>
-    </DialogContent>
+    </AtelierSheet>
   </Dialog>
 </template>

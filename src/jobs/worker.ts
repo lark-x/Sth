@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { createPollingWorker } from '../core/index.ts';
 import type { LookupResult, MediaProvider, ProviderParameters, SubmitResult } from './provider.ts';
 import { maxImageBytes, sha256, writeTransaction } from './storage.ts';
 
@@ -124,50 +125,33 @@ export function startJobsWorker(db: DatabaseSync, {
   if (![pollIntervalMs, requestTimeoutMs, leaseMs].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)
     || leaseMs <= requestTimeoutMs) throw new Error('Invalid media worker timing. A lease must outlast a provider request.');
 
-  const shutdown = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
-  let active: Promise<void> | undefined;
+  return createPollingWorker({
+    pollIntervalMs,
+    unref: false,
+    onError,
+    run: async shutdownSignal => {
+      const claim = claimNext(db, provider, leaseMs);
+      if (!claim) return false;
 
-  async function tick() {
-    const claim = claimNext(db, provider, leaseMs);
-    if (!claim) return false;
-
-    const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(requestTimeoutMs)]);
-    let result: SubmitResult | LookupResult;
-    try {
-      result = claim.kind === 'submit'
-        ? await provider.submit({ requestId: claim.requestId, prompt: claim.prompt }, signal)
-        : await provider.lookup(claim, signal);
-    } catch {
-      if (shutdown.signal.aborted && claim.kind === 'lookup') {
-        db.prepare(`UPDATE media_job_items SET lease_token = NULL, lease_until = NULL WHERE item_id = ? AND lease_token = ?`)
-          .run(claim.itemId, claim.token);
-        return false;
+      const signal = AbortSignal.any([shutdownSignal, AbortSignal.timeout(requestTimeoutMs)]);
+      let result: SubmitResult | LookupResult;
+      try {
+        result = claim.kind === 'submit'
+          ? await provider.submit({ requestId: claim.requestId, prompt: claim.prompt }, signal)
+          : await provider.lookup(claim, signal);
+      } catch {
+        if (shutdownSignal.aborted && claim.kind === 'lookup') {
+          db.prepare(`UPDATE media_job_items SET lease_token = NULL, lease_until = NULL WHERE item_id = ? AND lease_token = ?`)
+            .run(claim.itemId, claim.token);
+          return false;
+        }
+        const message = claim.kind === 'submit'
+          ? 'The provider did not confirm the submission. Check its queue and history before taking further action.'
+          : 'The provider lookup did not complete. Request another lookup when the provider is reachable.';
+        result = { state: 'unknown', message };
       }
-      const message = claim.kind === 'submit'
-        ? 'The provider did not confirm the submission. Check its queue and history before taking further action.'
-        : 'The provider lookup did not complete. Request another lookup when the provider is reachable.';
-      result = { state: 'unknown', message };
-    }
-    settle(db, claim, result, pollIntervalMs);
-    return true;
-  }
-
-  function schedule(delay: number) {
-    if (shutdown.signal.aborted) return;
-    timer = setTimeout(() => {
-      active = tick().then(worked => schedule(worked ? 0 : pollIntervalMs), error => {
-        onError(error);
-        schedule(pollIntervalMs);
-      });
-    }, delay);
-  }
-  schedule(0);
-  return {
-    async stop() {
-      shutdown.abort();
-      clearTimeout(timer);
-      await active;
+      settle(db, claim, result, pollIntervalMs);
+      return true;
     },
-  };
+  });
 }

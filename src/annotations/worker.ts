@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { OperationError } from '../core/index.ts';
+import { createPollingWorker, OperationError } from '../core/index.ts';
 import { readDiary } from '../library/storage.ts';
 import { validRange, type TextRange } from './anchors.ts';
 import { resolveModel } from './models.ts';
@@ -51,30 +51,10 @@ export async function runAnnotationJob(db: DatabaseSync, shutdown: AbortSignal, 
 }
 
 export function startAnnotationWorker(db: DatabaseSync) {
-  const shutdown = new AbortController();
-  let active: Promise<void> | undefined;
-  let timer: NodeJS.Timeout;
-  function schedule(delay: number) {
-    timer = setTimeout(() => { active = tick(); }, delay);
-    timer.unref();
-  }
-  async function tick() {
-    let worked = false;
-    try {
-      worked = await runAnnotationJob(db, shutdown.signal);
-    } catch {
-      // Provider exceptions, including raw responses, must never enter the server log.
-      console.error('Could not process the next annotation query.');
-    } finally {
-      if (!shutdown.signal.aborted) schedule(worked ? 0 : 650);
-    }
-  }
-  schedule(0);
-  return {
-    async stop() {
-      clearTimeout(timer);
-      shutdown.abort();
-      await active;
-    },
-  };
+  return createPollingWorker({
+    pollIntervalMs: 650,
+    // Provider exceptions, including raw responses, must never enter the server log.
+    onError: () => console.error('Could not process the next annotation query.'),
+    run: signal => runAnnotationJob(db, signal),
+  });
 }

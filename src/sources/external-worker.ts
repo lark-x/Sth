@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Value } from '@sinclair/typebox/value';
+import { createPollingWorker } from '../core/index.ts';
 import { writeTransaction } from '../jobs/storage.ts';
 import { ExternalProviderError, readResult, searchResult, type ExternalJobError, type ExternalProvider } from './external-contracts.ts';
 import { createExternalProviders } from './external-providers.ts';
@@ -66,24 +67,20 @@ export function startExternalWorker(db: DatabaseSync, {
     || leaseMs <= requestTimeoutMs) throw new RangeError('External research leases must outlast a positive request timeout.');
   const byId = new Map(providers.map(provider => [provider.provider, provider]));
   if (byId.size !== providers.length) throw new Error('External research provider IDs must be unique.');
-  const shutdown = new AbortController();
-  let timer: NodeJS.Timeout;
-  let active: Promise<void> | undefined;
-
-  async function tick() {
-    let worked = false;
-    try {
+  return createPollingWorker({
+    pollIntervalMs,
+    onError,
+    run: async shutdownSignal => {
       const row = claimNext(db, leaseMs);
-      if (!row) return;
-      worked = true;
-      const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(requestTimeoutMs)]);
+      if (!row) return false;
+      const signal = AbortSignal.any([shutdownSignal, AbortSignal.timeout(requestTimeoutMs)]);
       let status: 'queued' | 'succeeded' | 'failed' = 'succeeded';
       let result: string | null = null;
       let error: ExternalJobError | undefined;
       try {
         result = await withAbort(signal, () => requestResult(byId.get(row.provider), row, signal));
       } catch (cause) {
-        if (shutdown.signal.aborted) status = 'queued';
+        if (shutdownSignal.aborted) status = 'queued';
         else {
           status = 'failed';
           error = cause instanceof ExternalProviderError ? cause.detail : signal.aborted
@@ -95,25 +92,7 @@ export function startExternalWorker(db: DatabaseSync, {
       db.prepare(`UPDATE external_research_jobs SET status = ?, updated_at = ?, result_json = ?, error_json = ?,
         lease_token = NULL, lease_until = NULL WHERE job_id = ? AND lease_token = ?`)
         .run(status, new Date().toISOString(), result, error ? JSON.stringify(error) : null, row.job_id, row.lease_token);
-    } catch (error) {
-      worked = false;
-      onError(error);
-    } finally {
-      if (!shutdown.signal.aborted) schedule(worked ? 0 : pollIntervalMs);
-    }
-  }
-
-  function schedule(delay: number) {
-    timer = setTimeout(() => { active = tick(); }, delay);
-    timer.unref();
-  }
-
-  schedule(0);
-  return {
-    async stop() {
-      shutdown.abort();
-      clearTimeout(timer);
-      await active;
+      return true;
     },
-  };
+  });
 }

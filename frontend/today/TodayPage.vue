@@ -20,9 +20,9 @@ import { getWorkspaceToday } from '../api/query-cache'
 import type { ProvenanceState, ResourceKind } from '../api/provenance-types'
 import type { Diary } from '../api/types'
 import ProvenanceBadge from '../components/ProvenanceBadge.vue'
-import { AtelierSegmented } from '../components/atelier'
+import { AtelierSegmented, AtelierSheet } from '../components/atelier'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Input } from '../components/ui/input'
 import { Progress } from '../components/ui/progress'
@@ -33,7 +33,6 @@ import { STUDIO_SHELL } from '../layouts/studio-state'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { formatRelativeTime } from '../lib/time'
 import { noteListPreview } from '../lib/text-preview'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { registerLeaveGuard } from '../navigation/guards'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import { workbenchHref, type WorkbenchStep } from '../router'
@@ -84,7 +83,6 @@ const saveError = ref('')
 const savedNotice = ref('')
 const savedHref = ref('')
 const metaOpen = useMobilePanel('quick-note')
-const metaSheetDrag = useSheetDrag({ onClose: () => { metaOpen.value = false } })
 const meta = reactive({ title: '', diaryDate: '', tags: '', projectId: '' })
 let pending: PendingOp | undefined
 
@@ -841,24 +839,19 @@ onUnmounted(() => {
     </div>
 
     <Dialog v-model:open="metaOpen">
-      <DialogContent
-        :show-close-button="false"
-        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-xl md:border md:border-line"
-        @touchstart.passive="metaSheetDrag.onTouchStart"
-        @touchmove="metaSheetDrag.onTouchMove"
-        @touchend="metaSheetDrag.onTouchEnd()"
-        @touchcancel="metaSheetDrag.onTouchCancel"
+      <AtelierSheet
+        class="md:max-w-xl"
+        @close="metaOpen = false"
         @close-auto-focus.prevent
       >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+        <template #header>
           <div class="relative flex shrink-0 items-center justify-end border-b border-line px-4 min-h-13">
             <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">速记选项</DialogTitle>
             <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-10" aria-label="关闭速记选项" @click="metaOpen = false">
               <IconClose class="size-4.5" />
             </Button>
           </div>
-        </div>
+        </template>
         <DialogDescription class="sr-only">为这条速记添加可选的标题、日期、标签和作品归属。</DialogDescription>
         <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
           <div class="ios-group ios-list">
@@ -921,7 +914,7 @@ onUnmounted(() => {
         <div class="shrink-0 border-t border-line px-4 py-3">
           <Button type="button" class="h-11 w-full rounded-full text-row font-medium sm:h-11" :disabled="!!tagError" @click="metaOpen = false">完成</Button>
         </div>
-      </DialogContent>
+      </AtelierSheet>
     </Dialog>
   </main>
 </template>

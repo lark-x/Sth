@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { ExclamationCircleIcon as AlertCircle, BookmarkIcon as BookmarkPlus, CheckIcon as Check, PhotoIcon as ImageIcon, ArrowPathIcon as LoaderCircle, HandThumbDownIcon as ThumbsDown } from '@heroicons/vue/24/outline'
-import { AtelierSegmented, type SegmentOption } from '../components/atelier'
+import { ExclamationCircleIcon as AlertCircle, BookmarkIcon as BookmarkPlus, CheckIcon as Check, PhotoIcon as ImageIcon, ArrowPathIcon as LoaderCircle, HandThumbDownIcon as ThumbsDown, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { AtelierSegmented, AtelierSheet, type SegmentOption } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -14,7 +13,6 @@ import {
 import { Input } from '../components/ui/input'
 import { Textarea } from '../components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { friendlyError } from './api'
 import {
   buildFailureSnapshot,
@@ -321,11 +319,6 @@ async function importFailure() {
 onBeforeUnmount(() => {
   disposed = true
 })
-
-const sheetDrag = useSheetDrag({
-  onClose: () => setOpen(false),
-  disabled: () => busy.value,
-})
 </script>
 
 <template>
@@ -369,22 +362,32 @@ const sheetDrag = useSheetDrag({
     </Tooltip>
 
     <Dialog :open="open" @update:open="setOpen">
-      <DialogContent
-        class="mobile-sheet flex max-h-[88dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-2xl md:rounded-2xl md:border md:border-line md:bg-paper"
+      <AtelierSheet
+        :disabled="busy"
+        class="max-h-[88dvh] md:max-w-2xl md:bg-paper"
         :aria-busy="busy"
-        @touchstart.passive="sheetDrag.onTouchStart"
-        @touchmove="sheetDrag.onTouchMove"
-        @touchend="sheetDrag.onTouchEnd()"
-        @touchcancel="sheetDrag.onTouchCancel"
-        @pointer-down-outside="event => { if (busy) event.preventDefault() }"
+        @close="setOpen(false)"
+        @pointer-down-outside="(event: Event) => { if (busy) event.preventDefault() }"
       >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-          <DialogHeader class="border-b border-line px-5 py-3 pr-12 text-left">
-            <DialogTitle>{{ dialogTitle }}</DialogTitle>
-            <DialogDescription>{{ dialogDescription }}</DialogDescription>
-          </DialogHeader>
-        </div>
+        <template #header>
+          <div class="relative border-b border-line px-5 py-3 pr-14">
+            <DialogHeader class="text-left">
+              <DialogTitle>{{ dialogTitle }}</DialogTitle>
+              <DialogDescription>{{ dialogDescription }}</DialogDescription>
+            </DialogHeader>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="absolute top-2.5 right-3 size-9 rounded-full bg-chip text-ink-2 sm:size-8"
+              aria-label="关闭"
+              :disabled="busy"
+              @click="setOpen(false)"
+            >
+              <X class="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </template>
         <div class="scroll-sth min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
 
         <div v-if="error" role="alert" class="flex items-start gap-2 rounded-xl bg-side px-3 py-2 text-meta text-brand">
@@ -603,7 +606,7 @@ const sheetDrag = useSheetDrag({
           </DialogFooter>
         </div>
         </div>
-      </DialogContent>
+      </AtelierSheet>
     </Dialog>
   </div>
 </template>

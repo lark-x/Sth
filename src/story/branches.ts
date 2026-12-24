@@ -112,6 +112,23 @@ export function requireBranchScene(db: DatabaseSync, branchId: string, sceneId: 
   }
 }
 
+export function listProjectBranches(db: DatabaseSync, projectId: string): Branch[] {
+  return db.prepare('SELECT scene_id FROM story_scenes WHERE origin_scene_id IS NOT NULL ORDER BY scene_id').all()
+    .map(row => readBranch(db, String(row.scene_id))).filter(branch => {
+      const owner = db.prepare('SELECT project_id FROM story_context_scopes WHERE branch_id = ?').get(branch.branchId);
+      if (owner) return owner.project_id === projectId;
+      let origin = readSceneSummary(db, branch.branchId);
+      const seen = new Set<string>();
+      while (true) {
+        if (seen.has(origin.sceneId)) throw new Error('Cyclic branch origin.');
+        seen.add(origin.sceneId);
+        if (origin.placement?.projectId === projectId) return true;
+        if (!origin.branchFrom) return false;
+        origin = readSceneSummary(db, origin.branchFrom.sceneId, origin.branchFrom.revision);
+      }
+    });
+}
+
 export function writeCheckpoint(db: DatabaseSync, branchId: string, revision: number, checkpoint: Checkpoint) {
   const { sceneId, sceneRevision, ...payload } = checkpoint;
   db.prepare(`INSERT INTO story_branch_checkpoints (branch_id, revision, scene_id, scene_revision, payload_json) VALUES (?, ?, ?, ?, ?)`)

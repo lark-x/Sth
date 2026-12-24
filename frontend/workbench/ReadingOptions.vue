@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { useMobilePanel } from '../navigation/context'
 import { useMediaQuery } from '@vueuse/core'
-import { useSheetDrag } from '../lib/sheet-drag'
-import { AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { AtelierSegmented } from '@/components/atelier'
+import { AtelierSegmented, AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
-import { reader, themes, sizes, spacing, measures } from './reading'
+import { Dialog, DialogClose, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
+import { measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from './reading'
 
 const mobile = useMediaQuery('(width < 64rem)')
 const open = useMobilePanel('reading')
-const sheetDrag = useSheetDrag({ onClose: () => { open.value = false } })
-const themeOptions = Object.entries(themes).map(([value, label]) => ({ value, label }))
-const sizeOptions = Object.entries(sizes).map(([value, label]) => ({ value, label }))
-const spacingOptions = Object.entries(spacing).map(([value, label]) => ({ value, label }))
-const measureOptions = Object.entries(measures).map(([value, label]) => ({ value, label }))
 </script>
 <template>
   <Dialog :open="mobile ? open : undefined" @update:open="mobile && (open = $event)">
@@ -23,16 +16,8 @@ const measureOptions = Object.entries(measures).map(([value, label]) => ({ value
         <Button variant="ghost" size="icon" aria-label="主题与排版" title="主题与排版" class="size-10 rounded-xl text-ink-2 hover:bg-sel-side hover:text-ink"><AdjustmentsHorizontalIcon class="size-4" aria-hidden="true" /></Button>
       </slot>
     </DialogTrigger>
-    <DialogContent
-      :show-close-button="false"
-      class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line md:max-w-md md:rounded-2xl md:border md:border-line"
-      @touchstart.passive="sheetDrag.onTouchStart"
-      @touchmove="sheetDrag.onTouchMove"
-      @touchend="sheetDrag.onTouchEnd()"
-      @touchcancel="sheetDrag.onTouchCancel"
-    >
-      <div data-sheet-handle class="shrink-0">
-        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
+    <AtelierSheet class="max-md:pb-0 md:max-w-md" @close="open = false">
+      <template #header>
         <header class="relative flex min-h-13 shrink-0 items-center justify-end border-b border-line px-4">
           <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">主题与排版</DialogTitle>
           <DialogClose as-child>
@@ -41,7 +26,7 @@ const measureOptions = Object.entries(measures).map(([value, label]) => ({ value
             </Button>
           </DialogClose>
         </header>
-      </div>
+      </template>
       <DialogDescription class="sr-only">切换主题、字体大小、行距与正文宽度，同步保存在当前工作区。</DialogDescription>
 
       <div class="p-4">
@@ -88,6 +73,6 @@ const measureOptions = Object.entries(measures).map(([value, label]) => ({ value
           </div>
         </div>
       </div>
-    </DialogContent>
+    </AtelierSheet>
   </Dialog>
 </template>

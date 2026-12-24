@@ -1,10 +1,10 @@
 import { Value } from '@sinclair/typebox/value';
 import { Type } from '@sinclair/typebox';
+import { AiChatError, isContextLengthError, requestChatCompletion, stripMarkdownCodeFence } from '../ai/index.ts';
 import { jsonObject } from '../generation/composition.ts';
-import { readModelJson } from '../generation/provider.ts';
 import { strict } from '../library/record-studio-contracts.ts';
 import { uniqueAnchor, type TextRange } from './anchors.ts';
-import { freeRouter, type resolveModel } from './models.ts';
+import { type resolveModel } from './models.ts';
 import { annotationBindings, messagesForPrompt, type PromptBinding } from '../lab/prompts.ts';
 import { candidateSchema, type Candidate } from './schema.ts';
 import { collectSources, LookupError, type Source } from './search.ts';
@@ -22,37 +22,34 @@ const modelItem = Type.Object({
 
 async function complete(model: Connection, prompt: PromptBinding, payload: object, signal: AbortSignal, request: typeof fetch) {
   try {
-    const result = await request(model.baseUrl + '/chat/completions', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
-      headers: { 'Content-Type': 'application/json', ...(model.key ? { Authorization: `Bearer ${model.key}` } : {}) },
-      body: JSON.stringify({
-        model: model.model, stream: false,
-        messages: messagesForPrompt(prompt, JSON.stringify(payload)),
-        ...(model.baseUrl === freeRouter ? { provider: { max_price: { prompt: 0, completion: 0, request: 0 } } } : {}),
-      }),
+    const result = await requestChatCompletion({
+      baseUrl: model.baseUrl,
+      model: model.model,
+      apiKey: model.key,
+      messages: messagesForPrompt(prompt, JSON.stringify(payload)),
+      signal,
+      timeoutMs: 90_000,
+      request,
+      readErrorJsonOn400: true,
     });
-    if (!result.ok) {
-      const code = result.status;
-      let detail: unknown;
-      if (code === 400) detail = await readModelJson(result).catch(() => null);
-      else void result.body?.cancel().catch(() => {});
-      if (code === 429 || code === 402) throw new LookupError('免费模型的额度暂时用完，请稍后重试。');
-      if (code === 401 || code === 403) throw new LookupError('模型连接被拒绝，请检查密钥和模型权限。');
-      if (code === 413 || /context.length|context.window|too.many.tokens|maximum context/i.test(JSON.stringify(detail) ?? '')) {
-        throw new LookupError(shorter);
-      }
-      throw new LookupError(`模型服务返回 HTTP ${code}，请检查服务地址和模型名。`);
-    }
-    const data = jsonObject(await readModelJson(result));
-    const choice = jsonObject(Array.isArray(data?.choices) ? data.choices[0] : undefined);
-    if (choice?.finish_reason === 'length') throw new LookupError(shorter);
-    const text = jsonObject(choice?.message)?.content;
-    if (typeof text !== 'string') throw new LookupError(badResponse);
-    const value = jsonObject(JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1')));
+    if (result.finishReason === 'length') throw new LookupError(shorter);
+    if (result.content === null) throw new LookupError(badResponse);
+    const value = jsonObject(JSON.parse(stripMarkdownCodeFence(result.content)));
     if (!value || Object.keys(value).length !== 1) throw new LookupError(badResponse);
     return value;
   } catch (error) {
     if (error instanceof LookupError) throw error;
+    if (error instanceof AiChatError) {
+      if (error.kind === 'http') {
+        const code = error.status ?? 0;
+        if (code === 429 || code === 402) throw new LookupError('免费模型的额度暂时用完，请稍后重试。');
+        if (code === 401 || code === 403) throw new LookupError('模型连接被拒绝，请检查密钥和模型权限。');
+        if (code === 413 || isContextLengthError(error.body)) throw new LookupError(shorter);
+        throw new LookupError(`模型服务返回 HTTP ${code}，请检查服务地址和模型名。`);
+      }
+      if (error.kind === 'invalid_response') throw new LookupError(badResponse);
+      throw new LookupError('无法连接文字模型或等待超时，请检查模型设置后重试。');
+    }
     if (error instanceof SyntaxError) throw new LookupError(badResponse);
     throw new LookupError('无法连接文字模型或等待超时，请检查模型设置后重试。');
   }

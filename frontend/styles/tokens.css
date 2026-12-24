@@ -1,0 +1,218 @@
+/*
+ * 界面和阅读区分别使用字号令牌，桌面密度在 64rem 断点切换。
+ * 阅读偏好在 responsive.css 末尾覆盖默认排版。
+ */
+:root {
+  --canvas: #f2f0e9;
+  --side: #f5f3ec;
+  --paper: #ffffff;
+  --popover: #ffffff;
+  --glass: rgb(252 251 248 / 0.84);
+  --glass-strong: rgb(252 251 248 / 0.90);
+  --glass-border: rgb(255 255 255 / 0.85);
+  --drawer: #f5f3ec;
+  --dock: rgb(252 251 248 / 0.90);
+  --grouped-bg: #f5f3ec;
+  --grouped-card: #ffffff;
+  --grouped-shadow: 0 1px 2px rgb(28 25 20 / 0.035), 0 0 0 1px rgb(28 25 20 / 0.055);
+  --sheet-bg: #f5f3ec;
+  --seg-thumb: #ffffff;
+  --switch-thumb: #ffffff;
+  --switch-off: rgb(28 25 20 / 0.16);
+  --scrim: rgb(28 25 20 / 0.28);
+  --ink: #1a1917;
+  --ink-2: #57544e;
+  --ink-3: #736f67;
+  --line: rgb(28 25 20 / 0.08);
+  --input: rgb(28 25 20 / 0.14);
+  --chip: rgb(28 25 20 / 0.055);
+  --sel-side: rgb(28 25 20 / 0.045);
+  --sel-side-strong: rgb(184 86 51 / 0.11);
+  --sel-paper: #f3f1ea;
+  --sel-paper-strong: rgb(184 86 51 / 0.10);
+  --mark: rgb(184 86 51 / 0.12);
+  --flash: #efe5cf;
+
+  --primary: #1a1917;
+  --primary-foreground: #faf9f5;
+
+  --accent-brand: #b85633;
+  --accent-brand-ink: #ffffff;
+  --accent-brand-soft: rgb(184 86 51 / 0.10);
+
+  --brand: #c83232;
+  --brand-foreground: #ffffff;
+  --art-label: rgb(255 255 255 / 0.88);
+
+  --cover-a: #223446;
+  --cover-b: #4e6b7c;
+  --cover-c: #131e28;
+  --cover-glow: #ffdfa8;
+  --cover-ink: #f7fafc;
+
+  --prov-ai: #15803d;
+  --prov-ai-soft: rgb(22 163 74 / 0.11);
+  --prov-human: #b45309;
+  --prov-human-soft: rgb(217 119 6 / 0.12);
+  --prov-discuss: #c2410c;
+  --prov-discuss-soft: rgb(234 88 12 / 0.12);
+  --prov-muted: #6e7687;
+  --prov-muted-soft: rgb(15 23 42 / 0.055);
+
+  --chrome-ui-size: 13px;
+  --caption-size: 11px;
+  --tab-label-size: 11px;
+  --meta-size: 12px;
+  --row-size: 14px;
+  --excerpt-size: 12.5px;
+  --section-size: 16px;
+  --body-size: 16.5px;
+  --body-leading: 1.88;
+  --title-weight: 700;
+  --input-size: 13px;
+  --doc-title-size: 30px;
+  --page-title-size: 26px;
+  --page-title-leading: 1.22;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -10px rgb(15 23 42 / 0.075);
+  --shadow-popover: 0 14px 36px -8px rgb(15 23 42 / 0.16), 0 0 0 1px rgb(15 23 42 / 0.06);
+  --shadow-btn: 0 1px 2px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --shadow-btn-outline: 0 1px 2px rgb(15 23 42 / 0.045), inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --shadow-pill: 0 2px 12px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --shadow-sheet: 0 -10px 34px rgb(15 23 42 / 0.14);
+  --shadow-book: -2px 5px 14px -4px rgb(15 23 42 / 0.25), 0 1px 2px rgb(15 23 42 / 0.12);
+  --tabbar-glass: rgb(255 255 255 / 0.86);
+  --tabbar-border: rgb(28 25 20 / 0.08);
+  --tabbar-shadow: 0 8px 26px -8px rgb(28 25 20 / 0.14), 0 2px 6px -1px rgb(28 25 20 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.92);
+  --tabbar-active-bg: rgb(184 86 51 / 0.11);
+  --tabbar-active-shadow: inset 0 0 0 1px rgb(184 86 51 / 0.14), 0 1px 2px rgb(184 86 51 / 0.06);
+  --shadow-seg-thumb: 0 1px 3px rgb(28 25 20 / 0.10), 0 1px 1px rgb(28 25 20 / 0.05);
+
+  --radius: 0.625rem;
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover-foreground: var(--ink);
+  --secondary: var(--side);
+  --secondary-foreground: var(--ink);
+  --muted: var(--side);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--sel-paper);
+  --accent-foreground: var(--ink);
+  --destructive: var(--brand);
+  --destructive-foreground: var(--brand-foreground);
+  --border: var(--line);
+  --ring: var(--accent-brand);
+  --sidebar: var(--side);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: var(--accent-brand);
+  --sidebar-primary-foreground: var(--accent-brand-ink);
+  --sidebar-accent: var(--sel-side);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ring);
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter Local", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC Variable", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-sun: #dfa678;
+  --shadow-paper: var(--shadow-card);
+  --text-cap: var(--caption-size);
+  --text-cap--line-height: 1.35;
+  --text-tab: var(--tab-label-size);
+  --text-tab--line-height: 1.2;
+  --text-meta: var(--meta-size);
+  --text-meta--line-height: 1.45;
+  --text-ui: var(--chrome-ui-size);
+  --text-ui--line-height: 1.45;
+  /* text-input resolves to the translucent border color from --color-input. */
+  --text-field: var(--input-size);
+  --text-field--line-height: 1.45;
+  --text-row: var(--row-size);
+  --text-row--line-height: 1.4;
+  --text-excerpt: var(--excerpt-size);
+  --text-excerpt--line-height: 1.55;
+  --text-body: var(--body-size);
+  --text-body--line-height: var(--body-leading);
+  --text-head: var(--section-size);
+  --text-head--line-height: 1.35;
+  --text-title: var(--doc-title-size);
+  --text-title--line-height: 1.2;
+  --text-cmp: 15px;
+  --text-cmp--line-height: 1.8;
+  --text-sup: 10px;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-canvas: var(--canvas);
+  --color-side: var(--side);
+  --color-paper: var(--paper);
+  --color-grouped-bg: var(--grouped-bg);
+  --color-grouped-card: var(--grouped-card);
+  --color-sheet-bg: var(--sheet-bg);
+  --color-seg-thumb: var(--seg-thumb);
+  --color-switch-thumb: var(--switch-thumb);
+  --color-switch-off: var(--switch-off);
+  --color-scrim: var(--scrim);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+  --color-sel-side: var(--sel-side);
+  --color-sel-side-strong: var(--sel-side-strong);
+  --color-sel-paper: var(--sel-paper);
+  --color-sel-paper-strong: var(--sel-paper-strong);
+  --color-accent-brand: var(--accent-brand);
+  --color-accent-brand-ink: var(--accent-brand-ink);
+  --color-accent-brand-soft: var(--accent-brand-soft);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-art-label: var(--art-label);
+  --color-prov-ai: var(--prov-ai);
+  --color-prov-ai-soft: var(--prov-ai-soft);
+  --color-prov-human: var(--prov-human);
+  --color-prov-human-soft: var(--prov-human-soft);
+  --color-prov-discuss: var(--prov-discuss);
+  --color-prov-discuss-soft: var(--prov-discuss-soft);
+  --color-prov-muted: var(--prov-muted);
+  --color-prov-muted-soft: var(--prov-muted-soft);
+}

@@ -3,26 +3,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   ExclamationCircleIcon as AlertCircle,
-  ArrowsRightLeftIcon as ArrowLeftRight,
   CheckIcon as Check,
-  ChevronLeftIcon as ChevronLeft,
-  ChevronRightIcon as ChevronRight,
   ClockIcon as Clock,
-  ArrowDownTrayIcon as Download,
   FolderIcon as Folder,
   FolderPlusIcon as FolderPlus,
   HeartIcon as Heart,
-  PhotoIcon as ImageIcon,
   PhotoIcon as Images,
-  InformationCircleIcon as Info,
-  Square3Stack3DIcon as Layers,
-  EllipsisHorizontalIcon as MoreHorizontal,
-  PencilIcon as Pencil,
   PlusIcon as Plus,
   ArrowPathIcon as RefreshCw,
   ArrowUturnLeftIcon as RotateCcw,
   MagnifyingGlassIcon as Search,
-  ArrowUpOnSquareIcon as Share2,
   SparklesIcon as Sparkles,
   StopIcon as Square,
   TrashIcon as Trash2,
@@ -32,32 +22,22 @@ import {
 import { HeartIcon as HeartSolid } from '@heroicons/vue/24/solid'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { Badge } from '../components/ui/badge'
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '../components/ui/alert-dialog'
-import {
-  Dialog, DialogContent, DialogDescription, DialogTitle,
-} from '../components/ui/dialog'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
-import SaveInspiration from '../art/SaveInspiration.vue'
 import { ApiError, invoke, describe as describeError } from '../api/invoke'
 import { uploadAssetFile } from '../api/assets'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { useRouter } from '../navigation/context'
 import MobileMenuButton from '../layouts/MobileMenuButton.vue'
+import GalleryCompareView from './GalleryCompareView.vue'
+import GalleryDetailView from './GalleryDetailView.vue'
+import GalleryDialogs from './GalleryDialogs.vue'
 import * as galleryApi from './gallery-api'
 import type { GalleryAlbum, GalleryDetail, GalleryItem, GalleryScope, GalleryUsage } from './gallery-api'
 import { downloadOriginal, shareSanitized } from './gallery-media'
 
 const ideas = ref<{ branchId: string; title: string; updatedAt: number }[]>([])
 const ideasOpen = ref(false)
-const ideasSheetDrag = useSheetDrag({ onClose: () => { ideasOpen.value = false } })
-const albumSheetDrag = useSheetDrag({ onClose: () => { albumDialogOpen.value = false } })
-const albumPickerSheetDrag = useSheetDrag({ onClose: () => { albumPickerOpen.value = false } })
 const methodLabels: Record<string, string> = { edit: '原图修改', generate: '直接生成', redraw: '按词重画', import: '导入图片' }
 
 async function openIdeas() {
@@ -96,13 +76,8 @@ const selectedKeys = ref<string[]>([])
 const detail = ref<GalleryDetail | null>(null)
 const detailKey = ref('')
 const detailLoading = ref(false)
-const infoOpen = ref(false)
 
 const compareOpen = ref(false)
-const compareMode = ref<'swipe' | 'split'>('swipe')
-const compareTrack = ref<HTMLElement>()
-const splitStage = ref<HTMLElement>()
-const compareIndex = ref(1)
 const { navigate, back, routePath, navDirection } = useRouter()
 const galleryDirection = ref<'push' | 'pop'>(navDirection.value === 'pop' ? 'pop' : 'push')
 const galleryTransition = computed(() => galleryDirection.value === 'pop' ? 'gallery-pop' : 'gallery-push')
@@ -111,16 +86,11 @@ function setPageHidden(el: Element, hidden: boolean) {
   if (hidden) el.setAttribute('aria-hidden', 'true')
   else el.removeAttribute('aria-hidden')
 }
-const splitPercent = ref(50)
-let splitDragging = false
 
 const albumDialogOpen = ref(false)
 const albumPickerOpen = ref(false)
 const albumPickerMode = ref<'detail' | 'batch'>('batch')
 const albumPickerSelected = ref<string[]>([])
-const newAlbumName = ref('')
-const editingAlbumId = ref('')
-const editingAlbumName = ref('')
 const albumDeleteTarget = ref<GalleryAlbum | null>(null)
 
 const trashTarget = ref<{ keys: string[]; items: GalleryItem[]; closeDetail?: boolean } | null>(null)
@@ -497,7 +467,6 @@ async function syncLocation() {
   compareOpen.value = false
   if (key) {
     if (detailKey.value !== key) {
-      infoOpen.value = false
       if (!detail.value) main.value?.scrollTo({ top: 0 })
       await loadDetail(key)
     }
@@ -515,11 +484,6 @@ async function syncLocation() {
     }
     if (params.has('compare') && detail.value?.source) {
       compareOpen.value = true
-      compareMode.value = 'swipe'
-      compareIndex.value = 1
-      await nextTick()
-      // Set the initial comparison pane without a second, surprising entrance slide.
-      if (compareTrack.value) compareTrack.value.scrollLeft = compareTrack.value.clientWidth
     }
     return
   }
@@ -724,20 +688,16 @@ async function restoreCurrent() {
 }
 
 function openAlbumDialog() {
-  editingAlbumId.value = ''
-  editingAlbumName.value = ''
-  newAlbumName.value = ''
   albumDialogOpen.value = true
   void loadAlbums(true)
 }
 
-async function createNewAlbum() {
-  const name = newAlbumName.value.trim()
+async function createNewAlbum(rawName: string) {
+  const name = rawName.trim()
   if (!name || busy.value) return
   busy.value = true
   try {
     await galleryApi.createAlbum(name)
-    newAlbumName.value = ''
     notify('已创建相册')
     await loadAlbums(true)
   } catch (value) {
@@ -747,23 +707,12 @@ async function createNewAlbum() {
   }
 }
 
-function startRenameAlbum(album: GalleryAlbum) {
-  editingAlbumId.value = album.albumId
-  editingAlbumName.value = album.name
-}
-
-function cancelRenameAlbum() {
-  editingAlbumId.value = ''
-  editingAlbumName.value = ''
-}
-
-async function saveRenameAlbum(album: GalleryAlbum) {
-  const name = editingAlbumName.value.trim()
+async function saveRenameAlbum(album: GalleryAlbum, rawName: string) {
+  const name = rawName.trim()
   if (!name || busy.value) return
   busy.value = true
   try {
     await galleryApi.renameAlbum(album.albumId, name, album.revision)
-    cancelRenameAlbum()
     notify('已重命名相册')
     await loadAlbums(true)
   } catch (value) {
@@ -882,46 +831,6 @@ function openCompare() {
 function closeCompare() {
   galleryDirection.value = 'pop'
   back('/gallery?image=' + encodeURIComponent(detailKey.value))
-}
-
-function scrollCompare(index: number) {
-  const track = compareTrack.value
-  if (!track) return
-  compareIndex.value = index
-  track.scrollTo({ left: index * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
-}
-
-function onCompareScroll() {
-  const track = compareTrack.value
-  if (!track || !track.clientWidth) return
-  compareIndex.value = Math.min(1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)))
-}
-
-function updateSplitFromPointer(event: PointerEvent) {
-  const stage = splitStage.value
-  if (!stage) return
-  const rect = stage.getBoundingClientRect()
-  if (!rect.width) return
-  splitPercent.value = Math.min(100, Math.max(0, Math.round(((event.clientX - rect.left) / rect.width) * 100)))
-}
-
-function startSplitDrag(event: PointerEvent) {
-  if (event.button !== 0) return
-  splitDragging = true
-  const target = event.currentTarget as HTMLElement | null
-  target?.setPointerCapture(event.pointerId)
-  updateSplitFromPointer(event)
-}
-
-function moveSplitDrag(event: PointerEvent) {
-  if (splitDragging) updateSplitFromPointer(event)
-}
-
-function stopSplitDrag(event: PointerEvent) {
-  if (!splitDragging) return
-  splitDragging = false
-  const target = event.currentTarget as HTMLElement | null
-  target?.releasePointerCapture(event.pointerId)
 }
 
 function composeNew() {
@@ -1243,549 +1152,66 @@ defineExpose({ openImage, reload })
       </div>
     </section>
 
-    <section v-else-if="compareOpen && detail?.source" key="gallery-compare" data-gallery-compare class="min-h-0 flex-1">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-line/70 bg-paper px-3 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
-        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="退出对比" @click="closeCompare">
-          <ChevronLeft class="size-5" aria-hidden="true" />
-        </Button>
-        <h1 class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">图片对比</h1>
-        <div class="flex items-center gap-1 rounded-full bg-side p-1">
-          <Button
-            type="button"
-            size="sm"
-            class="rounded-full"
-            :variant="compareMode === 'swipe' ? 'secondary' : 'ghost'"
-            :aria-pressed="compareMode === 'swipe'"
-            @click="compareMode = 'swipe'"
-          >
-            <ArrowLeftRight class="size-3.5" aria-hidden="true" />滑动
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            class="rounded-full"
-            :variant="compareMode === 'split' ? 'secondary' : 'ghost'"
-            :aria-pressed="compareMode === 'split'"
-            @click="compareMode = 'split'"
-          >
-            <Layers class="size-3.5" aria-hidden="true" />分割线
-          </Button>
-        </div>
-      </header>
+    <GalleryCompareView
+      v-else-if="compareOpen && detail?.source"
+      key="gallery-compare"
+      :detail="detail as GalleryDetail & { source: GalleryItem }"
+      :full-time="fullTime"
+      @close="closeCompare"
+    />
 
-      <div class="mx-auto w-full max-w-6xl px-4 py-4 lg:px-8 lg:py-8">
-        <div v-if="compareMode === 'swipe'">
-          <div
-            ref="compareTrack"
-            class="scroll-sth flex snap-x snap-mandatory overflow-x-auto rounded-2xl bg-side"
-            @scroll="onCompareScroll"
-          >
-            <figure class="relative w-full shrink-0 snap-center p-3 lg:p-5">
-              <img
-                :src="detail.source.contentHref"
-                :alt="detail.source.name || '来源图'"
-                class="mx-auto max-h-[68dvh] max-w-full rounded-xl object-contain"
-              />
-              <figcaption class="mt-3 text-center text-meta text-ink-3">
-                来源图 · {{ fullTime(detail.source) }}
-              </figcaption>
-            </figure>
-            <figure class="relative w-full shrink-0 snap-center p-3 lg:p-5">
-              <img
-                :src="detail.item.contentHref"
-                :alt="detail.item.name || '当前图'"
-                class="mx-auto max-h-[68dvh] max-w-full rounded-xl object-contain"
-              />
-              <figcaption class="mt-3 text-center text-meta text-ink-3">
-                当前图 · {{ fullTime(detail.item) }}
-              </figcaption>
-            </figure>
-          </div>
-          <div class="mt-4 flex justify-center gap-2">
-            <Button type="button" :variant="compareIndex === 0 ? 'secondary' : 'outline'" size="sm" @click="scrollCompare(0)">
-              来源图
-            </Button>
-            <Button type="button" :variant="compareIndex === 1 ? 'secondary' : 'outline'" size="sm" @click="scrollCompare(1)">
-              当前图
-            </Button>
-          </div>
-        </div>
-
-        <div v-else>
-          <div
-            ref="splitStage"
-            class="relative mx-auto max-w-4xl touch-pan-y overflow-hidden rounded-2xl bg-side select-none"
-            @pointerdown="startSplitDrag"
-            @pointermove="moveSplitDrag"
-            @pointerup="stopSplitDrag"
-            @pointercancel="stopSplitDrag"
-          >
-            <img
-              :src="detail.item.contentHref"
-              :alt="detail.item.name || '当前图'"
-              class="block max-h-[70dvh] w-full object-contain"
-            />
-            <div
-              class="absolute inset-0 overflow-hidden"
-              :style="{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }"
-            >
-              <img
-                :src="detail.source.contentHref"
-                :alt="detail.source.name || '来源图'"
-                class="block h-full w-full object-contain"
-              />
-            </div>
-            <div
-              class="pointer-events-none absolute inset-y-0 w-px bg-paper shadow-[0_0_0_1px_var(--ink)]"
-              :style="{ left: `${splitPercent}%` }"
-            />
-          </div>
-          <div class="mx-auto mt-5 max-w-4xl">
-            <input
-              v-model.number="splitPercent"
-              type="range"
-              min="0"
-              max="100"
-              aria-label="分割线位置"
-              class="w-full accent-primary"
-            />
-            <div class="mt-1 flex justify-between text-meta text-ink-3">
-              <span>来源图 · {{ fullTime(detail.source) }}</span>
-              <span>当前图 · {{ fullTime(detail.item) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section v-else :key="'gallery-detail-' + detailKey" data-gallery-detail class="flex min-h-full flex-col">
-      <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line/70 bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
-        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="返回上一级" @click="closeDetail">
-          <ChevronLeft class="size-5" aria-hidden="true" />
-        </Button>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-ui font-semibold text-ink">{{ detail ? imageTitle(detail.item) : '图片详情' }}</p>
-        </div>
-        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="下载原图" :disabled="busy || !detail" @click="downloadCurrent">
-          <Download class="size-4" aria-hidden="true" />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="分享去元数据图片" :disabled="busy || !detail" @click="shareCurrent">
-          <Share2 class="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          v-if="detail"
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full"
-          :aria-label="detail.item.favorite ? '取消收藏' : '收藏'"
-          :disabled="busy"
-          @click="toggleFavoriteCurrent"
-        >
-          <component :is="detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
-        </Button>
-        <DropdownMenu v-if="detail">
-          <DropdownMenuTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="更多图片操作">
-              <MoreHorizontal class="size-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="openAlbumPicker('detail')">
-              <FolderPlus class="size-4" aria-hidden="true" />加入相册
-            </DropdownMenuItem>
-            <DropdownMenuItem v-if="scope === 'album' && currentAlbum" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="removeCurrentFromFilterAlbum">
-              <X class="size-4" aria-hidden="true" />移出「{{ currentAlbum.name }}」
-            </DropdownMenuItem>
-            <DropdownMenuItem v-if="detail.versions.length > 1" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="selectIdea">
-              <Images class="size-4" aria-hidden="true" />管理同一构思
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem v-if="detail.item.deletedAt" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="restoreCurrent">
-              <RotateCcw class="size-4" aria-hidden="true" />从回收站恢复
-            </DropdownMenuItem>
-            <DropdownMenuItem v-else class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="askTrashCurrent">
-              <Trash2 class="size-4" aria-hidden="true" />移入回收站
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      <div v-if="detailLoading && !detail" class="flex min-h-72 flex-col items-center justify-center gap-3 text-ui text-ink-3" role="status">
-        <RefreshCw class="size-5 animate-spin" aria-hidden="true" />
-        正在读取图片…
-      </div>
-
-      <div v-else-if="detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
-        <div class="grid gap-6 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <div class="min-w-0">
-            <div class="relative flex max-h-[72dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side">
-              <img
-                :src="detail.item.contentHref"
-                :alt="detail.item.name || '图库图片'"
-                data-gallery-hero
-                class="max-h-[72dvh] max-w-full object-contain transition-opacity duration-100"
-                :class="sharedImageVisible ? '' : 'opacity-0'"
-              />
-              <Badge v-if="detail.item.deletedAt" variant="destructive" class="absolute top-3 left-3">回收站</Badge>
-            </div>
-            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3">
-              <span class="inline-flex items-center gap-1"><Clock class="size-3.5" aria-hidden="true" />{{ fullTime(detail.item) }}</span>
-              <Badge variant="outline">{{ detail.item.origin === 'generated' ? 'AI 生成' : '导入图片' }}</Badge>
-              <span v-if="detail.item.favorite" class="text-brand">已收藏</span>
-            </div>
-
-            <div v-if="detail.source" class="mt-5 rounded-2xl bg-side/70 p-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-cap font-medium text-ink-3">来源图</p>
-                  <p class="truncate text-ui font-medium text-ink">{{ imageTitle(detail.source) }}</p>
-                </div>
-                <Button type="button" variant="outline" size="sm" @click="openCompare">
-                  <ArrowLeftRight class="size-3.5" aria-hidden="true" />对比
-                </Button>
-              </div>
-              <button
-                type="button"
-                class="mt-3 flex w-full items-center gap-3 rounded-xl bg-paper p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                @click="openImage(detail.source.key)"
-              >
-                <img :src="detail.source.contentHref" :alt="detail.source.name || '来源图'" class="size-16 shrink-0 rounded-lg object-cover" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-ui text-ink">{{ imageTitle(detail.source) }}</span>
-                  <span class="mt-1 block text-meta text-ink-3">{{ fullTime(detail.source) }}</span>
-                </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div v-if="detail.derived.length" class="mt-6">
-              <div class="mb-2 flex items-baseline justify-between gap-3">
-                <h2 class="text-ui font-semibold text-ink">直接衍生</h2>
-                <span class="text-meta text-ink-3">{{ detail.derived.length }} 张</span>
-              </div>
-              <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
-                <button
-                  v-for="child in detail.derived"
-                  :key="child.key"
-                  type="button"
-                  class="w-28 shrink-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  @click="openImage(child.key)"
-                >
-                  <img :src="child.contentHref" :alt="child.name || '衍生图片'" class="h-28 w-28 rounded-xl bg-side object-cover" />
-                  <span class="mt-1 block truncate text-meta text-ink-3">{{ clockText(child, detail.derived) }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="detail.versions.length > 1" class="mt-6">
-              <div class="mb-2 flex items-baseline justify-between gap-3">
-                <h2 class="text-ui font-semibold text-ink">全部版本</h2>
-                <span class="text-meta text-ink-3">{{ detail.versions.length }} 张</span>
-              </div>
-              <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
-                <button
-                  v-for="version in detail.versions"
-                  :key="version.key"
-                  type="button"
-                  class="w-28 shrink-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  :aria-current="version.key === detail.item.key ? 'true' : undefined"
-                  @click="openImage(version.key)"
-                >
-                  <span class="relative block">
-                    <img :src="version.contentHref" :alt="version.name || '版本图片'" class="h-28 w-28 rounded-xl bg-side object-cover" />
-                    <span v-if="version.key === detail.item.key" class="absolute inset-0 rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-paper" />
-                  </span>
-                  <span class="mt-1 block truncate text-meta text-ink-3">{{ clockText(version, detail.versions) }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <aside class="space-y-5">
-            <div v-if="detail.usages.length" class="rounded-2xl bg-side/70 p-4">
-              <h2 class="text-ui font-semibold text-ink">作品用途</h2>
-              <ul class="mt-2 space-y-2">
-                <li v-for="usage in detail.usages" :key="`${usage.projectId}:${usage.kind}`" class="flex items-center justify-between gap-3 text-ui text-ink-2">
-                  <span class="min-w-0 truncate">{{ usage.title }}</span>
-                  <Badge variant="outline">{{ usage.kind === 'illustration' ? '插图' : '参考' }}</Badge>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h2 class="text-ui font-semibold text-ink">相册</h2>
-              <div class="mt-2 flex flex-wrap gap-2">
-                <Button
-                  v-for="album in detail.albums"
-                  :key="album.albumId"
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  class="rounded-full"
-                  @click="removeCurrentFromAlbum(album)"
-                >
-                  {{ album.name }}<X class="size-3" aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="outline" size="sm" class="rounded-full" @click="openAlbumPicker('detail')">
-                  <FolderPlus class="size-3.5" aria-hidden="true" />加入相册
-                </Button>
-              </div>
-              <p v-if="!detail.albums.length" class="mt-2 text-meta text-ink-3">还没有加入相册。</p>
-            </div>
-
-            <div class="overflow-hidden rounded-2xl bg-side/70">
-              <button
-                type="button"
-                class="flex min-h-12 w-full items-center gap-2 px-4 text-left text-ui font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                :aria-expanded="infoOpen"
-                @click="infoOpen = !infoOpen"
-              >
-                <Info class="size-4 text-ink-2" aria-hidden="true" />
-                <span class="flex-1">详细信息</span>
-                <ChevronRight class="size-4 text-ink-3 transition-transform" :class="infoOpen ? 'rotate-90' : ''" aria-hidden="true" />
-              </button>
-              <div v-if="infoOpen" class="space-y-3 border-t border-line/70 p-4">
-                <div v-if="detail.item.prompt">
-                  <p class="text-cap font-medium text-ink-3">实际提示词</p>
-                  <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ detail.item.prompt }}</p>
-                  <SaveInspiration :prompt="detail.item.prompt" :image-key="detail.item.key"
-                    :image-href="detail.item.contentHref" :source-text="detail.item.sourceText" />
-                </div>
-                <div v-if="detail.item.sourceText">
-                  <p class="text-cap font-medium text-ink-3">来源文字</p>
-                  <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ detail.item.sourceText }}</p>
-                </div>
-                <dl class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-ui">
-                  <dt class="text-ink-3">图片格式</dt><dd>{{ detail.item.contentType.split('/').at(-1)?.toUpperCase() }}</dd>
-                  <template v-if="detail.item.method">
-                    <dt class="text-ink-3">生图方式</dt><dd>{{ methodLabels[detail.item.method] || detail.item.method }}</dd>
-                  </template>
-                  <template v-if="detail.item.service">
-                    <dt class="text-ink-3">生图通道</dt><dd>{{ detail.item.service === 'comfyui' ? 'ComfyUI' : '模型路由' }}</dd>
-                  </template>
-                  <template v-for="(value, name) in detail.item.parameters" :key="name">
-                    <dt class="break-words text-ink-3">{{ name }}</dt><dd class="break-words">{{ value }}</dd>
-                  </template>
-                </dl>
-              </div>
-            </div>
-
-            <Button type="button" class="hidden w-full lg:flex" @click="composeFrom(detail.item.key)">
-              <img :src="detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
-              继续创作
-              <ImageIcon class="size-4" aria-hidden="true" />
-            </Button>
-          </aside>
-        </div>
-        <div class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-line bg-paper px-4 py-3 lg:hidden">
-          <Button type="button" class="w-full" @click="composeFrom(detail.item.key)">
-            <img :src="detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
-            继续创作
-            <ImageIcon class="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
-    </section>
+    <GalleryDetailView
+      v-else
+      :key="'gallery-detail-' + detailKey"
+      :detail="detail"
+      :detail-loading="detailLoading"
+      :busy="busy"
+      :scope="scope"
+      :current-album="currentAlbum"
+      :shared-image-visible="sharedImageVisible"
+      :method-labels="methodLabels"
+      :image-title="imageTitle"
+      :full-time="fullTime"
+      :clock-text="clockText"
+      @close="closeDetail"
+      @download="downloadCurrent"
+      @share="shareCurrent"
+      @toggle-favorite="toggleFavoriteCurrent"
+      @open-album-picker="openAlbumPicker('detail')"
+      @remove-from-album="removeCurrentFromAlbum"
+      @remove-from-filter-album="removeCurrentFromFilterAlbum"
+      @select-idea="selectIdea"
+      @restore="restoreCurrent"
+      @ask-trash="askTrashCurrent"
+      @open-image="openImage"
+      @open-compare="openCompare"
+      @compose-from="composeFrom"
+    />
     </Transition>
 
-    <Dialog v-model:open="ideasOpen">
-      <DialogContent
-        :show-close-button="false"
-        class="mobile-sheet flex max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
-        @touchstart.passive="ideasSheetDrag.onTouchStart"
-        @touchmove="ideasSheetDrag.onTouchMove"
-        @touchend="ideasSheetDrag.onTouchEnd()"
-        @touchcancel="ideasSheetDrag.onTouchCancel"
-      >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
-            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">最近构思</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭最近构思" @click="ideasOpen = false">
-              <X class="size-4.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <DialogDescription v-if="!ideas.length" class="px-4 py-6 text-center text-ui text-ink-3">写下第一条感想后，可以在这里继续对话。</DialogDescription>
-        <DialogDescription v-else class="sr-only">选择一条历史构思继续对话。</DialogDescription>
-        <div v-if="ideas.length" class="scroll-sth min-h-0 overflow-y-auto overscroll-contain p-4">
-          <div class="ios-group ios-list [--ios-divider-inset:1rem]">
-            <button
-              v-for="idea in ideas"
-              :key="idea.branchId"
-              type="button"
-              class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition active:bg-chip hover:bg-sel-side"
-              @click="ideasOpen = false; navigate('/gallery?compose=&branch=' + encodeURIComponent(idea.branchId))"
-            >
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ idea.title }}</span>
-              <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ new Date(idea.updatedAt).toLocaleDateString() }}</span>
-            </button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <Dialog v-model:open="albumDialogOpen">
-      <DialogContent
-        :show-close-button="false"
-        class="mobile-sheet flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-lg md:rounded-2xl md:border md:border-line"
-        @touchstart.passive="albumSheetDrag.onTouchStart"
-        @touchmove="albumSheetDrag.onTouchMove"
-        @touchend="albumSheetDrag.onTouchEnd()"
-        @touchcancel="albumSheetDrag.onTouchCancel"
-      >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
-            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">相册</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭相册" @click="albumDialogOpen = false">
-              <X class="size-4.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
-          <DialogDescription class="px-1 text-meta text-ink-3">一张图片可以加入多个相册；移出相册不会删除图片。</DialogDescription>
-          <form class="flex gap-2" @submit.prevent="createNewAlbum">
-            <Input v-model="newAlbumName" maxlength="80" placeholder="新相册名称" aria-label="新相册名称" class="rounded-full bg-chip border-0 px-4" />
-            <Button type="submit" class="shrink-0 rounded-full px-4" :disabled="busy || !newAlbumName.trim()">
-              <Plus class="size-4" aria-hidden="true" />新建
-            </Button>
-          </form>
-          <div v-if="albums.length" class="ios-group ios-list [--ios-divider-inset:2.75rem]">
-            <div v-for="album in albums" :key="album.albumId" class="flex min-h-12 items-center gap-1 px-2 py-1">
-              <template v-if="editingAlbumId === album.albumId">
-                <Input
-                  v-model="editingAlbumName"
-                  maxlength="80"
-                  class="flex-1 border-0 bg-chip rounded-lg"
-                  :aria-label="`重命名 ${album.name}`"
-                  @keydown.enter.prevent="saveRenameAlbum(album)"
-                  @keydown.escape.prevent="cancelRenameAlbum"
-                />
-                <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="保存相册名称" :disabled="busy" @click="saveRenameAlbum(album)">
-                  <Check class="size-4" aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="取消重命名" @click="cancelRenameAlbum">
-                  <X class="size-4" aria-hidden="true" />
-                </Button>
-              </template>
-              <template v-else>
-                <button
-                  type="button"
-                  class="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 text-left transition active:bg-chip"
-                  @click="selectAlbum(album.albumId)"
-                >
-                  <Folder class="size-4.5 shrink-0 text-ink-3" aria-hidden="true" />
-                  <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ album.name }}</span>
-                  <span class="rounded-full bg-chip px-2 py-0.5 text-cap tabular-nums text-ink-3">{{ album.itemCount }}</span>
-                </button>
-                <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`重命名 ${album.name}`" @click="startRenameAlbum(album)">
-                  <Pencil class="size-4" aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`删除 ${album.name}`" @click="askDeleteAlbum(album)">
-                  <Trash2 class="size-4" aria-hidden="true" />
-                </Button>
-              </template>
-            </div>
-          </div>
-          <p v-else class="ios-group px-4 py-5 text-center text-ui text-ink-3">还没有相册，先创建一个。</p>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <Dialog v-model:open="albumPickerOpen">
-      <DialogContent
-        :show-close-button="false"
-        class="mobile-sheet flex max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:max-w-md md:rounded-2xl md:border md:border-line"
-        @touchstart.passive="albumPickerSheetDrag.onTouchStart"
-        @touchmove="albumPickerSheetDrag.onTouchMove"
-        @touchend="albumPickerSheetDrag.onTouchEnd()"
-        @touchcancel="albumPickerSheetDrag.onTouchCancel"
-      >
-        <div data-sheet-handle class="shrink-0">
-          <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-          <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
-            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">加入相册</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭加入相册" @click="albumPickerOpen = false">
-              <X class="size-4.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <div class="scroll-sth min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4">
-          <DialogDescription class="px-1 text-meta text-ink-3">选择要加入的相册，可一次选择多个。</DialogDescription>
-          <div class="ios-group ios-list [--ios-divider-inset:2.75rem]">
-            <button
-              v-for="album in albums"
-              :key="album.albumId"
-              type="button"
-              class="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition active:bg-chip"
-              :class="albumPickerSelected.includes(album.albumId) && 'bg-accent-brand-soft/45'"
-              :aria-pressed="albumPickerSelected.includes(album.albumId)"
-              @click="toggleAlbumPick(album.albumId)"
-            >
-              <Folder class="size-4.5 shrink-0 text-ink-3" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ album.name }}</span>
-              <span class="rounded-full bg-chip px-2 py-0.5 text-cap tabular-nums text-ink-3">{{ album.itemCount }}</span>
-              <span
-                v-if="albumPickerSelected.includes(album.albumId)"
-                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
-                aria-hidden="true"
-              >
-                <Check class="size-3.5 stroke-[2.5]" />
-              </span>
-              <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <div class="flex shrink-0 gap-2 border-t border-line px-4 py-3">
-          <Button type="button" variant="outline" class="h-11 flex-1 rounded-full" @click="albumPickerOpen = false">取消</Button>
-          <Button type="button" class="h-11 flex-1 rounded-full" :disabled="busy || !albumPickerSelected.length" @click="applyAlbumPicker">加入</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <AlertDialog :open="Boolean(trashTarget)" @update:open="value => { if (!value) trashTarget = null }">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>移入回收站？</AlertDialogTitle>
-          <AlertDialogDescription>
-            将移动 {{ trashTarget?.items.length ?? 0 }} 张图片。图片可从回收站恢复，已有作品仍能读取引用版本。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div v-if="trashUsages.length" class="rounded-xl bg-side p-3">
-          <p class="text-cap font-medium text-ink-3">作品引用</p>
-          <ul class="mt-1 space-y-1 text-ui text-ink-2">
-            <li v-for="usage in trashUsages" :key="`${usage.projectId}:${usage.kind}`">
-              {{ usage.title }} · {{ usage.kind === 'illustration' ? '插图' : '参考' }}
-            </li>
-          </ul>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
-          <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="confirmTrash">
-            移入回收站
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-
-    <AlertDialog :open="Boolean(albumDeleteTarget)" @update:open="value => { if (!value) albumDeleteTarget = null }">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>删除相册？</AlertDialogTitle>
-          <AlertDialogDescription>
-            将删除相册「{{ albumDeleteTarget?.name }}」及其成员关系，不会删除相册中的图片。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
-          <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="confirmDeleteAlbum">
-            删除相册
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <GalleryDialogs
+      v-model:ideas-open="ideasOpen"
+      :ideas="ideas"
+      v-model:album-dialog-open="albumDialogOpen"
+      :albums="albums"
+      :busy="busy"
+      v-model:album-picker-open="albumPickerOpen"
+      :album-picker-selected="albumPickerSelected"
+      :trash-target="trashTarget"
+      :trash-usages="trashUsages"
+      :album-delete-target="albumDeleteTarget"
+      @open-idea="branchId => { ideasOpen = false; navigate('/gallery?compose=&branch=' + encodeURIComponent(branchId)) }"
+      @create-album="createNewAlbum"
+      @select-album="selectAlbum"
+      @rename-album="saveRenameAlbum"
+      @ask-delete-album="askDeleteAlbum"
+      @toggle-album-pick="toggleAlbumPick"
+      @apply-album-picker="applyAlbumPicker"
+      @cancel-trash="trashTarget = null"
+      @confirm-trash="confirmTrash"
+      @cancel-delete-album="albumDeleteTarget = null"
+      @confirm-delete-album="confirmDeleteAlbum"
+    />
 
     <div
       v-if="notice"

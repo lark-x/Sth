@@ -6,9 +6,9 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { useSheetDrag } from '../lib/sheet-drag'
+import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { DiscoveredModel } from './discover'
 
 const PAGE_SIZE = 100
@@ -30,11 +30,6 @@ const emit = defineEmits<{
   select: [modelId: string]
   refresh: []
 }>()
-
-const sheetDrag = useSheetDrag({
-  onClose: () => emit('update:open', false),
-  disabled: () => Boolean(props.saving),
-})
 
 const query = ref('')
 const activeChip = ref('all')
@@ -173,17 +168,12 @@ const canUseCustomQuery = computed(() => {
 
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
-    <DialogContent
-      :show-close-button="false"
-      class="mobile-sheet flex h-[82dvh] max-h-[82dvh] min-w-0 flex-col gap-0 overflow-hidden bg-sheet-bg p-0 shadow-[var(--shadow-sheet)] max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:h-[82dvh] max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-3xl max-md:rounded-b-none max-md:border-x-0 max-md:border-t max-md:border-b-0 max-md:border-line max-md:pb-safe-inset md:h-[min(82dvh,42rem)] md:max-w-lg md:rounded-2xl md:border md:border-line"
-      @touchstart.passive="sheetDrag.onTouchStart"
-      @touchmove="sheetDrag.onTouchMove"
-      @touchend="sheetDrag.onTouchEnd()"
-      @touchcancel="sheetDrag.onTouchCancel"
+    <AtelierSheet
+      :disabled="Boolean(saving)"
+      class="h-[82dvh] max-h-[82dvh] max-md:h-[82dvh] md:h-[min(82dvh,42rem)] md:max-w-lg"
+      @close="emit('update:open', false)"
     >
-      <div data-sheet-handle class="shrink-0">
-        <div aria-hidden="true" class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input md:hidden" />
-
+      <template #header>
         <header class="relative flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
           <Button
             type="button"
@@ -208,7 +198,7 @@ const canUseCustomQuery = computed(() => {
             <XMarkIcon class="size-4.5" aria-hidden="true" />
           </Button>
         </header>
-      </div>
+      </template>
       <DialogDescription class="sr-only">搜索并点选模型，点选后立即生效。</DialogDescription>
 
       <!-- Pinned search bar -->
@@ -363,6 +353,6 @@ const canUseCustomQuery = computed(() => {
           直接使用「{{ trimmedQuery }}」
         </Button>
       </div>
-    </DialogContent>
+    </AtelierSheet>
   </Dialog>
 </template>

@@ -1,5 +1,4 @@
-import { readModelJson } from '../generation/provider.ts';
-import { freeRouter } from '../annotations/models.ts';
+import { AiChatError, requestChatCompletion } from '../ai/index.ts';
 import { render, messagesForPrompt } from './prompts.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -208,49 +207,34 @@ async function callModel(
     budget.exhausted = true;
     throw new BudgetExhausted();
   }
-  const timeout = AbortSignal.timeout(MODEL_TIMEOUT_MS);
-  const combined = AbortSignal.any([signal, timeout]);
-  let response: Response;
+  let result: Awaited<ReturnType<typeof requestChatCompletion>>;
   try {
-    response = await request(`${connection.baseUrl}/chat/completions`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(connection.key ? { Authorization: `Bearer ${connection.key}` } : {}),
-      },
-      body: JSON.stringify({
-        model: connection.model, messages, stream: false,
-        ...(connection.baseUrl === freeRouter ? { provider: { max_price: { prompt: 0, completion: 0, request: 0 } } } : {}),
-      }),
-      signal: combined,
+    result = await requestChatCompletion({
+      baseUrl: connection.baseUrl,
+      model: connection.model,
+      apiKey: connection.key,
+      messages,
+      signal,
+      timeoutMs: MODEL_TIMEOUT_MS,
+      request,
     });
   } catch (error) {
-    if (signal.aborted) throw annotateError(signal.reason ?? error ?? new Error('任务已停止'), [], 1, []);
-    if (timeout.aborted) throw annotateError(new Error('模型调用超时'), [], 1, []);
+    if (error instanceof AiChatError) {
+      if (error.kind === 'aborted') throw annotateError(error.cause ?? new Error('任务已停止'), [], 1, []);
+      if (error.kind === 'timeout') throw annotateError(new Error('模型调用超时'), [], 1, []);
+      if (error.kind === 'http') throw annotateError(new Error(`模型服务返回 ${error.status}`), [], 1, []);
+      if (error.kind === 'invalid_response') throw annotateError(new Error('模型服务返回了无法解析的响应'), [], 1, []);
+      throw annotateError(new Error('无法连接模型服务'), [], 1, []);
+    }
     throw annotateError(new Error('无法连接模型服务'), [], 1, []);
   }
-  if (!response.ok) {
-    throw annotateError(new Error(`模型服务返回 ${response.status}`), [], 1, []);
-  }
-  let value: unknown;
-  try {
-    value = await readModelJson(response);
-  } catch {
-    if (signal.aborted) throw annotateError(signal.reason ?? new Error('任务已停止'), [], 1, []);
-    throw annotateError(new Error('模型服务返回了无法解析的响应'), [], 1, []);
-  }
-  const root = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const choices = Array.isArray(root.choices) ? root.choices : [];
-  const first = choices[0] && typeof choices[0] === 'object' ? choices[0] as Record<string, unknown> : {};
-  const message = first.message && typeof first.message === 'object' ? first.message as Record<string, unknown> : {};
-  if (typeof message.content !== 'string' || !message.content.trim() || first.finish_reason === 'length') {
+  if (!result.content || !result.content.trim() || result.finishReason === 'length') {
     throw annotateError(new Error('模型服务没有返回文字结果'), [], 1, []);
   }
   return {
-    content: message.content,
-    reportedModel: typeof root.model === 'string' ? root.model : null,
-    usage: root.usage ?? null,
+    content: result.content,
+    reportedModel: result.reportedModel,
+    usage: result.usage,
   };
 }
 

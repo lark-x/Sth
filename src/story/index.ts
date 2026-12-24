@@ -23,7 +23,7 @@ import {
 } from './storage.ts';
 
 export { storyDDL } from './schema.ts';
-export { branchHref, readBranch } from './branches.ts';
+export { branchHref, listProjectBranches, readBranch } from './branches.ts';
 export { eventHref, narrativeHref, projectNarrativeForGeneration, readEvent, readNarrative } from './narrative-storage.ts';
 export type { Branch, Event, EventRef, Narrative, NarrativeProjectionRef, NarrativeRef, ProjectedCheckpoint } from './narrative-contracts.ts';
 export type { Decision, DecisionBasis, DecisionScope, DecisionSummary, Question, QuestionSummary, StoryContext } from './decision-contracts.ts';

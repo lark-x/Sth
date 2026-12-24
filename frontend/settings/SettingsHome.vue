@@ -22,7 +22,7 @@ import { useTextModels } from './text-models'
 import { AUTH, logout } from '../auth/store'
 import { APP_VERSION_LABEL } from '../lib/version'
 import { STUDIO_SHELL } from '../layouts/studio-state'
-import { measures, reader, sizes, spacing, themes } from '../workbench/reading'
+import { measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from '../workbench/reading'
 
 defineProps<{ showLab?: boolean }>()
 const { navigate, routePath, requestExternalLeave } = useRouter()
@@ -97,11 +97,6 @@ const showMediaRow = computed(() => {
   if (SETTINGS.media) return SETTINGS.media.status !== 'unconfigured'
   return SETTINGS.mediaState === 'error'
 })
-
-const themeOptions = Object.entries(themes).map(([value, label]) => ({ value, label }))
-const sizeOptions = Object.entries(sizes).map(([value, label]) => ({ value, label }))
-const spacingOptions = Object.entries(spacing).map(([value, label]) => ({ value, label }))
-const measureOptions = Object.entries(measures).map(([value, label]) => ({ value, label }))
 
 const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left outline-none transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:min-h-12 md:px-5 md:py-3.5 md:hover:bg-sel-side md:active:bg-sel-side md:focus-visible:outline-hidden md:focus-visible:ring-2 md:focus-visible:ring-ring/45'
 </script>

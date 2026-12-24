@@ -57,6 +57,13 @@ const discovering = ref(false)
 const discoverError = ref('')
 const discovered = ref<DiscoveredModel[]>([])
 const pickerRole = ref<'general' | 'image' | null>(null)
+let routerUrlTouched = false
+let discoverTicket = 0
+
+function onRouterUrlInput(value: string) {
+  routerUrlTouched = true
+  routerUrl.value = value
+}
 
 const sizeOptions = [
   { value: '1024x1024', label: '1:1' },
@@ -125,8 +132,12 @@ async function refreshAll() {
 async function fetchModels(options: { silent?: boolean } = {}) {
   const target = normalizedRouterUrl.value
   if (!target || discovering.value) return
-  discovering.value = true
-  if (!options.silent) discoverError.value = ''
+  const ticket = ++discoverTicket
+  const isSilent = Boolean(options.silent)
+  if (!isSilent) {
+    discovering.value = true
+    discoverError.value = ''
+  }
   try {
     const typedKey = routerKey.value.trim()
     const reuseFromArt = !typedKey && sameArtRouterUrl.value && artSettings.value?.router.hasKey
@@ -141,15 +152,19 @@ async function fetchModels(options: { silent?: boolean } = {}) {
             ? { reuseSavedFrom: 'text' as const, modelId: reuseFromText.modelId }
             : {}),
     })
+    if (ticket !== discoverTicket || normalizedRouterUrl.value !== target) return
     routerUrl.value = result.baseUrl
     discovered.value = result.models
     discoverError.value = ''
   } catch (cause) {
-    if (!options.silent) {
+    if (ticket !== discoverTicket || normalizedRouterUrl.value !== target) return
+    if (!isSilent) {
       discoverError.value = cause instanceof Error ? cause.message : '拉取模型列表失败。'
     }
   } finally {
-    discovering.value = false
+    if (!isSilent && ticket === discoverTicket) {
+      discovering.value = false
+    }
   }
 }
 
@@ -319,6 +334,7 @@ function startCustomConnection() {
 
 onMounted(async () => {
   await Promise.all([loadTextModels(), loadArt()])
+  if (routerUrlTouched || routerUrl.value.trim()) return
   const defaultUrl = currentTextModel.value?.baseUrl
   if (defaultUrl && !defaultUrl.includes('openrouter.ai')) {
     routerUrl.value = defaultUrl
@@ -386,12 +402,13 @@ onMounted(async () => {
               </div>
               <Input
                 id="ai-router-url"
-                v-model="routerUrl"
+                :model-value="routerUrl"
                 type="url"
                 autocomplete="off"
                 spellcheck="false"
                 placeholder="http://192.168.65.254:3425/v1"
                 class="h-9 border-0 bg-transparent px-0 text-row shadow-none focus-visible:ring-0 sm:h-9"
+                @update:model-value="onRouterUrlInput(String($event))"
               />
               <p v-if="discoverError" role="alert" class="pt-0.5 text-meta text-brand">{{ discoverError }}</p>
             </div>

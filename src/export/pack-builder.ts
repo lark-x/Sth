@@ -6,12 +6,12 @@ import { serializeJson } from '../core/json.ts';
 import { readEntity, toRelation, type RelationRow } from '../entities/storage.ts';
 import { readProjectProfile, resolveProfile, type ProjectProfile } from '../library/project-profile.ts';
 import { readCharacter, readDiary } from '../library/storage.ts';
-import { readBranch } from '../story/branches.ts';
+import { listProjectBranches } from '../story/branches.ts';
 import { listDecisions, listQuestions, readContextRevision, readDecision } from '../story/decision-storage.ts';
 import { readStoryFact } from '../story/facts.ts';
 import { readEvent, readNarrative } from '../story/narrative-storage.ts';
 import type { Branch, Narrative } from '../story/narrative-contracts.ts';
-import { readDraft, readScene, readSceneSummary } from '../story/storage.ts';
+import { readDraft, readScene } from '../story/storage.ts';
 import { assetExtensions, normalizeOptions, schemaVersion, type Diagnostic, type PackContent, type PackOptions, type StoryPack } from './contracts.ts';
 
 // Code-unit ordering is independent of the host locale and ICU version.
@@ -44,20 +44,7 @@ function confirmedDecisions(db: DatabaseSync, projectId: string, branchId: strin
 }
 
 function projectBranches(db: DatabaseSync, projectId: string): Branch[] {
-  return db.prepare('SELECT scene_id FROM story_scenes WHERE origin_scene_id IS NOT NULL ORDER BY scene_id').all()
-    .map(row => readBranch(db, String(row.scene_id))).filter(branch => {
-      const owner = db.prepare('SELECT project_id FROM story_context_scopes WHERE branch_id = ?').get(branch.branchId);
-      if (owner) return owner.project_id === projectId;
-      let origin = readSceneSummary(db, branch.branchId);
-      const seen = new Set<string>();
-      while (true) {
-        if (seen.has(origin.sceneId)) throw new Error('Cyclic branch origin.');
-        seen.add(origin.sceneId);
-        if (origin.placement?.projectId === projectId) return true;
-        if (!origin.branchFrom) return false;
-        origin = readSceneSummary(db, origin.branchFrom.sceneId, origin.branchFrom.revision);
-      }
-    });
+  return listProjectBranches(db, projectId);
 }
 
 function storyContext(db: DatabaseSync, sceneIds: Set<string>, branches: Branch[]) {
