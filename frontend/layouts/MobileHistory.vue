@@ -19,35 +19,9 @@ import { projectTitle } from '../library/library'
 import { APP_VERSION_LABEL } from '../lib/version'
 import { currentVisit, forgetVisit, visitHref, visitKey, visits, type Visit } from './visits'
 
-const props = defineProps<{ open: boolean; dragging?: boolean; active: boolean }>()
+const props = defineProps<{ active: boolean }>()
 const emit = defineEmits<{ close: []; search: []; go: [path: string] }>()
-const scrim = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
-defineExpose({
-  setDragOffset(offset: number, extent: number) {
-    const safeExtent = Math.max(1, extent)
-    const clamped = Math.max(0, Math.min(offset, safeExtent))
-    if (panel.value) {
-      panel.value.style.transform = `translate3d(${clamped - safeExtent}px, 0, 0)`
-    }
-    if (scrim.value) {
-      scrim.value.style.opacity = String((clamped / safeExtent) * 0.42)
-    }
-  },
-  clearDragStyle() {
-    if (panel.value) {
-      panel.value.style.transform = ''
-      panel.value.style.transition = ''
-    }
-    if (scrim.value) {
-      scrim.value.style.opacity = ''
-      scrim.value.style.transition = ''
-    }
-  },
-  getElements() {
-    return { panel: panel.value, scrim: scrim.value }
-  },
-})
 const query = ref('')
 const searchOpen = ref(false)
 const menu = ref('')
@@ -117,6 +91,7 @@ function showMenu(event: Event) {
 }
 onLongPress(panel, showMenu, { delay: 500, distanceThreshold: 10 })
 useEventListener('keydown', event => {
+  if (!props.active) return
   if (event.isComposing) return
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLocaleLowerCase() === 'f') {
     if (event.defaultPrevented) return
@@ -134,19 +109,22 @@ useEventListener('keydown', event => {
   else emit('close')
 })
 watch(() => props.active, active => {
-  if (active) void nextTick(() => panel.value?.focus({ preventScroll: true }))
+  if (active) {
+    void nextTick(() => panel.value?.focus({ preventScroll: true }))
+    return
+  }
+  searchOpen.value = false
+  query.value = ''
+  editing.value = ''
+  menu.value = ''
 }, { immediate: true })
 </script>
 
 <template>
-  <div class="mobile-library-backdrop absolute inset-0 z-40"
-    :class="{ 'mobile-library--dragging': dragging }"
+  <aside ref="panel" :role="active ? 'dialog' : undefined" tabindex="-1" :data-state="active ? 'open' : 'closed'" aria-label="Sth 最近访问"
     :inert="!active || undefined"
-    @click.self="emit('close')">
-    <div ref="scrim" class="mobile-library-scrim pointer-events-none absolute inset-0 bg-black" :class="{ 'mobile-library-scrim--open': open }" aria-hidden="true" />
-    <aside ref="panel" role="dialog" tabindex="-1" data-state="open" aria-label="Sth 最近访问"
-      class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col border-r border-line bg-side shadow-md outline-none"
-      :class="{ 'mobile-library--open': open }">
+    :aria-hidden="!active || undefined"
+    class="mobile-library relative flex h-full w-full flex-col border-r border-line bg-side outline-none">
       <header class="mobile-header border-b border-line">
         <h2 class="flex min-w-0 items-center gap-2 text-row font-semibold tracking-tight">
           <img src="../../web/assets/app-icon.svg" class="size-7 shrink-0" alt="" />
@@ -172,7 +150,7 @@ watch(() => props.active, active => {
             class="mobile-search" @keydown.esc.stop.prevent="closeSearch" />
         </label>
       </div>
-      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2">
+      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2">
         <div v-if="!searchOpen" class="border-b border-line pb-2">
           <Button variant="ghost" class="h-12 w-full justify-start gap-2.5 px-3 text-row font-normal sm:h-12" @click="emit('search')">
             <IconSearch class="size-4.5 text-ink-3" />全站搜索
@@ -234,7 +212,6 @@ watch(() => props.active, active => {
         </Button>
       </footer>
     </aside>
-  </div>
 </template>
 
 <style scoped>

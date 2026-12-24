@@ -120,7 +120,7 @@ test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项�
   // Use 2 steps with no delay so Windows timer granularity doesn't flatten dt to ~46ms (< 0.45 px/ms).
   await swipeSteps(session, [240, 330], [190, 332], 2, 0);
   await drawer.waitFor({ state: 'detached' });
-  await swipeSteps(session, [6, 290], [56, 298], 6, 10);
+  await swipeSteps(session, [6, 290], [56, 298], 6, 35);
   await page.waitForTimeout(350);
   await drawer.waitFor({ state: 'detached' });
   await button(page, '速记选项').press('Enter');
@@ -157,7 +157,7 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await input.focus();
   await setKeyboardHeight(page, 410);
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
-  const headerBox = await page.locator('.mobile-header').boundingBox();
+  const headerBox = await page.locator('.workspace-sheet .mobile-header').boundingBox();
   assert.ok(headerBox.y >= 0 && headerBox.y < 20, `header shifted off top: ${JSON.stringify(headerBox)}`);
   const inputBox = await input.boundingBox();
   assert.ok(inputBox.width >= 300, `expected full-width composer textarea, got ${inputBox.width}`);
@@ -182,7 +182,7 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await page.waitForFunction(() => {
     const tabs = document.querySelector('[data-mobile-tabbar]');
     const sidebar = document.querySelector('.mobile-library');
-    return Math.abs(tabs.getBoundingClientRect().left - sidebar.getBoundingClientRect().right) < 1;
+    return tabs && sidebar && Math.abs(tabs.getBoundingClientRect().left) < 1 && Math.abs(sidebar.getBoundingClientRect().left) < 1;
   });
   await page.waitForFunction(() => {
     const tabs = document.querySelector('[data-mobile-tabbar]');

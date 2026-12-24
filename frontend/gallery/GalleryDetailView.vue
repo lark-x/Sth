@@ -64,7 +64,7 @@ watch(() => props.detail?.item.key, () => {
 
 <template>
   <section data-gallery-detail class="flex min-h-full flex-col">
-    <header class="mobile-header sticky top-0 z-30 flex items-center gap-1 border-b border-line/60 bg-paper/95 px-2 backdrop-blur-md lg:min-h-14 lg:px-6 lg:pt-0">
+    <header class="mobile-header sticky top-0 z-30 flex items-center gap-1 border-b border-line/60 bg-paper px-2 lg:min-h-14 lg:px-6 lg:pt-0">
       <Button type="button" variant="ghost" size="icon" class="-ml-1.5 size-11 rounded-full sm:size-9 lg:ml-0" aria-label="返回上一级" @click="emit('close')">
         <ChevronLeft class="size-5" aria-hidden="true" />
       </Button>
@@ -302,7 +302,7 @@ watch(() => props.detail?.item.key, () => {
         </aside>
       </div>
 
-      <div class="gallery-detail-bar sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-1 border-t border-line/70 bg-paper/95 px-3 pt-2.5 backdrop-blur-md lg:hidden">
+      <div class="gallery-detail-bar sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-1 border-t border-line/70 bg-paper px-3 pt-2.5 lg:hidden">
         <Button
           type="button"
           variant="ghost"

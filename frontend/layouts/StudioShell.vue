@@ -53,6 +53,7 @@ import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
+import { useDrawerScroll } from './use-drawer-scroll'
 import { useEdgeGesture } from './use-edge-gesture'
 import { useMobileKeyboard } from './use-mobile-keyboard'
 import MobileHistory from './MobileHistory.vue'
@@ -163,21 +164,32 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   return current === 'more' ? undefined : current
 })
 const shellRef = ref<HTMLElement>()
+const drawerTrackRef = ref<HTMLElement>()
+const drawerPaneRef = ref<HTMLElement>()
+const drawerScrimRef = ref<HTMLElement>()
 const workspaceSheetRef = ref<HTMLElement>()
 const backScrimRef = ref<HTMLElement>()
-const mobileHistoryRef = ref<{
-  setDragOffset: (offset: number, extent: number) => void
-  clearDragStyle: () => void
-  getElements?: () => { panel?: HTMLElement; scrim?: HTMLElement }
-}>()
 const mobileContent = ref<HTMLElement>()
 const navigationOpen = useMobilePanel('history')
 const {
-  drawerRendered,
-  drawerOpenVisual,
-  drawerDragging,
-  backRendered,
+  drawerReady,
+  drawerLocked,
   closeDrawer,
+  onDrawerScroll,
+} = useDrawerScroll({
+  desktop,
+  immersive: () => Boolean(props.immersive),
+  searching: () => Boolean(props.searching),
+  mobileKeyboardOpen,
+  route: () => props.route,
+  routePath,
+  navigationOpen,
+  trackRef: drawerTrackRef,
+  paneRef: drawerPaneRef,
+  scrimRef: drawerScrimRef,
+  mobileContent,
+})
+const {
   startMobileGesture,
 } = useEdgeGesture({
   desktop,
@@ -190,7 +202,6 @@ const {
   shellRef,
   workspaceSheetRef,
   backScrimRef,
-  mobileHistoryRef,
   mobileContent,
   onBack: (fallback, opts) => back(fallback, opts),
   hasBlockingLeave: target => blockingGuards(props.route, target).length > 0,
@@ -730,21 +741,25 @@ defineExpose({
     </aside>
 
     <div
-      v-if="!desktop && backRendered"
-      ref="backScrimRef"
-      aria-hidden="true"
-      class="mobile-back-scrim absolute inset-0 z-0 bg-black"
-    />
+      ref="drawerTrackRef"
+      data-drawer-track
+      :data-drawer-locked="drawerLocked || undefined"
+      :data-drawer-ready="drawerReady || undefined"
+      class="mobile-drawer-track"
+      @scroll.passive="onDrawerScroll"
+    >
+      <div v-if="!desktop" class="mobile-drawer-snap-open" aria-hidden="true" />
+      <div v-if="!desktop" class="mobile-drawer-snap-closed" aria-hidden="true" />
+      <div
+        v-if="!desktop"
+        ref="backScrimRef"
+        aria-hidden="true"
+        class="mobile-back-scrim"
+      />
 
-    <div ref="workspaceSheetRef" class="workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
-      :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
-      :class="{
-        'relative z-10': !desktop && backRendered,
-        'workspace-sheet--back-dragging': !desktop && backRendered && drawerDragging,
-        'workspace-sheet--shifted': !desktop && drawerOpenVisual,
-        'workspace-sheet--dragging': !desktop && drawerDragging,
-      }"
-      :inert="!desktop && navigationOpen || undefined">
+      <div ref="workspaceSheetRef" class="mobile-main-pane workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
+        :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
+        :inert="!desktop && navigationOpen || undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">
           <slot name="search" />
@@ -806,7 +821,7 @@ defineExpose({
           <header
             v-if="showShellMobileHeader"
             class="mobile-header"
-            :class="isStandaloneMobileRoute && 'border-b border-line/70 bg-grouped-bg/92 backdrop-blur-md'"
+            :class="isStandaloneMobileRoute && 'border-b border-line/70 bg-grouped-bg'"
             data-mobile-toolbar
             aria-label="工作台顶栏"
           >
@@ -879,18 +894,24 @@ defineExpose({
       </div>
 
       <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" @select="onMobileTab" />
-    </div>
+      </div>
 
-    <MobileHistory
-      v-if="!desktop && drawerRendered"
-      ref="mobileHistoryRef"
-      :open="drawerOpenVisual"
-      :dragging="drawerDragging"
-      :active="navigationOpen"
-      @close="closeDrawer"
-      @search="openSearch"
-      @go="path => go(path, 'push')"
-    />
+      <div
+        v-if="!desktop"
+        ref="drawerScrimRef"
+        aria-hidden="true"
+        class="mobile-drawer-scrim"
+        @click="closeDrawer"
+      />
+      <div v-if="!desktop" ref="drawerPaneRef" class="mobile-drawer-pane">
+        <MobileHistory
+          :active="navigationOpen"
+          @close="closeDrawer"
+          @search="openSearch"
+          @go="path => go(path, 'push')"
+        />
+      </div>
+    </div>
 
     <Dialog v-model:open="coverOpen">
       <AtelierSheet class="md:max-w-lg" @close="coverOpen = false">
@@ -916,9 +937,6 @@ defineExpose({
 
 
 <style scoped>
-.workspace-sheet--shifted {
-  transform: translate3d(min(80%, 320px), 0, 0);
-}
 .mobile-project-trigger {
   display: flex;
   flex: 1;

@@ -35,30 +35,14 @@
 }
 
 .mobile-library {
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  transform: translate3d(-100%, 0, 0);
-  will-change: transform;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-y: contain;
 }
-.mobile-library--open {
-  transform: translate3d(0, 0, 0);
-}
-.mobile-library-scrim {
-  opacity: 0;
-  transition: opacity 240ms var(--ease-spring);
-  will-change: opacity;
-}
-.mobile-library-scrim--open {
-  opacity: 0.42;
-}
-.mobile-library,
 .workspace-sheet {
   transition: transform 240ms var(--ease-spring);
   will-change: transform;
 }
-.workspace-sheet--dragging,
-.mobile-library--dragging .mobile-library,
-.mobile-library--dragging .mobile-library-scrim {
+.workspace-sheet--dragging {
   transition: none !important;
 }
 .mobile-sheet--dragging {
@@ -83,28 +67,10 @@
   background: linear-gradient(to left, rgb(0 0 0 / 0.14), transparent);
   pointer-events: none;
 }
-html[data-swipe-active="true"] .mobile-tabbar__capsule {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: var(--paper) !important;
-}
-:root[data-theme="night"][data-swipe-active="true"] .mobile-tabbar__capsule {
-  background-color: var(--side) !important;
-}
-html[data-swipe-active="true"] .mobile-header {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
 .mobile-back-scrim {
   opacity: 0;
   pointer-events: none;
   will-change: opacity;
-}
-.mobile-library-backdrop {
-  transition: opacity 200ms ease;
-}
-.mobile-library-backdrop[inert] {
-  pointer-events: none;
 }
 
 .mobile-search-enter-active,
@@ -215,15 +181,107 @@ html[data-swipe-active="true"] .mobile-header {
   opacity: 0;
 }
 
+@media (min-width: 64rem) {
+  .mobile-drawer-track {
+    display: contents;
+  }
+}
+
 @media (max-width: 63.999rem) {
-  .workspace-sheet,
+  .mobile-drawer-track {
+    display: grid;
+    grid-template-columns: min(80vw, 320px) 100vw;
+    width: 100vw;
+    height: 100%;
+    min-width: 0;
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-drawer-track::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-drawer-track[data-drawer-locked="true"] {
+    overflow-x: hidden;
+    scroll-snap-type: none;
+  }
+  .mobile-drawer-snap-open {
+    grid-column: 1;
+    grid-row: 1;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+  .mobile-drawer-snap-closed {
+    grid-column: 2;
+    grid-row: 1;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+  .mobile-back-scrim {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    width: 100vw;
+    height: 100%;
+    background-color: black;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mobile-main-pane {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 10;
+    width: 100vw;
+    height: 100%;
+    touch-action: pan-x pan-y;
+  }
+  .mobile-drawer-scrim {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 20;
+    width: 100vw;
+    height: 100%;
+    background-color: black;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mobile-drawer-pane {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    z-index: 30;
+    width: min(80vw, 320px);
+    height: 100%;
+    contain: layout style;
+  }
+  .mobile-drawer-track:not([data-drawer-ready="true"]) .mobile-drawer-pane {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .mobile-drawer-track[data-drawer-locked="true"] .workspace-sheet,
+  .mobile-drawer-track[data-drawer-locked="true"] .scroll-sth,
   .mobile-stack-host,
-  .mobile-stack-detail,
-  .scroll-sth {
+  .mobile-stack-detail {
     touch-action: pan-y;
   }
   .overflow-x-auto {
     touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
   }
   .workspace-sheet,
   .mobile-library,
@@ -285,9 +343,7 @@ html[data-swipe-active="true"] .mobile-header {
 html[data-nav-instant="true"] .mobile-stack-list,
 html[data-nav-instant="true"] .mobile-stack-detail,
 html[data-nav-instant="true"] .workspace-sheet,
-html[data-nav-instant="true"] .mobile-back-scrim,
-html[data-nav-instant="true"] .mobile-library,
-html[data-nav-instant="true"] .mobile-library-scrim {
+html[data-nav-instant="true"] .mobile-back-scrim {
   transition: none !important;
 }
 
@@ -424,12 +480,6 @@ html.theme-transitioning * {
     animation: none !important;
     transition: none !important;
   }
-  .mobile-library-enter-active,
-  .mobile-library-leave-active,
-  .mobile-library-enter-active .mobile-library,
-  .mobile-library-leave-active .mobile-library,
-  .mobile-library,
-  .mobile-library-scrim,
   .workspace-sheet,
   .mobile-sheet--settling,
   .mobile-search-enter-active,

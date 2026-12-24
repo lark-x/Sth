@@ -10,6 +10,10 @@
   - **精简顶栏**：手机端仅保留返回、单行标题与 `...` 更多菜单，释放标题展示宽度；桌面端保留下载/分享/收藏图标。
   - **原生单层底栏**：手机端底部停靠单层操作栏（左侧 44px 收藏/分享/下载图标，右侧 `variant="accent"` 紧凑陶土「继续创作」胶囊按钮，去掉原通栏纯黑条、冗余缩略图与图库图标），兼顾安全区。
   - **统一分组卡片与紧凑相册芯片**：时间旁的「AI 生成 / 导入图片」改为无框浅底胶囊；`作品用途`、`相册` 与 `详细信息` 收拢为同一张圆角分组卡片；相册标签收紧为 `32px` 轻盈胶囊（配透明 `after:-inset-y-1.5` 扩展触控热区），`加入相册` 采用虚线描边同体量胶囊。
+- **移动端原生 `scroll-snap` 覆盖式侧栏与零重绘返回手势（方案 1 + 方案 2）**：
+  - 手机端侧栏升级为 CSS Grid + `scroll-snap-type: x mandatory` 覆盖式抽屉（`frontend/layouts/use-drawer-scroll.ts`），主页面原地不动、抽屉交由 iOS 原生 `UIScrollView` 合成线程驱动（可跑出原生阻尼与 120Hz 滚动），常驻离屏挂载且无投影溢出；`frontend/lib/ios-pwa.ts` 放行未锁定根页面的左侧 `20px` 边缘滚动，二级页/软键盘/搜索态自动锁定抽屉滚动。
+  - `frontend/layouts/use-edge-gesture.ts` 精简为纯二级页右滑返回：去掉 `data-swipe-active` 与模板期 `drawerDragging` 重渲染（拖拽全程零 Vue 响应式重算），`touchstart` 预热底层 `.mobile-stack-list` 纹理，首帧零延迟直写并同帧 `rAF` 合批。
+  - 移除独立移动端顶栏（`StudioShell`）与图片详情页顶/底栏（`GalleryDetailView`）的实时 `backdrop-blur-md`，避免滑动返回期间拖拽实时高斯模糊层。
 
 ## 2026-12-23 v0.1.7 iOS PWA 原生质感精修与暗色遮罩修复
 
