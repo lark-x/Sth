@@ -57,6 +57,9 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
   let snapRaf: number | undefined
 
   function drawerWidth(): number {
+    const track = trackRef.value
+    const maxScroll = track ? track.scrollWidth - track.clientWidth : 0
+    if (maxScroll > 0) return maxScroll
     return paneRef.value?.offsetWidth || Math.min(Math.max(1, window.innerWidth) * 0.8, 320)
   }
 

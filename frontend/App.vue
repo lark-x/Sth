@@ -17,6 +17,7 @@ import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
 import { clearArtSource } from './navigation/art-source'
 import { useAppRouter } from './navigation/controller'
+import { blockingGuards } from './navigation/guards'
 import RouteView from './navigation/RouteView.vue'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
@@ -260,6 +261,7 @@ onUnmounted(() => {
           :open="crossRouteActive"
           :locked="!showCrossRouteStack"
           :instant-close="!topRouteSnapshot"
+          :has-blocking-leave="() => blockingGuards(route, underlayRoute?.path ?? '/').length > 0"
           :bg-class="STANDALONE_MOBILE_ROUTES.has(route.name) ? 'bg-grouped-bg' : 'bg-paper'"
           @back="opts => back(underlayRoute?.path ?? '/', opts)"
           @after-leave="onCrossRouteAfterLeave"

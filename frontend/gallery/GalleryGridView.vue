@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import {
   ExclamationCircleIcon as AlertCircle,
   CheckIcon as Check,
@@ -30,7 +31,7 @@ import GalleryAlbumsView from './GalleryAlbumsView.vue'
 import type { GalleryAlbum, GalleryItem, GalleryScope } from './gallery-api'
 import { aspectNumber, clockText, imageTitle } from './gallery-format'
 
-defineProps<{
+const props = defineProps<{
   desktop: boolean
   items: readonly GalleryItem[]
   total: number
@@ -85,11 +86,56 @@ const emit = defineEmits<{
   restoreSelected: []
   askTrashSelected: []
 }>()
+
+const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album' && Boolean(props.albumFilter))
 </script>
 
 <template>
   <section class="min-h-0 flex-1">
-    <header v-if="!desktop" class="mobile-header sticky top-0 z-30 bg-paper">
+    <header v-if="mobileAlbumView" data-album-header class="mobile-header sticky top-0 z-30 gap-1 border-b border-line/60 bg-paper">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="-ml-2 min-h-11 shrink-0 rounded-full px-2 text-ink-2"
+        aria-label="返回全部相册"
+        @click="emit('applyScope', 'album')"
+      >
+        <ChevronLeft class="size-5" aria-hidden="true" /><span>相册</span>
+      </Button>
+      <h1 class="min-w-0 flex-1 truncate px-1 text-center text-body font-semibold text-ink">{{ currentAlbum?.name ?? '相册' }}</h1>
+      <div class="mobile-pill">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          :aria-label="searchOpen ? '收起搜索' : '搜索图库'"
+          :aria-expanded="searchOpen"
+          @click="emit('update:searchOpen', !searchOpen)"
+        >
+          <Search class="size-4.5" aria-hidden="true" />
+        </Button>
+        <Button v-if="items.length" type="button" variant="ghost" size="sm" class="px-2.5 text-row text-ink-2" @click="emit('toggleSelecting')">
+          {{ selecting ? '完成' : '选择' }}
+        </Button>
+        <DropdownMenu v-if="currentAlbum">
+          <DropdownMenuTrigger as-child>
+            <Button type="button" variant="ghost" size="icon" aria-label="相册操作">
+              <MoreHorizontal class="size-5" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openRenameAlbum', currentAlbum)">
+              重命名
+            </DropdownMenuItem>
+            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('askDeleteAlbum', currentAlbum)">
+              删除相册
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+    <header v-else-if="!desktop" class="mobile-header sticky top-0 z-30 bg-paper">
       <MobileMenuButton />
       <h1 class="mobile-title">图库</h1>
       <div class="mobile-pill">
@@ -131,7 +177,7 @@ const emit = defineEmits<{
         </div>
       </header>
 
-      <div class="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto lg:mt-6">
+      <div v-if="!mobileAlbumView" class="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto lg:mt-6">
         <Button
           type="button"
           size="sm"
@@ -232,7 +278,8 @@ const emit = defineEmits<{
       />
 
       <template v-else>
-        <div v-if="scope === 'album' && albumFilter && currentAlbum" data-album-header class="mt-3 flex items-center gap-2 rounded-2xl bg-side/70 px-2 py-1.5">
+        <p v-if="mobileAlbumView && currentAlbum" class="text-meta tabular-nums text-ink-3">{{ total }} 张图片</p>
+        <div v-if="scope === 'album' && albumFilter && currentAlbum && !mobileAlbumView" data-album-header class="mt-3 flex items-center gap-2 rounded-2xl bg-side/70 px-2 py-1.5">
           <Button
             type="button"
             variant="ghost"

@@ -492,8 +492,8 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="shellRef" data-studio-shell class="relative flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
-    :class="!desktop && keyboardBounds && 'fixed inset-x-0'"
+  <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
+    :class="!desktop && keyboardBounds ? 'fixed inset-x-0' : 'relative'"
     :style="!desktop ? keyboardBounds : undefined"
     @touchstart.passive="startMobileGesture">
     <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->

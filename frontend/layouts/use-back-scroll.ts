@@ -269,7 +269,6 @@ export function useBackScroll(options: BackScrollOptions) {
         underlayRef.value.style.visibility = 'visible'
         underlayRef.value.style.transform = 'translate3d(-14%, 0, 0)'
       }
-      if (scrimRef.value) scrimRef.value.style.opacity = '0.14'
     }
   }
 

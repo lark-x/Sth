@@ -906,8 +906,8 @@ defineExpose({ openImage, reload })
     <template v-if="desktop">
       <div
         ref="listScroller"
-        class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
-        :class="(detail || detailLoading || compareOpen) ? 'hidden' : ''"
+        class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+        :class="(detail || detailLoading || compareOpen) ? 'hidden' : 'flex'"
         :inert="Boolean(detail || detailLoading || compareOpen) || undefined"
         :aria-hidden="Boolean(detail || detailLoading || compareOpen) || undefined"
       >
@@ -960,8 +960,8 @@ defineExpose({ openImage, reload })
 
       <div
         ref="detailScroller"
-        class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
-        :class="(!detail && !detailLoading) || compareOpen ? 'hidden' : ''"
+        class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+        :class="(!detail && !detailLoading) || compareOpen ? 'hidden' : 'flex'"
         :inert="(!detail && !detailLoading) || compareOpen || undefined"
         :aria-hidden="(!detail && !detailLoading) || compareOpen || undefined"
       >

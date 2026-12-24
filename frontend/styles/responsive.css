@@ -105,6 +105,10 @@
   :root[data-mobile-keyboard="open"] .mobile-header {
     min-height: calc(48px + env(safe-area-inset-top, 0px));
   }
+  :root[data-mobile-keyboard="open"],
+  :root[data-mobile-keyboard="open"] body {
+    overflow: hidden;
+  }
   [data-slot="dialog-content"].mobile-sheet {
     bottom: calc(var(--keyboard-bottom, 0px) + var(--mobile-tab-height));
     padding-bottom: 0;

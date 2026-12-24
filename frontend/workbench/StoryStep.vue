@@ -504,8 +504,8 @@ onBeforeUnmount(() => {
       <section
         ref="editorPaper"
         data-scene-paper
-        class="scroll-sth relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-paper"
-        :class="!showingEditor ? 'hidden' : ''"
+        class="scroll-sth relative min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-paper"
+        :class="!showingEditor ? 'hidden' : 'flex'"
         :inert="!showingEditor"
         aria-label="章节与正文编辑器"
         :aria-busy="active?.loading"

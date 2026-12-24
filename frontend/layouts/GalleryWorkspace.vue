@@ -4,7 +4,9 @@ import { useMediaQuery } from '@vueuse/core'
 import { artSourceFor } from '../navigation/art-source'
 import GalleryPage from '../gallery/GalleryPage.vue'
 import { useRouter } from '../navigation/context'
+import { blockingGuards } from '../navigation/guards'
 import { lazyView } from '../navigation/lazy'
+import { matchRoute } from '../router'
 import MobileStack from './MobileStack.vue'
 
 const ArtPage = lazyView(() => import('../art/ArtPage.vue'))
@@ -104,6 +106,7 @@ watch(routePath, () => {
   <MobileStack
     v-else
     :open="composing"
+    :has-blocking-leave="() => blockingGuards(matchRoute(routePath), '/gallery').length > 0"
     @back="opts => back('/gallery', opts)"
     @after-leave="onComposeLeave"
   >

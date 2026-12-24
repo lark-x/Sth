@@ -57,7 +57,19 @@ export function useMobileKeyboard(desktop: Ref<boolean>) {
     // iOS can pan the visible viewport instead of resizing the layout viewport.
     if (viewport && viewportShrunk) {
       if (window.scrollY !== 0) window.scrollTo(0, 0)
-      keyboardBounds.value = { height: viewport.height + 'px', top: viewport.offsetTop + 'px' }
+      let effectiveHeight = viewport.height
+      // iOS 26 Liquid Glass floating accessory bar (^ v ✓) and CJK candidate strip (~100pt)
+      // are not subtracted from visualViewport.height in standalone PWA mode. Ensure portrait
+      // iOS reserves enough visible bottom clearance when the reported shrink is too small,
+      // without double-subtracting when visualViewport.height is already accurate.
+      const isPortrait = baselineHeight >= 640 && baselineHeight > window.innerWidth
+      if (isIOS && editableFocused.value && isPortrait) {
+        const expectedMinDrop = Math.min(395, Math.round(baselineHeight * 0.46))
+        const maxVisible = Math.max(220, baselineHeight - expectedMinDrop)
+        if (effectiveHeight > maxVisible) effectiveHeight = maxVisible
+      }
+      const top = Math.max(0, viewport.offsetTop)
+      keyboardBounds.value = { height: effectiveHeight + 'px', top: top + 'px' }
     } else {
       keyboardBounds.value = undefined
     }
@@ -73,6 +85,7 @@ export function useMobileKeyboard(desktop: Ref<boolean>) {
     settleTimers = [
       setTimeout(fitKeyboard, 120),
       setTimeout(fitKeyboard, 320),
+      setTimeout(fitKeyboard, 450),
     ]
   }
 
@@ -109,7 +122,9 @@ export function useMobileKeyboard(desktop: Ref<boolean>) {
   watch([desktop, keyboardBounds], ([isDesktop, bounds], _, onCleanup) => {
     if (isDesktop || !bounds || !viewport) return
     const root = document.documentElement.style
-    const bottom = Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
+    const effectiveHeight = Number.parseFloat(bounds.height) || viewport.height
+    const top = Number.parseFloat(bounds.top) || 0
+    const bottom = Math.max(0, Math.max(window.innerHeight, baselineHeight) - top - effectiveHeight)
     root.setProperty('--keyboard-bottom', bottom + 'px')
     root.setProperty('--visible-height', bounds.height)
     onCleanup(() => {
