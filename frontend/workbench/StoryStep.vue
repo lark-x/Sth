@@ -2,14 +2,12 @@
 // Apple Atelier v4「章节与正文」工作区：章节目录 Teleport 进左侧统一栏 + 悬浮玻璃胶囊工具栏 + 纸面正文 + 移动端底部 Sheet。
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
-import { CheckIcon as Check, ChevronDownIcon as ChevronDown, ViewColumnsIcon as Columns2, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon as ChevronDown, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@heroicons/vue/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { AtelierSegmented } from '../components/atelier'
 import type { Scene } from '../../src/story/contracts.ts'
 import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged } from '../api/invoke'
 import type { Chapter, Draft, PlanSummary } from '../api/types'
-import TextDiffView from '../components/TextDiffView.vue'
 import DocumentExport from '../export/DocumentExport.vue'
 import { projectTitle } from '../library/library'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
@@ -18,7 +16,6 @@ import { workbenchHref } from '../router'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
 import { diffTexts } from '../lib/text-diff'
-import { useSheetDrag } from '../lib/sheet-drag'
 import { P, loadEvidence, loadPlans, restorePendingWrites, submitDraft } from '../panel/panel'
 import { composeFromText } from '../navigation/art-source'
 import CopyBodyButton from '../writing/CopyBodyButton.vue'
@@ -27,6 +24,10 @@ import ActivityDialog from './ActivityDialog.vue'
 import ReadingOptions from './ReadingOptions.vue'
 import StoryAdoptDialog from './StoryAdoptDialog.vue'
 import StoryChapterTree from './StoryChapterTree.vue'
+import StoryComparePane from './StoryComparePane.vue'
+import StoryConflictBanner from './StoryConflictBanner.vue'
+import StoryDesktopHeader from './StoryDesktopHeader.vue'
+import StoryMobileVersionsSheet from './StoryMobileVersionsSheet.vue'
 import StoryProse from './StoryProse.vue'
 import StorySettingsDrawer from './StorySettingsDrawer.vue'
 import { rememberScene } from './reading'
@@ -71,7 +72,6 @@ const drawerOpen = computed({
 const drawerTab = ref('context')
 const mobileSheetOpen = useMobilePanel('versions')
 const [DefineStoryActions, StoryActions] = createReusableTemplate()
-const mobileSheetDrag = useSheetDrag({ onClose: () => { mobileSheetOpen.value = false } })
 const compare = ref(false)
 const highlightDiff = ref(true)
 const comparisonKey = ref('')
@@ -471,107 +471,26 @@ onBeforeUnmount(() => {
 
     <!-- 桌面端单顶栏统一收口：将版本、设定抽屉、专注写作与定稿操作融入 48px StudioShell 顶栏 -->
     <Teleport v-if="teleportHeader" to="#studio-header-slot">
-      <div
+      <StoryDesktopHeader
         v-if="active?.loaded && active.scene && buffer"
-        class="flex min-w-0 items-center gap-1 lg:gap-1.5"
-        data-story-revision
-      >
-        <span
-          class="hidden shrink-0 rounded-md px-2 py-0.5 text-cap font-semibold xl:inline-flex"
-          :class="adopted ? 'bg-prov-ai-soft text-prov-ai' : 'bg-chip text-ink-2'"
-        >
-          {{ adopted ? '采用稿' : '候选稿' }} · R{{ buffer.server?.revision ?? '0' }}
-        </span>
-        <span
-          v-if="!clean || active.titleWrite.saving || buffer.write.saving"
-          :id="`${uid}-save-status`"
-          role="status"
-          class="shrink-0 text-cap text-brand"
-        >
-          {{ saveStatus }}
-        </span>
-        <span v-else :id="`${uid}-save-status`" role="status" class="sr-only">{{ saveStatus }}</span>
-
-        <template v-if="active.buffers.length >= 2">
-          <div class="scroll-sth max-w-56 overflow-x-auto">
-            <AtelierSegmented
-              :model-value="active.selected"
-              :options="versionOptions"
-              aria-label="正文版本"
-              size="xs"
-              :disabled="locked"
-              @update:model-value="switchVersion"
-            />
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            class="shrink-0 rounded-lg px-2 text-meta"
-            :class="compare ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'"
-            :aria-pressed="compare"
-            :title="compare ? '结束对比' : '并排对比'"
-            :disabled="locked"
-            @click="toggleCompare"
-          >
-            <Columns2 class="size-4" aria-hidden="true" />
-            <span class="max-lg:sr-only">{{ compare ? '结束对比' : '并排对比' }}</span>
-          </Button>
-        </template>
-
-        <Button
-          v-if="!clean || active.titleWrite.saving || buffer.write.saving || active.titleWrite.conflict || buffer.write.conflict"
-          variant="outline"
-          size="sm"
-          class="shrink-0 rounded-lg border-accent-brand/40 bg-paper px-2.5 text-meta font-medium text-accent-brand shadow-xs"
-          :disabled="locked || active.titleWrite.saving || buffer.write.saving || active.titleWrite.conflict || buffer.write.conflict"
-          @click="saveActive"
-        >
-          {{ active.titleWrite.saving || buffer.write.saving ? '保存中…' : '保存' }}
-        </Button>
-
-        <Button
-          :id="`${uid}-settings`"
-          variant="ghost"
-          size="sm"
-          class="shrink-0 rounded-lg px-2 text-meta"
-          :class="drawerOpen ? 'bg-accent-brand-soft font-semibold text-accent-brand' : 'text-ink-2'"
-          :disabled="locked"
-          :aria-expanded="drawerOpen"
-          title="本幕设定"
-          :aria-controls="`${uid}-drawer`"
-          @click="toggleDrawer"
-        >
-          <SlidersHorizontal class="size-4 lg:hidden" aria-hidden="true" />
-          <span class="max-lg:sr-only">本幕设定</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          class="shrink-0 rounded-lg px-2 text-meta text-ink-2"
-          :disabled="locked || compare || drawerOpen"
-          title="专注写作"
-          @click="toggleImmersive"
-        >
-          <Focus class="size-4 lg:hidden" aria-hidden="true" />
-          <span class="max-lg:sr-only">专注写作</span>
-        </Button>
-        <span
-          v-if="adopted"
-          class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-prov-ai-soft px-2 py-1 text-cap font-semibold text-prov-ai"
-        >
-          <Check class="size-3.5" aria-hidden="true" />已定稿
-        </span>
-        <Button
-          v-else
-          variant="default"
-          size="sm"
-          class="shrink-0 rounded-lg px-2.5 font-medium"
-          :disabled="!clean || locked"
-          @click="openAdoption()"
-        >
-          {{ preparing ? '正在核对…' : '定稿采用' }}
-        </Button>
-      </div>
+        :uid="uid"
+        :active="active"
+        :buffer="buffer"
+        :adopted="adopted"
+        :clean="clean"
+        :save-status="saveStatus"
+        :version-options="versionOptions"
+        :compare="compare"
+        :drawer-open="drawerOpen"
+        :locked="locked"
+        :preparing="preparing"
+        @switch-version="switchVersion"
+        @toggle-compare="toggleCompare"
+        @save="saveActive"
+        @toggle-drawer="toggleDrawer"
+        @toggle-immersive="toggleImmersive"
+        @open-adoption="openAdoption()"
+      />
     </Teleport>
 
     <div
@@ -692,59 +611,32 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
 
-                  <div v-if="active.titleWrite.error || active.titleWrite.conflict" class="space-y-3 rounded-xl border border-line bg-side p-4">
-                    <p :id="`${uid}-title-error`" role="alert" class="text-ui text-brand">{{ active.titleWrite.error || '标题有冲突，你的改动已保留。' }}</p>
-                    <template v-if="active.titleWrite.conflict">
-                      <p v-if="active.titleWrite.latest" class="break-words text-ui text-ink-2">最新标题：{{ active.titleWrite.latest.title }}（场景修订 {{ active.titleWrite.latest.revision }}）</p>
-                      <div class="flex flex-wrap gap-2">
-                        <Button variant="outline" size="sm" :disabled="!active.titleWrite.latest || active.titleWrite.readingLatest" @click="resolveTitle(active, true)">保留我的标题</Button>
-                        <Button variant="outline" size="sm" :disabled="!active.titleWrite.latest || active.titleWrite.readingLatest" @click="resolveTitle(active, false)">改用最新标题</Button>
-                        <Button v-if="!active.titleWrite.latest" variant="ghost" size="sm" :disabled="active.titleWrite.readingLatest" @click="readLatestTitle(active)">{{ active.titleWrite.readingLatest ? '读取中…' : '重新读取最新标题' }}</Button>
-                      </div>
-                    </template>
-                  </div>
+                  <StoryConflictBanner
+                    :uid="uid"
+                    :scene="active"
+                    :buffer="buffer"
+                    @resolve-title="resolveTitle(active, $event)"
+                    @read-latest-title="readLatestTitle(active)"
+                    @resolve-body="resolveBody(active, buffer, $event)"
+                    @read-latest-body="readLatestBody(active, buffer)"
+                    @retry-body="saveStoryBody(active, buffer)"
+                  />
 
-                  <div v-if="buffer.write.conflict" class="space-y-3 rounded-xl border border-line bg-side p-4">
-                    <p :id="`${uid}-body-conflict`" role="alert" class="text-ui text-brand">{{ buffer.write.error || '正文有冲突，你的改动仍保留在编辑区。' }}</p>
-                    <template v-if="buffer.write.latest">
-                      <p class="text-meta text-ink-2">最新版本 · 修订 {{ buffer.write.latest.revision }}</p>
-                      <div tabindex="0" aria-label="最新正文，只读" class="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-paper p-3 text-body focus-visible:outline-2 focus-visible:outline-ring">{{ buffer.write.latest.body }}</div>
-                    </template>
-                    <div class="flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" :disabled="!buffer.write.latest || buffer.write.readingLatest" @click="resolveBody(active, buffer, true)">保留我的改动</Button>
-                      <Button variant="outline" size="sm" :disabled="!buffer.write.latest || buffer.write.readingLatest" @click="resolveBody(active, buffer, false)">改用最新版本</Button>
-                      <Button v-if="!buffer.write.latest" variant="ghost" size="sm" :disabled="buffer.write.readingLatest" @click="readLatestBody(active, buffer)">{{ buffer.write.readingLatest ? '读取中…' : '重新读取最新版本' }}</Button>
-                    </div>
-                  </div>
-                  <div v-else-if="buffer.write.error" class="space-y-2 rounded-xl border border-line bg-side p-4">
-                    <p :id="`${uid}-body-error`" role="alert" class="text-ui text-brand">{{ buffer.write.error }}</p>
-                    <Button variant="outline" size="sm" :disabled="buffer.write.saving" @click="saveStoryBody(active, buffer)">{{ buffer.write.uncertain ? '核对保存结果' : '重试保存' }}</Button>
-                  </div>
-
-                  <div v-if="compare && comparison && compareDiff" :id="`${uid}-compare`" tabindex="-1" class="space-y-4 outline-none">
-                    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="选择对照版本">
-                      <span class="text-ui text-ink-2">对照</span>
-                      <Button v-for="entry in active.buffers.filter(b => b.key !== active?.selected)" :key="entry.key" variant="outline" size="sm" class="rounded-lg" :aria-pressed="comparisonKey === entry.key" @click="comparisonKey = entry.key">{{ versionLabel(active, entry) }}</Button>
-                      <span class="ml-auto text-meta text-ink-2" data-diff-summary>{{ compareDiffSummary }}</span>
-                      <Button type="button" variant="outline" size="sm" class="rounded-lg" :aria-pressed="highlightDiff" @click="highlightDiff = !highlightDiff">{{ highlightDiff ? '高亮差异' : '纯净对比' }}</Button>
-                    </div>
-                    <div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
-                      <article v-for="(entry, index) in [buffer, comparison]" :key="entry.key" class="min-w-0 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <h3 class="text-row font-semibold">{{ versionLabel(active, entry) }}</h3>
-                          <Button variant="outline" size="sm" class="rounded-lg" :disabled="!entry.server || bodyDirty(entry) || entry.write.saving || entry.write.conflict || entry.write.uncertain || locked || isAdopted(active, entry)" @click="openAdoption(entry)">{{ isAdopted(active, entry) && !bodyDirty(entry) ? '已采用此版' : '采用此版' }}</Button>
-                        </div>
-                        <p class="text-meta text-ink-2">{{ bodyDirty(entry) ? '含未保存改动 · 只读对比' : `修订 ${entry.server?.revision ?? '尚未保存'} · 只读对比` }}</p>
-                        <div tabindex="0" :aria-label="`${versionLabel(active, entry)}正文，只读`" class="min-h-64 rounded-xl border border-line bg-side/40 p-4 text-body focus-visible:outline-2 focus-visible:outline-ring">
-                          <TextDiffView
-                            :paragraphs="index === 0 ? compareDiff.leftParagraphs : compareDiff.rightParagraphs"
-                            :highlight="highlightDiff"
-                            empty-text="尚未填写正文"
-                          />
-                        </div>
-                      </article>
-                    </div>
-                  </div>
+                  <StoryComparePane
+                    v-if="compare && comparison && compareDiff"
+                    v-model:comparison-key="comparisonKey"
+                    v-model:highlight-diff="highlightDiff"
+                    :uid="uid"
+                    :scene="active"
+                    :buffer="buffer"
+                    :comparison="comparison"
+                    :compare-diff="compareDiff"
+                    :compare-diff-summary="compareDiffSummary"
+                    :locked="locked"
+                    :version-label="versionLabel"
+                    :is-adopted="isAdopted"
+                    @adopt="openAdoption($event)"
+                  />
 
                   <div v-else class="flex flex-1 flex-col space-y-2 pt-2">
                     <label :for="`${uid}-body`" class="sr-only">本幕正文</label>
@@ -800,77 +692,29 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 手机端版本切换与操作 Bottom Sheet -->
-      <Transition name="view-fade">
-        <button
-          v-if="!desktop && mobileSheetOpen && active?.loaded && active.scene && buffer"
-          type="button"
-          aria-label="关闭版本与操作"
-          class="absolute inset-0 z-30 bg-scrim backdrop-blur-xs"
-          @click="mobileSheetOpen = false"
-        />
-      </Transition>
-      <Transition name="sheet-up">
-        <div
-          v-if="!desktop && mobileSheetOpen && active?.loaded && active.scene && buffer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="版本与操作"
-          class="atelier-drawer absolute inset-x-0 bottom-0 z-40 max-h-[90%] overflow-y-auto rounded-t-3xl border-t border-line bg-sheet-bg p-5"
-          @touchstart.passive="mobileSheetDrag.onTouchStart"
-          @touchmove="mobileSheetDrag.onTouchMove"
-          @touchend="mobileSheetDrag.onTouchEnd()"
-          @touchcancel="mobileSheetDrag.onTouchCancel"
-        >
-          <div data-sheet-handle>
-            <div class="mx-auto mb-3 h-1 w-9 rounded-full bg-input" aria-hidden="true" />
-            <div class="mb-4 flex items-center justify-between gap-2">
-              <h2 class="text-row font-semibold text-ink">版本与操作</h2>
-              <Button type="button" variant="ghost" size="icon" class="rounded-full bg-chip" aria-label="关闭" @click="mobileSheetOpen = false">
-                <X class="size-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-
-          <div class="space-y-3">
-            <div v-if="buffer.server" data-story-revision class="space-y-2 text-row text-ink-2">
-              <div class="flex items-center justify-between gap-2">
-                <span>{{ adopted ? '采用稿' : '候选稿' }} · 修订 {{ buffer.server.revision }}</span>
-                <ActivityDialog :key="buffer.key" :project-id="projectId" :draft="buffer.server" :can-review="clean && !adopted && !buffer.historical" />
-              </div>
-              <LastEditor compact kind="draft" :id="buffer.server.draftId" :revision="buffer.server.revision" />
-              <p v-if="active.scene.adopted && !adopted">当前定稿为{{ adoptedLabel(active, active.scene) }}。确认采用后才会更换定稿。</p>
-            </div>
-            <AtelierSegmented
-              v-if="active.buffers.length >= 2"
-              :model-value="active.selected"
-              :options="versionOptions"
-              aria-label="正文版本"
-              full-width
-              :disabled="locked"
-              @update:model-value="switchVersion"
-            />
-
-            <div class="flex flex-col gap-2">
-              <span v-if="adopted" class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-prov-ai-soft text-ui font-semibold text-prov-ai">
-                <Check class="size-4" aria-hidden="true" />已定稿
-              </span>
-              <Button v-else type="button" variant="default" class="min-h-11 w-full rounded-xl font-semibold" :disabled="!clean || locked" @click="openAdoption()">
-                {{ preparing ? '正在核对…' : '定稿采用' }}
-              </Button>
-
-              <div class="grid gap-2" :class="active.buffers.length >= 2 ? 'grid-cols-2' : 'grid-cols-1'">
-                <Button v-if="active.buffers.length >= 2" type="button" variant="outline" class="min-h-11 rounded-xl" :aria-pressed="compare" :disabled="locked" @click="toggleCompare">
-                  <Columns2 class="size-4" aria-hidden="true" />{{ compare ? '结束对比' : '并排对比' }}
-                </Button>
-                <Button type="button" variant="outline" class="min-h-11 rounded-xl" :disabled="locked || active.titleWrite.saving || buffer.write.saving || active.titleWrite.conflict || buffer.write.conflict" @click="saveActive(); mobileSheetOpen = false">
-                  保存
-                </Button>
-              </div>
-            </div>
-            <StoryActions />
-          </div>
-        </div>
-      </Transition>
+      <StoryMobileVersionsSheet
+        v-if="!desktop && active?.loaded && active.scene && buffer"
+        :open="mobileSheetOpen"
+        :project-id="projectId"
+        :scene="active"
+        :buffer="buffer"
+        :adopted="adopted"
+        :adopted-label="adoptedLabel(active, active.scene)"
+        :clean="clean"
+        :version-options="versionOptions"
+        :compare="compare"
+        :locked="locked"
+        :preparing="preparing"
+        @close="mobileSheetOpen = false"
+        @switch-version="switchVersion"
+        @open-adoption="openAdoption()"
+        @toggle-compare="toggleCompare"
+        @save="saveActive(); mobileSheetOpen = false"
+      >
+        <template #actions>
+          <StoryActions />
+        </template>
+      </StoryMobileVersionsSheet>
 
       <StorySettingsDrawer
         v-if="active?.scene"

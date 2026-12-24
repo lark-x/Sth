@@ -2,43 +2,41 @@
 // 首页「今天」（PRODUCT.md）：极简排版阅读流 —— 速记 → 待我过目 → 还没编入的记录 → 我的作品。
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
-import { ArrowRightIcon as ArrowRight, CheckCircleIcon as CircleCheck, DocumentDuplicateIcon as Copy, EllipsisHorizontalIcon as MoreHorizontal } from '@heroicons/vue/24/outline'
 import {
+  ArrowRightIcon as ArrowRight,
+  CheckCircleIcon as CircleCheck,
+  DocumentDuplicateIcon as Copy,
   ArrowUpIcon as IconArrowUp,
   BookOpenIcon as IconBooks,
   CheckIcon as IconCheck,
   ChevronRightIcon as IconChevronRight,
+  PlusIcon as IconPlus,
   DocumentTextIcon as IconRecords,
   MagnifyingGlassIcon as IconSearch,
-  PlusIcon as IconPlus,
-  XMarkIcon as IconClose,
+  EllipsisHorizontalIcon as MoreHorizontal,
 } from '@heroicons/vue/24/outline'
 import { ApiError, callOperation, describe, newStep, receipt, type PendingOp } from '../api/invoke'
 import { mobileSync } from '../api/mobile-sync'
 import { subscribeLiveEvents } from '../api/live-events'
 import { getWorkspaceToday } from '../api/query-cache'
-import type { ProvenanceState, ResourceKind } from '../api/provenance-types'
+import type { ProvenanceState } from '../api/provenance-types'
 import type { Diary } from '../api/types'
-import ProvenanceBadge from '../components/ProvenanceBadge.vue'
-import { AtelierSegmented, AtelierSheet } from '../components/atelier'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
-import { Input } from '../components/ui/input'
-import { Progress } from '../components/ui/progress'
 import { Textarea } from '../components/ui/textarea'
 import MobileMenuButton from '../layouts/MobileMenuButton.vue'
 import { rememberVisit, visits, visitHref } from '../layouts/visits'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { LIBRARY, loadLibrary } from '../library/library'
-import { formatRelativeTime } from '../lib/time'
 import { noteListPreview } from '../lib/text-preview'
 import { registerLeaveGuard } from '../navigation/guards'
 import { useMobilePanel, useRouter } from '../navigation/context'
-import { workbenchHref, type WorkbenchStep } from '../router'
-import BookCover from '../workbench/BookCover.vue'
 import { recordPrompt } from '../records/prompt'
+import { workbenchHref } from '../router'
 import { resumeHref } from '../workbench/reading'
+import TodayProjectsShelf, { formatMobileProgress, type ProjectProgressCounts } from './TodayProjectsShelf.vue'
+import TodayQuickNoteSheet from './TodayQuickNoteSheet.vue'
+import TodayReviewSection from './TodayReviewSection.vue'
 
 const props = withDefaults(defineProps<{ activeConnections?: number }>(), { activeConnections: 0 })
 const emit = defineEmits<{ openAiConnect: []; createProject: [] }>()
@@ -46,28 +44,8 @@ const { navigate, openSearch } = useRouter()
 
 type LoadState = 'loading' | 'ready' | 'error'
 type ReviewFilter = 'all' | 'unseen_ai' | 'discuss'
-type Progress = { scenes: number; adoptedScenes: number; pendingDecisions: number; openQuestions: number }
+type Progress = ProjectProgressCounts
 
-const kindLabels: Record<ResourceKind, string> = {
-  project: '作品',
-  character: '人物',
-  entity: '地点与设定',
-  chapter: '章节',
-  scene: '场景',
-  draft: '正文',
-  decision: '拍板',
-  question: '待决问题',
-  fact: '世界事实',
-  asset: '素材',
-  source: '参考资料',
-  diary: '记录',
-}
-const directPaths: Partial<Record<ResourceKind, string>> = {
-  diary: 'diaries',
-  source: 'sources',
-  scene: 'scenes',
-  draft: 'drafts',
-}
 const nowDate = new Date()
 const todayLabel = `${new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(nowDate)} · ${new Intl.DateTimeFormat('zh-CN', { weekday: 'long' }).format(nowDate)}`
 
@@ -158,10 +136,7 @@ function acceptNote(note: Diary, inputKey: string) {
 async function saveNote() {
   const input = noteInput(draft.value)
   if (saving.value || !input.body.trim()) return
-  if (tagError.value) {
-    metaOpen.value = true
-    return
-  }
+  if (tagError.value) { metaOpen.value = true; return }
   const inputKey = noteInputKey(input)
   saving.value = true
   saveError.value = ''
@@ -252,46 +227,6 @@ async function markReviewed(item: ProvenanceState) {
   }
 }
 
-const projectSteps: Partial<Record<ResourceKind, WorkbenchStep>> = {
-  project: 'world',
-  character: 'cast',
-  entity: 'cast',
-  chapter: 'story',
-  decision: 'canon',
-  question: 'canon',
-  fact: 'canon',
-  asset: 'gallery',
-}
-function reviewHref(item: ProvenanceState) {
-  if (item.resourceKind === 'draft' && item.projectId) return workbenchHref(item.projectId, 'story', item)
-  if ((item.resourceKind === 'character' || item.resourceKind === 'entity') && item.projectId) {
-    return workbenchHref(item.projectId, 'cast', item)
-  }
-  const projectId = item.resourceKind === 'project' ? item.resourceId : item.projectId
-  if (projectId && projectSteps[item.resourceKind]) {
-    const step = projectSteps[item.resourceKind]!
-    const target = item.resourceKind === 'scene'
-      ? { resourceKind: item.resourceKind, resourceId: item.resourceId, sceneId: item.resourceId }
-      : ['chapter', 'character', 'entity'].includes(item.resourceKind)
-        ? { resourceKind: item.resourceKind, resourceId: item.resourceId }
-        : undefined
-    return workbenchHref(projectId, step, target)
-  }
-  const path = directPaths[item.resourceKind]
-  if (path) return `/${path}/${encodeURIComponent(item.resourceId)}`
-  if (item.resourceKind === 'character') return `/characters/${encodeURIComponent(item.resourceId)}`
-  if (item.resourceKind === 'entity') return `/entities/${encodeURIComponent(item.resourceId)}`
-  return '/'
-}
-const statusLabel = (item: ProvenanceState) => (item.reviewStatus === 'discuss' ? '待讨论' : 'AI 新写')
-const editorLabel = (item: ProvenanceState) => (item.lastEditedByKind === 'human' ? '我' : item.lastEditedByLabel)
-function adoptedPercent(projectId: string) {
-  const value = progress[projectId]
-  if (!value || value.scenes <= 0) return 0
-  return Math.round((value.adoptedScenes / value.scenes) * 100)
-}
-
-// ---- 还没编入的记录 ----
 type TodayRecord = Omit<Diary, 'character' | 'sourcePins'>
 const records = reactive({ state: 'loading' as LoadState, items: [] as TodayRecord[], error: '' })
 const previewRecords = computed(() => records.items.map(note => ({ note, preview: noteListPreview(note) })))
@@ -312,7 +247,6 @@ async function copyPrompt(note: TodayRecord) {
   }
 }
 
-// ---- 我的作品 ----
 const projectsState = ref<LoadState>('loading')
 const projectsError = ref('')
 const projectSummary = reactive<Record<string, string>>({})
@@ -335,6 +269,10 @@ function continueFirstProject() {
   if (!project) return
   const recent = resumeScene.value && visitHref(resumeScene.value)
   navigate(recent || resumeHref(project.projectId) || workbenchHref(project.projectId, 'story'), { transition: 'push' })
+}
+
+function mobileProgress(projectId: string) {
+  return formatMobileProgress(progress[projectId])
 }
 
 async function loadToday(force = false) {
@@ -376,23 +314,6 @@ async function loadToday(force = false) {
     projectsError.value = message
     projectsState.value = 'error'
   }
-}
-
-function mobileProgress(projectId: string) {
-  const value = progress[projectId]
-  if (!value) return ''
-  const parts = []
-  if (value.scenes) parts.push(`${value.scenes} 幕`)
-  if (value.adoptedScenes) parts.push(`已采用 ${value.adoptedScenes} 幕`)
-  if (value.pendingDecisions) parts.push(`${value.pendingDecisions} 项待拍板`)
-  if (value.openQuestions) parts.push(`${value.openQuestions} 个待决问题`)
-  return parts.join(' · ')
-}
-
-function progressLine(projectId: string) {
-  const value = progress[projectId]
-  if (!value) return '打开作品查看详情'
-  return `已采用 ${value.adoptedScenes}/${value.scenes} 幕 · 待拍板 ${value.pendingDecisions} · 待决问题 ${value.openQuestions}`
 }
 
 function onVisible() {
@@ -600,66 +521,19 @@ onUnmounted(() => {
             </div>
           </section>
 
-
-          <!-- 待我过目（极简发丝列表 + 悬停动作） -->
-          <section :class="[expandedSection !== 'review' && 'max-md:hidden', !review.items.length && 'max-md:space-y-0']" data-today-section="review" aria-labelledby="today-review" class="shrink-0 space-y-3 md:col-start-1" :aria-busy="review.state === 'loading'">
-            <div class="flex flex-wrap items-center justify-between gap-2" :class="!review.items.length && 'max-md:h-0 max-md:overflow-hidden'">
-              <h2
-                id="today-review"
-                class="text-head font-semibold tracking-tight text-ink max-md:sr-only"
-              >待我过目</h2>
-              <AtelierSegmented
-                v-if="review.items.length"
-                v-model="review.filter"
-                aria-label="筛选待过目内容"
-                :full-width="!STUDIO_SHELL.desktop"
-                :options="[
-                  { value: 'all', label: '全部' },
-                  { value: 'unseen_ai', label: 'AI 新写' },
-                  { value: 'discuss', label: '待讨论' },
-                ] as const"
-              />
-            </div>
-            <p v-if="review.actionError" role="alert" class="text-ui text-brand">{{ review.actionError }}</p>
-            <div v-if="review.state === 'loading'" role="status" class="space-y-2.5 border-t border-line pt-3">
-              <span class="sr-only">正在读取…</span>
-              <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
-              <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
-            </div>
-            <div v-else-if="review.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 rounded-2xl bg-side/55 px-3.5 py-2.5 md:rounded-none md:border-t md:border-line md:bg-transparent md:px-0 md:pt-3">
-              <p class="text-ui text-brand">{{ review.error }}</p>
-              <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="loadToday(true)">重新读取</Button>
-            </div>
-            <p v-else-if="!visibleReviewItems.length" class="rounded-2xl bg-side/55 px-3.5 py-3 text-ui text-ink-3 md:rounded-none md:border-t md:border-line md:bg-transparent md:px-0">
-              {{ review.items.length ? '当前筛选下没有内容。' : '没有新的改动，助手写入的内容会出现在这里。' }}
-            </p>
-            <ul v-else role="list" class="max-md:overflow-hidden max-md:rounded-2xl max-md:bg-side/55 max-md:ios-list max-md:[--ios-divider-inset:1rem] md:divide-y md:divide-line md:border-t md:border-line">
-              <li v-for="item in visibleReviewItems" :key="reviewKey(item)" class="group flex items-center gap-2 px-3.5 py-2.5 transition hover:bg-side/60 md:px-1.5 md:py-3">
-                <a :href="reviewHref(item)" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1" @click.prevent="navigate(reviewHref(item), { transition: 'push' })">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="break-words text-row font-medium text-ink">{{ item.title }}</span>
-                    <span class="rounded-md bg-chip px-1.5 py-0.5 text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
-                  </span>
-                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-3">
-                    <ProvenanceBadge :state="item" compact class="shrink-0 whitespace-nowrap" />
-                    <span v-if="item.reviewStatus === 'discuss' && item.lastEditedByLabel">{{ editorLabel(item) }}</span>
-                    <span>{{ formatRelativeTime(item.lastEditedAt) }}</span>
-                  </span>
-                </a>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="size-11 shrink-0 rounded-full px-0 sm:size-11 md:h-8 md:w-auto md:min-h-8 md:rounded-lg md:px-3 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-visible:opacity-100"
-                  :aria-label="`标记已阅：${item.title}`"
-                  :disabled="reviewingKeys.has(reviewKey(item))"
-                  @click="markReviewed(item)"
-                >
-                  <IconCheck class="size-4 md:size-3.5" /><span class="hidden md:inline">已阅</span>
-                </Button>
-              </li>
-            </ul>
-          </section>
+          <TodayReviewSection
+            v-model:filter="review.filter"
+            :expanded="expandedSection === 'review'"
+            :state="review.state"
+            :items="review.items"
+            :visible-items="visibleReviewItems"
+            :error="review.error"
+            :action-error="review.actionError"
+            :reviewing-keys="reviewingKeys"
+            @retry="loadToday(true)"
+            @navigate="path => navigate(path, { transition: 'push' })"
+            @mark-reviewed="markReviewed"
+          />
 
           <!-- 还没编入的记录（极简发丝列表 + 悬停显示指令按钮） -->
           <section :class="expandedSection !== 'records' && 'max-md:hidden'" data-today-section="records" aria-labelledby="today-records" class="shrink-0 space-y-3 max-md:space-y-0 md:col-start-1" :aria-busy="records.state === 'loading'">
@@ -744,177 +618,25 @@ onUnmounted(() => {
             </div>
           </section>
 
-          <!-- 我的作品书架（精装封面视觉锚点） -->
-          <section
-            data-today-section="projects"
-            aria-labelledby="today-projects"
-            class="hidden shrink-0 space-y-3 md:block md:col-start-2 md:row-span-3 md:row-start-1 md:sticky md:top-8"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="today-projects"
-                class="text-head font-semibold tracking-tight text-ink"
-              >我的作品</h2>
-              <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg px-2.5 text-accent-brand hover:bg-accent-brand-soft sm:min-h-8" @click="emit('createProject')">
-                <IconPlus class="size-3.5" />新建作品
-              </Button>
-            </div>
-            <div v-if="projectsState === 'loading'" role="status" class="space-y-3">
-              <span class="sr-only">正在读取…</span>
-              <div class="space-y-3 rounded-2xl bg-side/70 p-4">
-                <div class="flex gap-3.5">
-                  <div class="atelier-skeleton h-20 w-14 shrink-0 animate-pulse" aria-hidden="true" />
-                  <div class="flex-1 space-y-2">
-                    <div class="atelier-skeleton h-5 w-2/3 animate-pulse" aria-hidden="true" />
-                    <div class="atelier-skeleton h-4 w-full animate-pulse" aria-hidden="true" />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div v-else-if="projectsState === 'error'" role="alert" class="flex flex-wrap items-center gap-2">
-              <p class="text-ui text-brand">{{ projectsError }}</p>
-              <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="loadToday(true)">重新读取</Button>
-            </div>
-            <p v-else-if="!projects.length" class="hidden rounded-2xl bg-side/70 p-4 text-ui text-ink-2 md:block">还没有作品。记录可以先放着，随时建一部新作品再让助手编进去。</p>
-            <ul v-else role="list" class="space-y-3">
-              <li
-                v-for="project in projects"
-                :key="project.projectId"
-                class="flex min-w-0 flex-col transition hover:bg-side md:rounded-2xl md:border md:border-line md:bg-paper md:hover:border-input"
-              >
-                <button
-                  type="button"
-                  :aria-label="`打开作品：${project.title}`"
-                  class="group flex min-h-11 w-full flex-col gap-3 rounded-2xl py-2 text-left md:p-4 transition active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
-                  @click="navigate(workbenchHref(project.projectId), { transition: 'push' })"
-                >
-                  <div class="flex w-full min-w-0 items-start gap-4">
-                    <BookCover
-                      :id="project.projectId"
-                      :title="project.title"
-                      class="w-14 shrink-0 rounded-md md:w-16 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-1 motion-reduce:group-hover:translate-y-0 motion-reduce:group-hover:rotate-0"
-                    />
-                    <div class="min-w-0 flex-1 space-y-1.5">
-                      <div class="flex items-start justify-between gap-2">
-                        <h3 class="break-words text-head font-semibold tracking-tight text-ink transition-colors group-hover:text-accent-brand">
-                          {{ project.title }}
-                        </h3>
-                        <ArrowRight
-                          class="mt-1 size-4 shrink-0 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink"
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <p v-if="projectSummary[project.projectId]" class="line-clamp-2 break-words text-meta text-ink-2">
-                        {{ projectSummary[project.projectId] }}
-                      </p>
-                      <p class="text-ui text-ink-2 md:hidden">{{ mobileProgress(project.projectId) }}</p>
-                    </div>
-                  </div>
-                  <div class="hidden w-full space-y-1.5 md:block">
-                    <Progress :model-value="adoptedPercent(project.projectId)" class="h-1 bg-chip [--primary:var(--accent-brand)]" />
-                    <p class="text-cap tabular-nums text-ink-3">{{ progressLine(project.projectId) }}</p>
-                  </div>
-                </button>
-                <div
-                  v-if="resumeHref(project.projectId)"
-                  class="flex items-center justify-between gap-2 border-line md:border-t md:px-4 md:py-2.5"
-                >
-                  <span class="hidden truncate text-cap text-ink-3 md:block">接续上次阅读进度</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="min-h-11 shrink-0 rounded-lg px-3 max-md:ml-16 max-md:border-0 max-md:px-0 max-md:text-row max-md:text-accent-brand max-md:shadow-none md:min-h-8"
-                    :aria-label="`继续阅读：${project.title}`"
-                    @click.stop="navigate(resumeHref(project.projectId), { transition: 'push' })"
-                  >
-                    继续阅读
-                  </Button>
-                </div>
-              </li>
-            </ul>
-          </section>
+          <TodayProjectsShelf
+            :projects-state="projectsState"
+            :projects-error="projectsError"
+            :projects="projects"
+            :project-summary="projectSummary"
+            :progress="progress"
+            @create-project="emit('createProject')"
+            @retry="loadToday(true)"
+            @navigate="path => navigate(path, { transition: 'push' })"
+          />
         </div>
       </div>
     </div>
 
-    <Dialog v-model:open="metaOpen">
-      <AtelierSheet
-        class="md:max-w-xl"
-        @close="metaOpen = false"
-        @close-auto-focus.prevent
-      >
-        <template #header>
-          <div class="relative flex shrink-0 items-center justify-end border-b border-line px-4 min-h-13">
-            <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">速记选项</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-10" aria-label="关闭速记选项" @click="metaOpen = false">
-              <IconClose class="size-4.5" />
-            </Button>
-          </div>
-        </template>
-        <DialogDescription class="sr-only">为这条速记添加可选的标题、日期、标签和作品归属。</DialogDescription>
-        <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
-          <div class="ios-group ios-list">
-            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
-              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">标题</span>
-              <Input v-model="meta.title" maxlength="300" placeholder="可选" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
-            </label>
-            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
-              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">日期</span>
-              <Input v-model="meta.diaryDate" type="date" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
-            </label>
-            <label class="flex min-h-12 items-center gap-3 px-4 py-1.5">
-              <span class="w-12 shrink-0 text-ui font-medium text-ink-2">标签</span>
-              <Input v-model="meta.tags" maxlength="800" placeholder="用逗号分隔，可选" class="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
-            </label>
-          </div>
-          <p v-if="tagError" role="alert" class="px-4 text-meta text-brand">{{ tagError }}</p>
-          <p v-else class="px-4 text-meta text-ink-3">标签最多 20 个，每个不超过 40 字。</p>
-
-          <fieldset class="space-y-2">
-            <legend class="px-4 text-meta font-medium text-ink-3">归属作品</legend>
-            <div class="ios-group ios-list max-h-52 overflow-y-auto">
-              <button
-                type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
-                :class="!meta.projectId && 'bg-accent-brand-soft/45'"
-                @click="meta.projectId = ''"
-              >
-                <span class="min-w-0 flex-1 truncate">未归属</span>
-                <span
-                  v-if="!meta.projectId"
-                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
-                  aria-hidden="true"
-                >
-                  <IconCheck class="size-3.5 stroke-[2.5]" />
-                </span>
-                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
-              </button>
-              <button
-                v-for="project in projects"
-                :key="project.projectId"
-                type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-row font-normal transition active:bg-chip"
-                :class="meta.projectId === project.projectId && 'bg-accent-brand-soft/45'"
-                @click="meta.projectId = project.projectId"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ project.title }}</span>
-                <span
-                  v-if="meta.projectId === project.projectId"
-                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink"
-                  aria-hidden="true"
-                >
-                  <IconCheck class="size-3.5 stroke-[2.5]" />
-                </span>
-                <span v-else class="size-5 shrink-0 rounded-full border border-input" aria-hidden="true" />
-              </button>
-            </div>
-          </fieldset>
-        </div>
-        <div class="shrink-0 border-t border-line px-4 py-3">
-          <Button type="button" class="h-11 w-full rounded-full text-row font-medium sm:h-11" :disabled="!!tagError" @click="metaOpen = false">完成</Button>
-        </div>
-      </AtelierSheet>
-    </Dialog>
+    <TodayQuickNoteSheet
+      v-model:open="metaOpen"
+      :meta="meta"
+      :tag-error="tagError"
+      :projects="projects"
+    />
   </main>
 </template>

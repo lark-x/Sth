@@ -102,6 +102,13 @@ export function sha256(bytes: string | Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+export function readMediaContentInfo(db: DatabaseSync, mediaId: string) {
+  const row = db.prepare(`SELECT content_type, sha256, length(bytes) AS byte_length FROM media_images WHERE media_id = ?`).get(mediaId) as
+    { content_type: string; sha256: string; byte_length: number } | undefined;
+  if (!row) throw new OperationError(404, 'media_not_found', 'No stored image was found with this ID.');
+  return { contentType: row.content_type, sha256: row.sha256, byteLength: Number(row.byte_length) };
+}
+
 export function readMediaBinary(db: DatabaseSync, mediaId: string) {
   const row = db.prepare(`SELECT bytes, content_type, sha256 FROM media_images WHERE media_id = ?`).get(mediaId) as
     { bytes: Uint8Array; content_type: string; sha256: string } | undefined;

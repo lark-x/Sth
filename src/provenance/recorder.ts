@@ -30,42 +30,131 @@ function insertEvent(db: DatabaseSync, event: Omit<ProvenanceEvent, 'eventId'>) 
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(randomUUID(), event.resourceKind, event.resourceId, event.projectId ?? null,
       event.revision ?? null, event.operationId, event.action, event.actorKind, event.actorLabel, event.namespace, event.summary, event.createdAt);
 }
+
 type Descriptor = { kind: ResourceKind; id: string; action: ProvenanceAction; summary?: string };
-const names: Record<ResourceKind, string> = { project: '作品', character: '人物', entity: '设定', chapter: '章节', scene: '场景',
-  draft: '候选稿', decision: '决定', question: '问题', fact: '事实', asset: '素材', source: '资料', diary: '日记' };
-function affected(event: OperationWriteEvent): Descriptor[] {
+type TargetSpec = { kind: ResourceKind; idKeys: readonly string[]; fixedAction?: ProvenanceAction; summary?: string };
+
+const RESOURCE_NAMES: Record<ResourceKind, string> = {
+  project: '作品', character: '人物', entity: '设定', chapter: '章节', scene: '场景',
+  draft: '候选稿', decision: '决定', question: '问题', fact: '事实', asset: '素材', source: '资料', diary: '日记',
+};
+const ACTION_VERBS: Record<ProvenanceAction, string> = {
+  created: '创建', updated: '更新', adopted: '采用', confirmed: '确认', imported: '导入', reviewed: '审阅',
+};
+const OPERATION_TARGETS: Record<string, TargetSpec> = {
+  'project.create': { kind: 'project', idKeys: ['projectId'] },
+  'project.profile.revise': { kind: 'project', idKeys: ['projectId'], summary: '更新世界观与视觉设定' },
+  'character.create': { kind: 'character', idKeys: ['characterId'] },
+  'character.revise': { kind: 'character', idKeys: ['characterId'] },
+  'character.adopt-entries': { kind: 'character', idKeys: ['characterId'], fixedAction: 'adopted' },
+  'entity.create': { kind: 'entity', idKeys: ['entityId'] },
+  'entity.revise': { kind: 'entity', idKeys: ['entityId'] },
+  'entity.relation.add': { kind: 'entity', idKeys: ['entityId'] },
+  'entity.relation.remove': { kind: 'entity', idKeys: ['entityId'] },
+  'chapter.create': { kind: 'chapter', idKeys: ['chapterId'] },
+  'chapter.revise': { kind: 'chapter', idKeys: ['chapterId'] },
+  'chapter.arrange': { kind: 'chapter', idKeys: ['chapterId'] },
+  'chapter.scene.create': { kind: 'scene', idKeys: ['sceneId'] },
+  'scene.create': { kind: 'scene', idKeys: ['sceneId'] },
+  'scene.revise': { kind: 'scene', idKeys: ['sceneId'] },
+  'scene.adopt': { kind: 'scene', idKeys: ['sceneId'], fixedAction: 'adopted' },
+  'scene.branch': { kind: 'scene', idKeys: ['sceneId'], fixedAction: 'created' },
+  'decision.propose': { kind: 'decision', idKeys: ['decisionId'] },
+  'decision.confirm': { kind: 'decision', idKeys: ['decisionId'], fixedAction: 'confirmed' },
+  'question.save': { kind: 'question', idKeys: ['questionId'] },
+  'question.resolve': { kind: 'question', idKeys: ['questionId'] },
+  'question.reopen': { kind: 'question', idKeys: ['questionId'] },
+  'story.fact.set': { kind: 'fact', idKeys: ['factId'] },
+  'story.fact.delete': { kind: 'fact', idKeys: ['factId'] },
+  'asset.import': { kind: 'asset', idKeys: ['assetId'], fixedAction: 'imported' },
+  'source.create': { kind: 'source', idKeys: ['sourceId'] },
+  'source.revise': { kind: 'source', idKeys: ['sourceId'] },
+  'diary.create': { kind: 'diary', idKeys: ['noteId', 'diaryId'] },
+  'diary.revise': { kind: 'diary', idKeys: ['noteId', 'diaryId'] },
+  'diary.save': { kind: 'diary', idKeys: ['noteId', 'diaryId'] },
+  'diary.annotations.change': { kind: 'diary', idKeys: ['noteId', 'diaryId'] },
+  'research.reflection.create': { kind: 'diary', idKeys: ['noteId', 'diaryId'] },
+};
+
+function draftDescriptors(db: DatabaseSync, op: string, value: Record<string, unknown>): Descriptor[] {
+  const scene = readResource(db, 'scene', String(value.sceneId));
+  const isCreate = op === 'draft.create';
+  return [
+    { kind: 'draft', id: String(value.draftId), action: isCreate ? 'created' : 'updated' },
+    {
+      kind: 'scene',
+      id: String(value.sceneId),
+      action: 'updated',
+      summary: `${isCreate ? '新增场景候选稿' : '修订场景正文'}「${scene?.title ?? '未命名场景'}」`,
+    },
+  ];
+}
+
+function resolveTargetId(value: Record<string, unknown>, idKeys: readonly string[]): unknown {
+  for (const key of idKeys) {
+    if (value[key] != null) return value[key];
+  }
+  return undefined;
+}
+
+function resolveAction(op: string, input: Record<string, unknown>, fixedAction?: ProvenanceAction): ProvenanceAction {
+  if (fixedAction) return fixedAction;
+  const createdByDefault = op.endsWith('.create')
+    || (op === 'decision.propose' && !input.decisionId)
+    || (op === 'question.save' && !input.questionId)
+    || (op === 'story.fact.set' && input.expectedRevision === 0);
+  return createdByDefault ? 'created' : 'updated';
+}
+
+export function affected(event: OperationWriteEvent): Descriptor[] {
   const { operationId: op, input } = event;
   const result = event.result as Record<string, unknown>;
   const value = op.startsWith('entity.relation.') ? result.entity as Record<string, unknown> : result;
   // An unchanged revision is a domain no-op, not a new human/AI contribution.
   if (input.expectedRevision !== undefined && input.expectedRevision === value.revision) return [];
-  let kind: ResourceKind;
-  let id: unknown;
-  let action: ProvenanceAction = 'updated';
-  if (['project.create', 'project.profile.revise'].includes(op)) { kind = 'project'; id = value.projectId; }
-  else if (['character.create', 'character.revise', 'character.adopt-entries'].includes(op)) { kind = 'character'; id = value.characterId; }
-  else if (['entity.create', 'entity.revise', 'entity.relation.add', 'entity.relation.remove'].includes(op)) { kind = 'entity'; id = value.entityId; }
-  else if (['chapter.create', 'chapter.revise', 'chapter.arrange'].includes(op)) { kind = 'chapter'; id = value.chapterId; }
-  else if (['chapter.scene.create', 'scene.create', 'scene.revise', 'scene.adopt', 'scene.branch'].includes(op)) { kind = 'scene'; id = value.sceneId; }
-  else if (['draft.create', 'draft.revise'].includes(op)) {
-    const scene = readResource(event.db, 'scene', String(value.sceneId));
-    return [{ kind: 'draft', id: String(value.draftId), action: op === 'draft.create' ? 'created' : 'updated' },
-      { kind: 'scene', id: String(value.sceneId), action: 'updated',
-        summary: `${op === 'draft.create' ? '新增场景候选稿' : '修订场景正文'}「${scene?.title ?? '未命名场景'}」` }];
-  }
-  else if (['decision.propose', 'decision.confirm'].includes(op)) { kind = 'decision'; id = value.decisionId; }
-  else if (['question.save', 'question.resolve', 'question.reopen'].includes(op)) { kind = 'question'; id = value.questionId; }
-  else if (['story.fact.set', 'story.fact.delete'].includes(op)) { kind = 'fact'; id = value.factId; }
-  else if (op === 'asset.import') { kind = 'asset'; id = value.assetId; action = 'imported'; }
-  else if (['source.create', 'source.revise'].includes(op)) { kind = 'source'; id = value.sourceId; }
-  else if (['diary.create', 'diary.revise', 'diary.save', 'diary.annotations.change', 'research.reflection.create'].includes(op)) { kind = 'diary'; id = value.noteId ?? value.diaryId; }
-  else return [];
+  if (op === 'draft.create' || op === 'draft.revise') return draftDescriptors(event.db, op, value);
+  const spec = OPERATION_TARGETS[op];
+  if (!spec) return [];
+  const id = resolveTargetId(value, spec.idKeys);
   if (typeof id !== 'string') throw new Error(`Missing provenance resource identity for ${op}.`);
-  if (op.endsWith('.create') || op === 'scene.branch' || (op === 'decision.propose' && !input.decisionId)
-    || (op === 'question.save' && !input.questionId) || (op === 'story.fact.set' && input.expectedRevision === 0)) action = 'created';
-  if (op === 'decision.confirm') action = 'confirmed';
-  if (op === 'scene.adopt' || op === 'character.adopt-entries') action = 'adopted';
-  return [{ kind, id, action, ...(op === 'project.profile.revise' ? { summary: '更新世界观与视觉设定' } : {}) }];
+  const action = resolveAction(op, input, spec.fixedAction);
+  return [{ kind: spec.kind, id, action, ...(spec.summary === undefined ? {} : { summary: spec.summary }) }];
+}
+
+function nextWriteReviewStatus(human: boolean, action: ProvenanceAction, current?: ProvenanceState): ReviewStatus {
+  if (!human) return 'unseen_ai';
+  if (action === 'confirmed' || action === 'adopted') return 'reviewed';
+  return current?.reviewStatus === 'discuss' ? 'discuss' : 'human_draft';
+}
+
+function writeEventSummary(event: OperationWriteEvent, descriptor: Descriptor, title: string): string {
+  if (descriptor.summary !== undefined) return descriptor.summary;
+  const label = descriptor.kind === 'asset'
+    ? ((event.result as { kind: string }).kind === 'audio' ? '音频' : '图片')
+    : RESOURCE_NAMES[descriptor.kind];
+  return `${ACTION_VERBS[descriptor.action]}${label}「${title}」`;
+}
+
+function upsertWriteState(
+  db: DatabaseSync,
+  params: {
+    kind: ResourceKind; id: string; projectId?: string; title: string;
+    actor: { actorKind: 'human' | 'harness'; actorLabel: string };
+    stamp: string; revision?: number; human: boolean; reviewStatus: ReviewStatus;
+  },
+) {
+  const { kind, id, projectId, title, actor, stamp, revision, human, reviewStatus } = params;
+  db.prepare(`INSERT INTO resource_review_states
+    (resource_kind, resource_id, project_id, title, created_by_kind, created_by_label, created_at,
+     last_edited_by_kind, last_edited_by_label, last_edited_at, last_revision, has_human_edit, has_harness_edit, review_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(resource_kind, resource_id) DO UPDATE SET project_id=COALESCE(excluded.project_id, resource_review_states.project_id),
+      title=excluded.title, last_edited_by_kind=excluded.last_edited_by_kind, last_edited_by_label=excluded.last_edited_by_label,
+      last_edited_at=excluded.last_edited_at, last_revision=excluded.last_revision,
+      has_human_edit=resource_review_states.has_human_edit | excluded.has_human_edit,
+      has_harness_edit=resource_review_states.has_harness_edit | excluded.has_harness_edit, review_status=excluded.review_status`)
+    .run(kind, id, projectId ?? null, title, actor.actorKind, actor.actorLabel, stamp, actor.actorKind, actor.actorLabel,
+      stamp, revision ?? null, Number(human), Number(!human), reviewStatus);
 }
 
 /** Called after a new write receipt, inside the registry transaction. */
@@ -74,6 +163,7 @@ export function recordProvenanceWrite(event: OperationWriteEvent) {
   if (!event.db.isTransaction) throw new Error('Provenance writes require the operation transaction.');
   const { db, namespace, operationId } = event;
   const actor = resolveActor(db, namespace);
+  const human = actor.actorKind === 'human';
   for (const descriptor of affected(event)) {
     const { kind, id, action } = descriptor;
     const resource = readResource(db, kind, id);
@@ -83,24 +173,12 @@ export function recordProvenanceWrite(event: OperationWriteEvent) {
     const title = String(resource.title);
     const projectId = resource.project_id == null ? current?.projectId : String(resource.project_id);
     const revision = resource.revision == null ? undefined : Number(resource.revision);
-    const human = actor.actorKind === 'human';
-    const reviewStatus: ReviewStatus = !human ? 'unseen_ai' : action === 'confirmed' || action === 'adopted' ? 'reviewed'
-      : current?.reviewStatus === 'discuss' ? 'discuss' : 'human_draft';
-    db.prepare(`INSERT INTO resource_review_states
-      (resource_kind, resource_id, project_id, title, created_by_kind, created_by_label, created_at,
-       last_edited_by_kind, last_edited_by_label, last_edited_at, last_revision, has_human_edit, has_harness_edit, review_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(resource_kind, resource_id) DO UPDATE SET project_id=COALESCE(excluded.project_id, resource_review_states.project_id),
-        title=excluded.title, last_edited_by_kind=excluded.last_edited_by_kind, last_edited_by_label=excluded.last_edited_by_label,
-        last_edited_at=excluded.last_edited_at, last_revision=excluded.last_revision,
-        has_human_edit=resource_review_states.has_human_edit | excluded.has_human_edit,
-        has_harness_edit=resource_review_states.has_harness_edit | excluded.has_harness_edit, review_status=excluded.review_status`)
-      .run(kind, id, projectId ?? null, title, actor.actorKind, actor.actorLabel, stamp, actor.actorKind, actor.actorLabel,
-        stamp, revision ?? null, Number(human), Number(!human), reviewStatus);
-    const verb = { created: '创建', updated: '更新', adopted: '采用', confirmed: '确认', imported: '导入', reviewed: '审阅' }[action];
-    const label = kind === 'asset' ? ((event.result as { kind: string }).kind === 'audio' ? '音频' : '图片') : names[kind];
-    insertEvent(db, { resourceKind: kind, resourceId: id, projectId, revision, operationId, action, ...actor, namespace,
-      summary: descriptor.summary ?? `${verb}${label}「${title}」`, createdAt: stamp });
+    const reviewStatus = nextWriteReviewStatus(human, action, current);
+    upsertWriteState(db, { kind, id, projectId, title, actor, stamp, revision, human, reviewStatus });
+    insertEvent(db, {
+      resourceKind: kind, resourceId: id, projectId, revision, operationId, action, ...actor, namespace,
+      summary: writeEventSummary(event, descriptor, title), createdAt: stamp,
+    });
   }
 }
 
@@ -143,10 +221,12 @@ export function listProvenanceActivity(db: DatabaseSync, input: ActivityInput): 
 }
 
 export interface ReviewInput { resourceKind: ResourceKind; resourceId: string; projectId?: string; status: ReviewStatus; note?: string; expectedRevision?: number }
-export function setProvenanceReview(db: DatabaseSync, namespace: string, input: ReviewInput): ProvenanceState {
-  if (!db.isTransaction) throw new Error('Provenance reviews require the operation transaction.');
-  const { resourceKind: kind, resourceId: id, status, note } = input;
-  if (note !== undefined && /[\0\p{Surrogate}]/u.test(note)) throw new OperationError(400, 'provenance_invalid_text', 'Provide well-formed review text.');
+
+function assertReviewable(db: DatabaseSync, input: ReviewInput) {
+  const { resourceKind: kind, resourceId: id, note } = input;
+  if (note !== undefined && /[\0\p{Surrogate}]/u.test(note)) {
+    throw new OperationError(400, 'provenance_invalid_text', 'Provide well-formed review text.');
+  }
   const resource = readResource(db, kind, id);
   if (!resource) throw new OperationError(404, 'provenance_resource_not_found', 'The resource to review does not exist.');
   if (input.projectId !== undefined && !db.prepare(`SELECT 1 FROM (${resourceQueries[kind]}) p WHERE p.resource_id = ? AND ${projectScope('p')}`)
@@ -156,6 +236,13 @@ export function setProvenanceReview(db: DatabaseSync, namespace: string, input: 
   if (input.expectedRevision !== undefined && resource.revision !== input.expectedRevision) {
     throw new OperationError(409, 'provenance_revision_conflict', 'Read the latest revision before reviewing this resource.');
   }
+  return resource;
+}
+
+export function setProvenanceReview(db: DatabaseSync, namespace: string, input: ReviewInput): ProvenanceState {
+  if (!db.isTransaction) throw new Error('Provenance reviews require the operation transaction.');
+  const { resourceKind: kind, resourceId: id, status, note } = input;
+  const resource = assertReviewable(db, input);
   const actor = resolveActor(db, namespace);
   const stamp = nextTime(db, kind, id);
   db.prepare(`INSERT INTO resource_review_states

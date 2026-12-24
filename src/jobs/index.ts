@@ -6,7 +6,7 @@ import { requireProject } from '../library/storage.ts';
 import { readScene } from '../story/storage.ts';
 import { maxBatchItems } from './storage.ts';
 
-export { jobsDDL, readMediaBinary } from './storage.ts';
+export { jobsDDL, readMediaBinary, readMediaContentInfo } from './storage.ts';
 export { createMediaProviderFromEnv, createComfyProvider, getMediaProviderStatus, type MediaProvider, type MediaProviderStatus } from './provider.ts';
 export { startJobsWorker } from './worker.ts';
 
