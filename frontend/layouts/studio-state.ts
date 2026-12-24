@@ -12,6 +12,7 @@ export interface StudioShellState {
   mobileKeyboard: boolean
   toggleSidebar: () => void
   openSidebar: () => void
+  openCoverDialog: () => void
 }
 
 export const STUDIO_SHELL = reactive<StudioShellState>({
@@ -24,4 +25,5 @@ export const STUDIO_SHELL = reactive<StudioShellState>({
   mobileKeyboard: false,
   toggleSidebar: () => {},
   openSidebar: () => {},
+  openCoverDialog: () => {},
 })

@@ -5,6 +5,7 @@ import { artSourceFor } from '../navigation/art-source'
 import GalleryPage from '../gallery/GalleryPage.vue'
 import { useRouter } from '../navigation/context'
 import { lazyView } from '../navigation/lazy'
+import MobileStack from './MobileStack.vue'
 
 const ArtPage = lazyView(() => import('../art/ArtPage.vue'))
 const desktop = useMediaQuery('(min-width: 64rem)')
@@ -15,6 +16,16 @@ const source = computed(() => params.value.get('compose'))
 const origin = computed(() => artSourceFor(params.value.get('source')))
 const branch = computed(() => params.value.get('branch') || undefined)
 const composing = computed(() => source.value !== null)
+const composeImageKey = computed(() => (composing.value ? (params.value.get('image') || '') : ''))
+const cachedComposeImage = ref(composeImageKey.value)
+watch(composeImageKey, value => {
+  if (value) cachedComposeImage.value = value
+})
+const renderedComposeImage = computed(() => composeImageKey.value || cachedComposeImage.value)
+const composeBaseUrl = computed(() =>
+  '/gallery?compose=' + encodeURIComponent(source.value ?? '')
+  + (branch.value ? '&branch=' + encodeURIComponent(branch.value) : ''),
+)
 const pageTransition = computed(() => {
   if (!desktop.value || skipNextTransition.value) return ''
   return navDirection.value === 'pop' ? 'gallery-workspace-pop' : 'gallery-workspace-push'
@@ -26,10 +37,21 @@ function compose(key?: string) {
   navigate('/gallery?compose=' + encodeURIComponent(key ?? ''), { transition: 'push' })
 }
 
+function openComposeImage(key: string) {
+  navigate(composeBaseUrl.value + '&image=' + encodeURIComponent(key), { transition: 'push' })
+}
+
 function rememberBranch(id: string) {
   if (!composing.value) return
   editorBranch.value = id
   if (branch.value !== id) replace('/gallery?compose=&branch=' + encodeURIComponent(id))
+}
+
+function onComposeLeave() {
+  if (!composing.value) {
+    editorBranch.value = undefined
+    cachedComposeImage.value = ''
+  }
 }
 
 watch(composing, active => {
@@ -47,13 +69,11 @@ watch(routePath, () => {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" :class="!desktop ? 'mobile-stack-host' : ''">
+  <div v-if="desktop" class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
     <Transition :name="pageTransition">
       <div
-        v-show="desktop ? !composing : true"
+        v-show="!composing"
         class="flex min-h-0 flex-1 flex-col overflow-hidden"
-        :class="!desktop ? 'mobile-stack-list' : ''"
-        :data-stack-inactive="(!desktop && composing) || undefined"
         :inert="composing || undefined"
         :aria-hidden="composing || undefined"
       >
@@ -63,10 +83,8 @@ watch(routePath, () => {
     <Transition :name="pageTransition">
       <div
         v-if="composing || editorBranch"
-        v-show="desktop ? composing : true"
+        v-show="composing"
         class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
-        :class="!desktop ? 'mobile-stack-detail' : ''"
-        :data-stack-inactive="(!desktop && !composing) || undefined"
         :inert="!composing || undefined"
         :aria-hidden="!composing || undefined"
       >
@@ -83,6 +101,43 @@ watch(routePath, () => {
       </div>
     </Transition>
   </div>
+  <MobileStack
+    v-else
+    :open="composing"
+    @back="opts => back('/gallery', opts)"
+    @after-leave="onComposeLeave"
+  >
+    <template #underlay>
+      <GalleryPage ref="gallery" @compose="compose" />
+    </template>
+    <template #top>
+      <MobileStack
+        :open="Boolean(composeImageKey)"
+        @back="opts => back(composeBaseUrl, opts)"
+        @after-leave="cachedComposeImage = ''"
+      >
+        <template #underlay>
+          <ArtPage
+            :key="editorKey"
+            :branch-id="editorBranch"
+            :origin="origin"
+            :image-key="source || undefined"
+            :initial-text="origin?.text"
+            @branch="rememberBranch"
+            @back="back('/gallery')"
+            @open-image="openComposeImage"
+          />
+        </template>
+        <template #top>
+          <GalleryPage
+            v-if="renderedComposeImage"
+            :detail-only-key="renderedComposeImage"
+            @compose="compose"
+          />
+        </template>
+      </MobileStack>
+    </template>
+  </MobileStack>
 </template>
 
 <style scoped>

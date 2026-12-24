@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 作品内部画布容器：承接六类作品能力区并同步深链接、专注写作状态与提案自动刷新。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { invoke } from '../api/invoke'
 import { subscribeLiveEvents } from '../api/live-events'
@@ -10,6 +11,7 @@ import { lazyView } from '../navigation/lazy'
 import { routeLoaders } from '../navigation/prefetch'
 import { loadCanon } from '../projects/decisions'
 import { workbenchHref, workbenchStep, type WorkbenchStep } from '../router'
+import WorkbenchMobileHeader from './WorkbenchMobileHeader.vue'
 
 const WorldStep = lazyView(routeLoaders.world)
 const CastStep = lazyView(routeLoaders.cast)
@@ -21,6 +23,7 @@ const ExportStep = lazyView(routeLoaders.export)
 const props = defineProps<{ projectId: string; initialStep?: string }>()
 const immersive = defineModel<boolean>('immersive', { default: false })
 const { navigate, routePath } = useRouter()
+const desktop = useMediaQuery('(min-width: 64rem)')
 const step = computed(() => workbenchStep(props.initialStep))
 const storyPositionKey = computed(() => 'sth.workbench.story-position.' + encodeURIComponent(props.projectId))
 
@@ -220,14 +223,17 @@ onBeforeUnmount(() => {
             :focus-id="focus.id"
             @next-step="selectStep('story')"
           />
-          <main v-else ref="body" :key="`${projectId}-${step}`" class="min-h-0 flex-1 overflow-y-auto bg-paper" data-workbench-body>
-            <div class="mx-auto max-w-4xl px-5 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-10 sm:py-10 md:pb-14">
-              <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
-              <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
-              <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
-              <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
-            </div>
-          </main>
+          <div v-else :key="`${projectId}-${step}`" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+            <WorkbenchMobileHeader v-if="!desktop" :project-id="projectId" :step="step" />
+            <main ref="body" class="min-h-0 flex-1 overflow-y-auto bg-paper" data-workbench-body>
+              <div class="mx-auto max-w-4xl px-5 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-10 sm:py-10 md:pb-14">
+                <WorldStep v-if="step === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
+                <CanonTab v-else-if="step === 'canon'" :key="projectId" :project-id="projectId" />
+                <GalleryStep v-else-if="step === 'gallery'" :key="projectId" :project-id="projectId" />
+                <ExportStep v-else :project-id="projectId" @go-step="handleExportGoStep" />
+              </div>
+            </main>
+          </div>
         </Transition>
       </div>
     </template>

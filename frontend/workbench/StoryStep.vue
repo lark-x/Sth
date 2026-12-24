@@ -11,7 +11,8 @@ import type { Chapter, Draft, PlanSummary } from '../api/types'
 import DocumentExport from '../export/DocumentExport.vue'
 import { projectTitle } from '../library/library'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
-import { useMobilePanel, useRouter } from '../navigation/context'
+import MobileStack from '../layouts/MobileStack.vue'
+import { useMobilePanel, useRouter, type BackOptions } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
@@ -30,6 +31,7 @@ import StoryDesktopHeader from './StoryDesktopHeader.vue'
 import StoryMobileVersionsSheet from './StoryMobileVersionsSheet.vue'
 import StoryProse from './StoryProse.vue'
 import StorySettingsDrawer from './StorySettingsDrawer.vue'
+import WorkbenchMobileHeader from './WorkbenchMobileHeader.vue'
 import { rememberScene } from './reading'
 import {
   acceptScene, bodyDirty, createChapter, createScene, editBody, editTitle, flushScene,
@@ -49,7 +51,7 @@ const buffer = computed(() => active.value?.buffers.find(b => b.key === active.v
 const immersive = defineModel<boolean>('immersive', { default: false })
 const desktop = computed(() => STUDIO_SHELL.desktop)
 const wide = useMediaQuery('(min-width: 80rem)')
-const { navigate } = useRouter()
+const { navigate, back } = useRouter()
 const selectionText = ref('')
 watch(() => buffer.value?.key, () => { selectionText.value = '' })
 
@@ -72,6 +74,7 @@ const drawerOpen = computed({
 const drawerTab = ref('context')
 const mobileSheetOpen = useMobilePanel('versions')
 const [DefineStoryActions, StoryActions] = createReusableTemplate()
+const [DefineStoryWorkspace, StoryWorkspacePane] = createReusableTemplate()
 const compare = ref(false)
 const highlightDiff = ref(true)
 const comparisonKey = ref('')
@@ -282,8 +285,9 @@ async function toggleDrawer() {
   if (drawerOpen.value) { compare.value = false; await focus(`${uid}-context-tab`) }
   else await focus(`${uid}-settings`)
 }
-function returnToTree() {
-  navigate(treePath.value, { transition: 'pop', popTo: true })
+function returnToTree(opts?: BackOptions) {
+  if (opts?.instant) back(treePath.value, opts)
+  else navigate(treePath.value, { transition: 'pop', popTo: true })
 }
 
 async function showTree() {
@@ -450,8 +454,8 @@ onBeforeUnmount(() => {
       <Button variant="ghost" size="sm" class="ml-auto min-h-11 rounded-lg px-2.5 text-meta text-ink-2 hover:text-ink sm:min-h-8" :disabled="active.loading || locked" @click="refreshActiveScene()">{{ active.loading ? '读取中…' : '刷新版本' }}</Button>
     </div>
   </DefineStoryActions>
-  <div class="mobile-stack-host flex min-h-0 flex-1 overflow-hidden bg-paper text-ink" data-workbench-step="story" :data-immersive="immersive" @keydown="handleKey">
-    <Teleport to="#studio-context-slot" :disabled="!teleportTree">
+  <div class="flex min-h-0 flex-1 overflow-hidden bg-paper text-ink" data-workbench-step="story" :data-immersive="immersive" @keydown="handleKey">
+    <Teleport v-if="teleportTree" to="#studio-context-slot">
       <StoryChapterTree
         v-model:chapter-form="chapterForm"
         v-model:chapter-title="chapterTitle"
@@ -460,7 +464,7 @@ onBeforeUnmount(() => {
         :active-scene-id="activeSceneId"
         :showing="showingTree"
         :locked="locked"
-        :embedded="teleportTree"
+        :embedded="true"
         @show-chapter-form="showChapterForm"
         @create-chapter="createChapterHere"
         @add-scene="addSceneHere"
@@ -493,11 +497,9 @@ onBeforeUnmount(() => {
       />
     </Teleport>
 
+    <DefineStoryWorkspace>
     <div
       class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row"
-      :class="!desktop ? 'mobile-stack-detail' : ''"
-      :data-stack-inactive="(!desktop && !showingWorkspace) || undefined"
-      :inert="(!desktop && !showingWorkspace) || undefined"
     >
       <section
         ref="editorPaper"
@@ -525,7 +527,7 @@ onBeforeUnmount(() => {
               :disabled="locked"
               aria-label="目录"
               :title="`返回章节目录：${projectName}`"
-              @click="returnToTree"
+              @click="returnToTree()"
             >
               <span class="min-w-0 truncate">{{ projectName }}</span>
               <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
@@ -735,6 +737,37 @@ onBeforeUnmount(() => {
         @delegate="delegate"
       />
     </div>
+    </DefineStoryWorkspace>
+
+    <StoryWorkspacePane v-if="desktop" />
+    <MobileStack
+      v-else
+      :open="showingWorkspace"
+      :locked="immersive || drawerOpen || mobileSheetOpen"
+      @back="opts => returnToTree(opts)"
+    >
+      <template #underlay>
+        <WorkbenchMobileHeader :project-id="projectId" step="story" />
+        <StoryChapterTree
+          v-model:chapter-form="chapterForm"
+          v-model:chapter-title="chapterTitle"
+          :uid="uid"
+          :project="project"
+          :active-scene-id="activeSceneId"
+          :showing="true"
+          :locked="locked"
+          :embedded="false"
+          @show-chapter-form="showChapterForm"
+          @create-chapter="createChapterHere"
+          @add-scene="addSceneHere"
+          @select-scene="openScene"
+          @refresh-tree="loadStoryTree(project)"
+        />
+      </template>
+      <template #top>
+        <StoryWorkspacePane />
+      </template>
+    </MobileStack>
 
     <StoryAdoptDialog
       :uid="uid"

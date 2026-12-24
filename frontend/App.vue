@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Toaster } from '@/components/ui/sonner'
@@ -11,27 +11,18 @@ import LoginScreen from './auth/LoginScreen.vue'
 import { AUTH, expireAuth, initializeAuth } from './auth/store'
 import { hydrateOrigins, resetOrigins } from './settings/origins'
 import StudioShell from './layouts/StudioShell.vue'
+import MobileStack from './layouts/MobileStack.vue'
+import { CROSS_ROUTE_STACK_KEY } from './layouts/use-back-scroll'
 import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
 import { clearArtSource } from './navigation/art-source'
 import { useAppRouter } from './navigation/controller'
-import { lazyView } from './navigation/lazy'
+import RouteView from './navigation/RouteView.vue'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
-import type { MatchedRoute } from './router'
-import WorkbenchShell from './workbench/WorkbenchShell.vue'
+import { routeDepthOf, type MatchedRoute } from './router'
 import { hydratePreferences } from './workbench/reading'
 
-const BooksPage = lazyView(routeLoaders.books)
-const GalleryWorkspace = lazyView(routeLoaders.libraryGallery)
-const MorePage = lazyView(routeLoaders.more)
-const TodayPage = lazyView(routeLoaders.today)
-const RecordsPage = lazyView(routeLoaders.records)
-const ResearchPage = lazyView(routeLoaders.research)
-const TaskPage = lazyView(routeLoaders.tasks)
-const SettingsPage = lazyView(routeLoaders.settings)
-const LegacyRedirectPage = lazyView(routeLoaders.legacy)
-const NotFoundPage = lazyView(routeLoaders.notFound)
 const CreateDialog = defineAsyncComponent(routeLoaders.createDialog)
 const GlobalSearchDialog = defineAsyncComponent(routeLoaders.searchDialog)
 
@@ -46,7 +37,7 @@ const immersive = ref(false)
 let workspaceStarted = false
 let stopMobileSync: (() => void) | undefined
 
-const { route, leaveGuard, navDirection, skipNextTransition, navigate, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
+const { route, leaveGuard, navDirection, skipNextTransition, navigate, back, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
   openSearch: showSearch,
 })
 
@@ -77,6 +68,54 @@ function onEnter(el: Element) {
 }
 
 const STANDALONE_MOBILE_ROUTES = new Set<MatchedRoute['name']>(['settings', 'tasks'])
+const underlayRoute = ref<MatchedRoute | null>(null)
+const topRouteSnapshot = ref<MatchedRoute | null>(null)
+const crossRouteActive = computed(() =>
+  Boolean(!desktop.value && underlayRoute.value && topRouteSnapshot.value && route.value.name === topRouteSnapshot.value.name && routeDepthOf(route.value) > 0),
+)
+const showCrossRouteStack = computed(() => Boolean(!desktop.value && underlayRoute.value && topRouteSnapshot.value))
+provide(CROSS_ROUTE_STACK_KEY, showCrossRouteStack)
+
+function routeViewKey(r: MatchedRoute) {
+  if (r.name === 'projects') return `project-${r.id}`
+  if (r.name === 'legacy-resource') return `legacy-${r.kind}-${r.id}`
+  return r.name
+}
+
+function clearCrossRoute() {
+  underlayRoute.value = null
+  topRouteSnapshot.value = null
+}
+
+function onCrossRouteAfterLeave() {
+  if (!crossRouteActive.value) clearCrossRoute()
+}
+
+watch(
+  [route, desktop],
+  ([next, isDesktop], [prev]) => {
+    if (isDesktop || STANDALONE_MOBILE_ROUTES.has(next.name)) {
+      clearCrossRoute()
+      return
+    }
+    const nextDepth = routeDepthOf(next)
+    if (underlayRoute.value && topRouteSnapshot.value) {
+      if (nextDepth === 0 && next.name === underlayRoute.value.name) return
+      if (nextDepth > 0 && next.name !== underlayRoute.value.name) {
+        topRouteSnapshot.value = next
+        return
+      }
+      clearCrossRoute()
+      return
+    }
+    if (prev && !STANDALONE_MOBILE_ROUTES.has(prev.name) && routeDepthOf(prev) === 0 && nextDepth > 0 && next.name !== prev.name) {
+      underlayRoute.value = prev
+      topRouteSnapshot.value = next
+    }
+  },
+  { flush: 'sync' },
+)
+
 const lastRouteName = ref<MatchedRoute['name']>(route.value.name)
 watch(
   () => route.value.name,
@@ -96,7 +135,8 @@ const routeTransition = computed(() => {
   return 'view-crossfade'
 })
 
-const isWorkbench = computed(() => route.value.layout === 'workbench' && route.value.name === 'projects')
+const underlayTransition = computed(() => (showCrossRouteStack.value ? '' : routeTransition.value))
+
 const activeProjectId = computed(() => (route.value.name === 'projects' ? route.value.id : undefined))
 const activeStep = computed(() => (route.value.name === 'projects' ? route.value.step : undefined))
 
@@ -214,41 +254,49 @@ onUnmounted(() => {
             @update:open="closeSearch"
           />
         </template>
-        <Transition :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
-          <WorkbenchShell
-            v-if="isWorkbench && route.name === 'projects'"
-            :key="`project-${route.id}`"
+        <MobileStack
+          v-if="!desktop"
+          data-cross-route-stack
+          :open="crossRouteActive"
+          :locked="!showCrossRouteStack"
+          :instant-close="!topRouteSnapshot"
+          :bg-class="STANDALONE_MOBILE_ROUTES.has(route.name) ? 'bg-grouped-bg' : 'bg-paper'"
+          @back="opts => back(underlayRoute?.path ?? '/', opts)"
+          @after-leave="onCrossRouteAfterLeave"
+        >
+          <template #underlay>
+            <Transition :name="underlayTransition" @before-leave="onBeforeLeave" @enter="onEnter">
+              <RouteView
+                :key="routeViewKey(underlayRoute ?? route)"
+                v-model:immersive="immersive"
+                :route="underlayRoute ?? route"
+                :active-connections="activeConnections"
+                @open-ai-connect="studioShell?.openAi()"
+                @create-project="openCreation('project')"
+              />
+            </Transition>
+          </template>
+          <template #top>
+            <RouteView
+              v-if="topRouteSnapshot"
+              :key="routeViewKey(topRouteSnapshot)"
+              v-model:immersive="immersive"
+              :route="topRouteSnapshot"
+              :active-connections="activeConnections"
+              @open-ai-connect="studioShell?.openAi()"
+              @create-project="openCreation('project')"
+            />
+          </template>
+        </MobileStack>
+        <Transition v-else :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
+          <RouteView
+            :key="routeViewKey(route)"
             v-model:immersive="immersive"
-            :project-id="route.id"
-            :initial-step="route.step"
-          />
-          <TodayPage
-            v-else-if="route.name === 'today'"
-            key="today"
-            class="min-h-0 flex-1 bg-paper"
+            :route="route"
             :active-connections="activeConnections"
             @open-ai-connect="studioShell?.openAi()"
             @create-project="openCreation('project')"
           />
-          <BooksPage v-else-if="route.name === 'books'" key="books" />
-          <GalleryWorkspace v-else-if="route.name === 'gallery'" key="gallery" />
-          <MorePage v-else-if="route.name === 'more'" key="more" @connect="studioShell?.openAi()" />
-          <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" :annotation="route.annotation" />
-          <ResearchPage v-else-if="route.name === 'research'" key="research" :path="route.path" :view="route.view" :id="route.id" />
-          <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
-            <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
-          </div>
-          <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
-            <SettingsPage :path="route.path" :project-id="route.projectId" />
-          </div>
-          <LegacyRedirectPage
-            v-else-if="route.name === 'legacy-resource'"
-            :key="`legacy-${route.kind}-${route.id}`"
-            :kind="route.kind"
-            :id="route.id"
-            :revision="route.revision"
-          />
-          <NotFoundPage v-else key="not-found" :display-path="route.name === 'not-found' ? route.displayPath : ''" />
         </Transition>
       </StudioShell>
 

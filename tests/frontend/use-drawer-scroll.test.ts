@@ -169,7 +169,7 @@ describe('useDrawerScroll', () => {
       ctx.navigationOpen.value = false
       ctx.routePath.value = '/diaries'
       await nextTick()
-      expect(ctx.scrollToSpy).not.toHaveBeenCalled()
+      expect(ctx.scrollToSpy).not.toHaveBeenCalledWith({ left: 312, behavior: 'smooth' })
       expect(ctx.navigationOpen.value).toBe(false)
       expect(ctx.track.scrollLeft).toBe(312)
       expect(ctx.pane.style.visibility).toBe('hidden')
@@ -187,7 +187,7 @@ describe('useDrawerScroll', () => {
       ctx.navigationOpen.value = true
       ctx.routePath.value = '/gallery'
       await nextTick()
-      expect(ctx.scrollToSpy).not.toHaveBeenCalled()
+      expect(ctx.scrollToSpy).not.toHaveBeenCalledWith({ left: 0, behavior: 'smooth' })
       expect(ctx.navigationOpen.value).toBe(true)
       expect(ctx.track.scrollLeft).toBe(0)
       expect(ctx.pane.style.visibility).toBe('visible')

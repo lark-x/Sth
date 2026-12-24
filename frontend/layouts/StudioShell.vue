@@ -5,19 +5,13 @@ import { useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
   ChevronDownIcon as ChevronDown,
-  MapIcon as Compass,
-  ArrowDownTrayIcon as Download,
-  DocumentTextIcon as FileText,
   GlobeAltIcon as Globe,
   PhotoIcon as ImageIcon,
-  PhotoIcon as Images,
   LinkIcon as Link2,
   EllipsisHorizontalIcon as MoreHorizontal,
   PanelLeftCloseIcon as PanelLeftClose,
   PanelLeftOpenIcon as PanelLeftOpen,
   PlusIcon as Plus,
-  ScaleIcon as Scale,
-  UsersIcon as Users,
   WifiIcon as Wifi,
   XMarkIcon as X,
   BookOpenIcon as IconBooks,
@@ -51,6 +45,7 @@ import ActivityDialog from '../workbench/ActivityDialog.vue'
 import AiConnectDialog from '../workbench/AiConnectDialog.vue'
 import BookCover from '../workbench/BookCover.vue'
 import ReadingOptions from '../workbench/ReadingOptions.vue'
+import { PROJECT_SECTIONS as projectSections } from '../workbench/sections'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
 import { useDrawerScroll } from './use-drawer-scroll'
@@ -111,7 +106,7 @@ const normalizedStep = computed(() => (props.activeProjectId ? workbenchStep(pro
 const decisionCount = computed(() => props.activeProjectId ? pendingDecisionCount(props.activeProjectId) : 0)
 const hasProjectContext = computed(() => Boolean(props.activeProjectId))
 const showDesktopSidebar = computed(() => desktop.value && !props.immersive && hasProjectContext.value && !sidebarCollapsed.value)
-const MOBILE_SELF_HEADER_ROUTES = new Set<MatchedRoute['name']>(['today', 'records', 'books', 'more', 'gallery'])
+const MOBILE_SELF_HEADER_ROUTES = new Set<MatchedRoute['name']>(['today', 'records', 'books', 'more', 'gallery', 'settings', 'tasks', 'research', 'projects'])
 const showDesktopHeader = computed(() => desktop.value && !props.immersive && hasProjectContext.value)
 const showMobileHeader = computed(() =>
   !desktop.value && !props.immersive && STUDIO_SHELL.mobileChromeMode === 'tabs',
@@ -228,16 +223,7 @@ watch(
 
 STUDIO_SHELL.toggleSidebar = toggleSidebar
 STUDIO_SHELL.openSidebar = openSidebar
-
-// 作品模块顺序严格对齐 PRODUCT.md：世界与画风 → 人物与地点 → 章节与正文 → 拍板与事实 → 素材画廊 → 导出
-const projectSections = [
-  { id: 'world', label: '世界与画风', short: '世界', icon: Compass },
-  { id: 'cast', label: '人物与地点', short: '人物', icon: Users },
-  { id: 'story', label: '章节与正文', short: '正文', icon: FileText },
-  { id: 'canon', label: '拍板与事实', short: '拍板', icon: Scale },
-  { id: 'gallery', label: '素材画廊', short: '画廊', icon: Images },
-  { id: 'export', label: '导出', short: '导出', icon: Download },
-] as const
+STUDIO_SHELL.openCoverDialog = () => { coverOpen.value = true }
 
 type RailSection = 'today' | 'records' | 'projects' | 'gallery' | 'tasks' | 'settings'
 

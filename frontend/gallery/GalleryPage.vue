@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ApiError, invoke, describe as describeError } from '../api/invoke'
 import { uploadAssetFile } from '../api/assets'
-import { useRouter } from '../navigation/context'
+import MobileStack from '../layouts/MobileStack.vue'
+import { useRouter, type BackOptions } from '../navigation/context'
 import GalleryCompareView from './GalleryCompareView.vue'
 import GalleryDetailView from './GalleryDetailView.vue'
 import GalleryDialogs from './GalleryDialogs.vue'
@@ -32,6 +33,7 @@ async function openIdeas() {
   }
 }
 
+const props = defineProps<{ detailOnlyKey?: string }>()
 const emit = defineEmits<{ (event: 'compose', imageKey?: string): void }>()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const wide = useMediaQuery('(min-width: 96rem)')
@@ -42,6 +44,9 @@ const fileInput = ref<HTMLInputElement>()
 
 const items = ref<GalleryItem[]>([])
 const total = ref(0)
+const rootScope = ref<GalleryScope>('all')
+const rootItems = ref<GalleryItem[]>([])
+const rootTotal = ref(0)
 const loading = ref(false)
 const loadedOnce = ref(false)
 const error = ref('')
@@ -51,6 +56,9 @@ const query = ref('')
 const searchOpen = ref(false)
 const albums = ref<GalleryAlbum[]>([])
 const ratios = ref<Record<string, number>>({})
+const albumSnapshot = ref<{ albumId: string; album: GalleryAlbum | undefined; items: GalleryItem[]; total: number } | null>(null)
+const detailSnapshot = ref<GalleryDetail | null>(null)
+const compareSnapshot = ref<GalleryDetail | null>(null)
 
 const selecting = ref(false)
 const selectedKeys = ref<string[]>([])
@@ -163,7 +171,29 @@ const trashUsages = computed<GalleryUsage[]>(() => {
 const columnCount = computed(() => (wide.value ? 4 : desktop.value ? 3 : 2))
 const columnClass = computed(() => (columnCount.value === 4 ? 'grid-cols-4' : columnCount.value === 3 ? 'grid-cols-3' : 'grid-cols-2'))
 const groups = computed(() => groupGalleryItemsByDay(items.value, columnCount.value, ratios.value))
+const rootGroups = computed(() => groupGalleryItemsByDay(rootItems.value, columnCount.value, ratios.value))
+const renderedAlbumId = computed(() => albumFilter.value || albumSnapshot.value?.albumId || '')
+const renderedAlbum = computed(() => (albumFilter.value ? currentAlbum.value : albumSnapshot.value?.album))
+const renderedAlbumItems = computed(() => (albumFilter.value ? items.value : (albumSnapshot.value?.items ?? [])))
+const renderedAlbumTotal = computed(() => (albumFilter.value ? total.value : (albumSnapshot.value?.total ?? 0)))
+const albumGroups = computed(() => groupGalleryItemsByDay(renderedAlbumItems.value, columnCount.value, ratios.value))
+const renderedDetail = computed(() => detail.value ?? detailSnapshot.value)
+const renderedCompareDetail = computed(() => (compareOpen.value && detail.value?.source ? detail.value : compareSnapshot.value))
 const emptyCopy = computed(() => galleryEmptyCopy(scope.value, query.value))
+const rootEmptyCopy = computed(() => galleryEmptyCopy(rootScope.value, query.value))
+const albumEmptyCopy = computed(() => galleryEmptyCopy('album', query.value))
+
+watch([albumFilter, currentAlbum, items, total], ([id, album, list, count]) => {
+  if (id) {
+    albumSnapshot.value = { albumId: id, album, items: list, total: count }
+  }
+})
+watch(detail, value => {
+  if (value) detailSnapshot.value = value
+})
+watch(() => (compareOpen.value && detail.value?.source ? detail.value : null), value => {
+  if (value) compareSnapshot.value = value
+})
 
 function friendlyError(value: unknown) {
   if (value instanceof ApiError) return describeError(value)
@@ -203,6 +233,9 @@ async function reload(silent = false) {
       if (sequence !== listSequence) return
       items.value = []
       total.value = albums.value.length
+      rootScope.value = 'album'
+      rootItems.value = []
+      rootTotal.value = albums.value.length
       selectedKeys.value = []
       if (detailKey.value) {
         const key = detailKey.value
@@ -219,6 +252,11 @@ async function reload(silent = false) {
     if (sequence !== listSequence) return
     items.value = result.items
     total.value = result.total
+    if (!albumFilter.value) {
+      rootScope.value = scope.value
+      rootItems.value = result.items
+      rootTotal.value = result.total
+    }
     selectedKeys.value = selectedKeys.value.filter(key => items.value.some(item => item.key === key))
     await loadAlbums(true)
     if (detailKey.value) {
@@ -281,7 +319,7 @@ function heroElement() {
 }
 
 async function animateSharedImage(source: { rect: DOMRect; element?: HTMLElement; src: string; returning: boolean }) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!desktop.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const destination = source.returning
     ? cardElement(anchorKey.value)?.querySelector<HTMLImageElement>('[data-gallery-thumbnail]')
     : heroElement()
@@ -332,8 +370,21 @@ function albumFallbackPath(): string {
     : '/gallery'
 }
 
+function composeFallbackPath(): string {
+  const url = new URL(routePath.value, location.origin)
+  url.searchParams.delete('image')
+  url.searchParams.delete('compare')
+  return url.pathname + url.search
+}
+
 function openImage(key: string) {
   galleryDirection.value = 'push'
+  if (props.detailOnlyKey) {
+    const base = composeFallbackPath()
+    const sep = base.includes('?') ? '&' : '?'
+    navigate(`${base}${sep}image=${encodeURIComponent(key)}`, { transition: 'push' })
+    return
+  }
   if (!detail.value && !detailLoading.value) captureListPosition(key)
   else {
     const image = heroElement()
@@ -343,12 +394,16 @@ function openImage(key: string) {
   navigate(`/gallery?${albumPrefix}image=${encodeURIComponent(key)}`, { transition: 'push' })
 }
 
-function closeDetail() {
+function closeDetail(opts?: BackOptions) {
   galleryDirection.value = 'pop'
+  if (props.detailOnlyKey) {
+    back(composeFallbackPath(), opts)
+    return
+  }
   const image = heroElement()
   if (image) pendingSharedImage.value = { rect: image.getBoundingClientRect(), element: image, src: image.currentSrc || image.src, returning: true }
   saveGalleryMemory()
-  back(albumFallbackPath())
+  back(albumFallbackPath(), opts)
 }
 
 async function applyPendingSelection() {
@@ -368,10 +423,14 @@ async function applyPendingSelection() {
 
 async function syncLocation() {
   const request = ++detailRequest
+  const params = new URL(routePath.value, location.origin).searchParams
+  if (props.detailOnlyKey) {
+    compareOpen.value = params.has('compare') && Boolean(detail.value?.source)
+    return
+  }
   if (detailKey.value && detailScroller.value && !compareOpen.value && !detailLoading.value) {
     detailScroll.set(detailKey.value, detailScroller.value.scrollTop)
   }
-  const params = new URL(routePath.value, location.origin).searchParams
   if (params.has('compose')) return
   const albumParam = params.get('album')
   const key = params.get('image')
@@ -762,10 +821,16 @@ function openCompare() {
   }
 }
 
-function closeCompare() {
+function closeCompare(opts?: BackOptions) {
   galleryDirection.value = 'pop'
+  if (props.detailOnlyKey) {
+    const base = composeFallbackPath()
+    const sep = base.includes('?') ? '&' : '?'
+    back(`${base}${sep}image=${encodeURIComponent(detailKey.value)}`, opts)
+    return
+  }
   const sep = albumFallbackPath().includes('?') ? '&' : '?'
-  back(albumFallbackPath() + sep + 'image=' + encodeURIComponent(detailKey.value))
+  back(albumFallbackPath() + sep + 'image=' + encodeURIComponent(detailKey.value), opts)
 }
 
 function composeNew() { emit('compose') }
@@ -789,12 +854,24 @@ watch(query, () => {
   }, 260)
 })
 
+watch(() => props.detailOnlyKey, async key => {
+  if (!key) return
+  await loadDetail(key, true)
+  await syncLocation()
+})
+
 onMounted(async () => {
+  if (props.detailOnlyKey) {
+    await loadDetail(props.detailOnlyKey, true)
+    await syncLocation()
+    return
+  }
   restoreGalleryMemory()
   const params = new URL(routePath.value, location.origin).searchParams
   const albumParam = params.get('album')
   if (albumParam) {
     scope.value = 'album'
+    rootScope.value = 'album'
     albumFilter.value = albumParam
   }
   await reload()
@@ -806,6 +883,7 @@ onBeforeUnmount(() => {
   if (noticeTimer) clearTimeout(noticeTimer)
   if (searchTimer) clearTimeout(searchTimer)
   sharedAnimation?.cancel()
+  if (props.detailOnlyKey) return
   if (listScroller.value && !detail.value) scrollBeforeDetail.value = listScroller.value.scrollTop
   if (detailKey.value && detailScroller.value && !compareOpen.value) detailScroll.set(detailKey.value, detailScroller.value.scrollTop)
   saveGalleryMemory()
@@ -815,7 +893,7 @@ defineExpose({ openImage, reload })
 </script>
 
 <template>
-  <main ref="main" data-gallery-page class="mobile-stack-host relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink">
+  <main ref="main" data-gallery-page class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink">
     <input
       ref="fileInput"
       class="sr-only"
@@ -825,109 +903,321 @@ defineExpose({ openImage, reload })
       @change="onFilesPicked"
     />
 
-    <div
-      ref="listScroller"
-      class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
-      :class="!desktop ? 'mobile-stack-list' : (detail || detailLoading || compareOpen) ? 'hidden' : ''"
-      :data-stack-inactive="(!desktop && Boolean(detail || detailLoading || compareOpen)) || undefined"
-      :inert="Boolean(detail || detailLoading || compareOpen) || undefined"
-      :aria-hidden="Boolean(detail || detailLoading || compareOpen) || undefined"
-    >
-      <GalleryGridView
-        v-model:query="query"
-        v-model:search-open="searchOpen"
-        :desktop="desktop"
-        :items="items"
-        :total="total"
-        :loading="loading"
-        :loaded-once="loadedOnce"
-        :error="error"
-        :scope="scope"
-        :album-filter="albumFilter"
-        :albums="albums"
-        :current-album="currentAlbum"
-        :ratios="ratios"
-        :selecting="selecting"
-        :selected-keys="selectedKeys"
-        :all-selected="allSelected"
-        :all-selected-favorite="allSelectedFavorite"
-        :column-class="columnClass"
-        :groups="groups"
-        :empty-title="emptyCopy.title"
-        :empty-text="emptyCopy.text"
-        :busy="busy"
-        :uploading="uploading"
-        :shared-image-visible="sharedImageVisible"
-        @compose-new="composeNew"
-        @open-ideas="openIdeas"
-        @open-file-picker="openFilePicker"
-        @apply-scope="applyScope"
-        @select-album="selectAlbum"
-        @open-create-album="openCreateAlbum()"
-        @open-rename-album="openRenameAlbum"
-        @ask-delete-album="askDeleteAlbum"
-        @toggle-selecting="toggleSelecting"
-        @select-all="selectAll"
-        @reload="reload()"
-        @toggle-selected="toggleSelected"
-        @open-image="openImage"
-        @image-load="onImageLoad"
-        @toggle-favorite-selected="toggleFavoriteSelected"
-        @open-album-picker-batch="openAlbumPicker('batch')"
-        @remove-selected-from-album="removeSelectedFromAlbum"
-        @restore-selected="restoreSelected"
-        @ask-trash-selected="askTrashSelected"
-      />
-    </div>
-
-    <div
-      ref="detailScroller"
-      class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
-      :class="!desktop ? 'mobile-stack-detail' : (!detail && !detailLoading) || compareOpen ? 'hidden' : ''"
-      :data-stack-inactive="(!desktop && ((!detail && !detailLoading) || compareOpen)) || undefined"
-      :inert="(!detail && !detailLoading) || compareOpen || undefined"
-      :aria-hidden="(!detail && !detailLoading) || compareOpen || undefined"
-    >
-      <GalleryDetailView
-        v-if="detail || detailLoading"
-        :key="'gallery-detail-' + detailKey"
-        :detail="detail"
-        :detail-loading="detailLoading"
-        :busy="busy"
-        :scope="scope"
-        :current-album="currentAlbum"
-        :shared-image-visible="sharedImageVisible"
-        :method-labels="methodLabels"
-        :image-title="imageTitle"
-        :full-time="fullTime"
-        :clock-text="clockText"
-        @close="closeDetail"
-        @download="downloadCurrent"
-        @share="shareCurrent"
-        @toggle-favorite="toggleFavoriteCurrent"
-        @open-album-picker="openAlbumPicker('detail')"
-        @remove-from-album="removeCurrentFromAlbum"
-        @remove-from-filter-album="removeCurrentFromFilterAlbum"
-        @select-idea="selectIdea"
-        @restore="restoreCurrent"
-        @ask-trash="askTrashCurrent"
-        @open-image="openImage"
-        @open-compare="openCompare"
-        @compose-from="composeFrom"
-      />
-    </div>
-
-    <Transition :name="skipNextTransition ? '' : galleryTransition"
-      @before-leave="setPageHidden($event, true)"
-      @before-enter="setPageHidden($event, false)">
-      <div v-if="compareOpen && detail?.source" key="gallery-compare" class="scroll-sth absolute inset-0 z-10 overflow-y-auto bg-paper">
-        <GalleryCompareView
-          :detail="detail as GalleryDetail & { source: GalleryItem }"
-          :full-time="fullTime"
-          @close="closeCompare"
+    <template v-if="desktop">
+      <div
+        ref="listScroller"
+        class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+        :class="(detail || detailLoading || compareOpen) ? 'hidden' : ''"
+        :inert="Boolean(detail || detailLoading || compareOpen) || undefined"
+        :aria-hidden="Boolean(detail || detailLoading || compareOpen) || undefined"
+      >
+        <GalleryGridView
+          v-model:query="query"
+          v-model:search-open="searchOpen"
+          :desktop="true"
+          :items="items"
+          :total="total"
+          :loading="loading"
+          :loaded-once="loadedOnce"
+          :error="error"
+          :scope="scope"
+          :album-filter="albumFilter"
+          :albums="albums"
+          :current-album="currentAlbum"
+          :ratios="ratios"
+          :selecting="selecting"
+          :selected-keys="selectedKeys"
+          :all-selected="allSelected"
+          :all-selected-favorite="allSelectedFavorite"
+          :column-class="columnClass"
+          :groups="groups"
+          :empty-title="emptyCopy.title"
+          :empty-text="emptyCopy.text"
+          :busy="busy"
+          :uploading="uploading"
+          :shared-image-visible="sharedImageVisible"
+          @compose-new="composeNew"
+          @open-ideas="openIdeas"
+          @open-file-picker="openFilePicker"
+          @apply-scope="applyScope"
+          @select-album="selectAlbum"
+          @open-create-album="openCreateAlbum()"
+          @open-rename-album="openRenameAlbum"
+          @ask-delete-album="askDeleteAlbum"
+          @toggle-selecting="toggleSelecting"
+          @select-all="selectAll"
+          @reload="reload()"
+          @toggle-selected="toggleSelected"
+          @open-image="openImage"
+          @image-load="onImageLoad"
+          @toggle-favorite-selected="toggleFavoriteSelected"
+          @open-album-picker-batch="openAlbumPicker('batch')"
+          @remove-selected-from-album="removeSelectedFromAlbum"
+          @restore-selected="restoreSelected"
+          @ask-trash-selected="askTrashSelected"
         />
       </div>
-    </Transition>
+
+      <div
+        ref="detailScroller"
+        class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+        :class="(!detail && !detailLoading) || compareOpen ? 'hidden' : ''"
+        :inert="(!detail && !detailLoading) || compareOpen || undefined"
+        :aria-hidden="(!detail && !detailLoading) || compareOpen || undefined"
+      >
+        <GalleryDetailView
+          v-if="detail || detailLoading"
+          :key="'gallery-detail-' + detailKey"
+          :detail="detail"
+          :detail-loading="detailLoading"
+          :busy="busy"
+          :scope="scope"
+          :current-album="currentAlbum"
+          :shared-image-visible="sharedImageVisible"
+          :method-labels="methodLabels"
+          :image-title="imageTitle"
+          :full-time="fullTime"
+          :clock-text="clockText"
+          @close="closeDetail()"
+          @download="downloadCurrent"
+          @share="shareCurrent"
+          @toggle-favorite="toggleFavoriteCurrent"
+          @open-album-picker="openAlbumPicker('detail')"
+          @remove-from-album="removeCurrentFromAlbum"
+          @remove-from-filter-album="removeCurrentFromFilterAlbum"
+          @select-idea="selectIdea"
+          @restore="restoreCurrent"
+          @ask-trash="askTrashCurrent"
+          @open-image="openImage"
+          @open-compare="openCompare"
+          @compose-from="composeFrom"
+        />
+      </div>
+
+      <Transition :name="skipNextTransition ? '' : galleryTransition"
+        @before-leave="setPageHidden($event, true)"
+        @before-enter="setPageHidden($event, false)">
+        <div v-if="compareOpen && detail?.source" key="gallery-compare" class="scroll-sth absolute inset-0 z-10 overflow-y-auto bg-paper">
+          <GalleryCompareView
+            :detail="detail as GalleryDetail & { source: GalleryItem }"
+            :full-time="fullTime"
+            @close="closeCompare()"
+          />
+        </div>
+      </Transition>
+    </template>
+
+    <MobileStack
+      v-else-if="props.detailOnlyKey"
+      :open="Boolean(compareOpen && renderedCompareDetail?.source)"
+      @back="opts => closeCompare(opts)"
+      @after-leave="compareSnapshot = null"
+    >
+      <template #underlay>
+        <div ref="detailScroller" class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+          <GalleryDetailView
+            v-if="renderedDetail || detailLoading"
+            :key="'gallery-detail-only-' + (renderedDetail?.item.key ?? props.detailOnlyKey)"
+            :detail="renderedDetail"
+            :detail-loading="detailLoading"
+            :busy="busy"
+            :scope="scope"
+            :current-album="currentAlbum"
+            :shared-image-visible="sharedImageVisible"
+            :method-labels="methodLabels"
+            :image-title="imageTitle"
+            :full-time="fullTime"
+            :clock-text="clockText"
+            @close="closeDetail()"
+            @download="downloadCurrent"
+            @share="shareCurrent"
+            @toggle-favorite="toggleFavoriteCurrent"
+            @open-album-picker="openAlbumPicker('detail')"
+            @remove-from-album="removeCurrentFromAlbum"
+            @remove-from-filter-album="removeCurrentFromFilterAlbum"
+            @select-idea="selectIdea"
+            @restore="restoreCurrent"
+            @ask-trash="askTrashCurrent"
+            @open-image="openImage"
+            @open-compare="openCompare"
+            @compose-from="composeFrom"
+          />
+        </div>
+      </template>
+      <template #top>
+        <div class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+          <GalleryCompareView
+            v-if="renderedCompareDetail?.source"
+            :detail="renderedCompareDetail as GalleryDetail & { source: GalleryItem }"
+            :full-time="fullTime"
+            @close="closeCompare()"
+          />
+        </div>
+      </template>
+    </MobileStack>
+
+    <MobileStack
+      v-else
+      :open="Boolean(detail || detailLoading)"
+      @back="opts => closeDetail(opts)"
+      @after-leave="detailSnapshot = null"
+    >
+      <template #underlay>
+        <MobileStack
+          :open="Boolean(albumFilter)"
+          @back="opts => back('/gallery', opts)"
+          @after-leave="albumSnapshot = null"
+        >
+          <template #underlay>
+            <div ref="listScroller" class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+              <GalleryGridView
+                v-model:query="query"
+                v-model:search-open="searchOpen"
+                :desktop="false"
+                :items="rootItems"
+                :total="rootTotal"
+                :loading="loading"
+                :loaded-once="loadedOnce"
+                :error="error"
+                :scope="rootScope"
+                album-filter=""
+                :albums="albums"
+                :current-album="undefined"
+                :ratios="ratios"
+                :selecting="selecting"
+                :selected-keys="selectedKeys"
+                :all-selected="allSelected"
+                :all-selected-favorite="allSelectedFavorite"
+                :column-class="columnClass"
+                :groups="rootGroups"
+                :empty-title="rootEmptyCopy.title"
+                :empty-text="rootEmptyCopy.text"
+                :busy="busy"
+                :uploading="uploading"
+                :shared-image-visible="sharedImageVisible"
+                @compose-new="composeNew"
+                @open-ideas="openIdeas"
+                @open-file-picker="openFilePicker"
+                @apply-scope="applyScope"
+                @select-album="selectAlbum"
+                @open-create-album="openCreateAlbum()"
+                @open-rename-album="openRenameAlbum"
+                @ask-delete-album="askDeleteAlbum"
+                @toggle-selecting="toggleSelecting"
+                @select-all="selectAll"
+                @reload="reload()"
+                @toggle-selected="toggleSelected"
+                @open-image="openImage"
+                @image-load="onImageLoad"
+                @toggle-favorite-selected="toggleFavoriteSelected"
+                @open-album-picker-batch="openAlbumPicker('batch')"
+                @remove-selected-from-album="removeSelectedFromAlbum"
+                @restore-selected="restoreSelected"
+                @ask-trash-selected="askTrashSelected"
+              />
+            </div>
+          </template>
+          <template #top>
+            <div class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+              <GalleryGridView
+                v-model:query="query"
+                v-model:search-open="searchOpen"
+                :desktop="false"
+                :items="renderedAlbumItems"
+                :total="renderedAlbumTotal"
+                :loading="loading"
+                :loaded-once="loadedOnce"
+                :error="error"
+                scope="album"
+                :album-filter="renderedAlbumId"
+                :albums="albums"
+                :current-album="renderedAlbum"
+                :ratios="ratios"
+                :selecting="selecting"
+                :selected-keys="selectedKeys"
+                :all-selected="allSelected"
+                :all-selected-favorite="allSelectedFavorite"
+                :column-class="columnClass"
+                :groups="albumGroups"
+                :empty-title="albumEmptyCopy.title"
+                :empty-text="albumEmptyCopy.text"
+                :busy="busy"
+                :uploading="uploading"
+                :shared-image-visible="sharedImageVisible"
+                @compose-new="composeNew"
+                @open-ideas="openIdeas"
+                @open-file-picker="openFilePicker"
+                @apply-scope="applyScope"
+                @select-album="selectAlbum"
+                @open-create-album="openCreateAlbum()"
+                @open-rename-album="openRenameAlbum"
+                @ask-delete-album="askDeleteAlbum"
+                @toggle-selecting="toggleSelecting"
+                @select-all="selectAll"
+                @reload="reload()"
+                @toggle-selected="toggleSelected"
+                @open-image="openImage"
+                @image-load="onImageLoad"
+                @toggle-favorite-selected="toggleFavoriteSelected"
+                @open-album-picker-batch="openAlbumPicker('batch')"
+                @remove-selected-from-album="removeSelectedFromAlbum"
+                @restore-selected="restoreSelected"
+                @ask-trash-selected="askTrashSelected"
+              />
+            </div>
+          </template>
+        </MobileStack>
+      </template>
+      <template #top>
+        <MobileStack
+          :open="Boolean(compareOpen && renderedCompareDetail?.source)"
+          @back="opts => closeCompare(opts)"
+          @after-leave="compareSnapshot = null"
+        >
+          <template #underlay>
+            <div ref="detailScroller" class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+              <GalleryDetailView
+                v-if="renderedDetail || detailLoading"
+                :key="'gallery-detail-' + (renderedDetail?.item.key ?? detailKey)"
+                :detail="renderedDetail"
+                :detail-loading="detailLoading"
+                :busy="busy"
+                :scope="scope"
+                :current-album="currentAlbum"
+                :shared-image-visible="sharedImageVisible"
+                :method-labels="methodLabels"
+                :image-title="imageTitle"
+                :full-time="fullTime"
+                :clock-text="clockText"
+                @close="closeDetail()"
+                @download="downloadCurrent"
+                @share="shareCurrent"
+                @toggle-favorite="toggleFavoriteCurrent"
+                @open-album-picker="openAlbumPicker('detail')"
+                @remove-from-album="removeCurrentFromAlbum"
+                @remove-from-filter-album="removeCurrentFromFilterAlbum"
+                @select-idea="selectIdea"
+                @restore="restoreCurrent"
+                @ask-trash="askTrashCurrent"
+                @open-image="openImage"
+                @open-compare="openCompare"
+                @compose-from="composeFrom"
+              />
+            </div>
+          </template>
+          <template #top>
+            <div class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper">
+              <GalleryCompareView
+                v-if="renderedCompareDetail?.source"
+                :detail="renderedCompareDetail as GalleryDetail & { source: GalleryItem }"
+                :full-time="fullTime"
+                @close="closeCompare()"
+              />
+            </div>
+          </template>
+        </MobileStack>
+      </template>
+    </MobileStack>
 
     <GalleryDialogs
       v-model:ideas-open="ideasOpen"

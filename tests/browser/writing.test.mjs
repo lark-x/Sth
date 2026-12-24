@@ -1225,6 +1225,7 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   const tabBar = page.locator('[data-mobile-tabbar]');
   await button(tabBar, '记录').tap();
   await page.locator('[data-records-page]').waitFor();
+  await page.locator('[data-records-page]').getByText('滚动条目 14').waitFor();
   // Tapping the already-active root tab scrolls the records list back to top.
   const scrolledDown = await page.evaluate(() => {
     const scroller = Array.from(document.querySelectorAll('[data-records-page] .scroll-sth'))

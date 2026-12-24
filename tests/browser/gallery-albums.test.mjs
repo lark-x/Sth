@@ -57,7 +57,7 @@ for (const [size, viewport] of [['mobile', { width: 390, height: 844 }], ['deskt
     // 返回全部相册
     await activate(header.getByRole('button', { name: '返回全部相册' }));
     await albumsGrid.waitFor();
-    assert.equal(await header.count(), 0);
+    await header.waitFor({ state: 'detached' });
 
     // 新建相册「旅途」
     await activate(gallery.getByRole('button', { name: '新建相册' }));

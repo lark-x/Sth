@@ -54,10 +54,8 @@ const emit = defineEmits<{
     :class="
       embedded
         ? 'flex min-h-0 w-full flex-col'
-        : 'mobile-stack-list flex w-full shrink-0 flex-col overflow-hidden bg-paper p-4 pb-8 lg:w-72 lg:border-r lg:border-line lg:bg-side/75 lg:pb-4'
+        : 'flex min-h-0 flex-1 w-full flex-col overflow-hidden bg-paper p-4 pb-8 lg:w-72 lg:flex-none lg:border-r lg:border-line lg:bg-side/75 lg:pb-4'
     "
-    :data-stack-inactive="(!embedded && detailShown) || undefined"
-    :inert="(!embedded && detailShown) || undefined"
   >
     <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-cap font-semibold tracking-wide text-ink-3" :class="!embedded ? 'text-row font-semibold text-ink' : ''">人物与地点</h2>

@@ -39,11 +39,9 @@ function sceneStatus(row: SceneSummary) {
     :class="
       embedded
         ? 'w-full space-y-2'
-        : 'mobile-stack-list scroll-sth w-full overflow-y-auto bg-paper px-4 pt-1 pb-6'
+        : 'scroll-sth min-h-0 flex-1 overflow-y-auto bg-paper px-4 pt-1 pb-6'
     "
-    :data-stack-inactive="(!embedded && !showing) || undefined"
-    :inert="(!embedded && !showing) || undefined"
-    aria-label="章节目录"
+    :aria-label="'章节目录'"
   >
     <div v-if="!embedded" class="flex items-center justify-between gap-2 px-1 pb-1">
       <h1 class="min-w-0 flex-1 truncate text-title font-semibold tracking-[-0.025em] text-ink">章节目录</h1>

@@ -273,10 +273,106 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .mobile-drawer-track[data-drawer-locked="true"] .workspace-sheet,
-  .mobile-drawer-track[data-drawer-locked="true"] .scroll-sth,
-  .mobile-stack-host,
-  .mobile-stack-detail {
+  .mobile-back-track:not([data-back-mounted="true"]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .mobile-back-track:not([data-back-mounted="true"]) > .mobile-back-underlay {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform: none;
+  }
+  .mobile-back-track[data-back-mounted="true"] {
+    display: grid;
+    grid-template-columns: 100vw 100vw;
+    width: 100vw;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-back-track[data-back-mounted="true"]::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-back-track[data-back-locked="true"] {
+    overflow-x: hidden;
+    scroll-snap-type: none;
+  }
+  .mobile-back-snap-underlay {
+    grid-column: 1;
+    grid-row: 1;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+  .mobile-back-snap-top {
+    grid-column: 2;
+    grid-row: 1;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+  .mobile-back-track[data-back-mounted="true"] > .mobile-back-underlay {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 100vw;
+    height: 100%;
+    contain: layout style;
+    will-change: transform;
+  }
+  .mobile-back-scrim-layer {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 100vw;
+    height: 100%;
+    background-color: black;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mobile-back-top {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    z-index: 3;
+    width: 100vw;
+    height: 100%;
+    overflow: visible;
+    contain: layout style;
+    touch-action: pan-x pan-y;
+  }
+  .mobile-back-top .scroll-sth {
+    touch-action: pan-x pan-y;
+    overscroll-behavior-y: contain;
+  }
+  .mobile-back-top::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 18px;
+    background: linear-gradient(to left, rgb(0 0 0 / 0.14), transparent);
+    pointer-events: none;
+  }
+  .mobile-back-track[data-back-locked="true"] .mobile-back-top {
     touch-action: pan-y;
   }
   .overflow-x-auto {
@@ -292,21 +388,21 @@
   .mobile-stack-host {
     position: relative;
   }
-  .mobile-stack-list {
+  .mobile-stack-host:not([data-back-track]) > .mobile-stack-list {
     position: absolute;
     inset: 0;
     z-index: 1;
     transition: transform 240ms var(--ease-out-expo), opacity 220ms ease, visibility 0s linear 0s;
     will-change: transform;
   }
-  .mobile-stack-list[data-stack-inactive="true"] {
+  .mobile-stack-host:not([data-back-track]) > .mobile-stack-list[data-stack-inactive="true"] {
     transform: translate3d(-22%, 0, 0);
     opacity: 0.72;
     pointer-events: none;
     visibility: hidden;
     transition: transform 240ms var(--ease-out-expo), opacity 220ms ease, visibility 0s linear 240ms;
   }
-  .mobile-stack-detail {
+  .mobile-stack-host:not([data-back-track]) > .mobile-stack-detail {
     position: absolute;
     inset: 0;
     z-index: 2;
@@ -314,7 +410,7 @@
     transition: transform 240ms var(--ease-out-expo), opacity 200ms ease, visibility 0s linear 0s;
     will-change: transform;
   }
-  .mobile-stack-detail[data-stack-inactive="true"] {
+  .mobile-stack-host:not([data-back-track]) > .mobile-stack-detail[data-stack-inactive="true"] {
     transform: translate3d(100%, 0, 0);
     opacity: 0;
     pointer-events: none;
@@ -325,7 +421,7 @@
     box-shadow: none;
     transition: none !important;
   }
-  .mobile-stack-detail--dragging::before {
+  .mobile-stack-host:not([data-back-track]) > .mobile-stack-detail--dragging::before {
     content: '';
     position: absolute;
     top: 0;

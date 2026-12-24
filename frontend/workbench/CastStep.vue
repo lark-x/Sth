@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // 作品页「人物与地点」工作区：统筹名单切换、继承校验、基本档案、参考素材、笔记关系与冲突解决。
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, createReusableTemplate } from '@vueuse/core'
 import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft } from '@/components/icons/solar'
 import { assetContentHref } from '../api/assets'
+import MobileStack from '../layouts/MobileStack.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
-import { useRouter } from '../navigation/context'
+import { useRouter, type BackOptions } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { AtelierDisclosure, AtelierSelect } from '../components/atelier'
 import { Button } from '../components/ui/button'
@@ -24,6 +25,7 @@ import { addSimpleNote, cardModelToEntries, entriesToCardModel, type CardMediaMo
 import CastMediaSection from './CastMediaSection.vue'
 import CastNotesRelationsSection from './CastNotesRelationsSection.vue'
 import CastRosterSidebar from './CastRosterSidebar.vue'
+import WorkbenchMobileHeader from './WorkbenchMobileHeader.vue'
 import {
   acceptCastSaved, applyRelationError, castEditors, copyValue, createCastEditor, dirtyEditor, documentId,
   loadCastConflict, persistEditors, relationKey, resolveCastConflict, saveCastEditor,
@@ -33,6 +35,7 @@ import {
 const props = defineProps<{ projectId: string; focusKind?: CastKind; focusId?: string }>()
 const emit = defineEmits<{ nextStep: []; changed: [] }>()
 const uid = useId()
+const [DefineCastDetail, CastDetailPane] = createReusableTemplate()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const teleportRoster = computed(() => desktop.value && STUDIO_SHELL.contextReady)
 const tab = ref<CastKind>('character')
@@ -229,8 +232,8 @@ function openCached(item: CastEditor) {
   else selectCached(item)
 }
 
-function backToList() {
-  if (props.focusId) back(workbenchHref(props.projectId, 'cast'))
+function backToList(opts?: BackOptions) {
+  if (props.focusId) back(workbenchHref(props.projectId, 'cast'), opts)
   else detailShown.value = false
 }
 
@@ -382,15 +385,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mobile-stack-host flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
-    <Teleport to="#studio-context-slot" :disabled="!teleportRoster">
+  <div class="flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
+    <Teleport v-if="teleportRoster" to="#studio-context-slot">
       <CastRosterSidebar
         v-model:query="query"
         v-model:include-personal="includePersonal"
         :uid="uid"
         :project-id="projectId"
         :detail-shown="detailShown"
-        :embedded="teleportRoster"
+        :embedded="true"
         :tab="tab"
         :counts="counts"
         :nodes="nodes"
@@ -410,16 +413,15 @@ onBeforeUnmount(() => {
       />
     </Teleport>
 
+    <DefineCastDetail>
     <section
       ref="detailPane"
-      class="mobile-stack-detail scroll-sth min-h-0 min-w-0 flex-1 overflow-y-auto bg-paper"
+      class="scroll-sth min-h-0 min-w-0 flex-1 overflow-y-auto bg-paper"
       aria-label="角色与设定工作台"
-      :data-stack-inactive="(!desktop && !detailShown) || undefined"
-      :inert="(!desktop && !detailShown) || undefined"
     >
       <header v-if="!desktop" class="mobile-header sticky top-0 z-10 bg-paper">
         <Button type="button" variant="ghost" size="icon" aria-label="返回列表"
-          class="size-11 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11" @click="backToList">
+          class="size-11 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11" @click="backToList()">
           <ChevronLeft class="size-6" aria-hidden="true" />
         </Button>
         <h1 class="mobile-title">{{ tab === 'character' ? '人物' : '地点与设定' }}</h1>
@@ -550,5 +552,45 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
+    </DefineCastDetail>
+
+    <CastDetailPane v-if="desktop" />
+    <MobileStack
+      v-else
+      :open="detailShown"
+      :has-blocking-leave="() => dirty"
+      @back="opts => backToList(opts)"
+    >
+      <template #underlay>
+        <WorkbenchMobileHeader :project-id="projectId" step="cast" />
+        <CastRosterSidebar
+          v-model:query="query"
+          v-model:include-personal="includePersonal"
+          :uid="uid"
+          :project-id="projectId"
+          :detail-shown="false"
+          :embedded="false"
+          :tab="tab"
+          :counts="counts"
+          :nodes="nodes"
+          :roster="roster"
+          :new-drafts="newDrafts"
+          :selected-key="selectedKey"
+          :active-editor-id="editor?.id"
+          :active-editor-kind="editor?.kind"
+          :list-loading="listLoading"
+          :list-error="listErrors[tab]"
+          :media-errors="mediaErrors"
+          @switch-tab="switchTab"
+          @create-item="createItem"
+          @select-cached="openCached"
+          @select-item="openItem"
+          @reload-roster="loadRoster"
+        />
+      </template>
+      <template #top>
+        <CastDetailPane />
+      </template>
+    </MobileStack>
   </div>
 </template>

@@ -284,8 +284,11 @@ export function useEdgeGesture(options: EdgeGestureOptions) {
     if (desktop.value || immersive() || searching() || navigationOpen.value) return
     const target = event.target
     if (!(target instanceof Element) || target.closest(HARD_EXCLUDED_TARGETS)) return
+    if (target.closest('[data-back-track][data-back-mounted="true"]')) return
     if (!mobileContent.value?.contains(target)) return
-    if (routeDepthOf(route()) === 0) return
+    const currentRoute = route()
+    if (routeDepthOf(currentRoute) === 0) return
+    if ((currentRoute.name === 'settings' && currentRoute.path === '/settings') || (currentRoute.name === 'tasks' && !currentRoute.href)) return
     if (!history.state?.sthFrom) return
     if (isEditableFocused(target)) return
     const { clientX: x, clientY: y } = event.touches[0]!

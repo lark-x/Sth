@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 碎片工作室与全部记录页（/diaries、/diaries/new、/diaries/:id、/diaries/:id?revision=N）。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
@@ -24,6 +24,8 @@ import { useMobilePanel, useRouter } from '../navigation/context'
 import DiaryBacklinks from '../writing/DiaryBacklinks.vue'
 import LastEditor from '../writing/LastEditor.vue'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
+import MobileStack from '../layouts/MobileStack.vue'
+import { CROSS_ROUTE_STACK_KEY } from '../layouts/use-back-scroll'
 import { useVisit } from '../layouts/visits'
 import { useRecordBatch } from './batch'
 import BatchDialog from './BatchDialog.vue'
@@ -53,9 +55,11 @@ import {
 } from './store'
 
 const props = defineProps<{ id?: string; revision?: number; annotation?: string }>()
-const { navigate, openSearch, replace: replaceRoute } = useRouter()
+const { navigate, back, openSearch, replace: replaceRoute } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
+const crossRouteOwned = inject(CROSS_ROUTE_STACK_KEY, ref(false))
 const [DefineRelations, RelationsButton] = createReusableTemplate()
+const [DefineRecordEditor, RecordEditorPane] = createReusableTemplate()
 const detailsOpen = useMobilePanel('record')
 const titleFocused = ref(false)
 const header = ref<HTMLElement>()
@@ -171,13 +175,9 @@ const visitContent = computed(() => {
 useVisit(visitContent, recordScroll)
 
 const showEditorOnMobile = computed(() => !!props.id)
-watch(
-  [desktop, showEditorOnMobile],
-  ([isDesktop, showDetail]) => {
-    STUDIO_SHELL.mobileChromeMode = !isDesktop && showDetail ? 'contextual' : 'tabs'
-  },
-  { immediate: true, flush: 'sync' },
-)
+const mobileClosing = ref(false)
+const mobileRecordActive = computed(() => showEditorOnMobile.value || mobileClosing.value)
+const renderCrossRouteEditor = computed(() => !desktop.value && crossRouteOwned.value && showEditorOnMobile.value)
 
 const suggestedCount = computed(() => RECORDS.related?.suggested.length ?? 0)
 const relationTotalCount = computed(() => {
@@ -340,10 +340,22 @@ watch(
     copied.value = false
     copyFallback.value = ''
     if (!id || id === 'new') relationsOpen.value = false
+    if (!desktop.value && !id && previous?.[0] && !crossRouteOwned.value) {
+      mobileClosing.value = true
+      return
+    }
+    mobileClosing.value = false
     void openRecord(id, rev)
   },
   { immediate: true },
 )
+
+function onMobileEditorAfterLeave() {
+  if (!showEditorOnMobile.value && mobileClosing.value) {
+    mobileClosing.value = false
+    void openRecord(undefined, undefined)
+  }
+}
 
 async function refreshFromLive(refreshDiary: boolean) {
   if (disposed || document.visibilityState !== 'visible') return
@@ -407,73 +419,15 @@ onBeforeUnmount(() => {
     </Button>
   </DefineRelations>
 
-  <div data-records-page class="mobile-stack-host flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
-    <RecordsSidebarDesktop
-      v-if="desktop"
-      :active-id="props.id"
-      :project-name-by-id="projectNameById"
-      :scope-label="scopeLabel"
-      :filtered-items="filteredItems"
-      :empty-list-text="emptyListText"
-      :controller="controller"
-      :cluster-copied="clusterCopied"
-      :cluster-copy="clusterCopy"
-      @navigate="navigate"
-      @open-item="openItem"
-      @set-filter="setFilter"
-      @set-scope="setScope"
-      @select-cluster="selectCluster"
-      @open-cluster-create="openClusterCreate"
-      @open-cluster-edit="openClusterEdit"
-      @clear-cluster-filter="clearClusterFilter"
-      @copy-cluster="copyCluster"
-      @toggle-tag-filter="toggleTagFilter"
-      @reload-meta="loadRecordMeta"
-      @reload-list="loadRecordList"
-    />
-
-    <RecordsListMobile
-      v-else
-      v-model:filters-open="filtersOpen"
-      :active-id="props.id"
-      :show-editor-on-mobile="showEditorOnMobile"
-      :project-name-by-id="projectNameById"
-      :scope-label="scopeLabel"
-      :filter-summary="filterSummary"
-      :filtered-items="filteredItems"
-      :mobile-groups="mobileGroups"
-      :empty-list-text="emptyListText"
-      :controller="controller"
-      :cluster-copied="clusterCopied"
-      :cluster-copy="clusterCopy"
-      @navigate="navigate"
-      @open-search="openSearch"
-      @open-item="openItem"
-      @set-filter="setFilter"
-      @set-scope="setScope"
-      @clear-filters="clearFilters"
-      @select-cluster="selectCluster"
-      @open-cluster-create="openClusterCreate"
-      @open-cluster-edit="openClusterEdit"
-      @clear-cluster-filter="clearClusterFilter"
-      @copy-cluster="copyCluster"
-      @toggle-tag-filter="toggleTagFilter"
-      @reload-meta="loadRecordMeta"
-      @reload-list="loadRecordList"
-    />
-
-    <!-- 右侧记录详情/无缝全幅纸面编辑区 -->
+  <DefineRecordEditor>
     <main
       ref="recordScroll"
       aria-label="记录内容"
-      class="mobile-stack-detail mobile-record-detail scroll-sth flex min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-contain md:scroll-py-0"
-      :data-stack-inactive="(!desktop && !showEditorOnMobile) || undefined"
-      :aria-hidden="(!desktop && !showEditorOnMobile) || undefined"
-      :inert="(!desktop && !showEditorOnMobile) || undefined"
+      class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-y-contain md:scroll-py-0"
       @keydown="onEditorKeydown"
     >
       <header
-        v-if="!desktop && showEditorOnMobile"
+        v-if="!desktop && mobileRecordActive"
         ref="header"
         data-record-header
         class="mobile-header sticky top-0 z-20 flex-none bg-paper"
@@ -672,6 +626,76 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </main>
+  </DefineRecordEditor>
+
+  <div data-records-page class="flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
+    <template v-if="desktop">
+      <RecordsSidebarDesktop
+        :active-id="props.id"
+        :project-name-by-id="projectNameById"
+        :scope-label="scopeLabel"
+        :filtered-items="filteredItems"
+        :empty-list-text="emptyListText"
+        :controller="controller"
+        :cluster-copied="clusterCopied"
+        :cluster-copy="clusterCopy"
+        @navigate="navigate"
+        @open-item="openItem"
+        @set-filter="setFilter"
+        @set-scope="setScope"
+        @select-cluster="selectCluster"
+        @open-cluster-create="openClusterCreate"
+        @open-cluster-edit="openClusterEdit"
+        @clear-cluster-filter="clearClusterFilter"
+        @copy-cluster="copyCluster"
+        @toggle-tag-filter="toggleTagFilter"
+        @reload-meta="loadRecordMeta"
+        @reload-list="loadRecordList"
+      />
+      <RecordEditorPane />
+    </template>
+    <RecordEditorPane v-else-if="renderCrossRouteEditor" />
+    <MobileStack
+      v-else
+      :open="showEditorOnMobile"
+      :has-blocking-leave="() => isRecordDirty()"
+      @back="opts => back('/diaries', opts)"
+      @after-leave="onMobileEditorAfterLeave"
+    >
+      <template #underlay>
+        <RecordsListMobile
+          v-model:filters-open="filtersOpen"
+          :active-id="props.id"
+          :show-editor-on-mobile="showEditorOnMobile"
+          :project-name-by-id="projectNameById"
+          :scope-label="scopeLabel"
+          :filter-summary="filterSummary"
+          :filtered-items="filteredItems"
+          :mobile-groups="mobileGroups"
+          :empty-list-text="emptyListText"
+          :controller="controller"
+          :cluster-copied="clusterCopied"
+          :cluster-copy="clusterCopy"
+          @navigate="navigate"
+          @open-search="openSearch"
+          @open-item="openItem"
+          @set-filter="setFilter"
+          @set-scope="setScope"
+          @clear-filters="clearFilters"
+          @select-cluster="selectCluster"
+          @open-cluster-create="openClusterCreate"
+          @open-cluster-edit="openClusterEdit"
+          @clear-cluster-filter="clearClusterFilter"
+          @copy-cluster="copyCluster"
+          @toggle-tag-filter="toggleTagFilter"
+          @reload-meta="loadRecordMeta"
+          @reload-list="loadRecordList"
+        />
+      </template>
+      <template #top>
+        <RecordEditorPane />
+      </template>
+    </MobileStack>
 
     <RecordRelationsDrawer
       v-if="RECORDS.loaded"

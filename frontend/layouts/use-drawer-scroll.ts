@@ -1,5 +1,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { routeDepthOf, type MatchedRoute } from '../router'
+import {
+  createTrackBinding,
+  hasTouchMovedHorizontally,
+  instantScrollLeft,
+  prefersReducedMotion,
+  scheduleSmoothScrollGuard,
+} from './scroll-snap-track'
 
 export interface DrawerScrollOptions {
   desktop: Ref<boolean>
@@ -13,10 +20,6 @@ export interface DrawerScrollOptions {
   paneRef: Ref<HTMLElement | undefined>
   scrimRef: Ref<HTMLElement | undefined>
   mobileContent: Ref<HTMLElement | undefined>
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 export function useDrawerScroll(options: DrawerScrollOptions) {
@@ -44,14 +47,14 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
   )
 
   let touching = false
+  let touchMoved = false
   let gestureActive = false
   let touchStartScrollLeft = 0
   let touchStartX = 0
   let touchStartTime = 0
   let programmaticTarget: number | null = null
   let settleTimer: ReturnType<typeof setTimeout> | undefined
-  let resizeObserver: ResizeObserver | undefined
-  let boundTrack: HTMLElement | undefined
+  let snapRaf: number | undefined
 
   function drawerWidth(): number {
     return paneRef.value?.offsetWidth || Math.min(Math.max(1, window.innerWidth) * 0.8, 320)
@@ -77,6 +80,10 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
       clearTimeout(settleTimer)
       settleTimer = undefined
     }
+    if (snapRaf !== undefined) {
+      cancelAnimationFrame(snapRaf)
+      snapRaf = undefined
+    }
   }
 
   function snapTo(open: boolean, instant = false) {
@@ -89,7 +96,7 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
     if (instant || prefersReducedMotion() || typeof track.scrollTo !== 'function') {
       programmaticTarget = null
       gestureActive = false
-      track.scrollLeft = target
+      instantScrollLeft(track, target)
       updateScrim(target, width)
       setPaneVisible(open)
       return
@@ -97,6 +104,12 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
     programmaticTarget = target
     track.scrollTo({ left: target, behavior: 'smooth' })
     scheduleSettle(260)
+    snapRaf = scheduleSmoothScrollGuard(
+      trackRef,
+      target,
+      () => !touching && programmaticTarget === target,
+      () => { snapRaf = undefined },
+    )
   }
 
   function settleFromScroll() {
@@ -107,7 +120,7 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
     const target = programmaticTarget
     const open = target !== null ? target < width * 0.5 : track.scrollLeft < width * 0.5
     if (target !== null && Math.abs(track.scrollLeft - target) > 2) {
-      track.scrollLeft = target
+      instantScrollLeft(track, target)
     }
     programmaticTarget = null
     gestureActive = false
@@ -134,7 +147,7 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
       && programmaticTarget === null
       && touchStartScrollLeft >= width - 4
       && sl <= 2
-    if (touching && !drawerLocked.value && !suddenClosedTeleport && Math.abs(sl - touchStartScrollLeft) > 2) {
+    if (touching && touchMoved && !drawerLocked.value && !suddenClosedTeleport && Math.abs(sl - touchStartScrollLeft) > 2) {
       gestureActive = true
     }
     const allowMotion = gestureActive || programmaticTarget !== null || navigationOpen.value
@@ -152,7 +165,11 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
 
   const onTouchStart = (e: TouchEvent) => {
     const track = trackRef.value
+    if (programmaticTarget !== null && track) {
+      track.scrollLeft = track.scrollLeft
+    }
     touching = true
+    touchMoved = !(e.touches?.length)
     gestureActive = false
     programmaticTarget = null
     touchStartScrollLeft = track?.scrollLeft ?? drawerWidth()
@@ -161,9 +178,17 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
     clearSettleTimer()
   }
 
+  const onTouchMove = (e: TouchEvent) => {
+    if (!touching || touchMoved) return
+    if (hasTouchMovedHorizontally(e, touchStartX)) {
+      touchMoved = true
+    }
+  }
+
   const onTouchEnd = (e: TouchEvent) => {
     if (!touching) return
     touching = false
+    touchMoved = false
     const track = trackRef.value
     if (!track || desktop.value || !drawerReady.value) {
       gestureActive = false
@@ -200,6 +225,7 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
   const onTouchCancel = () => {
     if (!touching) return
     touching = false
+    touchMoved = false
     const track = trackRef.value
     if (!track || Math.abs(track.scrollLeft - touchStartScrollLeft) <= 2) {
       gestureActive = false
@@ -227,38 +253,29 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
     drawerReady.value = true
   }
 
-  function detachTrackListeners() {
-    if (!boundTrack) return
-    boundTrack.removeEventListener('scrollend', onScrollEnd)
-    boundTrack.removeEventListener('touchstart', onTouchStart)
-    boundTrack.removeEventListener('touchend', onTouchEnd)
-    boundTrack.removeEventListener('touchcancel', onTouchCancel)
-    boundTrack = undefined
-    resizeObserver?.disconnect()
-    resizeObserver = undefined
-  }
+  const trackBinding = createTrackBinding({
+    onScrollEnd,
+    onTouchStart,
+    onTouchMove,
+    onTouchEnd,
+    onTouchCancel,
+    onResize: track => {
+      if (desktop.value || navigationOpen.value || !drawerReady.value || touching || gestureActive) return
+      const width = drawerWidth()
+      if (Math.abs(track.scrollLeft - width) > 1) {
+        track.scrollLeft = width
+        updateScrim(width, width)
+        setPaneVisible(false)
+      }
+    },
+  })
 
   function attachTrackListeners() {
-    const track = trackRef.value
-    if (!track || boundTrack === track) return
-    detachTrackListeners()
-    boundTrack = track
-    track.addEventListener('scrollend', onScrollEnd, { passive: true })
-    track.addEventListener('touchstart', onTouchStart, { passive: true })
-    track.addEventListener('touchend', onTouchEnd, { passive: true })
-    track.addEventListener('touchcancel', onTouchCancel, { passive: true })
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        if (desktop.value || navigationOpen.value || !drawerReady.value || touching || gestureActive) return
-        const width = drawerWidth()
-        if (Math.abs(track.scrollLeft - width) > 1) {
-          track.scrollLeft = width
-          updateScrim(width, width)
-          setPaneVisible(false)
-        }
-      })
-      resizeObserver.observe(track)
-    }
+    trackBinding.attach(trackRef.value)
+  }
+
+  function detachTrackListeners() {
+    trackBinding.detach()
   }
 
   watch([navigationOpen, routePath], ([open, nextPath], [prevOpen, prevPath]) => {
@@ -278,8 +295,7 @@ export function useDrawerScroll(options: DrawerScrollOptions) {
       } else if (Math.abs(track.scrollLeft - target) > 2) {
         snapTo(open, false)
       } else {
-        updateScrim(target, width)
-        setPaneVisible(open)
+        snapTo(open, true)
       }
     }
     if (prevOpen && !open && !routeChanged) {

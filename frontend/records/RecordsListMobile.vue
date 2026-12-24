@@ -77,10 +77,7 @@ function recordClock(item: Diary) {
   <aside
     aria-label="记录列表"
     :aria-busy="RECORDS.listState === 'loading'"
-    class="mobile-stack-list flex h-full w-full flex-col bg-paper"
-    :data-stack-inactive="showEditorOnMobile || undefined"
-    :aria-hidden="showEditorOnMobile || undefined"
-    :inert="showEditorOnMobile || undefined"
+    class="flex min-h-0 flex-1 flex-col bg-paper"
   >
     <header class="mobile-header flex-none" data-mobile-toolbar>
       <MobileMenuButton v-if="!controller.batch.selecting && !controller.batch.pending" />

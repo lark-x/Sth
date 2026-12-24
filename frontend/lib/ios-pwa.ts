@@ -23,7 +23,7 @@ export function installMobileViewportGuards(): () => void {
       const nearEdge = touch.clientX <= 20 || touch.clientX >= window.innerWidth - 20
       if (!nearEdge) return
       const target = event.target instanceof Element ? event.target : null
-      if (touch.clientX <= 20 && target?.closest('[data-drawer-track]:not([data-drawer-locked="true"])')) return
+      if (touch.clientX <= 20 && target?.closest('[data-drawer-track]:not([data-drawer-locked="true"]), [data-back-track]:not([data-back-locked="true"])')) return
       if (target?.closest(INTERACTIVE_EDGE_SELECTOR)) return
       event.preventDefault()
     }
