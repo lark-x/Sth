@@ -4,7 +4,7 @@ import {
   ArrowsRightLeftIcon as ArrowLeftRight,
   ChevronLeftIcon as ChevronLeft,
   Square3Stack3DIcon as Layers,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import type { GalleryDetail, GalleryItem } from './gallery-api'
 

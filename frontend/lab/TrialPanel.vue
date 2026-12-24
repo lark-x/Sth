@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PlayIcon as Play } from '@heroicons/vue/24/outline'
+import { PlayIcon as Play } from '@/components/icons/solar'
 import { AtelierSegmented, AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

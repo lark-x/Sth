@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon as Check, ViewColumnsIcon as Columns2, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { CheckIcon as Check, ViewColumnsIcon as Columns2, XMarkIcon as X } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import { AtelierSegmented } from '../components/atelier'
 import { useSheetDrag } from '../lib/sheet-drag'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuSubTriggerProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { ChevronRightIcon as ChevronRight } from '@heroicons/vue/24/outline'
+import { ChevronRightIcon as ChevronRight } from '@/components/icons/solar'
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import {

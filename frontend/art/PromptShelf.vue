@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { BookOpenIcon as BookOpen, ArrowPathIcon as LoaderCircle, MagnifyingGlassIcon as Search, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { BookOpenIcon as BookOpen, ArrowPathIcon as LoaderCircle, MagnifyingGlassIcon as Search, XMarkIcon as X } from '@/components/icons/solar'
 import { invoke } from '../api/invoke'
 import { AtelierSheet } from '../components/atelier'
 import { Button } from '../components/ui/button'

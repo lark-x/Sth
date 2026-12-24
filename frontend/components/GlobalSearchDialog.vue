@@ -17,7 +17,7 @@ import {
   AdjustmentsHorizontalIcon as SlidersHorizontal,
   UserIcon as User,
   XMarkIcon as X,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { assetContentHref } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import type { ResourceKind, ReviewStatus, SearchItem } from '../api/provenance-types'

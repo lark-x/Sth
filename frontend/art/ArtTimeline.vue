@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ArrowPathIcon as RefreshCw, SparklesIcon } from '@heroicons/vue/24/outline'
+import { ArrowPathIcon as RefreshCw, SparklesIcon } from '@/components/icons/solar'
 import SaveInspiration from './SaveInspiration.vue'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronLeftIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon, XMarkIcon } from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import { useRouter } from '../navigation/context'
 

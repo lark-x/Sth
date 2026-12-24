@@ -5,7 +5,7 @@ import {
   EllipsisHorizontalIcon as MoreHorizontal,
   PlusIcon as Plus,
   ArrowPathIcon as RefreshCw,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import {
   DropdownMenu,

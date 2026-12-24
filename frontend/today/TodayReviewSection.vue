@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon as IconCheck } from '@heroicons/vue/24/outline'
+import { CheckIcon as IconCheck } from '@/components/icons/solar'
 import type { ProvenanceState, ResourceKind } from '../api/provenance-types'
 import { AtelierSegmented } from '../components/atelier'
 import ProvenanceBadge from '../components/ProvenanceBadge.vue'

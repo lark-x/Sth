@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { useRouter } from '../navigation/context'
-import { ChevronLeftIcon as ChevronLeft, BookOpenIcon as BookOpen, CodeBracketIcon as Braces, EyeIcon as Eye, BeakerIcon as FlaskConical, ClockIcon as History, PlusIcon as Plus, ScaleIcon as Scale, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon as ChevronLeft, BookOpenIcon as BookOpen, CodeBracketIcon as Braces, EyeIcon as Eye, BeakerIcon as FlaskConical, ClockIcon as History, PlusIcon as Plus, ScaleIcon as Scale, SparklesIcon as Sparkles } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import { useLabStore, type LabSection } from './lab-store'
 

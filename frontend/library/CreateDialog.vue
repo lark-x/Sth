@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import { ChevronDownIcon as ChevronDown, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon as ChevronDown, XMarkIcon as X } from '@/components/icons/solar'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'

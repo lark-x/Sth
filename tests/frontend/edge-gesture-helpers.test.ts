@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoute } from '../../frontend/router'
 import {
+  animateComposite,
   canRevealLocalStack,
   checkHorizontalLock,
   computeSwipeVelocity,
@@ -34,10 +35,11 @@ describe('edge-gesture-helpers', () => {
     expect(computeSwipeVelocity([{ x: 10, t: 100 }, { x: 60, t: 100 }], 1)).toBe(50)
   })
 
-  it('locks horizontal swipes using a 35-degree cone and aborts vertical/reverse drags', () => {
-    expect(checkHorizontalLock(4, 5)).toBe('wait')
+  it('locks horizontal swipes early and aborts vertical/reverse drags', () => {
+    expect(checkHorizontalLock(3, 5)).toBe('wait')
     expect(checkHorizontalLock(-12, 2)).toBe('abort')
     expect(checkHorizontalLock(12, 12)).toBe('abort')
+    expect(checkHorizontalLock(4, 2)).toBe('lock')
     expect(checkHorizontalLock(20, 10)).toBe('lock')
   })
 
@@ -65,5 +67,21 @@ describe('edge-gesture-helpers', () => {
 
     expect(canRevealLocalStack(matchRoute('/projects/p1?step=story&focusId=s1'), '/projects/p1?step=story')).toBe(true)
     expect(canRevealLocalStack(matchRoute('/projects/p1?step=story&focusId=s1'), '/books')).toBe(false)
+  })
+
+  it('falls back to transitionend when element.animate is unavailable', async () => {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'animate', { value: undefined, configurable: true })
+    const handle = animateComposite(
+      el,
+      [{ transform: 'translate3d(10px, 0, 0)' }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }],
+      150,
+    )
+    expect(el.style.transform).toBe('translate3d(0, 0, 0)')
+    expect(el.style.opacity).toBe('1')
+    const endEvent = new Event('transitionend') as TransitionEvent
+    Object.defineProperty(endEvent, 'propertyName', { value: 'transform' })
+    el.dispatchEvent(endEvent)
+    await handle.finished
   })
 })

@@ -11,7 +11,7 @@ import {
   Cog6ToothIcon as Settings,
   Square3Stack3DIcon as Layers,
   AdjustmentsHorizontalIcon as Type,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'

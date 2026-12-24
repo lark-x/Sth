@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon as ChevronDown } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon as ChevronDown } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,

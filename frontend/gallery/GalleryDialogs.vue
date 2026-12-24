@@ -4,7 +4,7 @@ import {
   CheckIcon as Check,
   FolderIcon as Folder,
   XMarkIcon as X,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { AtelierSheet } from '../components/atelier'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,

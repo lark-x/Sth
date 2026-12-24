@@ -18,7 +18,7 @@ export function formatMobileProgress(value?: ProjectProgressCounts): string {
 </script>
 
 <script setup lang="ts">
-import { ArrowRightIcon as ArrowRight, PlusIcon as IconPlus } from '@heroicons/vue/24/outline'
+import { ArrowRightIcon as ArrowRight, PlusIcon as IconPlus } from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import { Progress } from '../components/ui/progress'
 import { workbenchHref } from '../router'

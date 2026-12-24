@@ -1,5 +1,16 @@
 # Sth 写作界面设计
 
+## 2026-12-24 Solar Icons 全站迁移与图库图片详情页单层底栏重做（用户拍板）
+
+- **全站图标库切换为 Solar Icons（`Linear` + `Bold Duotone`）**：
+  - 卸载 `@heroicons/vue`，引入开发依赖 `@iconify-json/solar`，由 `scripts/generate-solar-icons.mjs` 离线生成零运行时依赖、零内联 `style` 属性（严格满足 CSP `style-src 'self'`）的 `frontend/components/icons/solar.ts`（76 个 `Linear` 细线图标 + 7 个 `Bold Duotone` / `Bold` 激活态图标），并支持 `--check` 校验。
+  - 手机底部悬浮胶囊（`MobileTabBar`，图标 `22px`）与桌面左侧导航轨（`StudioShell`）统一使用 `Linear` 未选中 / `Bold Duotone` 双色柔和选中态；桌面侧栏折叠/展开改用 `panel-left-close` / `panel-left-open`。图库收藏心形保留实心 `heart-bold`。
+- **图库图片详情页（`/gallery?image=...`）精修为原生照片页单层底栏**：
+  - 手机端进入图库子视图（`?compose` / `?image` / `?compare`）统一隐藏 4-Tab `MobileTabBar`（`data-mobile-tabs="hidden"`）。
+  - **精简顶栏**：手机端仅保留返回、单行标题与 `...` 更多菜单，释放标题展示宽度；桌面端保留下载/分享/收藏图标。
+  - **原生单层底栏**：手机端底部停靠单层操作栏（左侧 44px 收藏/分享/下载图标，右侧 `variant="accent"` 紧凑陶土「继续创作」胶囊按钮，去掉原通栏纯黑条、冗余缩略图与图库图标），兼顾安全区。
+  - **统一分组卡片与紧凑相册芯片**：时间旁的「AI 生成 / 导入图片」改为无框浅底胶囊；`作品用途`、`相册` 与 `详细信息` 收拢为同一张圆角分组卡片；相册标签收紧为 `32px` 轻盈胶囊（配透明 `after:-inset-y-1.5` 扩展触控热区），`加入相册` 采用虚线描边同体量胶囊。
+
 ## 2026-12-23 v0.1.7 iOS PWA 原生质感精修与暗色遮罩修复
 
 - **零闪烁冷启动主题预加载**：新增符合 CSP `script-src 'self'` 的外置同步脚本 `web/assets/boot-theme.js`（首屏解析 `sth.reader.v1` 并立即写入 `data-theme` / `data-size` / `data-measure` / `data-spacing`、`data-mobile-surface="grouped"`、`theme-color` 与 `apple-mobile-web-app-status-bar-style`）；`web/manifest.webmanifest` 底色对齐暖纸米白 `#f5f3ec` 与 `#ffffff`，消除冷启动白屏与旧冷灰闪帧。

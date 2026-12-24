@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { BookOpenIcon as BookOpenText, CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PhotoIcon as ImagePlus, ArrowPathIcon as LoaderCircle, EllipsisHorizontalIcon as MoreHorizontal, PencilIcon as Pencil, ArrowUturnLeftIcon as RotateCcw, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { BookOpenIcon as BookOpenText, CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PhotoIcon as ImagePlus, ArrowPathIcon as LoaderCircle, EllipsisHorizontalIcon as MoreHorizontal, PencilIcon as Pencil, ArrowUturnLeftIcon as RotateCcw, XMarkIcon as X } from '@/components/icons/solar'
 import { AtelierCheckbox, AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ArrowLeftIcon as ArrowLeft, DocumentDuplicateIcon as Copy, ArrowPathIcon as RefreshCw } from '@heroicons/vue/24/outline'
-import { CheckIcon as IconCheck, LinkIcon as IconLink } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon as ArrowLeft, DocumentDuplicateIcon as Copy, ArrowPathIcon as RefreshCw } from '@/components/icons/solar'
+import { CheckIcon as IconCheck, LinkIcon as IconLink } from '@/components/icons/solar'
 import { AtelierDisclosure } from '@/components/atelier'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'

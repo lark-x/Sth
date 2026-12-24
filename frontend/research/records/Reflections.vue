@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LinkIcon as Link2, PencilSquareIcon as PenLine, MagnifyingGlassIcon as Search } from '@heroicons/vue/24/outline'
+import { LinkIcon as Link2, PencilSquareIcon as PenLine, MagnifyingGlassIcon as Search } from '@/components/icons/solar'
 import { AtelierCheckbox, AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

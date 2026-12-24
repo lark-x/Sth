@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, PlayIcon as Play, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, TrashIcon as Trash2 } from '@heroicons/vue/24/outline'
+import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, PlayIcon as Play, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, TrashIcon as Trash2 } from '@/components/icons/solar'
 import { AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

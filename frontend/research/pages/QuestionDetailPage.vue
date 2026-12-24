@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, BookOpenIcon as Library, MinusIcon as Minus, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, BookOpenIcon as Library, MinusIcon as Minus, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles } from '@/components/icons/solar'
 import { AtelierCheckbox } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

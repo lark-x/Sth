@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, ArrowTopRightOnSquareIcon as ExternalLink, ClockIcon as History, LinkIcon as Link2, PencilSquareIcon as PenLine, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, ArrowTopRightOnSquareIcon as ExternalLink, ClockIcon as History, LinkIcon as Link2, PencilSquareIcon as PenLine, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy } from '@heroicons/vue/24/outline'
+import { CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy } from '@/components/icons/solar'
 import { AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

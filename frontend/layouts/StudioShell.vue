@@ -13,15 +13,13 @@ import {
   PhotoIcon as Images,
   LinkIcon as Link2,
   EllipsisHorizontalIcon as MoreHorizontal,
-  Bars3BottomLeftIcon as PanelLeftClose,
-  Bars3BottomLeftIcon as PanelLeftOpen,
+  PanelLeftCloseIcon as PanelLeftClose,
+  PanelLeftOpenIcon as PanelLeftOpen,
   PlusIcon as Plus,
   ScaleIcon as Scale,
   UsersIcon as Users,
   WifiIcon as Wifi,
   XMarkIcon as X,
-} from '@heroicons/vue/24/outline'
-import {
   BookOpenIcon as IconBooks,
   ClipboardDocumentCheckIcon as IconTasks,
   Cog6ToothIcon as IconSettings,
@@ -29,15 +27,13 @@ import {
   HomeIcon as IconToday,
   MagnifyingGlassIcon as IconSearch,
   PhotoIcon as IconGallery,
-} from '@heroicons/vue/24/outline'
-import {
-  BookOpenIcon as IconBooksSolid,
-  ClipboardDocumentCheckIcon as IconTasksSolid,
-  Cog6ToothIcon as IconSettingsSolid,
-  DocumentTextIcon as IconRecordsSolid,
-  HomeIcon as IconTodaySolid,
-  PhotoIcon as IconGallerySolid,
-} from '@heroicons/vue/24/solid'
+  BookOpenActiveIcon as IconBooksSolid,
+  ClipboardDocumentCheckActiveIcon as IconTasksSolid,
+  Cog6ToothActiveIcon as IconSettingsSolid,
+  DocumentTextActiveIcon as IconRecordsSolid,
+  HomeActiveIcon as IconTodaySolid,
+  PhotoActiveIcon as IconGallerySolid,
+} from '@/components/icons/solar'
 import { AtelierSheet } from '../components/atelier'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
@@ -125,13 +121,13 @@ const showShellMobileHeader = computed(() =>
 const isStandaloneMobileRoute = computed(() =>
   !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
 )
-const isGalleryComposeRoute = computed(() =>
-  !desktop.value
-  && props.route.name === 'gallery'
-  && new URLSearchParams(props.route.search ?? '').has('compose'),
-)
+const isGallerySubRoute = computed(() => {
+  if (desktop.value || props.route.name !== 'gallery') return false
+  const params = new URLSearchParams(props.route.search ?? '')
+  return params.has('compose') || params.has('image') || params.has('compare')
+})
 const showMobileTabBar = computed(() =>
-  !desktop.value && !isStandaloneMobileRoute.value && !isGalleryComposeRoute.value && !mobileKeyboardOpen.value,
+  !desktop.value && !isStandaloneMobileRoute.value && !isGallerySubRoute.value && !mobileKeyboardOpen.value,
 )
 const isStandaloneRoot = computed(() =>
   (props.route.name === 'settings' && props.route.path === '/settings')
@@ -166,9 +162,14 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   const current = routeTabOf(props.route)
   return current === 'more' ? undefined : current
 })
+const shellRef = ref<HTMLElement>()
 const workspaceSheetRef = ref<HTMLElement>()
 const backScrimRef = ref<HTMLElement>()
-const mobileHistoryRef = ref<{ setDragOffset: (offset: number, extent: number) => void; clearDragStyle: () => void }>()
+const mobileHistoryRef = ref<{
+  setDragOffset: (offset: number, extent: number) => void
+  clearDragStyle: () => void
+  getElements?: () => { panel?: HTMLElement; scrim?: HTMLElement }
+}>()
 const mobileContent = ref<HTMLElement>()
 const navigationOpen = useMobilePanel('history')
 const {
@@ -178,8 +179,6 @@ const {
   backRendered,
   closeDrawer,
   startMobileGesture,
-  moveMobileGesture,
-  endMobileGesture,
 } = useEdgeGesture({
   desktop,
   immersive: () => Boolean(props.immersive),
@@ -188,6 +187,7 @@ const {
   routePath,
   navigationOpen,
   mobileParent: () => mobileParent.value,
+  shellRef,
   workspaceSheetRef,
   backScrimRef,
   mobileHistoryRef,
@@ -495,11 +495,10 @@ defineExpose({
 </script>
 
 <template>
-  <div data-studio-shell class="relative flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
+  <div ref="shellRef" data-studio-shell class="relative flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
     :class="!desktop && keyboardBounds && 'fixed inset-x-0'"
     :style="!desktop ? keyboardBounds : undefined"
-    @touchstart.passive="startMobileGesture" @touchmove="moveMobileGesture"
-    @touchend="endMobileGesture()" @touchcancel="endMobileGesture(true)">
+    @touchstart.passive="startMobileGesture">
     <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->
     <aside
       v-if="desktop && !immersive"
@@ -745,7 +744,7 @@ defineExpose({
         'workspace-sheet--shifted': !desktop && drawerOpenVisual,
         'workspace-sheet--dragging': !desktop && drawerDragging,
       }"
-      :inert="!desktop && (navigationOpen || drawerDragging) || undefined">
+      :inert="!desktop && navigationOpen || undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">
           <slot name="search" />

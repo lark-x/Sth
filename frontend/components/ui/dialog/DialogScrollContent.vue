@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DialogContentEmits, DialogContentProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { XMarkIcon as X } from '@/components/icons/solar'
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import {

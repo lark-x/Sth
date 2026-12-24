@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ListboxFilterProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { MagnifyingGlassIcon as Search } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon as Search } from '@/components/icons/solar'
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import { ListboxFilter, useForwardProps } from "reka-ui"

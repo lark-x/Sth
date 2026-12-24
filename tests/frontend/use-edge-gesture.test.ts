@@ -20,6 +20,7 @@ function setupGesture(route: MatchedRoute) {
   document.body.appendChild(content)
 
   const workspaceSheet = document.createElement('div')
+  document.body.appendChild(workspaceSheet)
   const backScrim = document.createElement('div')
   const setDragOffset = vi.fn()
   const clearDragStyle = vi.fn()
@@ -57,7 +58,10 @@ function setupGesture(route: MatchedRoute) {
     routeRef,
     routePath,
     gesture,
-    cleanup: () => content.remove(),
+    cleanup: () => {
+      content.remove()
+      workspaceSheet.remove()
+    },
   }
 }
 
@@ -65,8 +69,25 @@ describe('useEdgeGesture', () => {
   const originalRaf = globalThis.requestAnimationFrame
   const originalCancelRaf = globalThis.cancelAnimationFrame
   const originalInnerWidth = window.innerWidth
+  const originalAnimate = HTMLElement.prototype.animate
+  let animCalls: Array<{
+    el: HTMLElement
+    keyframes: Keyframe[]
+    options?: KeyframeAnimationOptions
+    finish: () => void
+    cancel: ReturnType<typeof vi.fn>
+  }> = []
+
+  async function flushAnimations() {
+    for (const entry of animCalls) entry.finish()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    await nextTick()
+  }
 
   beforeEach(() => {
+    animCalls = []
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     history.replaceState({}, '', '/')
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -74,16 +95,38 @@ describe('useEdgeGesture', () => {
       return 1
     })
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    HTMLElement.prototype.animate = function mockAnimate(
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      let resolveFinished!: () => void
+      const finished = new Promise<Animation>(resolve => {
+        resolveFinished = () => resolve({} as Animation)
+      })
+      const cancel = vi.fn(() => resolveFinished())
+      animCalls.push({
+        el: this,
+        keyframes: Array.isArray(keyframes) ? keyframes : [],
+        options: typeof options === 'object' ? options : undefined,
+        finish: resolveFinished,
+        cancel,
+      })
+      return { finished, cancel } as unknown as Animation
+    }
   })
 
   afterEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth })
     globalThis.requestAnimationFrame = originalRaf
     globalThis.cancelAnimationFrame = originalCancelRaf
+    HTMLElement.prototype.animate = originalAnimate
+    delete document.documentElement.dataset.swipeActive
+    delete document.documentElement.dataset.navInstant
     vi.restoreAllMocks()
   })
 
-  it('ignores edge swipes starting past 32px or vertical scrolls', () => {
+  it('ignores edge swipes starting past 40px or vertical scrolls and unmounts pre-mounted sidebar', () => {
     const ctx = setupGesture({ name: 'today', layout: 'page', path: '/' })
     try {
       ctx.gesture.startMobileGesture(touchEvent('touchstart', 50, 200, ctx.child, 0))
@@ -91,9 +134,12 @@ describe('useEdgeGesture', () => {
       ctx.gesture.endMobileGesture()
       expect(ctx.navigationOpen.value).toBe(false)
       expect(ctx.gesture.drawerDragging.value).toBe(false)
+      expect(ctx.gesture.drawerRendered.value).toBe(false)
 
       ctx.gesture.startMobileGesture(touchEvent('touchstart', 10, 200, ctx.child, 0))
+      expect(ctx.gesture.drawerRendered.value).toBe(true)
       ctx.gesture.moveMobileGesture(touchEvent('touchmove', 14, 240, ctx.child, 40))
+      expect(ctx.gesture.drawerRendered.value).toBe(false)
       ctx.gesture.moveMobileGesture(touchEvent('touchmove', 180, 240, ctx.child, 120))
       ctx.gesture.endMobileGesture()
       expect(ctx.navigationOpen.value).toBe(false)
@@ -102,20 +148,32 @@ describe('useEdgeGesture', () => {
     }
   })
 
-  it('opens the sidebar when root edge swipe exceeds threshold and updates transform via rAF', async () => {
+  it('pre-mounts sidebar on touchstart, tracks synchronously, and settles open cleanly via WAAPI', async () => {
     const ctx = setupGesture({ name: 'today', layout: 'page', path: '/' })
     try {
       ctx.gesture.startMobileGesture(touchEvent('touchstart', 8, 220, ctx.child, 0))
+      expect(ctx.gesture.drawerRendered.value).toBe(true)
+
       ctx.gesture.moveMobileGesture(touchEvent('touchmove', 140, 222, ctx.child, 200))
-      await nextTick()
       expect(ctx.gesture.drawerDragging.value).toBe(true)
+      expect(document.documentElement.dataset.swipeActive).toBe('true')
       expect(ctx.workspaceSheet.style.transform).toBe('translate3d(132px, 0, 0)')
       expect(ctx.setDragOffset).toHaveBeenCalledWith(132, 312)
 
       ctx.gesture.endMobileGesture()
-      await nextTick()
+      const sheetAnim = animCalls.find(call => call.el === ctx.workspaceSheet)
+      expect(sheetAnim?.keyframes).toEqual([
+        { transform: 'translate3d(132px, 0, 0)' },
+        { transform: 'translate3d(312px, 0, 0)' },
+      ])
+      expect(sheetAnim?.options?.fill).toBe('forwards')
+
+      await flushAnimations()
       expect(ctx.navigationOpen.value).toBe(true)
+      expect(sheetAnim?.cancel).toHaveBeenCalledTimes(1)
       expect(ctx.workspaceSheet.style.transform).toBe('')
+      expect(document.documentElement.dataset.swipeActive).toBeUndefined()
+      expect(document.documentElement.dataset.navInstant).toBeUndefined()
     } finally {
       ctx.cleanup()
     }
@@ -128,19 +186,25 @@ describe('useEdgeGesture', () => {
       ctx.gesture.startMobileGesture(touchEvent('touchstart', 6, 300, ctx.child, 0))
       ctx.gesture.moveMobileGesture(touchEvent('touchmove', 160, 302, ctx.child, 400))
       expect(ctx.gesture.backRendered.value).toBe(true)
+      expect(document.documentElement.dataset.swipeActive).toBe('true')
       expect(ctx.workspaceSheet.style.transform).toBe('translate3d(154px, 0, 0)')
       expect(Number(ctx.backScrim.style.opacity)).toBeGreaterThan(0)
 
       ctx.gesture.endMobileGesture()
       expect(ctx.onBack).not.toHaveBeenCalled()
-      expect(ctx.workspaceSheet.style.transform).toBe('translate3d(100%, 0, 0)')
-      const endEvent = new Event('transitionend') as TransitionEvent
-      Object.defineProperty(endEvent, 'propertyName', { value: 'transform' })
-      ctx.workspaceSheet.dispatchEvent(endEvent)
+      const sheetAnim = animCalls.find(call => call.el === ctx.workspaceSheet)
+      expect(sheetAnim?.keyframes).toEqual([
+        { transform: 'translate3d(154px, 0, 0)' },
+        { transform: 'translate3d(100%, 0, 0)' },
+      ])
+      expect(sheetAnim?.options?.fill).toBe('forwards')
+
+      await flushAnimations()
       expect(ctx.onBack).toHaveBeenCalledWith('/diaries', { instant: true })
-      await nextTick()
+      expect(sheetAnim?.cancel).toHaveBeenCalledTimes(1)
       expect(ctx.gesture.backRendered.value).toBe(false)
       expect(ctx.workspaceSheet.style.transform).toBe('')
+      expect(document.documentElement.dataset.swipeActive).toBeUndefined()
     } finally {
       ctx.cleanup()
     }
@@ -164,19 +228,57 @@ describe('useEdgeGesture', () => {
       ctx.gesture.startMobileGesture(touchEvent('touchstart', 120, 300, body, 0))
       ctx.gesture.moveMobileGesture(touchEvent('touchmove', 170, 302, body, 160))
       expect(ctx.gesture.backRendered.value).toBe(false)
+      expect(document.documentElement.dataset.swipeActive).toBe('true')
       expect(detail.classList.contains('mobile-stack-detail--dragging')).toBe(true)
       expect(list.style.visibility).toBe('visible')
       expect(detail.style.transform).toBe('translate3d(50px, 0, 0)')
 
       ctx.gesture.endMobileGesture()
       expect(ctx.onBack).not.toHaveBeenCalled()
-      expect(detail.style.transform).toBe('translate3d(0, 0, 0)')
-      const endEvent = new Event('transitionend') as TransitionEvent
-      Object.defineProperty(endEvent, 'propertyName', { value: 'transform' })
-      detail.dispatchEvent(endEvent)
-      await nextTick()
+      const detailAnim = animCalls.find(call => call.el === detail)
+      const listAnim = animCalls.find(call => call.el === list)
+      expect(detailAnim?.keyframes).toEqual([
+        { transform: 'translate3d(50px, 0, 0)' },
+        { transform: 'translate3d(0, 0, 0)' },
+      ])
+      expect(listAnim?.keyframes[1]).toEqual({ transform: 'translate3d(-22%, 0, 0)', opacity: 0.72 })
+
+      await flushAnimations()
+      expect(detailAnim?.cancel).toHaveBeenCalledTimes(1)
+      expect(listAnim?.cancel).toHaveBeenCalledTimes(1)
       expect(detail.style.transform).toBe('')
       expect(list.style.visibility).toBe('')
+      expect(document.documentElement.dataset.swipeActive).toBeUndefined()
+    } finally {
+      ctx.cleanup()
+    }
+  })
+
+  it('allows immediate close swipe to interrupt a settling sidebar open animation', async () => {
+    const ctx = setupGesture({ name: 'today', layout: 'page', path: '/' })
+    try {
+      ctx.gesture.startMobileGesture(touchEvent('touchstart', 8, 220, ctx.child, 0))
+      ctx.gesture.moveMobileGesture(touchEvent('touchmove', 260, 222, ctx.child, 100))
+      ctx.gesture.endMobileGesture()
+      const openAnim = animCalls.find(call => call.el === ctx.workspaceSheet)
+      expect(openAnim).toBeTruthy()
+
+      ctx.workspaceSheet.style.transform = 'translate3d(290px, 0, 0)'
+      ctx.gesture.startMobileGesture(touchEvent('touchstart', 240, 330, ctx.child, 120))
+      expect(openAnim?.cancel).toHaveBeenCalledTimes(1)
+
+      ctx.gesture.moveMobileGesture(touchEvent('touchmove', 110, 334, ctx.child, 220))
+      expect(ctx.workspaceSheet.style.transform).toBe('translate3d(160px, 0, 0)')
+      ctx.gesture.endMobileGesture()
+      const closeAnim = animCalls[animCalls.length - 1]
+      expect(closeAnim?.keyframes).toEqual([
+        { transform: 'translate3d(160px, 0, 0)' },
+        { transform: 'translate3d(0px, 0, 0)' },
+      ])
+      await flushAnimations()
+      expect(ctx.navigationOpen.value).toBe(false)
+      expect(ctx.gesture.drawerRendered.value).toBe(false)
+      expect(document.documentElement.dataset.swipeActive).toBeUndefined()
     } finally {
       ctx.cleanup()
     }

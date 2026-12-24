@@ -6,7 +6,7 @@ import {
   ChevronRightIcon,
   PhotoIcon,
   SparklesIcon,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { AtelierSegmented, AtelierSwitch } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

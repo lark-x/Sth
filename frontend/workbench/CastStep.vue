@@ -2,7 +2,7 @@
 // 作品页「人物与地点」工作区：统筹名单切换、继承校验、基本档案、参考素材、笔记关系与冲突解决。
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft } from '@/components/icons/solar'
 import { assetContentHref } from '../api/assets'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'

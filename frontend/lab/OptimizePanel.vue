@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
+import { SparklesIcon as Sparkles } from '@/components/icons/solar'
 import { AtelierSegmented, AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

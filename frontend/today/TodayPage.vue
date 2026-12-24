@@ -14,7 +14,7 @@ import {
   DocumentTextIcon as IconRecords,
   MagnifyingGlassIcon as IconSearch,
   EllipsisHorizontalIcon as MoreHorizontal,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { ApiError, callOperation, describe, newStep, receipt, type PendingOp } from '../api/invoke'
 import { mobileSync } from '../api/mobile-sync'
 import { subscribeLiveEvents } from '../api/live-events'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLongPress, useEventListener } from '@vueuse/core'
-import { BookOpenIcon as BookOpenText, EllipsisHorizontalIcon as Ellipsis, MapPinIcon as MapPin, BookOpenIcon as NotebookPen, UserIcon as UserRound } from '@heroicons/vue/24/outline'
+import { BookOpenIcon as BookOpenText, EllipsisHorizontalIcon as Ellipsis, MapPinIcon as MapPin, BookOpenIcon as NotebookPen, UserIcon as UserRound } from '@/components/icons/solar'
 import {
   BookOpenIcon as IconBooks,
   ClipboardDocumentCheckIcon as IconTasks,
@@ -11,7 +11,7 @@ import {
   PencilSquareIcon as IconCompose,
   PhotoIcon as IconGallery,
   XMarkIcon as IconClose,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
@@ -35,8 +35,17 @@ defineExpose({
     }
   },
   clearDragStyle() {
-    if (panel.value) panel.value.style.transform = ''
-    if (scrim.value) scrim.value.style.opacity = ''
+    if (panel.value) {
+      panel.value.style.transform = ''
+      panel.value.style.transition = ''
+    }
+    if (scrim.value) {
+      scrim.value.style.opacity = ''
+      scrim.value.style.transition = ''
+    }
+  },
+  getElements() {
+    return { panel: panel.value, scrim: scrim.value }
   },
 })
 const query = ref('')
@@ -136,7 +145,7 @@ watch(() => props.active, active => {
     @click.self="emit('close')">
     <div ref="scrim" class="mobile-library-scrim pointer-events-none absolute inset-0 bg-black" :class="{ 'mobile-library-scrim--open': open }" aria-hidden="true" />
     <aside ref="panel" role="dialog" tabindex="-1" data-state="open" aria-label="Sth 最近访问"
-      class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col border-r border-line bg-side shadow-2xl outline-none"
+      class="mobile-library relative flex h-full w-4/5 max-w-80 flex-col border-r border-line bg-side shadow-md outline-none"
       :class="{ 'mobile-library--open': open }">
       <header class="mobile-header border-b border-line">
         <h2 class="flex min-w-0 items-center gap-2 text-row font-semibold tracking-tight">

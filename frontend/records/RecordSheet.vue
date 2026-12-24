@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon } from '@/components/icons/solar'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogTitle } from '@/components/ui/dialog'

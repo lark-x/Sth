@@ -13,7 +13,7 @@ import {
   PlusIcon as Plus,
   MagnifyingGlassIcon as Search,
   PencilSquareIcon as SquarePen,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {

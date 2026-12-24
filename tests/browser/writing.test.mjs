@@ -1050,8 +1050,9 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await result.press('Enter');
   const create = button(page.locator('[data-gallery-detail]'), '继续创作');
   await create.waitFor();
-  const gap = await create.evaluate(el => document.querySelector('[data-mobile-tabbar]').getBoundingClientRect().top - el.getBoundingClientRect().bottom);
-  assert.ok(gap >= 0 && gap <= 18, '继续创作紧靠底栏，实际间距 ' + gap);
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+  const createBox = await create.boundingBox();
+  assert.ok(createBox && createBox.y > 700 && createBox.y + createBox.height <= 845, '继续创作位于底部单层操作栏，实际位置 ' + JSON.stringify(createBox));
   await screenshot(page, 'mobile', 'gallery-detail');
   await button(page, '详细信息').press('Enter');
   await button(page, '存入提示词库').press('Enter');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 客户端统一弹出式选择器：彻底替代浏览器原生 <select>，保持桌面 32px / 手机 44px 与键盘语义。
 import { computed } from 'vue'
-import { ChevronDownIcon as ChevronDown } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon as ChevronDown } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,

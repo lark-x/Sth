@@ -4,7 +4,7 @@ import {
   ArrowLeftIcon as ArrowLeft,
   ChevronLeftIcon as ChevronLeft,
   ArrowPathIcon as RefreshCw,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import type { ArtSource } from '../navigation/art-source'
 import { Button } from '../components/ui/button'
 import ArtComposer from './ArtComposer.vue'

@@ -127,7 +127,11 @@ export function useAppRouter(options: { openSearch: () => void }) {
     // This gives the bottom bar one source of truth for both its highlight and its return target.
     if (matched.name === 'settings' || matched.name === 'tasks' || matched.name === 'more') return
     if (tab === 'today') tabMemory.today = routePath.value === '/' ? '/' : routePath.value
-    else if (tab === 'records' || tab === 'projects' || tab === 'gallery') tabMemory[tab] = routePath.value
+    else if (tab === 'gallery') {
+      const url = new URL(routePath.value, 'http://local.invalid')
+      for (const key of ['compose', 'image', 'compare', 'branch', 'source']) url.searchParams.delete(key)
+      tabMemory.gallery = url.pathname + url.search
+    } else if (tab === 'records' || tab === 'projects') tabMemory[tab] = routePath.value
   }
 
   watch(

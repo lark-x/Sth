@@ -70,7 +70,30 @@
   will-change: transform;
 }
 .workspace-sheet--back-dragging {
-  box-shadow: -12px 0 32px var(--scrim);
+  overflow: visible;
+  box-shadow: none;
+}
+.workspace-sheet--back-dragging::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 18px;
+  background: linear-gradient(to left, rgb(0 0 0 / 0.14), transparent);
+  pointer-events: none;
+}
+html[data-swipe-active="true"] .mobile-tabbar__capsule {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: var(--paper) !important;
+}
+:root[data-theme="night"][data-swipe-active="true"] .mobile-tabbar__capsule {
+  background-color: var(--side) !important;
+}
+html[data-swipe-active="true"] .mobile-header {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 .mobile-back-scrim {
   opacity: 0;
@@ -193,6 +216,21 @@
 }
 
 @media (max-width: 63.999rem) {
+  .workspace-sheet,
+  .mobile-stack-host,
+  .mobile-stack-detail,
+  .scroll-sth {
+    touch-action: pan-y;
+  }
+  .overflow-x-auto {
+    touch-action: pan-x pan-y;
+  }
+  .workspace-sheet,
+  .mobile-library,
+  .mobile-stack-list,
+  .mobile-stack-detail {
+    contain: layout style;
+  }
   .mobile-stack-host {
     position: relative;
   }
@@ -226,8 +264,18 @@
     transition: transform 240ms var(--ease-out-expo), opacity 200ms ease, visibility 0s linear 240ms;
   }
   .mobile-stack-detail--dragging {
-    box-shadow: -12px 0 32px var(--scrim);
+    box-shadow: none;
     transition: none !important;
+  }
+  .mobile-stack-detail--dragging::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 18px;
+    background: linear-gradient(to left, rgb(0 0 0 / 0.14), transparent);
+    pointer-events: none;
   }
   .mobile-stack-list--dragging {
     transition: none !important;
@@ -237,7 +285,9 @@
 html[data-nav-instant="true"] .mobile-stack-list,
 html[data-nav-instant="true"] .mobile-stack-detail,
 html[data-nav-instant="true"] .workspace-sheet,
-html[data-nav-instant="true"] .mobile-back-scrim {
+html[data-nav-instant="true"] .mobile-back-scrim,
+html[data-nav-instant="true"] .mobile-library,
+html[data-nav-instant="true"] .mobile-library-scrim {
   transition: none !important;
 }
 

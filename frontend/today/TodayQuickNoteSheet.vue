@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon as IconCheck, XMarkIcon as IconClose } from '@heroicons/vue/24/outline'
+import { CheckIcon as IconCheck, XMarkIcon as IconClose } from '@/components/icons/solar'
 import { AtelierSheet } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'

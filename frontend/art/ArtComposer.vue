@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AdjustmentsHorizontalIcon, ArrowUturnLeftIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { AdjustmentsHorizontalIcon, ArrowUturnLeftIcon, XMarkIcon } from '@/components/icons/solar'
 import PromptShelf from './PromptShelf.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { AtelierSegmented, AtelierSheet } from '../components/atelier'

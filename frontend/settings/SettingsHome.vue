@@ -3,14 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import {
   BeakerIcon as FlaskConical,
   SparklesIcon as Sparkles,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import {
   ChevronRightIcon as IconChevronRight,
   GlobeAltIcon as IconGlobe,
   LinkIcon as IconLink,
   SparklesIcon as IconModels,
   WifiIcon as IconWifi,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'

@@ -10,7 +10,7 @@ import {
   PlusIcon as Plus,
   ArrowDownOnSquareIcon as Save,
   SparklesIcon as Sparkles,
-} from '@heroicons/vue/24/outline'
+} from '@/components/icons/solar'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

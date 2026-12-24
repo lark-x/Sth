@@ -27,9 +27,80 @@ export function computeSwipeVelocity(samples: readonly TouchSample[], direction:
 }
 
 export function checkHorizontalLock(dx: number, dy: number): 'lock' | 'abort' | 'wait' {
-  if (Math.abs(dx) < 8 && dy < 10) return 'wait'
-  if (dx <= 0 || dx < dy * 1.4) return 'abort'
+  if (Math.abs(dx) < 4 && dy < 8) return 'wait'
+  if (dx <= 0 || dx < dy * 1.25) return 'abort'
   return 'lock'
+}
+
+export interface CompositeAnimHandle {
+  finished: Promise<void>
+  cancel: () => void
+}
+
+export function animateComposite(
+  el: HTMLElement,
+  keyframes: Keyframe[],
+  duration: number,
+  easing = 'cubic-bezier(0.22, 1, 0.36, 1)',
+): CompositeAnimHandle {
+  let done = false
+  if (typeof el.animate === 'function') {
+    const anim = el.animate(keyframes, { duration, easing, fill: 'forwards' })
+    const finished = new Promise<void>(resolve => {
+      const finish = () => {
+        if (done) return
+        done = true
+        resolve()
+      }
+      anim.finished.then(finish, finish)
+    })
+    return {
+      finished,
+      cancel: () => {
+        done = true
+        anim.cancel()
+      },
+    }
+  }
+  const last = keyframes[keyframes.length - 1] ?? {}
+  const props: string[] = []
+  if (typeof last.transform === 'string') props.push(`transform ${duration}ms ${easing}`)
+  if (typeof last.opacity === 'string' || typeof last.opacity === 'number') props.push(`opacity ${duration}ms ease`)
+  el.style.transition = props.join(', ')
+  if (typeof last.transform === 'string') el.style.transform = last.transform
+  if (typeof last.opacity === 'string' || typeof last.opacity === 'number') el.style.opacity = String(last.opacity)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let onEnd: ((event: TransitionEvent) => void) | undefined
+  const cleanup = () => {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+    if (onEnd) {
+      el.removeEventListener('transitionend', onEnd)
+      onEnd = undefined
+    }
+  }
+  const finished = new Promise<void>(resolve => {
+    const finish = () => {
+      if (done) return
+      done = true
+      cleanup()
+      resolve()
+    }
+    onEnd = (event: TransitionEvent) => {
+      if (event.target === el && (event.propertyName === 'transform' || event.propertyName === 'opacity')) finish()
+    }
+    el.addEventListener('transitionend', onEnd)
+    timer = setTimeout(finish, duration + 40)
+  })
+  return {
+    finished,
+    cancel: () => {
+      done = true
+      cleanup()
+    },
+  }
 }
 
 export function settleDurationMs(distancePx: number, velocityPxMs: number, cancelling: boolean): number {

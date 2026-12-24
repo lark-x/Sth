@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作品页「素材画廊」标签（PRODUCT.md）：按作品隔离状态，承接素材检索、归属筛选、上传、大图预览、设封面与审阅。
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, ArrowsPointingOutIcon as Maximize2, MusicalNoteIcon as Music2, ArrowUpTrayIcon as Upload } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon as ChevronDown, ArrowsPointingOutIcon as Maximize2, MusicalNoteIcon as Music2, ArrowUpTrayIcon as Upload } from '@/components/icons/solar'
 import { AtelierSegmented } from '@/components/atelier'
 import { ASSET_ACCEPT, assetContentHref, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'

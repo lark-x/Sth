@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 客户端精工复选框：自定义弹性对勾动效与 44px 触控热区，取代原生 <input type="checkbox">。
-import { CheckIcon as Check } from '@heroicons/vue/24/outline'
+import { CheckIcon as Check } from '@/components/icons/solar'
 
 const props = withDefaults(defineProps<{
   id?: string

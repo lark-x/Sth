@@ -8,17 +8,17 @@ import {
   ArrowDownTrayIcon as Download,
   FolderPlusIcon as FolderPlus,
   HeartIcon as Heart,
-  PhotoIcon as ImageIcon,
+  HeartSolidIcon as HeartSolid,
   PhotoIcon as Images,
   InformationCircleIcon as Info,
   EllipsisHorizontalIcon as MoreHorizontal,
   ArrowPathIcon as RefreshCw,
   ArrowUturnLeftIcon as RotateCcw,
   ArrowUpOnSquareIcon as Share2,
+  SparklesIcon as Sparkles,
   TrashIcon as Trash2,
   XMarkIcon as X,
-} from '@heroicons/vue/24/outline'
-import { HeartIcon as HeartSolid } from '@heroicons/vue/24/solid'
+} from '@/components/icons/solar'
 import SaveInspiration from '../art/SaveInspiration.vue'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -64,35 +64,37 @@ watch(() => props.detail?.item.key, () => {
 
 <template>
   <section data-gallery-detail class="flex min-h-full flex-col">
-    <header class="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-line/70 bg-paper px-2 pt-safe safe-top-base-2 lg:px-6 lg:pt-0">
-      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="返回上一级" @click="emit('close')">
+    <header class="mobile-header sticky top-0 z-30 flex items-center gap-1 border-b border-line/60 bg-paper/95 px-2 backdrop-blur-md lg:min-h-14 lg:px-6 lg:pt-0">
+      <Button type="button" variant="ghost" size="icon" class="-ml-1.5 size-11 rounded-full sm:size-9 lg:ml-0" aria-label="返回上一级" @click="emit('close')">
         <ChevronLeft class="size-5" aria-hidden="true" />
       </Button>
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-ui font-semibold text-ink">{{ props.detail ? props.imageTitle(props.detail.item) : '图片详情' }}</p>
+      <div class="min-w-0 flex-1 px-1">
+        <p class="truncate text-row font-semibold text-ink lg:text-ui">{{ props.detail ? props.imageTitle(props.detail.item) : '图片详情' }}</p>
       </div>
-      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="下载原图" :disabled="props.busy || !props.detail" @click="emit('download')">
-        <Download class="size-4" aria-hidden="true" />
-      </Button>
-      <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="分享去元数据图片" :disabled="props.busy || !props.detail" @click="emit('share')">
-        <Share2 class="size-4" aria-hidden="true" />
-      </Button>
-      <Button
-        v-if="props.detail"
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-10 rounded-full"
-        :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
-        :disabled="props.busy"
-        @click="emit('toggleFavorite')"
-      >
-        <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
-      </Button>
+      <div class="hidden items-center gap-0.5 lg:flex">
+        <Button type="button" variant="ghost" size="icon" class="size-9 rounded-full" aria-label="下载原图" :disabled="props.busy || !props.detail" @click="emit('download')">
+          <Download class="size-4" aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" class="size-9 rounded-full" aria-label="分享去元数据图片" :disabled="props.busy || !props.detail" @click="emit('share')">
+          <Share2 class="size-4" aria-hidden="true" />
+        </Button>
+        <Button
+          v-if="props.detail"
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="size-9 rounded-full"
+          :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
+          :disabled="props.busy"
+          @click="emit('toggleFavorite')"
+        >
+          <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
+        </Button>
+      </div>
       <DropdownMenu v-if="props.detail">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full" aria-label="更多图片操作">
-            <MoreHorizontal class="size-4" aria-hidden="true" />
+          <Button type="button" variant="ghost" size="icon" class="-mr-1.5 size-11 rounded-full sm:size-9 lg:mr-0" aria-label="更多图片操作">
+            <MoreHorizontal class="size-5 lg:size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -122,31 +124,37 @@ watch(() => props.detail?.item.key, () => {
     </div>
 
     <div v-else-if="props.detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
-      <div class="grid gap-6 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div class="grid gap-5 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
         <div class="min-w-0">
-          <div class="relative flex max-h-[72dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side">
+          <div class="relative flex max-h-[62dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side lg:max-h-[72dvh]">
             <img
               :src="props.detail.item.contentHref"
               :alt="props.detail.item.name || '图库图片'"
               data-gallery-hero
-              class="max-h-[72dvh] max-w-full object-contain transition-opacity duration-100"
+              class="max-h-[62dvh] max-w-full object-contain transition-opacity duration-100 lg:max-h-[72dvh]"
               :class="props.sharedImageVisible ? '' : 'opacity-0'"
             />
             <Badge v-if="props.detail.item.deletedAt" variant="destructive" class="absolute top-3 left-3">回收站</Badge>
           </div>
-          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3">
-            <span class="inline-flex items-center gap-1"><Clock class="size-3.5" aria-hidden="true" />{{ props.fullTime(props.detail.item) }}</span>
-            <Badge variant="outline">{{ props.detail.item.origin === 'generated' ? 'AI 生成' : '导入图片' }}</Badge>
-            <span v-if="props.detail.item.favorite" class="text-brand">已收藏</span>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-meta text-ink-3">
+            <span class="inline-flex items-center gap-1.5"><Clock class="size-3.5 shrink-0" aria-hidden="true" />{{ props.fullTime(props.detail.item) }}</span>
+            <span class="inline-flex items-center rounded-full bg-chip px-2 py-0.5 text-cap font-medium text-ink-2">{{ props.detail.item.origin === 'generated' ? 'AI 生成' : '导入图片' }}</span>
+            <span v-if="props.detail.item.favorite" class="inline-flex items-center gap-1 text-cap font-medium text-brand"><HeartSolid class="size-3" aria-hidden="true" />已收藏</span>
           </div>
 
-          <div v-if="props.detail.source" class="mt-5 rounded-2xl bg-side/70 p-4">
+          <div v-if="props.detail.source" class="mt-5 rounded-2xl border border-line/60 bg-side/70 p-4">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-cap font-medium text-ink-3">来源图</p>
                 <p class="truncate text-ui font-medium text-ink">{{ props.imageTitle(props.detail.source) }}</p>
               </div>
-              <Button type="button" variant="outline" size="sm" @click="emit('openCompare')">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="relative h-8 coarse:h-8 rounded-full px-3 text-meta after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                @click="emit('openCompare')"
+              >
                 <ArrowLeftRight class="size-3.5" aria-hidden="true" />对比
               </Button>
             </div>
@@ -166,8 +174,8 @@ watch(() => props.detail?.item.key, () => {
 
           <div v-if="props.detail.derived.length" class="mt-6">
             <div class="mb-2 flex items-baseline justify-between gap-3">
-              <h2 class="text-ui font-semibold text-ink">直接衍生</h2>
-              <span class="text-meta text-ink-3">{{ props.detail.derived.length }} 张</span>
+              <h2 class="text-meta font-medium text-ink-3">直接衍生</h2>
+              <span class="text-cap text-ink-3">{{ props.detail.derived.length }} 张</span>
             </div>
             <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
               <button
@@ -185,8 +193,8 @@ watch(() => props.detail?.item.key, () => {
 
           <div v-if="props.detail.versions.length > 1" class="mt-6">
             <div class="mb-2 flex items-baseline justify-between gap-3">
-              <h2 class="text-ui font-semibold text-ink">全部版本</h2>
-              <span class="text-meta text-ink-3">{{ props.detail.versions.length }} 张</span>
+              <h2 class="text-meta font-medium text-ink-3">全部版本</h2>
+              <span class="text-cap text-ink-3">{{ props.detail.versions.length }} 张</span>
             </div>
             <div class="scroll-sth flex gap-3 overflow-x-auto pb-2">
               <button
@@ -207,93 +215,142 @@ watch(() => props.detail?.item.key, () => {
           </div>
         </div>
 
-        <aside class="space-y-5">
-          <div v-if="props.detail.usages.length" class="rounded-2xl bg-side/70 p-4">
-            <h2 class="text-ui font-semibold text-ink">作品用途</h2>
-            <ul class="mt-2 space-y-2">
-              <li v-for="usage in props.detail.usages" :key="`${usage.projectId}:${usage.kind}`" class="flex items-center justify-between gap-3 text-ui text-ink-2">
-                <span class="min-w-0 truncate">{{ usage.title }}</span>
-                <Badge variant="outline">{{ usage.kind === 'illustration' ? '插图' : '参考' }}</Badge>
-              </li>
-            </ul>
-          </div>
+        <aside class="space-y-4">
+          <div class="divide-y divide-line/70 overflow-hidden rounded-2xl border border-line/60 bg-side/70">
+            <div v-if="props.detail.usages.length" class="px-4 py-3">
+              <h2 class="text-meta font-medium text-ink-3">作品用途</h2>
+              <ul class="mt-2 space-y-2">
+                <li v-for="usage in props.detail.usages" :key="`${usage.projectId}:${usage.kind}`" class="flex items-center justify-between gap-3 text-ui text-ink-2">
+                  <span class="min-w-0 truncate">{{ usage.title }}</span>
+                  <Badge variant="outline">{{ usage.kind === 'illustration' ? '插图' : '参考' }}</Badge>
+                </li>
+              </ul>
+            </div>
 
-          <div>
-            <h2 class="text-ui font-semibold text-ink">相册</h2>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <Button
-                v-for="album in props.detail.albums"
-                :key="album.albumId"
+            <div class="px-4 py-3">
+              <h2 class="text-meta font-medium text-ink-3">相册</h2>
+              <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                <Button
+                  v-for="album in props.detail.albums"
+                  :key="album.albumId"
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  class="relative h-8 coarse:h-8 rounded-full border border-line/80 bg-paper px-3 text-meta font-normal text-ink shadow-none hover:bg-chip after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                  @click="emit('removeFromAlbum', album)"
+                >
+                  {{ album.name }}<X class="size-3 text-ink-3" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="relative h-8 coarse:h-8 rounded-full border border-dashed border-input bg-transparent px-3 text-meta font-medium text-ink-2 hover:bg-paper hover:text-ink after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                  @click="emit('openAlbumPicker')"
+                >
+                  <FolderPlus class="size-3.5" aria-hidden="true" />加入相册
+                </Button>
+              </div>
+              <p v-if="!props.detail.albums.length" class="mt-2 text-cap text-ink-3">还没有加入相册。</p>
+            </div>
+
+            <div>
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
-                class="rounded-full"
-                @click="emit('removeFromAlbum', album)"
+                class="flex min-h-12 w-full items-center gap-2.5 px-4 py-3 text-left text-ui font-medium text-ink outline-none transition-colors hover:bg-chip/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+                :aria-expanded="infoOpen"
+                @click="infoOpen = !infoOpen"
               >
-                {{ album.name }}<X class="size-3" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="outline" size="sm" class="rounded-full" @click="emit('openAlbumPicker')">
-                <FolderPlus class="size-3.5" aria-hidden="true" />加入相册
-              </Button>
-            </div>
-            <p v-if="!props.detail.albums.length" class="mt-2 text-meta text-ink-3">还没有加入相册。</p>
-          </div>
-
-          <div class="overflow-hidden rounded-2xl bg-side/70">
-            <button
-              type="button"
-              class="flex min-h-12 w-full items-center gap-2 px-4 text-left text-ui font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              :aria-expanded="infoOpen"
-              @click="infoOpen = !infoOpen"
-            >
-              <Info class="size-4 text-ink-2" aria-hidden="true" />
-              <span class="flex-1">详细信息</span>
-              <ChevronRight class="size-4 text-ink-3 transition-transform" :class="infoOpen ? 'rotate-90' : ''" aria-hidden="true" />
-            </button>
-            <div v-if="infoOpen" class="space-y-3 border-t border-line/70 p-4">
-              <div v-if="props.detail.item.prompt">
-                <p class="text-cap font-medium text-ink-3">实际提示词</p>
-                <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ props.detail.item.prompt }}</p>
-                <SaveInspiration
-                  :prompt="props.detail.item.prompt"
-                  :image-key="props.detail.item.key"
-                  :image-href="props.detail.item.contentHref"
-                  :source-text="props.detail.item.sourceText"
-                />
+                <Info class="size-4 text-ink-2" aria-hidden="true" />
+                <span class="flex-1">详细信息</span>
+                <ChevronRight class="size-4 text-ink-3 transition-transform" :class="infoOpen ? 'rotate-90' : ''" aria-hidden="true" />
+              </button>
+              <div v-if="infoOpen" class="space-y-3.5 border-t border-line/60 bg-paper/55 px-4 py-3.5">
+                <div v-if="props.detail.item.prompt">
+                  <p class="text-cap font-medium text-ink-3">实际提示词</p>
+                  <p class="mt-1 whitespace-pre-wrap break-words text-meta text-ink-2">{{ props.detail.item.prompt }}</p>
+                  <SaveInspiration
+                    :prompt="props.detail.item.prompt"
+                    :image-key="props.detail.item.key"
+                    :image-href="props.detail.item.contentHref"
+                    :source-text="props.detail.item.sourceText"
+                  />
+                </div>
+                <div v-if="props.detail.item.sourceText">
+                  <p class="text-cap font-medium text-ink-3">来源文字</p>
+                  <p class="mt-1 whitespace-pre-wrap break-words text-meta text-ink-2">{{ props.detail.item.sourceText }}</p>
+                </div>
+                <dl class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-meta">
+                  <dt class="text-ink-3">图片格式</dt><dd>{{ props.detail.item.contentType.split('/').at(-1)?.toUpperCase() }}</dd>
+                  <template v-if="props.detail.item.method">
+                    <dt class="text-ink-3">生图方式</dt><dd>{{ props.methodLabels[props.detail.item.method] || props.detail.item.method }}</dd>
+                  </template>
+                  <template v-if="props.detail.item.service">
+                    <dt class="text-ink-3">生图通道</dt><dd>{{ props.detail.item.service === 'comfyui' ? 'ComfyUI' : '模型路由' }}</dd>
+                  </template>
+                  <template v-for="(value, name) in props.detail.item.parameters" :key="name">
+                    <dt class="break-words text-ink-3">{{ name }}</dt><dd class="break-words">{{ value }}</dd>
+                  </template>
+                </dl>
               </div>
-              <div v-if="props.detail.item.sourceText">
-                <p class="text-cap font-medium text-ink-3">来源文字</p>
-                <p class="mt-1 whitespace-pre-wrap break-words text-ui text-ink-2">{{ props.detail.item.sourceText }}</p>
-              </div>
-              <dl class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-ui">
-                <dt class="text-ink-3">图片格式</dt><dd>{{ props.detail.item.contentType.split('/').at(-1)?.toUpperCase() }}</dd>
-                <template v-if="props.detail.item.method">
-                  <dt class="text-ink-3">生图方式</dt><dd>{{ props.methodLabels[props.detail.item.method] || props.detail.item.method }}</dd>
-                </template>
-                <template v-if="props.detail.item.service">
-                  <dt class="text-ink-3">生图通道</dt><dd>{{ props.detail.item.service === 'comfyui' ? 'ComfyUI' : '模型路由' }}</dd>
-                </template>
-                <template v-for="(value, name) in props.detail.item.parameters" :key="name">
-                  <dt class="break-words text-ink-3">{{ name }}</dt><dd class="break-words">{{ value }}</dd>
-                </template>
-              </dl>
             </div>
           </div>
 
-          <Button type="button" class="hidden w-full lg:flex" @click="emit('composeFrom', props.detail.item.key)">
-            <img :src="props.detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
-            继续创作
-            <ImageIcon class="size-4" aria-hidden="true" />
+          <Button type="button" variant="accent" class="hidden h-10 w-full rounded-full text-ui font-medium lg:flex" @click="emit('composeFrom', props.detail.item.key)">
+            <Sparkles class="size-4" aria-hidden="true" />继续创作
           </Button>
         </aside>
       </div>
-      <div class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-line bg-paper px-4 py-3 lg:hidden">
-        <Button type="button" class="w-full" @click="emit('composeFrom', props.detail.item.key)">
-          <img :src="props.detail.item.contentHref" alt="" class="size-7 rounded-lg object-cover" />
-          继续创作
-          <ImageIcon class="size-4" aria-hidden="true" />
+
+      <div class="gallery-detail-bar sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-1 border-t border-line/70 bg-paper/95 px-3 pt-2.5 backdrop-blur-md lg:hidden">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="size-11 rounded-full text-ink-2"
+          :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
+          :disabled="props.busy"
+          @click="emit('toggleFavorite')"
+        >
+          <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-5" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="size-11 rounded-full text-ink-2"
+          aria-label="分享去元数据图片"
+          :disabled="props.busy"
+          @click="emit('share')"
+        >
+          <Share2 class="size-5" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="size-11 rounded-full text-ink-2"
+          aria-label="下载原图"
+          :disabled="props.busy"
+          @click="emit('download')"
+        >
+          <Download class="size-5" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="accent"
+          class="ml-auto h-10 coarse:h-10 rounded-full px-4 text-ui font-medium"
+          @click="emit('composeFrom', props.detail.item.key)"
+        >
+          <Sparkles class="size-4" aria-hidden="true" />继续创作
         </Button>
       </div>
     </div>
   </section>
 </template>
+
+<style scoped>
+.gallery-detail-bar {
+  padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
+}
+</style>

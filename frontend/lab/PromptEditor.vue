@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PlayIcon as Play, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, SparklesIcon as Sparkles } from '@heroicons/vue/24/outline'
+import { PlayIcon as Play, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, SparklesIcon as Sparkles } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'

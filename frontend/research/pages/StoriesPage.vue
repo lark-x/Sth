@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ChevronRightIcon as ChevronRight, DocumentPlusIcon as FilePlus2, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles, XMarkIcon as X } from '@heroicons/vue/24/outline'
+import { ChevronRightIcon as ChevronRight, DocumentPlusIcon as FilePlus2, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles, XMarkIcon as X } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

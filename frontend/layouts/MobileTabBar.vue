@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
+  BookOpenActiveIcon as BookOpenSolid,
   BookOpenIcon,
+  DocumentTextActiveIcon as DocumentTextSolid,
   DocumentTextIcon,
+  HomeActiveIcon as HomeSolid,
   HomeIcon,
+  PhotoActiveIcon as PhotoSolid,
   PhotoIcon,
-} from '@heroicons/vue/24/outline'
-import {
-  BookOpenIcon as BookOpenSolid,
-  DocumentTextIcon as DocumentTextSolid,
-  HomeIcon as HomeSolid,
-  PhotoIcon as PhotoSolid,
-} from '@heroicons/vue/24/solid'
+} from '@/components/icons/solar'
 import type { PrimaryTab } from '../router'
 
 const props = defineProps<{ active?: PrimaryTab }>()
@@ -107,6 +105,7 @@ watch(() => props.active, () => {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  contain: layout style;
   padding: 4px;
   border-radius: 999px;
   background-color: var(--tabbar-glass);
@@ -163,8 +162,8 @@ watch(() => props.active, () => {
   box-shadow: var(--tabbar-active-shadow);
 }
 .mobile-tabbar__icon {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   transition: transform 160ms var(--ease-spring);
 }

@@ -18,8 +18,8 @@ import {
   TrashIcon as Trash2,
   ArrowUpTrayIcon as Upload,
   XMarkIcon as X,
-} from '@heroicons/vue/24/outline'
-import { HeartIcon as HeartSolid } from '@heroicons/vue/24/solid'
+  HeartSolidIcon as HeartSolid,
+} from '@/components/icons/solar'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { BookOpenIcon as BookOpen, PlusIcon as Plus, MagnifyingGlassIcon as Search, LinkSlashIcon as Unlink } from '@heroicons/vue/24/outline'
+import { BookOpenIcon as BookOpen, PlusIcon as Plus, MagnifyingGlassIcon as Search, LinkSlashIcon as Unlink } from '@/components/icons/solar'
 import { AtelierSelect } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
