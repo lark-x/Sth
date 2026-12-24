@@ -225,6 +225,20 @@
     visibility: hidden;
     transition: transform 240ms var(--ease-out-expo), opacity 200ms ease, visibility 0s linear 240ms;
   }
+  .mobile-stack-detail--dragging {
+    box-shadow: -12px 0 32px var(--scrim);
+    transition: none !important;
+  }
+  .mobile-stack-list--dragging {
+    transition: none !important;
+  }
+}
+
+html[data-nav-instant="true"] .mobile-stack-list,
+html[data-nav-instant="true"] .mobile-stack-detail,
+html[data-nav-instant="true"] .workspace-sheet,
+html[data-nav-instant="true"] .mobile-back-scrim {
+  transition: none !important;
 }
 
 .view-fade-enter-active {
@@ -340,6 +354,8 @@ html.theme-transitioning * {
   .tabbar-slide-leave-active,
   .mobile-stack-list,
   .mobile-stack-detail,
+  .mobile-stack-detail--dragging,
+  .mobile-stack-list--dragging,
   .drawer-right-enter-active,
   .drawer-right-leave-active,
   .drawer-left-enter-active,

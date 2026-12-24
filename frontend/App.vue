@@ -46,7 +46,7 @@ const immersive = ref(false)
 let workspaceStarted = false
 let stopMobileSync: (() => void) | undefined
 
-const { route, leaveGuard, navDirection, navigate, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
+const { route, leaveGuard, navDirection, skipNextTransition, navigate, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
   openSearch: showSearch,
 })
 
@@ -85,6 +85,7 @@ watch(
 )
 
 const routeTransition = computed(() => {
+  if (skipNextTransition.value) return ''
   if (desktop.value) return 'view-crossfade'
   const enteringStandalone = STANDALONE_MOBILE_ROUTES.has(route.value.name) && !STANDALONE_MOBILE_ROUTES.has(lastRouteName.value)
   const leavingStandalone = !STANDALONE_MOBILE_ROUTES.has(route.value.name) && STANDALONE_MOBILE_ROUTES.has(lastRouteName.value)

@@ -10,6 +10,10 @@ export interface NavigateOptions {
   popTo?: boolean
 }
 
+export interface BackOptions {
+  instant?: boolean
+}
+
 export type MobilePanel = 'search' | 'history' | 'reading' | 'record' | 'recent' | 'versions' | 'models' | 'art-settings' | 'scene-settings' | 'quick-note'
 
 export interface RouterContext {
@@ -17,9 +21,10 @@ export interface RouterContext {
   routePath: Readonly<Ref<string>>
   route: ComputedRef<MatchedRoute>
   navDirection: Readonly<Ref<NavDirection>>
+  skipNextTransition: Readonly<Ref<boolean>>
   tabMemory: Readonly<Record<PrimaryTab, string>>
   navigate: (path: string, options?: NavigateOptions) => void
-  back: (fallback: string) => void
+  back: (fallback: string, options?: BackOptions) => void
   replace: (path: string) => void
   openSearch: () => void
   requestExternalLeave?: (proceed: () => void) => void
@@ -27,12 +32,13 @@ export interface RouterContext {
 
 export const ROUTER_KEY: InjectionKey<RouterContext> = Symbol('sth-router')
 
-export type ProvideRouterInput = Omit<RouterContext, 'navDirection' | 'tabMemory' | 'back'> &
-  Partial<Pick<RouterContext, 'navDirection' | 'tabMemory' | 'back'>>
+export type ProvideRouterInput = Omit<RouterContext, 'navDirection' | 'skipNextTransition' | 'tabMemory' | 'back'> &
+  Partial<Pick<RouterContext, 'navDirection' | 'skipNextTransition' | 'tabMemory' | 'back'>>
 
 export function provideRouter(ctx: ProvideRouterInput): void {
   provide(ROUTER_KEY, {
     navDirection: ref<NavDirection>('lateral'),
+    skipNextTransition: ref(false),
     tabMemory: reactive<Record<PrimaryTab, string>>({
       today: '/',
       records: '/diaries',
@@ -50,6 +56,7 @@ export function createFallbackRouter(): RouterContext {
   const routePath = ref(readCurrent())
   const route = computed(() => matchRoute(routePath.value))
   const navDirection = ref<NavDirection>('lateral')
+  const skipNextTransition = ref(false)
   const tabMemory = reactive<Record<PrimaryTab, string>>({
     today: '/',
     records: '/diaries',
@@ -66,6 +73,7 @@ export function createFallbackRouter(): RouterContext {
     routePath,
     route,
     navDirection,
+    skipNextTransition,
     tabMemory,
     navigate(path: string, options?: NavigateOptions) {
       navDirection.value = options?.transition ?? 'lateral'

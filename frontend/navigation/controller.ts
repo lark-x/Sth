@@ -1,7 +1,7 @@
 // 应用级路由控制器：维护地址同步、方向感知、Tab 路由记忆、同步旧链接重定向与离开确认守卫。
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { matchRoute, resolveSyncRedirect, routeDepthOf, routeTabOf, type PrimaryTab } from '../router'
-import { provideRouter, type MobilePanel, type NavDirection, type NavigateOptions } from './context'
+import { provideRouter, type BackOptions, type MobilePanel, type NavDirection, type NavigateOptions } from './context'
 import { allDirtyGuards, blockingGuards, discardBlockingGuards, hasAnyUnsaved, type LeaveGuard } from './guards'
 
 function normalizedCurrentPath(): string {
@@ -23,6 +23,8 @@ export function useAppRouter(options: { openSearch: () => void }) {
   const routePath = ref(normalizedCurrentPath())
   const route = computed(() => matchRoute(routePath.value))
   const navDirection = ref<NavDirection>('lateral')
+  const skipNextTransition = ref(false)
+  let skipResetTimer: ReturnType<typeof setTimeout> | undefined
   const tabMemory = reactive<Record<PrimaryTab, string>>({
     today: '/',
     records: '/diaries',
@@ -72,7 +74,33 @@ export function useAppRouter(options: { openSearch: () => void }) {
     },
   })
 
-  function back(fallback: string) {
+  function clearInstantTransition() {
+    clearTimeout(skipResetTimer)
+    skipResetTimer = undefined
+    skipNextTransition.value = false
+    delete document.documentElement.dataset.navInstant
+  }
+
+  function armInstantTransition() {
+    clearTimeout(skipResetTimer)
+    skipNextTransition.value = true
+    document.documentElement.dataset.navInstant = 'true'
+    skipResetTimer = setTimeout(clearInstantTransition, 180)
+  }
+
+  function scheduleClearInstantTransition() {
+    if (!skipNextTransition.value) return
+    clearTimeout(skipResetTimer)
+    skipResetTimer = undefined
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        clearInstantTransition()
+      })
+    })
+  }
+
+  function back(fallback: string, backOptions?: BackOptions) {
+    if (backOptions?.instant) armInstantTransition()
     if (history.state?.sthFrom) history.back()
     else navigate(fallback, { transition: 'pop', replace: true })
   }
@@ -112,6 +140,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     routePath.value = normalizedCurrentPath()
     panel.value = history.state?.sthPanel
     if (!panel.value) panelPushed = false
+    scheduleClearInstantTransition()
   }
 
   function requestLeave(toPath: string, proceed: () => void) {
@@ -228,6 +257,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
       currentNavIndex = readHistoryNavIndex() ?? currentNavIndex
       panel.value = event.state?.sthPanel
       if (!panel.value) panelPushed = false
+      scheduleClearInstantTransition()
       return
     }
     requestLeave(nextPath, () => {
@@ -270,6 +300,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
   })
 
   onUnmounted(() => {
+    clearInstantTransition()
     window.removeEventListener('popstate', onPopState)
     window.removeEventListener('sth:navigate', onInternalNavigate)
     window.removeEventListener('beforeunload', onBeforeUnload)
@@ -280,6 +311,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     routePath,
     route,
     navDirection,
+    skipNextTransition,
     tabMemory,
     navigate,
     replace,
@@ -292,6 +324,7 @@ export function useAppRouter(options: { openSearch: () => void }) {
     routePath,
     route,
     navDirection,
+    skipNextTransition,
     tabMemory,
     leaveGuard,
     mobilePanel,

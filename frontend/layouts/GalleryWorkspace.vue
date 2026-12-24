@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { artSourceFor } from '../navigation/art-source'
 import GalleryPage from '../gallery/GalleryPage.vue'
 import { useRouter } from '../navigation/context'
 import { lazyView } from '../navigation/lazy'
 
 const ArtPage = lazyView(() => import('../art/ArtPage.vue'))
-const { navigate, back, replace, routePath, navDirection } = useRouter()
+const desktop = useMediaQuery('(min-width: 64rem)')
+const { navigate, back, replace, routePath, navDirection, skipNextTransition } = useRouter()
 const gallery = ref<InstanceType<typeof GalleryPage>>()
 const params = computed(() => new URL(routePath.value, location.origin).searchParams)
 const source = computed(() => params.value.get('compose'))
 const origin = computed(() => artSourceFor(params.value.get('source')))
 const branch = computed(() => params.value.get('branch') || undefined)
 const composing = computed(() => source.value !== null)
-const pageTransition = computed(() => navDirection.value === 'pop' ? 'gallery-workspace-pop' : 'gallery-workspace-push')
+const pageTransition = computed(() => {
+  if (!desktop.value || skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'gallery-workspace-pop' : 'gallery-workspace-push'
+})
 const editorBranch = ref(branch.value)
 const editorKey = ref(0)
 
@@ -42,16 +47,40 @@ watch(routePath, () => {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" :class="!desktop ? 'mobile-stack-host' : ''">
     <Transition :name="pageTransition">
-    <div v-show="!composing" :inert="composing" :aria-hidden="composing || undefined" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <GalleryPage ref="gallery" @compose="compose" />
-    </div>
+      <div
+        v-show="desktop ? !composing : true"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden"
+        :class="!desktop ? 'mobile-stack-list' : ''"
+        :data-stack-inactive="(!desktop && composing) || undefined"
+        :inert="composing || undefined"
+        :aria-hidden="composing || undefined"
+      >
+        <GalleryPage ref="gallery" @compose="compose" />
+      </div>
     </Transition>
     <Transition :name="pageTransition">
-    <ArtPage v-if="composing || editorBranch" v-show="composing" :inert="!composing" :aria-hidden="!composing || undefined" :key="editorKey"
-      :branch-id="editorBranch" :origin="origin" @branch="rememberBranch" :image-key="source || undefined" :initial-text="origin?.text"
-      @back="back('/gallery')" @open-image="gallery?.openImage($event)" />
+      <div
+        v-if="composing || editorBranch"
+        v-show="desktop ? composing : true"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
+        :class="!desktop ? 'mobile-stack-detail' : ''"
+        :data-stack-inactive="(!desktop && !composing) || undefined"
+        :inert="!composing || undefined"
+        :aria-hidden="!composing || undefined"
+      >
+        <ArtPage
+          :key="editorKey"
+          :branch-id="editorBranch"
+          :origin="origin"
+          :image-key="source || undefined"
+          :initial-text="origin?.text"
+          @branch="rememberBranch"
+          @back="back('/gallery')"
+          @open-image="gallery?.openImage($event)"
+        />
+      </div>
     </Transition>
   </div>
 </template>

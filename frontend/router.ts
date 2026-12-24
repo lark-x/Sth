@@ -305,8 +305,10 @@ export function routeDepthOf(route: MatchedRoute): number {
     case 'today': return 0
     case 'gallery': {
       const params = new URLSearchParams(route.search ?? '')
-      return params.has('compare') ? 2
-        : params.has('image') || params.has('compose') ? 1 : 0
+      const base = params.has('album') ? 1 : 0
+      if (params.has('compare')) return base + 2
+      if (params.has('image') || params.has('compose')) return base + 1
+      return base
     }
     case 'records': return route.id ? 2 : 0
     case 'research': return route.id ? 2 : 1

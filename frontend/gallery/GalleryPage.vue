@@ -36,6 +36,8 @@ const emit = defineEmits<{ (event: 'compose', imageKey?: string): void }>()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const wide = useMediaQuery('(min-width: 96rem)')
 const main = ref<HTMLElement>()
+const listScroller = ref<HTMLElement>()
+const detailScroller = ref<HTMLElement>()
 const fileInput = ref<HTMLInputElement>()
 
 const items = ref<GalleryItem[]>([])
@@ -57,7 +59,7 @@ const detailKey = ref('')
 const detailLoading = ref(false)
 
 const compareOpen = ref(false)
-const { navigate, back, routePath, navDirection } = useRouter()
+const { navigate, back, replace, routePath, navDirection, skipNextTransition } = useRouter()
 const galleryDirection = ref<'push' | 'pop'>(navDirection.value === 'pop' ? 'pop' : 'push')
 const galleryTransition = computed(() => galleryDirection.value === 'pop' ? 'gallery-pop' : 'gallery-push')
 function setPageHidden(el: Element, hidden: boolean) {
@@ -264,10 +266,10 @@ function cardElement(key: string) {
 }
 
 function captureListPosition(key: string) {
-  scrollBeforeDetail.value = main.value?.scrollTop ?? 0
+  scrollBeforeDetail.value = listScroller.value?.scrollTop ?? 0
   anchorKey.value = key
   const element = cardElement(key)
-  const mainTop = main.value?.getBoundingClientRect().top ?? 0
+  const mainTop = listScroller.value?.getBoundingClientRect().top ?? 0
   anchorTop.value = element ? element.getBoundingClientRect().top - mainTop : 0
   const image = element?.querySelector<HTMLImageElement>('[data-gallery-thumbnail]')
   if (image) pendingSharedImage.value = { rect: image.getBoundingClientRect(), element: image, src: image.currentSrc || image.src, returning: false }
@@ -314,14 +316,20 @@ async function animateSharedImage(source: { rect: DOMRect; element?: HTMLElement
 
 async function restoreListPosition() {
   await nextTick()
-  if (!main.value) return
-  main.value.scrollTop = scrollBeforeDetail.value
+  if (!listScroller.value) return
+  listScroller.value.scrollTop = scrollBeforeDetail.value
   const element = cardElement(anchorKey.value)
   if (element) {
-    const mainTop = main.value.getBoundingClientRect().top
+    const mainTop = listScroller.value.getBoundingClientRect().top
     const currentTop = element.getBoundingClientRect().top - mainTop
-    main.value.scrollTop += currentTop - anchorTop.value
+    listScroller.value.scrollTop += currentTop - anchorTop.value
   }
+}
+
+function albumFallbackPath(): string {
+  return scope.value === 'album' && albumFilter.value
+    ? '/gallery?album=' + encodeURIComponent(albumFilter.value)
+    : '/gallery'
 }
 
 function openImage(key: string) {
@@ -331,7 +339,8 @@ function openImage(key: string) {
     const image = heroElement()
     if (image) pendingSharedImage.value = { rect: image.getBoundingClientRect(), element: image, src: image.currentSrc || image.src, returning: false }
   }
-  navigate('/gallery?image=' + encodeURIComponent(key), { transition: 'push' })
+  const albumPrefix = scope.value === 'album' && albumFilter.value ? `album=${encodeURIComponent(albumFilter.value)}&` : ''
+  navigate(`/gallery?${albumPrefix}image=${encodeURIComponent(key)}`, { transition: 'push' })
 }
 
 function closeDetail() {
@@ -339,7 +348,7 @@ function closeDetail() {
   const image = heroElement()
   if (image) pendingSharedImage.value = { rect: image.getBoundingClientRect(), element: image, src: image.currentSrc || image.src, returning: true }
   saveGalleryMemory()
-  back('/gallery')
+  back(albumFallbackPath())
 }
 
 async function applyPendingSelection() {
@@ -359,23 +368,39 @@ async function applyPendingSelection() {
 
 async function syncLocation() {
   const request = ++detailRequest
-  if (detailKey.value && main.value && !compareOpen.value && !detailLoading.value) {
-    detailScroll.set(detailKey.value, main.value.scrollTop)
+  if (detailKey.value && detailScroller.value && !compareOpen.value && !detailLoading.value) {
+    detailScroll.set(detailKey.value, detailScroller.value.scrollTop)
   }
   const params = new URL(routePath.value, location.origin).searchParams
   if (params.has('compose')) return
+  const albumParam = params.get('album')
   const key = params.get('image')
+  if (albumParam) {
+    if (scope.value !== 'album' || albumFilter.value !== albumParam) {
+      scope.value = 'album'
+      albumFilter.value = albumParam
+      selecting.value = false
+      selectedKeys.value = []
+      query.value = ''
+      void reload()
+    }
+  } else if (!key && scope.value === 'album' && albumFilter.value) {
+    albumFilter.value = ''
+    selecting.value = false
+    selectedKeys.value = []
+    void reload()
+  }
   compareOpen.value = false
   if (key) {
     if (detailKey.value !== key) {
-      if (!detail.value) main.value?.scrollTo({ top: 0 })
+      if (!detail.value) detailScroller.value?.scrollTo({ top: 0 })
       await loadDetail(key)
     }
     if (request !== detailRequest || detailKey.value !== key) return
     if (!params.has('compare')) {
       await nextTick()
       if (request !== detailRequest) return
-      main.value?.scrollTo({ top: detailScroll.get(key) ?? 0 })
+      detailScroller.value?.scrollTo({ top: detailScroll.get(key) ?? 0 })
       const shared = pendingSharedImage.value
       if (shared && !shared.returning) {
         pendingSharedImage.value = undefined
@@ -393,7 +418,9 @@ async function syncLocation() {
   await restoreListPosition()
   if (request !== detailRequest) return
   const shared = pendingSharedImage.value
-  if (shared?.returning) {
+  if (skipNextTransition.value) {
+    pendingSharedImage.value = undefined
+  } else if (shared?.returning) {
     pendingSharedImage.value = undefined
     void animateSharedImage(shared)
   }
@@ -402,10 +429,20 @@ async function syncLocation() {
 watch(routePath, syncLocation)
 
 function applyScope(next: GalleryScope) {
+  const params = new URL(routePath.value, location.origin).searchParams
+  if (next === 'album' && params.has('album')) {
+    scope.value = 'album'
+    albumFilter.value = ''
+    selecting.value = false
+    selectedKeys.value = []
+    back('/gallery')
+    return
+  }
   scope.value = next
   albumFilter.value = ''
   selecting.value = false
   selectedKeys.value = []
+  if (params.has('album')) replace('/gallery')
   void reload()
 }
 
@@ -415,6 +452,7 @@ function selectAlbum(albumId: string) {
   selecting.value = false
   selectedKeys.value = []
   query.value = ''
+  navigate('/gallery?album=' + encodeURIComponent(albumId), { transition: 'push' })
   void reload()
 }
 
@@ -638,6 +676,7 @@ async function confirmDeleteAlbum(target = albumDeleteTarget.value) {
     albumDeleteTarget.value = null
     if (scope.value === 'album' && albumFilter.value === target.albumId) {
       albumFilter.value = ''
+      if (new URL(routePath.value, location.origin).searchParams.has('album')) replace('/gallery')
     }
     notify('已删除相册，图片仍保留在图库')
     await reload(true)
@@ -725,7 +764,8 @@ function openCompare() {
 
 function closeCompare() {
   galleryDirection.value = 'pop'
-  back('/gallery?image=' + encodeURIComponent(detailKey.value))
+  const sep = albumFallbackPath().includes('?') ? '&' : '?'
+  back(albumFallbackPath() + sep + 'image=' + encodeURIComponent(detailKey.value))
 }
 
 function composeNew() { emit('compose') }
@@ -751,9 +791,14 @@ watch(query, () => {
 
 onMounted(async () => {
   restoreGalleryMemory()
+  const params = new URL(routePath.value, location.origin).searchParams
+  const albumParam = params.get('album')
+  if (albumParam) {
+    scope.value = 'album'
+    albumFilter.value = albumParam
+  }
   await reload()
   await syncLocation()
-  const params = new URL(routePath.value, location.origin).searchParams
   if (!params.has('image') && !params.has('compare') && !params.has('compose')) await restoreListPosition()
 })
 
@@ -761,8 +806,8 @@ onBeforeUnmount(() => {
   if (noticeTimer) clearTimeout(noticeTimer)
   if (searchTimer) clearTimeout(searchTimer)
   sharedAnimation?.cancel()
-  if (main.value && !detail.value) scrollBeforeDetail.value = main.value.scrollTop
-  if (detailKey.value && main.value && !compareOpen.value) detailScroll.set(detailKey.value, main.value.scrollTop)
+  if (listScroller.value && !detail.value) scrollBeforeDetail.value = listScroller.value.scrollTop
+  if (detailKey.value && detailScroller.value && !compareOpen.value) detailScroll.set(detailKey.value, detailScroller.value.scrollTop)
   saveGalleryMemory()
 })
 
@@ -770,7 +815,7 @@ defineExpose({ openImage, reload })
 </script>
 
 <template>
-  <main ref="main" data-gallery-page class="scroll-sth relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper text-ink">
+  <main ref="main" data-gallery-page class="mobile-stack-host relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink">
     <input
       ref="fileInput"
       class="sr-only"
@@ -780,12 +825,15 @@ defineExpose({ openImage, reload })
       @change="onFilesPicked"
     />
 
-    <Transition :name="galleryTransition"
-      @before-leave="setPageHidden($event, true)"
-      @before-enter="setPageHidden($event, false)">
+    <div
+      ref="listScroller"
+      class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+      :class="!desktop ? 'mobile-stack-list' : (detail || detailLoading || compareOpen) ? 'hidden' : ''"
+      :data-stack-inactive="(!desktop && Boolean(detail || detailLoading || compareOpen)) || undefined"
+      :inert="Boolean(detail || detailLoading || compareOpen) || undefined"
+      :aria-hidden="Boolean(detail || detailLoading || compareOpen) || undefined"
+    >
       <GalleryGridView
-        v-if="!detail && !compareOpen"
-        key="gallery-list"
         v-model:query="query"
         v-model:search-open="searchOpen"
         :desktop="desktop"
@@ -830,17 +878,18 @@ defineExpose({ openImage, reload })
         @restore-selected="restoreSelected"
         @ask-trash-selected="askTrashSelected"
       />
+    </div>
 
-      <GalleryCompareView
-        v-else-if="compareOpen && detail?.source"
-        key="gallery-compare"
-        :detail="detail as GalleryDetail & { source: GalleryItem }"
-        :full-time="fullTime"
-        @close="closeCompare"
-      />
-
+    <div
+      ref="detailScroller"
+      class="scroll-sth flex min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+      :class="!desktop ? 'mobile-stack-detail' : (!detail && !detailLoading) || compareOpen ? 'hidden' : ''"
+      :data-stack-inactive="(!desktop && ((!detail && !detailLoading) || compareOpen)) || undefined"
+      :inert="(!detail && !detailLoading) || compareOpen || undefined"
+      :aria-hidden="(!detail && !detailLoading) || compareOpen || undefined"
+    >
       <GalleryDetailView
-        v-else
+        v-if="detail || detailLoading"
         :key="'gallery-detail-' + detailKey"
         :detail="detail"
         :detail-loading="detailLoading"
@@ -866,6 +915,18 @@ defineExpose({ openImage, reload })
         @open-compare="openCompare"
         @compose-from="composeFrom"
       />
+    </div>
+
+    <Transition :name="skipNextTransition ? '' : galleryTransition"
+      @before-leave="setPageHidden($event, true)"
+      @before-enter="setPageHidden($event, false)">
+      <div v-if="compareOpen && detail?.source" key="gallery-compare" class="scroll-sth absolute inset-0 z-10 overflow-y-auto bg-paper">
+        <GalleryCompareView
+          :detail="detail as GalleryDetail & { source: GalleryItem }"
+          :full-time="fullTime"
+          @close="closeCompare"
+        />
+      </div>
     </Transition>
 
     <GalleryDialogs

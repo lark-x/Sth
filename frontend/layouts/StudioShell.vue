@@ -46,6 +46,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
 import { useMobilePanel, useRouter, type NavDirection } from '../navigation/context'
+import { blockingGuards } from '../navigation/guards'
 import { prefetchRoute } from '../navigation/prefetch'
 import { pendingDecisionCount } from '../projects/decisions'
 import { routeDepthOf, routeTabOf, workbenchHref, workbenchStep, type MatchedRoute, type PrimaryTab, type WorkbenchStep } from '../router'
@@ -191,7 +192,8 @@ const {
   backScrimRef,
   mobileHistoryRef,
   mobileContent,
-  onBack: fallback => back(fallback),
+  onBack: (fallback, opts) => back(fallback, opts),
+  hasBlockingLeave: target => blockingGuards(props.route, target).length > 0,
 })
 
 function setContextSlot(el: unknown) {

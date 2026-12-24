@@ -121,7 +121,7 @@ describe('useEdgeGesture', () => {
     }
   })
 
-  it('triggers back navigation on depth > 0 route with sthFrom when exceeding distance threshold', () => {
+  it('settles back navigation smoothly on depth > 0 route with sthFrom before calling instant onBack', async () => {
     history.replaceState({ sthFrom: '/diaries' }, '', '/diaries/n1')
     const ctx = setupGesture({ name: 'records', layout: 'page', path: '/diaries/n1', id: 'n1' })
     try {
@@ -132,8 +132,51 @@ describe('useEdgeGesture', () => {
       expect(Number(ctx.backScrim.style.opacity)).toBeGreaterThan(0)
 
       ctx.gesture.endMobileGesture()
-      expect(ctx.onBack).toHaveBeenCalledWith('/diaries')
+      expect(ctx.onBack).not.toHaveBeenCalled()
+      expect(ctx.workspaceSheet.style.transform).toBe('translate3d(100%, 0, 0)')
+      const endEvent = new Event('transitionend') as TransitionEvent
+      Object.defineProperty(endEvent, 'propertyName', { value: 'transform' })
+      ctx.workspaceSheet.dispatchEvent(endEvent)
+      expect(ctx.onBack).toHaveBeenCalledWith('/diaries', { instant: true })
+      await nextTick()
       expect(ctx.gesture.backRendered.value).toBe(false)
+      expect(ctx.workspaceSheet.style.transform).toBe('')
+    } finally {
+      ctx.cleanup()
+    }
+  })
+
+  it('drives local dual-layer mobile stack parallax on full-screen right-swipe and springs back on cancel', async () => {
+    history.replaceState({ sthFrom: '/diaries' }, '', '/diaries/n1')
+    const ctx = setupGesture({ name: 'records', layout: 'page', path: '/diaries/n1', id: 'n1' })
+    const host = document.createElement('div')
+    host.className = 'mobile-stack-host'
+    const list = document.createElement('div')
+    list.className = 'mobile-stack-list'
+    list.dataset.stackInactive = 'true'
+    const detail = document.createElement('div')
+    detail.className = 'mobile-stack-detail'
+    const body = document.createElement('p')
+    detail.appendChild(body)
+    host.append(list, detail)
+    ctx.content.appendChild(host)
+    try {
+      ctx.gesture.startMobileGesture(touchEvent('touchstart', 120, 300, body, 0))
+      ctx.gesture.moveMobileGesture(touchEvent('touchmove', 170, 302, body, 160))
+      expect(ctx.gesture.backRendered.value).toBe(false)
+      expect(detail.classList.contains('mobile-stack-detail--dragging')).toBe(true)
+      expect(list.style.visibility).toBe('visible')
+      expect(detail.style.transform).toBe('translate3d(50px, 0, 0)')
+
+      ctx.gesture.endMobileGesture()
+      expect(ctx.onBack).not.toHaveBeenCalled()
+      expect(detail.style.transform).toBe('translate3d(0, 0, 0)')
+      const endEvent = new Event('transitionend') as TransitionEvent
+      Object.defineProperty(endEvent, 'propertyName', { value: 'transform' })
+      detail.dispatchEvent(endEvent)
+      await nextTick()
+      expect(detail.style.transform).toBe('')
+      expect(list.style.visibility).toBe('')
     } finally {
       ctx.cleanup()
     }
