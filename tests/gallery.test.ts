@@ -30,6 +30,7 @@ type Album = {
   albumId: string;
   name: string;
   itemCount: number;
+  coverHref?: string;
   revision: number;
 };
 
@@ -182,6 +183,7 @@ test('gallery albums, favorites, recycle bin and revisions support the full mana
   const created = call<{ album: Album }>('gallery.album.create', { name: '渡口与船' });
   assert.equal(created.album.name, '渡口与船');
   assert.equal(created.album.itemCount, 0);
+  assert.equal(created.album.coverHref, undefined);
   assert.throws(() => call('gallery.album.create', { name: '渡口与船' }),
     (error: unknown) => (error as { code?: string }).code === 'gallery_album_exists');
 
@@ -195,6 +197,7 @@ test('gallery albums, favorites, recycle bin and revisions support the full mana
   call('gallery.album.add', { albumId: created.album.albumId, keys: [firstKey, secondKey] });
   const albumList = call<{ items: Album[] }>('gallery.album.list', {});
   assert.equal(albumList.items[0]?.itemCount, 2);
+  assert.ok(albumList.items[0]?.coverHref?.startsWith('/api/web/assets/'));
   const albumItems = call<{ items: Item[] }>('gallery.list', { scope: 'album', albumId: created.album.albumId });
   assert.deepEqual(albumItems.items.map(item => item.key).sort(), [firstKey, secondKey].sort());
 
@@ -210,9 +213,11 @@ test('gallery albums, favorites, recycle bin and revisions support the full mana
   assert.equal(call<{ total: number }>('gallery.list', { scope: 'all' }).total, 0);
   assert.equal(call<{ items: Item[] }>('gallery.list', { scope: 'trash' }).items.length, 2);
   assert.deepEqual(call<{ items: Item[] }>('gallery.list', { scope: 'album', albumId: created.album.albumId }).items, []);
+  assert.equal(call<{ items: Album[] }>('gallery.album.list', {}).items[0]?.coverHref, undefined);
 
   const restored = call<{ items: Item[] }>('gallery.restore', { keys: [firstKey] });
   assert.equal(restored.items[0]?.deletedAt, null);
+  assert.equal(call<{ items: Album[] }>('gallery.album.list', {}).items[0]?.coverHref, `/api/web/assets/${first.assetId}/content`);
   assert.equal(call<{ items: Item[] }>('gallery.list', { scope: 'all' }).items[0]?.key, firstKey);
   assert.equal(call<{ items: Item[] }>('gallery.list', { scope: 'trash' }).items[0]?.key, secondKey);
   call('gallery.restore', { keys: [secondKey] });

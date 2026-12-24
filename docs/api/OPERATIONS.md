@@ -5675,7 +5675,7 @@ Read one gallery image with its source, direct derivatives, all versions in the 
 | `source` | 否 | object { key, kind, origin, assetId, mediaId, name, contentType, byteLength, sha256, contentHref, href, createdAt, width, height, favorite, deletedAt, revision, albumIds, usages, parentKey, prompt, service, method, groupId, parameters, sourceText } | 不接受额外属性 |
 | `derived` | 是 | array&lt;object { key, kind, origin, assetId, mediaId, name, contentType, byteLength, sha256, contentHref, href, createdAt, width, height, favorite, deletedAt, revision, albumIds, usages, parentKey, prompt, service, method, groupId, parameters, sourceText }&gt; | 元素约束：不接受额外属性 |
 | `versions` | 是 | array&lt;object { key, kind, origin, assetId, mediaId, name, contentType, byteLength, sha256, contentHref, href, createdAt, width, height, favorite, deletedAt, revision, albumIds, usages, parentKey, prompt, service, method, groupId, parameters, sourceText }&gt; | 元素约束：不接受额外属性 |
-| `albums` | 是 | array&lt;object { albumId, name, itemCount, createdAt, updatedAt, revision }&gt; | 元素约束：不接受额外属性 |
+| `albums` | 是 | array&lt;object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision }&gt; | 元素约束：不接受额外属性 |
 | `usages` | 是 | array&lt;object { projectId, title, kind, href }&gt; | 元素约束：不接受额外属性 |
 
 <a id="gallery-favorite"></a>
@@ -5788,7 +5788,7 @@ List self-created gallery albums with the number of active images in each.
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `items` | 是 | array&lt;object { albumId, name, itemCount, createdAt, updatedAt, revision }&gt; | 元素约束：不接受额外属性 |
+| `items` | 是 | array&lt;object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision }&gt; | 元素约束：不接受额外属性 |
 
 <a id="gallery-album-create"></a>
 
@@ -5808,7 +5808,7 @@ Create a gallery album. Album names are unique ignoring letter case.
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `album` | 是 | object { albumId, name, itemCount, createdAt, updatedAt, revision } | 不接受额外属性 |
+| `album` | 是 | object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision } | 不接受额外属性 |
 
 <a id="gallery-album-rename"></a>
 
@@ -5830,7 +5830,7 @@ Rename an existing gallery album. Send expectedRevision to reject a stale album.
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `album` | 是 | object { albumId, name, itemCount, createdAt, updatedAt, revision } | 不接受额外属性 |
+| `album` | 是 | object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision } | 不接受额外属性 |
 
 <a id="gallery-album-delete"></a>
 
@@ -5872,7 +5872,7 @@ Add one or more gallery images to an album. Existing memberships are left unchan
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `album` | 是 | object { albumId, name, itemCount, createdAt, updatedAt, revision } | 不接受额外属性 |
+| `album` | 是 | object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision } | 不接受额外属性 |
 
 <a id="gallery-album-remove"></a>
 
@@ -5893,7 +5893,7 @@ Remove one or more gallery images from an album without deleting the images.
 
 | 字段 | 必填 | 类型或枚举 | 约束 |
 | --- | --- | --- | --- |
-| `album` | 是 | object { albumId, name, itemCount, createdAt, updatedAt, revision } | 不接受额外属性 |
+| `album` | 是 | object { albumId, name, itemCount, coverHref, createdAt, updatedAt, revision } | 不接受额外属性 |
 
 <a id="art-settings-read"></a>
 

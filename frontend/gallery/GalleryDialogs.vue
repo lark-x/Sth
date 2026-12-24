@@ -3,9 +3,6 @@ import { ref, watch } from 'vue'
 import {
   CheckIcon as Check,
   FolderIcon as Folder,
-  PencilIcon as Pencil,
-  PlusIcon as Plus,
-  TrashIcon as Trash2,
   XMarkIcon as X,
 } from '@heroicons/vue/24/outline'
 import { AtelierSheet } from '../components/atelier'
@@ -22,6 +19,7 @@ const props = defineProps<{
   ideasOpen: boolean
   ideas: { branchId: string; title: string; updatedAt: number }[]
   albumDialogOpen: boolean
+  albumRenameTarget: GalleryAlbum | null
   albums: GalleryAlbum[]
   busy: boolean
   albumPickerOpen: boolean
@@ -36,51 +34,28 @@ const emit = defineEmits<{
   openIdea: [branchId: string]
   'update:albumDialogOpen': [value: boolean]
   createAlbum: [name: string]
-  selectAlbum: [albumId: string]
   renameAlbum: [album: GalleryAlbum, name: string]
-  askDeleteAlbum: [album: GalleryAlbum]
   'update:albumPickerOpen': [value: boolean]
   toggleAlbumPick: [albumId: string]
   applyAlbumPicker: []
   cancelTrash: []
-  confirmTrash: []
+  confirmTrash: [target: { keys: string[]; items: GalleryItem[]; closeDetail?: boolean }]
   cancelDeleteAlbum: []
-  confirmDeleteAlbum: []
+  confirmDeleteAlbum: [target: GalleryAlbum]
 }>()
 
-const newAlbumName = ref('')
-const editingAlbumId = ref('')
-const editingAlbumName = ref('')
+const albumNameInput = ref('')
 
-watch(() => props.albumDialogOpen, open => {
+watch([() => props.albumDialogOpen, () => props.albumRenameTarget], ([open, target]) => {
   if (!open) return
-  newAlbumName.value = ''
-  editingAlbumId.value = ''
-  editingAlbumName.value = ''
+  albumNameInput.value = target ? target.name : ''
 })
 
-function submitNewAlbum() {
-  const name = newAlbumName.value.trim()
+function submitAlbumForm() {
+  const name = albumNameInput.value.trim()
   if (!name || props.busy) return
-  emit('createAlbum', name)
-  newAlbumName.value = ''
-}
-
-function startRename(album: GalleryAlbum) {
-  editingAlbumId.value = album.albumId
-  editingAlbumName.value = album.name
-}
-
-function cancelRename() {
-  editingAlbumId.value = ''
-  editingAlbumName.value = ''
-}
-
-function submitRename(album: GalleryAlbum) {
-  const name = editingAlbumName.value.trim()
-  if (!name || props.busy) return
-  emit('renameAlbum', album, name)
-  cancelRename()
+  if (props.albumRenameTarget) emit('renameAlbum', props.albumRenameTarget, name)
+  else emit('createAlbum', name)
 }
 </script>
 
@@ -115,62 +90,35 @@ function submitRename(album: GalleryAlbum) {
   </Dialog>
 
   <Dialog :open="props.albumDialogOpen" @update:open="emit('update:albumDialogOpen', $event)">
-    <AtelierSheet class="md:max-w-lg" @close="emit('update:albumDialogOpen', false)">
+    <AtelierSheet class="md:max-w-md" @close="emit('update:albumDialogOpen', false)">
       <template #header>
         <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
-          <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">相册</DialogTitle>
-          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭相册" @click="emit('update:albumDialogOpen', false)">
+          <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">
+            {{ props.albumRenameTarget ? '重命名相册' : '新建相册' }}
+          </DialogTitle>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭相册表单" @click="emit('update:albumDialogOpen', false)">
             <X class="size-4.5" aria-hidden="true" />
           </Button>
         </div>
       </template>
-      <div class="scroll-sth min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
-        <DialogDescription class="px-1 text-meta text-ink-3">一张图片可以加入多个相册；移出相册不会删除图片。</DialogDescription>
-        <form class="flex gap-2" @submit.prevent="submitNewAlbum">
-          <Input v-model="newAlbumName" maxlength="80" placeholder="新相册名称" aria-label="新相册名称" class="rounded-full bg-chip border-0 px-4" />
-          <Button type="submit" class="shrink-0 rounded-full px-4" :disabled="props.busy || !newAlbumName.trim()">
-            <Plus class="size-4" aria-hidden="true" />新建
+      <form class="space-y-4 p-4" @submit.prevent="submitAlbumForm">
+        <DialogDescription class="px-1 text-meta text-ink-3">
+          {{ props.albumRenameTarget ? '修改相册名称，不会影响相册内的图片。' : '一张图片可以加入多个相册；移出相册不会删除图片。' }}
+        </DialogDescription>
+        <Input
+          v-model="albumNameInput"
+          maxlength="80"
+          :placeholder="props.albumRenameTarget ? '相册名称' : '新相册名称'"
+          :aria-label="props.albumRenameTarget ? '相册名称' : '新相册名称'"
+          class="rounded-full border-0 bg-chip px-4"
+        />
+        <div class="flex gap-2">
+          <Button type="button" variant="outline" class="h-11 flex-1 rounded-full" @click="emit('update:albumDialogOpen', false)">取消</Button>
+          <Button type="submit" class="h-11 flex-1 rounded-full" :disabled="props.busy || !albumNameInput.trim()">
+            {{ props.albumRenameTarget ? '保存' : '创建' }}
           </Button>
-        </form>
-        <div v-if="props.albums.length" class="ios-group ios-list [--ios-divider-inset:2.75rem]">
-          <div v-for="album in props.albums" :key="album.albumId" class="flex min-h-12 items-center gap-1 px-2 py-1">
-            <template v-if="editingAlbumId === album.albumId">
-              <Input
-                v-model="editingAlbumName"
-                maxlength="80"
-                class="flex-1 border-0 bg-chip rounded-lg"
-                :aria-label="`重命名 ${album.name}`"
-                @keydown.enter.prevent="submitRename(album)"
-                @keydown.escape.prevent="cancelRename"
-              />
-              <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="保存相册名称" :disabled="props.busy" @click="submitRename(album)">
-                <Check class="size-4" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" class="rounded-full" aria-label="取消重命名" @click="cancelRename">
-                <X class="size-4" aria-hidden="true" />
-              </Button>
-            </template>
-            <template v-else>
-              <button
-                type="button"
-                class="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 text-left transition active:bg-chip"
-                @click="emit('selectAlbum', album.albumId)"
-              >
-                <Folder class="size-4.5 shrink-0 text-ink-3" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ album.name }}</span>
-                <span class="rounded-full bg-chip px-2 py-0.5 text-cap tabular-nums text-ink-3">{{ album.itemCount }}</span>
-              </button>
-              <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`重命名 ${album.name}`" @click="startRename(album)">
-                <Pencil class="size-4" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" class="rounded-full text-ink-2" :aria-label="`删除 ${album.name}`" @click="emit('askDeleteAlbum', album)">
-                <Trash2 class="size-4" aria-hidden="true" />
-              </Button>
-            </template>
-          </div>
         </div>
-        <p v-else class="ios-group px-4 py-5 text-center text-ui text-ink-3">还没有相册，先创建一个。</p>
-      </div>
+      </form>
     </AtelierSheet>
   </Dialog>
 
@@ -237,7 +185,7 @@ function submitRename(album: GalleryAlbum) {
       </div>
       <AlertDialogFooter>
         <AlertDialogCancel>取消</AlertDialogCancel>
-        <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="emit('confirmTrash')">
+        <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="props.trashTarget && emit('confirmTrash', props.trashTarget)">
           移入回收站
         </AlertDialogAction>
       </AlertDialogFooter>
@@ -254,7 +202,7 @@ function submitRename(album: GalleryAlbum) {
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>取消</AlertDialogCancel>
-        <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="emit('confirmDeleteAlbum')">
+        <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="props.albumDeleteTarget && emit('confirmDeleteAlbum', props.albumDeleteTarget)">
           删除相册
         </AlertDialogAction>
       </AlertDialogFooter>

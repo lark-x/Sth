@@ -879,7 +879,7 @@ export interface OperationContracts {
   "gallery.read": {
     effect: "read";
     input: { key: string };
-    output: { item: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; source?: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; derived: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; versions: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; albums: Array<{ albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number }>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }> };
+    output: { item: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; source?: { key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }; derived: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; versions: Array<{ key: string; kind: "asset" | "media"; origin: "imported" | "generated"; assetId?: string; mediaId?: string; name?: string; contentType: string; byteLength: number; sha256: string; contentHref: string; href: string; createdAt: string | null; width?: number; height?: number; favorite: boolean; deletedAt: string | null; revision: number; albumIds: Array<string>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }>; parentKey?: string; prompt?: string; service?: string; method?: string; groupId?: string; parameters?: Record<string, string | number | boolean>; sourceText?: string }>; albums: Array<{ albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number }>; usages: Array<{ projectId: string; title: string; kind: "illustration" | "reference"; href?: string }> };
   };
   "gallery.favorite": {
     effect: "write";
@@ -904,17 +904,17 @@ export interface OperationContracts {
   "gallery.album.list": {
     effect: "read";
     input: Record<string, never>;
-    output: { items: Array<{ albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number }> };
+    output: { items: Array<{ albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number }> };
   };
   "gallery.album.create": {
     effect: "write";
     input: { name: string };
-    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+    output: { album: { albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number } };
   };
   "gallery.album.rename": {
     effect: "write";
     input: { albumId: string; name: string; expectedRevision?: number };
-    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+    output: { album: { albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number } };
   };
   "gallery.album.delete": {
     effect: "write";
@@ -924,12 +924,12 @@ export interface OperationContracts {
   "gallery.album.add": {
     effect: "write";
     input: { albumId: string; keys: Array<string> };
-    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+    output: { album: { albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number } };
   };
   "gallery.album.remove": {
     effect: "write";
     input: { albumId: string; keys: Array<string> };
-    output: { album: { albumId: string; name: string; itemCount: number; createdAt: string; updatedAt: string; revision: number } };
+    output: { album: { albumId: string; name: string; itemCount: number; coverHref?: string; createdAt: string; updatedAt: string; revision: number } };
   };
   "art.settings.read": {
     effect: "read";

@@ -323,22 +323,45 @@ export function readItemsByKeys(db: DatabaseSync, keys: string[]) {
   return keys.map(key => byKey.get(key)).filter((item): item is GalleryItem => Boolean(item));
 }
 
+function coverHrefForKey(db: DatabaseSync, key: string | null): string | undefined {
+  if (!key) return undefined;
+  try {
+    const parsed = parseKey(key);
+    if (!sourceExists(db, parsed)) return undefined;
+    if (parsed.kind === 'asset') {
+      const assetId = parsed.id.includes('~') ? parsed.id.slice(0, parsed.id.indexOf('~')) : parsed.id;
+      return `/api/web/assets/${encodeURIComponent(assetId)}/content`;
+    }
+    return `/api/web/media/${encodeURIComponent(parsed.id)}/content`;
+  } catch {
+    return undefined;
+  }
+}
+
 export function albumRows(db: DatabaseSync, clause = '', params: Param[] = []): Album[] {
   const rows = db.prepare(`SELECT al.album_id AS albumId, al.name AS name,
       al.created_at AS createdAt, al.updated_at AS updatedAt, al.revision AS revision,
       (SELECT COUNT(*) FROM gallery_album_images ai
         LEFT JOIN gallery_images g ON g.image_key = ai.image_key
-        WHERE ai.album_id = al.album_id AND g.deleted_at IS NULL) AS itemCount
+        WHERE ai.album_id = al.album_id AND g.deleted_at IS NULL) AS itemCount,
+      (SELECT ai.image_key FROM gallery_album_images ai
+        LEFT JOIN gallery_images g ON g.image_key = ai.image_key
+        WHERE ai.album_id = al.album_id AND g.deleted_at IS NULL
+        ORDER BY ai.added_at DESC, ai.image_key DESC LIMIT 1) AS coverKey
     FROM gallery_albums al ${clause}
     ORDER BY lower(al.name), al.created_at`).all(...params) as unknown as AlbumRow[];
-  return rows.map(row => ({
-    albumId: row.albumId,
-    name: row.name,
-    itemCount: Number(row.itemCount),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    revision: Number(row.revision),
-  }));
+  return rows.map(row => {
+    const coverHref = coverHrefForKey(db, row.coverKey);
+    return {
+      albumId: row.albumId,
+      name: row.name,
+      itemCount: Number(row.itemCount),
+      ...(coverHref ? { coverHref } : {}),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      revision: Number(row.revision),
+    };
+  });
 }
 
 export function getAlbum(db: DatabaseSync, albumId: string) {

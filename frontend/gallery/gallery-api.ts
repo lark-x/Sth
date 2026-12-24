@@ -43,6 +43,7 @@ export interface GalleryAlbum {
   albumId: string
   name: string
   itemCount: number
+  coverHref?: string
   createdAt: string
   updatedAt: string
   revision: number

@@ -63429,6 +63429,10 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "coverHref": {
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "createdAt": {
                   "type": "string"
                 },
@@ -64675,6 +64679,10 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "coverHref": {
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "createdAt": {
                   "type": "string"
                 },
@@ -64742,6 +64750,10 @@
               "itemCount": {
                 "minimum": 0,
                 "type": "integer"
+              },
+              "coverHref": {
+                "minLength": 1,
+                "type": "string"
               },
               "createdAt": {
                 "type": "string"
@@ -64820,6 +64832,10 @@
               "itemCount": {
                 "minimum": 0,
                 "type": "integer"
+              },
+              "coverHref": {
+                "minLength": 1,
+                "type": "string"
               },
               "createdAt": {
                 "type": "string"
@@ -64935,6 +64951,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "coverHref": {
+                "minLength": 1,
+                "type": "string"
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -65012,6 +65032,10 @@
               "itemCount": {
                 "minimum": 0,
                 "type": "integer"
+              },
+              "coverHref": {
+                "minLength": 1,
+                "type": "string"
               },
               "createdAt": {
                 "type": "string"

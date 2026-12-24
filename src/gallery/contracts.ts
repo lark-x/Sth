@@ -54,6 +54,7 @@ export const album = Type.Object({
   albumId: Type.String({ minLength: 1, maxLength: 128 }),
   name: Type.String({ minLength: 1, maxLength: 80 }),
   itemCount: Type.Integer({ minimum: 0 }),
+  coverHref: Type.Optional(Type.String({ minLength: 1 })),
   createdAt: Type.String(),
   updatedAt: Type.String(),
   revision,
@@ -95,6 +96,7 @@ export interface AlbumRow {
   albumId: string;
   name: string;
   itemCount: number;
+  coverKey: string | null;
   createdAt: string;
   updatedAt: string;
   revision: number;

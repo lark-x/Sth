@@ -67,6 +67,8 @@ function setPageHidden(el: Element, hidden: boolean) {
 }
 
 const albumDialogOpen = ref(false)
+const albumRenameTarget = ref<GalleryAlbum | null>(null)
+const reopenPickerAfterCreate = ref(false)
 const albumPickerOpen = ref(false)
 const albumPickerMode = ref<'detail' | 'batch'>('batch')
 const albumPickerSelected = ref<string[]>([])
@@ -194,6 +196,19 @@ async function reload(silent = false) {
   if (!silent) loading.value = true
   error.value = ''
   try {
+    if (scope.value === 'album' && !albumFilter.value) {
+      await loadAlbums()
+      if (sequence !== listSequence) return
+      items.value = []
+      total.value = albums.value.length
+      selectedKeys.value = []
+      if (detailKey.value) {
+        const key = detailKey.value
+        const fresh = await galleryApi.readGallery(key)
+        if (detailKey.value === key) detail.value = fresh
+      }
+      return
+    }
     const result = await galleryApi.loadGallery({
       scope: scope.value,
       ...(scope.value === 'album' && albumFilter.value ? { albumId: albumFilter.value } : {}),
@@ -210,7 +225,15 @@ async function reload(silent = false) {
       if (detailKey.value === key) detail.value = fresh
     }
   } catch (value) {
-    if (sequence === listSequence) error.value = friendlyError(value)
+    if (sequence !== listSequence) return
+    if (value instanceof ApiError && value.code === 'gallery_album_not_found' && scope.value === 'album') {
+      albumFilter.value = ''
+      items.value = []
+      await loadAlbums(true)
+      total.value = albums.value.length
+      return
+    }
+    error.value = friendlyError(value)
   } finally {
     if (sequence === listSequence) {
       loading.value = false
@@ -379,7 +402,6 @@ async function syncLocation() {
 watch(routePath, syncLocation)
 
 function applyScope(next: GalleryScope) {
-  if (next === 'album') { openAlbumDialog(); return }
   scope.value = next
   albumFilter.value = ''
   selecting.value = false
@@ -390,7 +412,6 @@ function applyScope(next: GalleryScope) {
 function selectAlbum(albumId: string) {
   scope.value = 'album'
   albumFilter.value = albumId
-  albumDialogOpen.value = false
   selecting.value = false
   selectedKeys.value = []
   query.value = ''
@@ -504,8 +525,7 @@ function askTrashCurrent() {
   trashTarget.value = { keys: [item.key], items: [item], closeDetail: true }
 }
 
-async function confirmTrash() {
-  const target = trashTarget.value
+async function confirmTrash(target = trashTarget.value) {
   if (!target) return
   busy.value = true
   try {
@@ -554,9 +574,16 @@ async function restoreCurrent() {
   }
 }
 
-function openAlbumDialog() {
+function openCreateAlbum(fromPicker = false) {
+  albumRenameTarget.value = null
+  reopenPickerAfterCreate.value = fromPicker
   albumDialogOpen.value = true
-  void loadAlbums(true)
+}
+
+function openRenameAlbum(album: GalleryAlbum) {
+  albumRenameTarget.value = album
+  reopenPickerAfterCreate.value = false
+  albumDialogOpen.value = true
 }
 
 async function createNewAlbum(rawName: string) {
@@ -564,9 +591,16 @@ async function createNewAlbum(rawName: string) {
   if (!name || busy.value) return
   busy.value = true
   try {
-    await galleryApi.createAlbum(name)
+    const created = await galleryApi.createAlbum(name)
+    albumDialogOpen.value = false
     notify('已创建相册')
     await loadAlbums(true)
+    if (scope.value === 'album' && !albumFilter.value) total.value = albums.value.length
+    if (reopenPickerAfterCreate.value) {
+      reopenPickerAfterCreate.value = false
+      albumPickerSelected.value = [created.album.albumId]
+      albumPickerOpen.value = true
+    }
   } catch (value) {
     notify(friendlyError(value))
   } finally {
@@ -580,6 +614,8 @@ async function saveRenameAlbum(album: GalleryAlbum, rawName: string) {
   busy.value = true
   try {
     await galleryApi.renameAlbum(album.albumId, name, album.revision)
+    albumDialogOpen.value = false
+    albumRenameTarget.value = null
     notify('已重命名相册')
     await loadAlbums(true)
   } catch (value) {
@@ -594,15 +630,13 @@ function askDeleteAlbum(album: GalleryAlbum) {
   albumDeleteTarget.value = album
 }
 
-async function confirmDeleteAlbum() {
-  const target = albumDeleteTarget.value
+async function confirmDeleteAlbum(target = albumDeleteTarget.value) {
   if (!target) return
   busy.value = true
   try {
     await galleryApi.deleteAlbum(target.albumId, target.revision)
     albumDeleteTarget.value = null
     if (scope.value === 'album' && albumFilter.value === target.albumId) {
-      scope.value = 'all'
       albumFilter.value = ''
     }
     notify('已删除相册，图片仍保留在图库')
@@ -617,7 +651,7 @@ async function confirmDeleteAlbum() {
 function openAlbumPicker(mode: 'detail' | 'batch') {
   albumPickerMode.value = mode
   albumPickerSelected.value = []
-  if (!albums.value.length) { openAlbumDialog(); return }
+  if (!albums.value.length) { openCreateAlbum(true); return }
   albumPickerOpen.value = true
 }
 
@@ -706,6 +740,7 @@ function selectIdea() {
 
 watch(query, () => {
   if (!loadedOnce.value) return
+  if (scope.value === 'album' && !albumFilter.value) return
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     selecting.value = false
@@ -779,7 +814,10 @@ defineExpose({ openImage, reload })
         @open-ideas="openIdeas"
         @open-file-picker="openFilePicker"
         @apply-scope="applyScope"
-        @open-album-dialog="openAlbumDialog"
+        @select-album="selectAlbum"
+        @open-create-album="openCreateAlbum()"
+        @open-rename-album="openRenameAlbum"
+        @ask-delete-album="askDeleteAlbum"
         @toggle-selecting="toggleSelecting"
         @select-all="selectAll"
         @reload="reload()"
@@ -834,6 +872,7 @@ defineExpose({ openImage, reload })
       v-model:ideas-open="ideasOpen"
       :ideas="ideas"
       v-model:album-dialog-open="albumDialogOpen"
+      :album-rename-target="albumRenameTarget"
       :albums="albums"
       :busy="busy"
       v-model:album-picker-open="albumPickerOpen"
@@ -843,9 +882,7 @@ defineExpose({ openImage, reload })
       :album-delete-target="albumDeleteTarget"
       @open-idea="branchId => { ideasOpen = false; navigate('/gallery?compose=&branch=' + encodeURIComponent(branchId)) }"
       @create-album="createNewAlbum"
-      @select-album="selectAlbum"
       @rename-album="saveRenameAlbum"
-      @ask-delete-album="askDeleteAlbum"
       @toggle-album-pick="toggleAlbumPick"
       @apply-album-picker="applyAlbumPicker"
       @cancel-trash="trashTarget = null"

@@ -2,11 +2,13 @@
 import {
   ExclamationCircleIcon as AlertCircle,
   CheckIcon as Check,
+  ChevronLeftIcon as ChevronLeft,
   ClockIcon as Clock,
   FolderIcon as Folder,
   FolderPlusIcon as FolderPlus,
   HeartIcon as Heart,
   PhotoIcon as Images,
+  EllipsisHorizontalIcon as MoreHorizontal,
   PlusIcon as Plus,
   ArrowPathIcon as RefreshCw,
   ArrowUturnLeftIcon as RotateCcw,
@@ -24,6 +26,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
 import MobileMenuButton from '../layouts/MobileMenuButton.vue'
+import GalleryAlbumsView from './GalleryAlbumsView.vue'
 import type { GalleryAlbum, GalleryItem, GalleryScope } from './gallery-api'
 import { aspectNumber, clockText, imageTitle } from './gallery-format'
 
@@ -66,7 +69,10 @@ const emit = defineEmits<{
   openIdeas: []
   openFilePicker: []
   applyScope: [scope: GalleryScope]
-  openAlbumDialog: []
+  selectAlbum: [albumId: string]
+  openCreateAlbum: []
+  openRenameAlbum: [album: GalleryAlbum]
+  askDeleteAlbum: [album: GalleryAlbum]
   toggleSelecting: []
   selectAll: []
   reload: []
@@ -110,7 +116,9 @@ const emit = defineEmits<{
       <header class="hidden items-end justify-between gap-4 lg:flex">
         <div class="space-y-1.5">
           <h1 class="page-title text-ink">图库</h1>
-          <p class="text-meta text-ink-3">{{ total }} 张图片</p>
+          <p class="text-meta text-ink-3">
+            {{ scope === 'album' && !albumFilter ? `${albums.length} 个相册` : scope === 'album' && currentAlbum ? `${currentAlbum.name} · ${total} 张图片` : `${total} 张图片` }}
+          </p>
         </div>
         <div class="flex items-center gap-2">
           <Button type="button" variant="ghost" @click="emit('openIdeas')"><Clock class="size-4" />最近构思</Button>
@@ -153,7 +161,7 @@ const emit = defineEmits<{
           class="shrink-0 rounded-full px-3"
           :class="scope === 'album' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
           :aria-pressed="scope === 'album'"
-          @click="emit('openAlbumDialog')"
+          @click="emit('applyScope', 'album')"
         >
           <Folder class="hidden size-4 sm:block" aria-hidden="true" />相册
           <span v-if="albums.length && desktop" class="opacity-70">{{ albums.length }}</span>
@@ -168,16 +176,6 @@ const emit = defineEmits<{
           @click="emit('applyScope', 'trash')"
         >
           <Trash2 class="hidden size-4 sm:block" aria-hidden="true" />回收站
-        </Button>
-        <Button
-          v-if="scope === 'album' && currentAlbum"
-          type="button"
-          size="sm"
-          variant="ghost"
-          class="shrink-0 rounded-full bg-accent-brand-soft px-3 text-accent-brand"
-          @click="emit('applyScope', 'all')"
-        >
-          {{ currentAlbum.name }}<X class="size-3.5" aria-hidden="true" />
         </Button>
 
         <div class="ml-auto flex shrink-0 items-center sm:gap-1.5">
@@ -202,7 +200,7 @@ const emit = defineEmits<{
           >
             <Search class="size-4" aria-hidden="true" />
           </Button>
-          <Button v-if="items.length" type="button" variant="ghost" size="sm" class="rounded-full max-sm:px-2" @click="emit('toggleSelecting')">
+          <Button v-if="items.length && !(scope === 'album' && !albumFilter)" type="button" variant="ghost" size="sm" class="rounded-full max-sm:px-2" @click="emit('toggleSelecting')">
             {{ selecting ? '完成' : '选择' }}
           </Button>
         </div>
@@ -220,43 +218,90 @@ const emit = defineEmits<{
         />
       </label>
 
-      <div v-if="selecting" class="mt-3 flex items-center gap-2 text-meta text-ink-3">
-        <Button type="button" variant="ghost" size="sm" @click="emit('selectAll')">
-          {{ allSelected ? '取消全选' : '全选当前' }}
-        </Button>
-        <span>已选 {{ selectedKeys.length }} 张</span>
-      </div>
+      <GalleryAlbumsView
+        v-if="scope === 'album' && !albumFilter"
+        :albums="albums"
+        :query="query"
+        :loading="loading"
+        :loaded-once="loadedOnce"
+        :busy="busy"
+        @select-album="emit('selectAlbum', $event)"
+        @create-album="emit('openCreateAlbum')"
+        @rename-album="emit('openRenameAlbum', $event)"
+        @delete-album="emit('askDeleteAlbum', $event)"
+      />
 
-      <div v-if="error" role="alert" class="mt-4 flex items-center gap-3 rounded-xl border border-destructive/30 bg-paper px-3 py-2 text-ui text-brand">
-        <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
-        <span class="min-w-0 flex-1">{{ error }}</span>
-        <Button type="button" variant="ghost" size="sm" @click="emit('reload')">
-          <RefreshCw class="size-3.5" aria-hidden="true" />重试
-        </Button>
-      </div>
-
-      <div v-if="loading && !items.length" class="flex min-h-72 flex-col items-center justify-center gap-3 text-ui text-ink-3" role="status">
-        <RefreshCw class="size-5 animate-spin" aria-hidden="true" />
-        正在读取图库…
-      </div>
-
-      <div v-else-if="!items.length && loadedOnce" class="flex min-h-72 flex-col items-center justify-center px-6 text-center">
-        <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-side text-ink-2">
-          <Images class="size-7" aria-hidden="true" />
-        </div>
-        <h2 class="text-head font-semibold text-ink">{{ emptyTitle }}</h2>
-        <p class="mt-2 max-w-md text-ui text-ink-2">{{ emptyText }}</p>
-        <div v-if="scope !== 'trash'" class="mt-5 flex flex-wrap justify-center gap-2">
-          <Button type="button" variant="outline" :disabled="uploading" @click="emit('openFilePicker')">
-            <Upload class="size-4" aria-hidden="true" />导入图片
+      <template v-else>
+        <div v-if="scope === 'album' && albumFilter && currentAlbum" data-album-header class="mt-3 flex items-center gap-2 rounded-2xl bg-side/70 px-2 py-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="shrink-0 rounded-full px-2.5 text-ink-2"
+            aria-label="返回全部相册"
+            @click="emit('applyScope', 'album')"
+          >
+            <ChevronLeft class="size-4" aria-hidden="true" />相册
           </Button>
-          <Button type="button" @click="emit('composeNew')">
-            <Sparkles class="size-4" aria-hidden="true" />新建构思
+          <h2 class="min-w-0 flex-1 truncate text-ui font-semibold text-ink">{{ currentAlbum.name }}</h2>
+          <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ total }} 张</span>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button type="button" variant="ghost" size="icon" class="size-9 shrink-0 rounded-full text-ink-2" aria-label="相册操作">
+                <MoreHorizontal class="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openRenameAlbum', currentAlbum)">
+                重命名
+              </DropdownMenuItem>
+              <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('askDeleteAlbum', currentAlbum)">
+                删除相册
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div v-if="selecting" class="mt-3 flex items-center gap-2 text-meta text-ink-3">
+          <Button type="button" variant="ghost" size="sm" @click="emit('selectAll')">
+            {{ allSelected ? '取消全选' : '全选当前' }}
+          </Button>
+          <span>已选 {{ selectedKeys.length }} 张</span>
+        </div>
+
+        <div v-if="error" role="alert" class="mt-4 flex items-center gap-3 rounded-xl border border-destructive/30 bg-paper px-3 py-2 text-ui text-brand">
+          <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
+          <span class="min-w-0 flex-1">{{ error }}</span>
+          <Button type="button" variant="ghost" size="sm" @click="emit('reload')">
+            <RefreshCw class="size-3.5" aria-hidden="true" />重试
           </Button>
         </div>
-      </div>
 
-      <div v-else class="mt-4 space-y-8">
+        <div v-if="loading && !items.length" class="flex min-h-72 flex-col items-center justify-center gap-3 text-ui text-ink-3" role="status">
+          <RefreshCw class="size-5 animate-spin" aria-hidden="true" />
+          正在读取图库…
+        </div>
+
+        <div v-else-if="!items.length && loadedOnce" class="flex min-h-72 flex-col items-center justify-center px-6 text-center">
+          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-side text-ink-2">
+            <Images class="size-7" aria-hidden="true" />
+          </div>
+          <h2 class="text-head font-semibold text-ink">{{ emptyTitle }}</h2>
+          <p class="mt-2 max-w-md text-ui text-ink-2">{{ emptyText }}</p>
+          <div v-if="scope !== 'trash'" class="mt-5 flex flex-wrap justify-center gap-2">
+            <Button v-if="scope === 'album' && albumFilter" type="button" variant="outline" @click="emit('applyScope', 'album')">
+              返回相册列表
+            </Button>
+            <Button type="button" variant="outline" :disabled="uploading" @click="emit('openFilePicker')">
+              <Upload class="size-4" aria-hidden="true" />导入图片
+            </Button>
+            <Button type="button" @click="emit('composeNew')">
+              <Sparkles class="size-4" aria-hidden="true" />新建构思
+            </Button>
+          </div>
+        </div>
+
+        <div v-else class="mt-4 space-y-8">
         <section v-for="group in groups" :key="group.key">
           <div class="mb-3 flex items-baseline justify-between gap-3">
             <h2 class="text-ui font-semibold text-ink">{{ group.label }}</h2>
@@ -327,6 +372,7 @@ const emit = defineEmits<{
           </div>
         </section>
       </div>
+      </template>
     </div>
 
     <div
