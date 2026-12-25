@@ -48,7 +48,7 @@ const mobileSheetDrag = useSheetDrag({ onClose: () => emit('close') })
       role="dialog"
       aria-modal="true"
       aria-label="版本与操作"
-      class="atelier-drawer absolute inset-x-0 bottom-0 z-40 max-h-[90%] overflow-y-auto rounded-t-3xl border-t border-line bg-sheet-bg p-5"
+      class="atelier-drawer absolute inset-x-0 bottom-0 z-40 max-h-[90%] overflow-y-auto rounded-t-3xl border-t border-line bg-sheet-bg px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]"
       @touchstart.passive="mobileSheetDrag.onTouchStart"
       @touchmove="mobileSheetDrag.onTouchMove"
       @touchend="mobileSheetDrag.onTouchEnd()"

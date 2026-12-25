@@ -100,6 +100,63 @@ describe('Vue SFC smoke mounts', () => {
     expect(navigate).toHaveBeenCalledWith('/')
   })
 
+  it('shows MobileTabBar only on depth-0 mobile root routes and hides it on detail/nested routes', async () => {
+    const origMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    try {
+      const mountAt = (path: string) => {
+        const routePath = ref(path)
+        const route = matchRoute(path)
+        return mount(StudioShell, {
+          props: {
+            route,
+            activeProjectId: route.name === 'projects' ? route.id : undefined,
+            activeStep: route.name === 'projects' ? route.step : undefined,
+          },
+          global: {
+            provide: {
+              [ROUTER_KEY as symbol]: {
+                routePath,
+                route: computed(() => matchRoute(routePath.value)),
+                navigate: vi.fn(),
+                replace: vi.fn(),
+                openSearch: vi.fn(),
+              },
+            },
+            stubs: {
+              AiConnectDialog: true,
+              ActivityDialog: true,
+              AssetPickerUpload: true,
+              ReadingOptions: true,
+            },
+          },
+        })
+      }
+
+      for (const rootPath of ['/', '/diaries', '/books', '/gallery']) {
+        const wrapper = mountAt(rootPath)
+        expect(wrapper.find('[data-mobile-tabbar]').exists(), rootPath).toBe(true)
+        wrapper.unmount()
+      }
+      for (const nestedPath of ['/diaries/n-1', '/projects/p-1?step=story', '/gallery?album=a-1', '/gallery?image=i-1', '/settings', '/jobs']) {
+        const wrapper = mountAt(nestedPath)
+        expect(wrapper.find('[data-mobile-tabbar]').exists(), nestedPath).toBe(false)
+        wrapper.unmount()
+      }
+    } finally {
+      window.matchMedia = origMatchMedia
+    }
+  })
+
   it('applies immersive classes directly on StoryProse when immersive=true', () => {
     const normal = mount(StoryProse, { props: { modelValue: '第一段' } })
     expect(normal.find('.prose-sth').classes()).toContain('ProseMirror')

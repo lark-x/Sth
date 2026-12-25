@@ -94,10 +94,10 @@ function reviewHref(item: ProvenanceState) {
     class="shrink-0 space-y-3 md:col-start-1"
     :aria-busy="state === 'loading'"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2" :class="!items.length && 'max-md:h-0 max-md:overflow-hidden'">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <h2
         id="today-review"
-        class="text-head font-semibold tracking-tight text-ink max-md:sr-only"
+        class="text-head font-semibold tracking-tight text-ink"
       >待我过目</h2>
       <AtelierSegmented
         v-if="items.length"

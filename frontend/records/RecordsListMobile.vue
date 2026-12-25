@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import {
   BookOpenIcon as BookOpenText,
   CheckIcon as Check,
@@ -14,25 +15,17 @@ import {
   MagnifyingGlassIcon as Search,
   PencilSquareIcon as SquarePen,
 } from '@/components/icons/solar'
-import { AtelierSegmented } from '@/components/atelier'
+import { AtelierActionSheet, AtelierSegmented, type ActionSheetItem } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import type { Diary } from '../api/types'
 import { LIBRARY } from '../library/library'
 import { noteListPreview } from '../lib/text-preview'
-import MobileMenuButton from '../layouts/MobileMenuButton.vue'
+import MobileSettingsButton from '../layouts/MobileSettingsButton.vue'
 import type { useRecordBatch } from './batch'
 import { RECORDS } from './store'
 
-defineProps<{
+const props = defineProps<{
   activeId?: string
   showEditorOnMobile: boolean
   projectNameById: ReadonlyMap<string, string>
@@ -65,6 +58,33 @@ const emit = defineEmits<{
   reloadList: []
 }>()
 
+const moreOpen = ref(false)
+const scopeOpen = ref(false)
+
+const moreItems = computed<ActionSheetItem[]>(() => [
+  { id: 'cluster', label: '新建故事团', icon: Layers, group: 0 },
+  { id: 'research', label: '故事与典故', icon: BookOpenText, group: 0 },
+  { id: 'search', label: '全站搜索', icon: Search, group: 0 },
+  { id: 'batch', label: '多选', description: '批量整理建议在电脑端操作', icon: ListChecks, group: 1 },
+])
+
+const scopeItems = computed<ActionSheetItem[]>(() => [
+  { id: 'all', label: '全部范围', active: RECORDS.scope === 'all' },
+  { id: 'unassigned', label: '通用脑洞池', active: RECORDS.scope === 'unassigned' },
+  ...LIBRARY.projects.map(project => ({
+    id: project.projectId,
+    label: project.title,
+    active: RECORDS.scope === project.projectId,
+  })),
+])
+
+function onMoreSelect(id: string) {
+  if (id === 'batch') props.controller.start()
+  else if (id === 'cluster') emit('openClusterCreate')
+  else if (id === 'research') emit('navigate', '/research/find')
+  else if (id === 'search') emit('openSearch')
+}
+
 function recordClock(item: Diary) {
   if (!item.updatedAt) return ''
   const date = new Date(item.updatedAt)
@@ -80,56 +100,61 @@ function recordClock(item: Diary) {
     class="flex min-h-0 flex-1 flex-col bg-paper"
   >
     <header class="mobile-header flex-none" data-mobile-toolbar>
-      <MobileMenuButton v-if="!controller.batch.selecting && !controller.batch.pending" />
-      <Button
-        v-else-if="controller.batch.selecting"
-        type="button"
-        variant="ghost"
-        size="sm"
-        class="min-h-11 rounded-full px-3 text-row text-ink-2"
-        @click="controller.start"
-      >
-        取消
-      </Button>
-      <h1 class="mobile-title">{{ controller.batch.selecting ? '选择记录' : '记录' }}</h1>
-      <div v-if="!controller.batch.selecting && !controller.batch.pending" class="mobile-pill">
-        <Button type="button" variant="ghost" size="icon" aria-label="新建记录" @click="emit('navigate', '/diaries/new')">
-          <SquarePen class="size-5" aria-hidden="true" />
+      <template v-if="!controller.batch.selecting && !controller.batch.pending">
+        <h1 class="mobile-root-title">记录</h1>
+        <div class="mobile-pill">
+          <Button type="button" variant="ghost" size="icon" aria-label="新建记录" @click="emit('navigate', '/diaries/new')">
+            <SquarePen class="size-5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="记录列表更多操作"
+            data-global-search-trigger
+            aria-haspopup="dialog"
+            :aria-expanded="moreOpen"
+            @click="moreOpen = true"
+          >
+            <MoreHorizontal class="size-5" aria-hidden="true" />
+          </Button>
+          <MobileSettingsButton />
+        </div>
+      </template>
+      <template v-else>
+        <Button
+          v-if="controller.batch.selecting"
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="min-h-11 rounded-full px-3 text-row text-ink-2"
+          @click="controller.start"
+        >
+          取消
         </Button>
-        <DropdownMenu :modal="false">
-          <DropdownMenuTrigger as-child>
-            <Button variant="ghost" size="icon" aria-label="记录列表更多操作" data-global-search-trigger>
-              <MoreHorizontal class="size-5" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="w-48 rounded-2xl bg-paper p-1.5">
-            <DropdownMenuItem class="min-h-11 text-row" @select="controller.start"><ListChecks />多选</DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 text-row" @select="emit('openClusterCreate')"><Layers />新建故事团</DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 text-row" @select="emit('navigate', '/research/find')"><BookOpenText />故事与典故</DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 text-row" @select="emit('openSearch')"><Search />全站搜索</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <Button
-        v-else-if="controller.batch.pending"
-        type="button"
-        variant="outline"
-        size="sm"
-        class="min-h-11 rounded-full px-3"
-        @click="controller.show"
-      >
-        核对上次操作
-      </Button>
-      <Button
-        v-else
-        type="button"
-        size="sm"
-        class="min-h-11 rounded-full px-4 text-row"
-        :disabled="!controller.batch.notes.length"
-        @click="controller.show"
-      >
-        处理 {{ controller.batch.notes.length }} 条
-      </Button>
+        <span v-else class="w-11 shrink-0" aria-hidden="true" />
+        <h1 class="mobile-title">{{ controller.batch.selecting ? '选择记录' : '记录' }}</h1>
+        <Button
+          v-if="controller.batch.pending"
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 rounded-full px-3"
+          @click="controller.show"
+        >
+          核对上次操作
+        </Button>
+        <Button
+          v-else
+          type="button"
+          size="sm"
+          class="min-h-11 rounded-full px-4 text-row"
+          :disabled="!controller.batch.notes.length"
+          @click="controller.show"
+        >
+          处理 {{ controller.batch.notes.length }} 条
+        </Button>
+      </template>
     </header>
 
     <p v-if="!controller.batch.open && controller.batch.message" role="status" class="flex-none px-4 pb-2 text-meta text-ink-2">{{ controller.batch.message }}</p>
@@ -190,30 +215,20 @@ function recordClock(item: Diary) {
       />
 
       <div class="flex items-center gap-2">
-        <DropdownMenu :modal="false">
-          <DropdownMenuTrigger as-child>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label="按归属范围筛选"
-              class="min-h-11 min-w-0 flex-1 justify-start rounded-2xl bg-paper px-3 text-row font-normal"
-            >
-              <FolderTree class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-              <span class="truncate">{{ scopeLabel }}</span>
-              <ChevronDown class="ml-auto size-4 shrink-0 text-ink-3" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" class="w-56 rounded-2xl bg-paper">
-            <DropdownMenuRadioGroup :model-value="RECORDS.scope" aria-label="记录归属筛选" @update:model-value="emit('setScope', String($event))">
-              <DropdownMenuRadioItem value="all">全部范围</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="unassigned">通用脑洞池</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem v-for="project in LIBRARY.projects" :key="project.projectId" :value="project.projectId">
-                {{ project.title }}
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="按归属范围筛选"
+          aria-haspopup="dialog"
+          :aria-expanded="scopeOpen"
+          class="min-h-11 min-w-0 flex-1 justify-start rounded-2xl bg-paper px-3 text-row font-normal"
+          @click="scopeOpen = true"
+        >
+          <FolderTree class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+          <span class="truncate">{{ scopeLabel }}</span>
+          <ChevronDown class="ml-auto size-4 shrink-0 text-ink-3" aria-hidden="true" />
+        </Button>
         <Button
           v-if="filterSummary"
           type="button"
@@ -360,5 +375,19 @@ function recordClock(item: Diary) {
         </section>
       </template>
     </div>
+
+    <AtelierActionSheet
+      v-model:open="moreOpen"
+      title="记录操作"
+      :items="moreItems"
+      prevent-restore-focus
+      @select="onMoreSelect"
+    />
+    <AtelierActionSheet
+      v-model:open="scopeOpen"
+      title="归属范围"
+      :items="scopeItems"
+      @select="emit('setScope', $event)"
+    />
   </aside>
 </template>

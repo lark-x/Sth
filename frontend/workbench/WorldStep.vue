@@ -13,6 +13,7 @@ import { assetContentHref, type AssetMetadata } from '../api/assets'
 import { describe } from '../api/invoke'
 import { LIBRARY, loadLibrary } from '../library/library'
 import { generateSlug, PROJECT_KIND_LABEL } from '../lib/humanize'
+import { STUDIO_SHELL } from '../layouts/studio-state'
 import {
   PROJECTS, cancelEdit, discardDraft, fromProfile, keepMine, loadAssets, loadConflict,
   loadProfile, restorePendingWrites, saveDraft, saveProfile, takeTheirs,
@@ -41,6 +42,7 @@ const hasAdvancedBible = computed(() =>
   advancedBibleFields.value.some(field => Boolean(bibleText[field.key]?.trim()) || Boolean(inheritedHint(field.key))),
 )
 const bibleCopied = ref(false)
+const mobileEditMode = ref(false)
 // Keep separators while typing array fields; normalizing the displayed value would eat Enter/comma.
 const bibleText = reactive<Partial<Record<BibleKey, string>>>({})
 const parent = computed(() => PROJECTS.profiles[draft.parentProjectId])
@@ -96,8 +98,14 @@ async function refreshProfile() {
 }
 watch(() => props.projectId, () => {
   failedImages.value = []
+  mobileEditMode.value = false
   void refreshProfile()
 }, { immediate: true, flush: 'sync' })
+watch([dirty, restored, saveState], ([isDirty, isRestored, state]) => {
+  if (!STUDIO_SHELL.desktop && (isDirty || isRestored || state === 'conflict' || state === 'uncertain')) {
+    mobileEditMode.value = true
+  }
+})
 watch(draft, () => {
   if (hydrating || !ready.value || !profile.value) return
   if (JSON.stringify(draft) === baseline.value && !['saving', 'uncertain', 'conflict'].includes(saveState.value ?? '')) discardDraft(props.projectId)
@@ -187,7 +195,8 @@ function stopImeSubmit(event: KeyboardEvent) {
         <h2 :id="`${uid}-heading`" class="page-title text-ink">世界与画风</h2>
         <p role="status" class="text-meta" :class="dirty || saveState === 'uncertain' || saveState === 'conflict' ? 'text-brand' : 'text-ink-3'">{{ saveStatus }}</p>
       </div>
-      <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div v-if="STUDIO_SHELL.desktop || mobileEditMode" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <Button v-if="!STUDIO_SHELL.desktop && mobileEditMode && !dirty && !['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui" @click="mobileEditMode = false">收起编辑</Button>
         <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
         <Button type="submit" :variant="dirty || saveState === 'uncertain' ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-full px-4 font-semibold text-ui sm:min-h-8" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
       </div>
@@ -219,7 +228,56 @@ function stopImeSubmit(event: KeyboardEvent) {
       <p v-if="saveState === 'uncertain'" class="text-ui text-brand">保存结果尚未确认。再次保存会先核对回执，当前改动不会丢失。</p>
       <p v-else-if="PROJECTS.error[projectId] && PROJECTS.state[projectId] !== 'error'" role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }}</p>
 
-      <fieldset :disabled="saveState === 'conflict'" class="min-w-0 space-y-8">
+      <div v-if="!STUDIO_SHELL.desktop && !mobileEditMode" data-world-mobile-readonly class="space-y-6">
+        <section class="space-y-3 rounded-2xl bg-side/65 p-4">
+          <div class="flex flex-wrap items-center gap-2 text-meta text-ink-2">
+            <span class="rounded-full bg-chip px-2.5 py-0.5 font-medium text-ink">{{ PROJECT_KIND_LABEL[draft.kind] }}</span>
+            <span v-if="draft.parentProjectId" class="rounded-full bg-chip px-2.5 py-0.5">继承自 {{ parentName }}</span>
+          </div>
+          <p class="whitespace-pre-wrap break-words text-body leading-relaxed text-ink">
+            {{ draft.summary.trim() || '还没有填写作品简介。' }}
+          </p>
+        </section>
+
+        <section v-if="masterIds.length" class="space-y-3" aria-label="视觉母图">
+          <h3 class="mobile-section px-1">视觉母图</h3>
+          <ul role="list" class="grid grid-cols-2 gap-3">
+            <li v-for="(id, index) in masterIds" :key="id" class="min-w-0 space-y-1.5">
+              <img v-if="!failedImages.includes(id)" :src="assetContentHref(id)" :alt="assetName(id, index)" loading="lazy" class="aspect-square w-full rounded-xl border border-line bg-side object-contain" @error="failedImages.push(id)" />
+              <div v-else class="flex aspect-square items-center justify-center rounded-xl border border-line bg-side p-3 text-center text-meta text-ink-2">预览不可用</div>
+              <p class="truncate text-meta text-ink-2">{{ assetName(id, index) }}</p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="space-y-3" aria-label="视觉圣经">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="mobile-section px-1">视觉圣经</h3>
+            <Button type="button" variant="outline" size="sm" class="min-h-9 rounded-full px-3 text-meta" @click="copyBiblePrompt">
+              <Check v-if="bibleCopied" class="size-3.5 text-accent-brand" aria-hidden="true" />
+              <Copy v-else class="size-3.5" aria-hidden="true" />
+              <span>{{ bibleCopied ? '已复制' : '复制指令' }}</span>
+            </Button>
+          </div>
+          <dl class="ios-group ios-list overflow-hidden">
+            <div v-for="field in coreBibleFields" :key="field.key" class="space-y-1 px-4 py-3">
+              <dt class="text-meta font-semibold text-ink-2">{{ field.label }}</dt>
+              <dd class="whitespace-pre-wrap break-words text-ui text-ink">
+                {{ bibleText[field.key]?.trim() || inheritedHint(field.key) || '尚未设置' }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="space-y-3 rounded-2xl border border-dashed border-line bg-side/45 p-4 text-center">
+          <p class="text-meta text-ink-2">完整画风与继承配置建议在电脑端编辑。</p>
+          <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-full px-4 text-ui" @click="mobileEditMode = true">
+            在手机上临时编辑
+          </Button>
+        </section>
+      </div>
+
+      <fieldset v-else :disabled="saveState === 'conflict'" class="min-w-0 space-y-8">
         <legend class="sr-only">作品档案与视觉设定</legend>
         <section class="min-w-0 space-y-5 border-t border-line pt-7" :aria-labelledby="`${uid}-basic`">
           <h3 :id="`${uid}-basic`" class="text-head font-semibold tracking-tight text-ink">作品基本档案</h3>

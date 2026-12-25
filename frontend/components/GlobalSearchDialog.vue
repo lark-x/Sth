@@ -6,6 +6,7 @@ import {
   BookOpenIcon as BookOpen,
   QuestionMarkCircleIcon as CircleHelp,
   ArrowUturnLeftIcon as CornerDownLeft,
+  EllipsisHorizontalIcon as Ellipsis,
   DocumentTextIcon as FileText,
   PhotoIcon as ImageIcon,
   LinkIcon as Link2,
@@ -21,10 +22,13 @@ import {
 import { assetContentHref } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import type { ResourceKind, ReviewStatus, SearchItem } from '../api/provenance-types'
+import { currentVisit, forgetVisit, visitHref, visitKey, visits, type Visit } from '../layouts/visits'
 import { openCreation } from '../library/creation'
+import { projectTitle } from '../library/library'
 import { useRouter } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { reader, themes } from '../workbench/reading'
+import { AtelierActionSheet, type ActionSheetItem } from './atelier'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
@@ -125,6 +129,123 @@ const activeFilterSummary = computed(() => {
 const searchKey = computed(() => `${query.value.trim().toLocaleLowerCase()}\u0000${kindKey.value}\u0000${statusKey.value}`)
 const emptyQuery = computed(() => !query.value.trim())
 const showQuickActions = computed(() => !props.embedded && !query.value.trim() && kindKey.value === 'all' && statusKey.value === 'all')
+
+// 移动端内嵌搜索承接本地最近访问（置顶、改名、移除），替代旧左侧抽屉。
+const visitKindIcons = {
+  art: ImageIcon,
+  project: BookOpen,
+  scene: FileText,
+  story: BookOpen,
+  question: BookOpen,
+  character: User,
+  entity: MapPin,
+  diary: NotebookPen,
+} as const
+const visitKindLabels = {
+  art: '构思',
+  project: '作品',
+  scene: '正文',
+  story: '故事',
+  question: '问题',
+  character: '人物',
+  entity: '设定',
+  diary: '记录',
+} as const
+const visitMenu = ref('')
+const activeVisit = ref<Visit | null>(null)
+const visitSheetOpen = computed({
+  get: () => Boolean(activeVisit.value),
+  set: value => {
+    if (!value) {
+      activeVisit.value = null
+      visitMenu.value = ''
+    }
+  },
+})
+const visitSheetItems = computed<ActionSheetItem[]>(() => {
+  const item = activeVisit.value
+  if (!item) return []
+  return [
+    { id: 'pin', label: item.pinned ? '取消置顶' : '置顶', group: 0 },
+    { id: 'rename', label: '修改侧栏名称', group: 0 },
+    { id: 'remove', label: '从最近访问移除', destructive: true, group: 1 },
+  ]
+})
+const editingVisit = ref('')
+const visitAlias = ref('')
+const showAllRecentVisits = ref(false)
+
+function openVisitSheet(item: Visit) {
+  activeVisit.value = item
+  visitMenu.value = visitKey(item)
+}
+
+function onVisitSheetSelect(id: string) {
+  const item = activeVisit.value
+  if (!item) return
+  if (id === 'pin') item.pinned = !item.pinned
+  else if (id === 'rename') {
+    void nextTick(() => renameVisit(item))
+  } else if (id === 'remove') forgetVisit(item)
+}
+
+const matchedVisits = computed(() => {
+  if (!props.embedded || hasFilters.value) return []
+  const needle = query.value.trim().toLocaleLowerCase()
+  if (!needle) return visits.value
+  return visits.value.filter(item =>
+    [item.alias, item.title, visitKindLabels[item.kind], projectTitle(item.projectId)]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(needle),
+  )
+})
+const pinnedVisits = computed(() => matchedVisits.value.filter(item => item.pinned))
+const recentVisits = computed(() => matchedVisits.value.filter(item => !item.pinned))
+const visibleRecentVisits = computed(() =>
+  showAllRecentVisits.value || !emptyQuery.value ? recentVisits.value : recentVisits.value.slice(0, 10),
+)
+const hasMoreRecentVisits = computed(() =>
+  emptyQuery.value && !showAllRecentVisits.value && recentVisits.value.length > 10,
+)
+const visitGroups = computed(() => {
+  const rows: [string, Visit[]][] = []
+  if (pinnedVisits.value.length) rows.push(['置顶', pinnedVisits.value])
+  if (visibleRecentVisits.value.length) rows.push(['最近访问', visibleRecentVisits.value])
+  return rows
+})
+
+function focusVisitManage(key: string) {
+  void nextTick(() => {
+    const buttons = Array.from(listEl.value?.querySelectorAll<HTMLElement>('[data-manage]') ?? [])
+    buttons.find(btn => btn.dataset.manage === key)?.focus({ preventScroll: true })
+  })
+}
+
+function renameVisit(item: Visit) {
+  editingVisit.value = visitKey(item)
+  visitAlias.value = item.alias || item.title
+  void nextTick(() => listEl.value?.querySelector<HTMLInputElement>('[data-alias]')?.select())
+}
+
+function saveVisitAlias(item: Visit) {
+  const key = visitKey(item)
+  item.alias = visitAlias.value.trim() || undefined
+  editingVisit.value = ''
+  focusVisitManage(key)
+}
+
+function cancelVisitRename(item: Visit) {
+  editingVisit.value = ''
+  visitAlias.value = ''
+  focusVisitManage(visitKey(item))
+}
+
+function openVisit(item: Visit) {
+  const href = visitHref(item)
+  if (!href) return
+  navigate(href, { transition: 'push', replace: emptyQuery.value && !hasFilters.value })
+}
 
 function cycleTheme() {
   const order = ['day', 'night'] as const
@@ -233,6 +354,8 @@ watch(open, isOpen => {
     clearTimeout(timer)
     seq++
     loading.value = false
+    visitMenu.value = ''
+    editingVisit.value = ''
   }
 }, { immediate: true })
 
@@ -243,6 +366,15 @@ watch([query, kindKey, statusKey], () => {
 
 function onWindowKeydown(event: KeyboardEvent) {
   if (!props.embedded || !open.value || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return
+  if (visitMenu.value) return
+  if (editingVisit.value) {
+    event.preventDefault()
+    const key = editingVisit.value
+    editingVisit.value = ''
+    visitAlias.value = ''
+    focusVisitManage(key)
+    return
+  }
   event.preventDefault()
   open.value = false
 }
@@ -451,14 +583,65 @@ function itemSummary(item: SearchItem) {
           </button>
         </div>
 
+        <section v-for="[groupLabel, groupItems] in visitGroups" :key="groupLabel" :aria-label="groupLabel" class="px-3 pt-3">
+          <p class="mobile-section px-1 pb-1.5">{{ groupLabel }}</p>
+          <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:3rem]">
+            <li v-for="item in groupItems" :key="visitKey(item)" class="flex min-h-13 items-center pr-1"
+              :class="(currentVisit === visitKey(item) || visitMenu === visitKey(item)) && 'bg-chip/70'">
+              <form v-if="editingVisit === visitKey(item)" class="flex min-h-13 w-full items-center gap-1.5 px-3 py-1.5" @submit.prevent="saveVisitAlias(item)">
+                <Input v-model="visitAlias" data-alias aria-label="侧栏名称" maxlength="100" :placeholder="item.title"
+                  class="h-10 min-w-0 flex-1 rounded-xl bg-paper text-field"
+                  @keydown.esc.stop.prevent="cancelVisitRename(item)" />
+                <Button variant="ghost" size="sm" type="submit" class="min-h-10 shrink-0 rounded-full px-3 text-accent-brand">完成</Button>
+              </form>
+              <template v-else>
+                <button
+                  type="button"
+                  :data-visit="visitKey(item)"
+                  :aria-label="visitKindLabels[item.kind] + ' · ' + (item.alias || item.title)"
+                  :aria-current="currentVisit === visitKey(item) ? 'page' : undefined"
+                  class="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+                  @click="!visitMenu && openVisit(item)"
+                >
+                  <component :is="visitKindIcons[item.kind]" class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ item.alias || item.title }}</span>
+                  <span class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap font-medium text-ink-2">{{ visitKindLabels[item.kind] }}</span>
+                </button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  :data-manage="visitKey(item)"
+                  :aria-label="'管理 ' + (item.alias || item.title)"
+                  aria-haspopup="dialog"
+                  :aria-expanded="visitMenu === visitKey(item)"
+                  class="size-11 shrink-0 rounded-full text-ink-3"
+                  @click="openVisitSheet(item)"
+                >
+                  <Ellipsis class="size-5" aria-hidden="true" />
+                </Button>
+              </template>
+            </li>
+          </ul>
+          <Button
+            v-if="groupLabel === '最近访问' && hasMoreRecentVisits"
+            type="button"
+            variant="ghost"
+            class="mt-1 min-h-11 w-full justify-start rounded-xl px-3 text-ui text-ink-3"
+            @click="showAllRecentVisits = true"
+          >
+            查看全部
+          </Button>
+        </section>
+
         <section aria-label="搜索结果" class="px-3 py-3">
           <p v-if="loading" role="status" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-ink-3">正在搜索…</p>
           <p v-else-if="error" role="alert" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-brand">搜索暂时不可用，请稍后重试。</p>
-          <p v-else-if="!items.length" role="status" class="rounded-2xl bg-side/65 px-4 py-6 text-center text-ui text-ink-2">
+          <p v-else-if="!items.length && !visitGroups.length" role="status" class="rounded-2xl bg-side/65 px-4 py-6 text-center text-ui text-ink-2">
             {{ emptyQuery ? '暂无最近内容' : '没有找到匹配内容' }}
           </p>
-          <template v-else>
-            <p v-if="emptyQuery" class="mobile-section px-1 pb-1.5">最近内容</p>
+          <template v-else-if="items.length">
+            <p class="mobile-section px-1 pb-1.5">{{ emptyQuery ? '工作区最近更新' : '搜索结果' }}</p>
             <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:3rem]">
               <li v-for="(item, index) in items" :key="`${item.resourceKind}:${item.resourceId}`">
                 <a
@@ -481,6 +664,14 @@ function itemSummary(item: SearchItem) {
           </template>
         </section>
       </div>
+
+      <AtelierActionSheet
+        v-model:open="visitSheetOpen"
+        :title="activeVisit ? (activeVisit.alias || activeVisit.title) : undefined"
+        :items="visitSheetItems"
+        prevent-restore-focus
+        @select="onVisitSheetSelect"
+      />
     </template>
 
     <Dialog v-else v-model:open="open">

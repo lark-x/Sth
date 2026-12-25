@@ -2,7 +2,8 @@
 // 作品页「素材画廊」标签（PRODUCT.md）：按作品隔离状态，承接素材检索、归属筛选、上传、大图预览、设封面与审阅。
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ChevronDownIcon as ChevronDown, ArrowsPointingOutIcon as Maximize2, MusicalNoteIcon as Music2, ArrowUpTrayIcon as Upload } from '@/components/icons/solar'
-import { AtelierSegmented } from '@/components/atelier'
+import { AtelierActionSheet, AtelierSegmented, type ActionSheetItem } from '@/components/atelier'
+import { STUDIO_SHELL } from '../layouts/studio-state'
 import { ASSET_ACCEPT, assetContentHref, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import { getProjectInventory, getWorkspaceAssets } from '../api/query-cache'
@@ -73,6 +74,14 @@ const scopeOptions = [
 ] as const
 
 const scope = ref('all')
+const scopeSheetOpen = ref(false)
+const mediaSheetOpen = ref(false)
+const scopeSheetItems = computed<ActionSheetItem[]>(() =>
+  scopeOptions.map(opt => ({ id: opt.value, label: opt.label, active: scope.value === opt.value })),
+)
+const mediaSheetItems = computed<ActionSheetItem[]>(() =>
+  mediaFilters.map(filter => ({ id: filter.key, label: filter.label, active: mediaFilter.value === filter.key })),
+)
 const activeAssetId = ref('')
 const reviewNote = ref('')
 const reviewBusy = ref(false)
@@ -394,32 +403,40 @@ function openOwner(owner: InventoryAssetOwner) {
 
     <div class="flex flex-wrap items-center gap-2">
       <Input v-model="search" type="search" class="min-h-11 min-w-0 flex-1 rounded-lg border-transparent bg-side/80 text-base transition-colors focus-visible:border-input focus-visible:bg-paper sm:max-w-xs sm:min-h-9 sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
-      <DropdownMenu :modal="false">
+      <DropdownMenu v-if="STUDIO_SHELL.desktop" :modal="false">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink sm:min-h-9" aria-label="素材归属">
+          <Button type="button" variant="outline" size="sm" class="min-h-9 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="素材归属">
             <span>{{ scopeOptions.find(opt => opt.value === scope)?.label ?? '所有归属' }}</span>
             <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="bg-paper">
           <DropdownMenuRadioGroup v-model="scope" aria-label="素材归属">
-            <DropdownMenuRadioItem v-for="opt in scopeOptions" :key="opt.value" :value="opt.value" class="min-h-11 text-ui sm:min-h-9">{{ opt.label }}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem v-for="opt in scopeOptions" :key="opt.value" :value="opt.value" class="min-h-9 text-ui">{{ opt.label }}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <DropdownMenu :modal="false">
+      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="素材归属" aria-haspopup="dialog" :aria-expanded="scopeSheetOpen" @click="scopeSheetOpen = true">
+        <span>{{ scopeOptions.find(opt => opt.value === scope)?.label ?? '所有归属' }}</span>
+        <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
+      </Button>
+      <DropdownMenu v-if="STUDIO_SHELL.desktop" :modal="false">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink sm:min-h-9" aria-label="筛选媒体类型">
+          <Button type="button" variant="outline" size="sm" class="min-h-9 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="筛选媒体类型">
             <span>{{ mediaFilters.find(filter => filter.key === mediaFilter)?.label }} · 本作品 {{ projectItemCount }} / 公共池 {{ poolItemCount }}</span>
             <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="bg-paper">
           <DropdownMenuRadioGroup v-model="mediaFilter">
-            <DropdownMenuRadioItem v-for="filter in mediaFilters" :key="filter.key" :value="filter.key" class="min-h-11 text-ui sm:min-h-9">{{ filter.label }}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem v-for="filter in mediaFilters" :key="filter.key" :value="filter.key" class="min-h-9 text-ui">{{ filter.label }}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="筛选媒体类型" aria-haspopup="dialog" :aria-expanded="mediaSheetOpen" @click="mediaSheetOpen = true">
+        <span>{{ mediaFilters.find(filter => filter.key === mediaFilter)?.label }}</span>
+        <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
+      </Button>
       <span class="text-meta tabular-nums text-ink-3">{{ items.length }} 项</span>
     </div>
 
@@ -433,7 +450,7 @@ function openOwner(owner: InventoryAssetOwner) {
             <template v-if="activeItem.kind === 'image' && images.length"> · {{ Math.max(1, images.findIndex(i => i.assetId === activeAssetId) + 1) }} / {{ images.length }}</template>
             <template v-if="activeItem.contentType"> · {{ activeItem.contentType }}</template>
           </DialogDescription>
-          <img v-if="activeItem.kind === 'image'" :src="activeItem.href" :alt="activeItem.name" class="max-h-[54dvh] w-full rounded-xl bg-side object-contain" />
+          <img v-if="activeItem.kind === 'image'" :src="activeItem.href" :alt="activeItem.name" data-pinch-zoom class="max-h-[54dvh] w-full rounded-xl bg-side object-contain" />
           <audio v-else controls preload="metadata" :src="activeItem.href" class="w-full" />
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -541,5 +558,20 @@ function openOwner(owner: InventoryAssetOwner) {
         </template>
       </li>
     </ul>
+
+    <AtelierActionSheet
+      v-if="!STUDIO_SHELL.desktop"
+      v-model:open="scopeSheetOpen"
+      title="素材归属"
+      :items="scopeSheetItems"
+      @select="scope = $event"
+    />
+    <AtelierActionSheet
+      v-if="!STUDIO_SHELL.desktop"
+      v-model:open="mediaSheetOpen"
+      title="媒体类型"
+      :items="mediaSheetItems"
+      @select="mediaFilter = $event as MediaFilter"
+    />
   </section>
 </template>

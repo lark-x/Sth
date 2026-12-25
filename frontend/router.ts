@@ -30,10 +30,10 @@ export function safeParam(params: URLSearchParams, name: string): string | undef
 }
 
 export const WRITING_HEADS = new Set(['recent', 'diaries', 'chapters', 'drafts', 'scenes'])
-export type WorkbenchStep = 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
+export type WorkbenchStep = 'hub' | 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
 
 export function workbenchStep(value?: string | null, legacyTab?: string | null): WorkbenchStep {
-  if (value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'gallery' || value === 'export') return value
+  if (value === 'hub' || value === 'world' || value === 'cast' || value === 'story' || value === 'canon' || value === 'gallery' || value === 'export') return value
   return legacyTab === 'facts' ? 'canon' : legacyTab === 'export' ? 'export' : 'world'
 }
 
@@ -313,8 +313,9 @@ export function routeDepthOf(route: MatchedRoute): number {
     case 'records': return route.id ? 2 : 0
     case 'research': return route.id ? 2 : 1
     case 'projects': {
+      if (route.step === 'hub') return 1
       const params = new URLSearchParams(route.search ?? '')
-      return params.has('sceneId') || params.has('focusId') ? 2 : 1
+      return params.has('sceneId') || params.has('focusId') ? 3 : 2
     }
     case 'tasks': return route.href ? 2 : 1
     case 'settings': return route.path === '/settings' ? 1 : 2

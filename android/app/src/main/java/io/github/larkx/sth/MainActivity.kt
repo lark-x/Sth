@@ -8,7 +8,9 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
@@ -32,10 +34,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import androidx.core.view.doOnLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 interface MobileFeatures {
@@ -51,6 +57,7 @@ class MainActivity : ProtectedActivity() {
     private lateinit var web: WebView
     private var loading by mutableStateOf(true)
     private var failure by mutableStateOf<String?>(null)
+    private var surfaceColor by mutableStateOf(Color.White)
     private var canBridge = false
     private var destination = BuildConfig.ORIGIN + "/"
     private var pending: String? = null
@@ -68,7 +75,7 @@ class MainActivity : ProtectedActivity() {
         configure()
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = surfaceColor) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                         val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                         LaunchedEffect(keyboard, loading) {
@@ -187,7 +194,10 @@ class MainActivity : ProtectedActivity() {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         canBridge = files.attach(web)
-        if (canBridge) extras?.attach(web)
+        if (canBridge) {
+            attachNativeBridge(web)
+            extras?.attach(web)
+        }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -232,6 +242,43 @@ class MainActivity : ProtectedActivity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams) =
                 links.isPage(view.url) && files.select(callback, params)
+        }
+    }
+
+    private fun attachNativeBridge(view: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        val hexColor = Regex("^#[0-9a-fA-F]{6}$")
+        WebViewCompat.addWebMessageListener(view, "SthNative", setOf(BuildConfig.ORIGIN)) { _, message, origin, main, _ ->
+            if (!main || !links.sameOrigin(origin.toString()) || !links.isPage(view.url)) return@addWebMessageListener
+            val raw = message.data?.takeIf { it.length <= 256 } ?: return@addWebMessageListener
+            val data = runCatching { JSONObject(raw) }.getOrNull() ?: return@addWebMessageListener
+            when (data.optString("type")) {
+                "theme" -> {
+                    val isNight = data.optString("theme") == "night"
+                    val colorHex = data.optString("color").takeIf { hexColor.matches(it) }
+                    runOnUiThread {
+                        if (colorHex != null) {
+                            surfaceColor = Color(android.graphics.Color.parseColor(colorHex))
+                        }
+                        WindowCompat.getInsetsController(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = !isNight
+                            isAppearanceLightNavigationBars = !isNight
+                        }
+                    }
+                }
+                "haptic" -> {
+                    val code = when (data.optString("style")) {
+                        "medium" -> HapticFeedbackConstants.KEYBOARD_TAP
+                        "success" -> if (Build.VERSION.SDK_INT >= 30) {
+                            HapticFeedbackConstants.CONFIRM
+                        } else {
+                            HapticFeedbackConstants.CONTEXT_CLICK
+                        }
+                        else -> HapticFeedbackConstants.CLOCK_TICK
+                    }
+                    runOnUiThread { view.performHapticFeedback(code) }
+                }
+            }
         }
     }
 

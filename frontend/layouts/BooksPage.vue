@@ -11,7 +11,7 @@ import { workbenchHref } from '../router'
 import { all } from '../api/paginate'
 import type { ProjectSummary } from '../api/types'
 import { formatRelativeTime } from '../lib/time'
-import MobileMenuButton from './MobileMenuButton.vue'
+import MobileSettingsButton from './MobileSettingsButton.vue'
 import { STUDIO_SHELL } from './studio-state'
 
 const { navigate } = useRouter()
@@ -63,7 +63,7 @@ watch(() => STUDIO_SHELL.desktop, desktop => {
 }, { immediate: true })
 
 function openProject(projectId: string) {
-  navigate(workbenchHref(projectId, 'story'), { transition: 'push' })
+  navigate(workbenchHref(projectId, STUDIO_SHELL.desktop ? 'story' : 'hub'), { transition: 'push' })
 }
 
 function projectSubtitle(project: ProjectSummary, recent = false) {
@@ -139,12 +139,12 @@ function projectUpdated(project: ProjectSummary) {
 
     <template v-else>
       <header class="mobile-header">
-        <MobileMenuButton />
-        <h1 class="mobile-title">作品</h1>
+        <h1 class="mobile-root-title">作品</h1>
         <div class="mobile-pill">
           <Button type="button" variant="ghost" size="icon" aria-label="新建作品" @click="openCreation('project')">
             <Plus class="size-5" aria-hidden="true" />
           </Button>
+          <MobileSettingsButton />
         </div>
       </header>
 

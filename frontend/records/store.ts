@@ -4,6 +4,7 @@ import { ApiError, callOperation, describe, newStep, receipt, type OperationOutp
 import { all } from '../api/paginate'
 import type { Diary } from '../api/types'
 import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '../lib/local-draft'
+import { readSnapshot, writeSnapshot } from '../lib/local-cache'
 import { createVersionedWriter, createWriteState } from '../lib/versioned-draft'
 import { registerLeaveGuard } from '../navigation/guards'
 
@@ -71,6 +72,11 @@ let relatedTicket = 0
 let sessionTicket = 0
 let pendingWrite: { key: string; stepId: string; operationId: 'diary.create' | 'diary.revise'; snapshot: string } | undefined
 let pendingCreatedCallback: ((noteId: string) => void) | undefined
+let autoCreatedHandler: ((noteId: string) => void) | undefined
+
+export function registerRecordAutoCreated(cb: ((noteId: string) => void) | undefined): void {
+  autoCreatedHandler = cb
+}
 
 const isNewKey = (key: string) => key === 'new'
 
@@ -161,8 +167,12 @@ const writer = createVersionedWriter<
     return { saved, created: creating, session: attemptSession, targetKey, sent: { titleVal, dateVal, bodyVal } }
   },
   onCommitted: ({ saved, created, session, targetKey, sent }) => {
-    if (session !== sessionTicket || RECORDS.currentKey !== targetKey) return
     clearLocalDraft('diary', created ? 'new' : saved.noteId)
+    upsertList(saved)
+    if (session !== sessionTicket || RECORDS.currentKey !== targetKey) {
+      pendingCreatedCallback = undefined
+      return
+    }
     RECORDS.currentKey = saved.noteId
     RECORDS.loaded = saved
     RECORDS.baselineTitle = saved.untitled ? '' : saved.title
@@ -178,11 +188,10 @@ const writer = createVersionedWriter<
     if (RECORDS.title.trim() === sent.titleVal) RECORDS.title = saved.untitled ? '' : saved.title
     if (RECORDS.diaryDate.trim() === sent.dateVal) RECORDS.diaryDate = saved.diaryDate ?? ''
     RECORDS.savedAt = Date.now()
-    upsertList(saved)
     void loadRecordMeta()
     void loadRelated(saved.noteId)
     if (created) {
-      const cb = pendingCreatedCallback
+      const cb = pendingCreatedCallback ?? autoCreatedHandler
       pendingCreatedCallback = undefined
       cb?.(saved.noteId)
     }
@@ -270,10 +279,24 @@ export function discardRecordDrafts(): void {
   }
 }
 
+export function flushRecord(): Promise<boolean> {
+  if (RECORDS.readonly || !RECORDS.currentKey || RECORDS.write.conflict) return Promise.resolve(true)
+  if (!isRecordDirty() || !RECORDS.body.trim()) return Promise.resolve(true)
+  return writer.flush()
+}
+
 registerLeaveGuard({
   id: 'records',
   isDirty: hasUnsavedRecords,
   discard: discardRecordDrafts,
+  allowTransition: () => {
+    if (RECORDS.write.conflict || RECORDS.write.uncertain) return false
+    if (isRecordDirty() && RECORDS.body.trim()) {
+      void flushRecord()
+      return true
+    }
+    return !isRecordDirty()
+  },
 })
 
 export async function loadRecordMeta(): Promise<void> {
@@ -317,6 +340,14 @@ export async function loadRecordList(): Promise<void> {
   listScope = scope
   RECORDS.listState = 'loading'
   RECORDS.listError = ''
+  const isDefaultView = RECORDS.scope === 'all' && RECORDS.filter === 'all' && !RECORDS.activeTag && !RECORDS.activeClusterId
+  if (isDefaultView && RECORDS.items.length === 0) {
+    void readSnapshot<Diary[]>('diary:list:default').then(snapshot => {
+      if (mine !== listTicket || !snapshot?.length || RECORDS.items.length > 0) return
+      RECORDS.items = snapshot
+      RECORDS.listState = 'ready'
+    })
+  }
   try {
     const items = await all<Diary>('diary.list', {
       includeUpdatedAt: true,
@@ -332,6 +363,7 @@ export async function loadRecordList(): Promise<void> {
     if (mine !== listTicket) return
     RECORDS.items = items
     RECORDS.listState = 'ready'
+    if (isDefaultView) void writeSnapshot('diary:list:default', items)
   } catch (error) {
     if (mine !== listTicket) return
     if (error instanceof ApiError && error.kind === 'missing' && RECORDS.activeClusterId) {
@@ -642,7 +674,7 @@ export function editRecordDraft(patch: Partial<RecordDraft>): void {
     })
   }
 
-  if (!isNewKey(RECORDS.currentKey) && RECORDS.loaded && !RECORDS.write.conflict) {
+  if (!RECORDS.write.conflict && (RECORDS.loaded || (isNewKey(RECORDS.currentKey) && RECORDS.body.trim().length > 0))) {
     writer.schedule(1100)
   }
 }

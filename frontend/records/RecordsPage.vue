@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 碎片工作室与全部记录页（/diaries、/diaries/new、/diaries/:id、/diaries/:id?revision=N）。
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
@@ -24,8 +24,6 @@ import { useMobilePanel, useRouter } from '../navigation/context'
 import DiaryBacklinks from '../writing/DiaryBacklinks.vue'
 import LastEditor from '../writing/LastEditor.vue'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
-import MobileStack from '../layouts/MobileStack.vue'
-import { CROSS_ROUTE_STACK_KEY } from '../layouts/use-back-scroll'
 import { useVisit } from '../layouts/visits'
 import { useRecordBatch } from './batch'
 import BatchDialog from './BatchDialog.vue'
@@ -41,12 +39,14 @@ import {
   RECORDS,
   acceptRecordRefresh,
   editRecordDraft,
+  flushRecord,
   isRecordDirty,
   loadRecordList,
   loadRecordMeta,
   loadRelated,
   openRecord,
   organizeCurrentRecord,
+  registerRecordAutoCreated,
   reloadConflictRecord,
   resolveConflictKeepMine,
   resolveConflictUseServer,
@@ -55,9 +55,8 @@ import {
 } from './store'
 
 const props = defineProps<{ id?: string; revision?: number; annotation?: string }>()
-const { navigate, back, openSearch, replace: replaceRoute } = useRouter()
+const { navigate, openSearch, replace: replaceRoute, navDirection, skipNextTransition } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
-const crossRouteOwned = inject(CROSS_ROUTE_STACK_KEY, ref(false))
 const [DefineRelations, RelationsButton] = createReusableTemplate()
 const [DefineRecordEditor, RecordEditorPane] = createReusableTemplate()
 const detailsOpen = useMobilePanel('record')
@@ -175,9 +174,22 @@ const visitContent = computed(() => {
 useVisit(visitContent, recordScroll)
 
 const showEditorOnMobile = computed(() => !!props.id)
-const mobileClosing = ref(false)
-const mobileRecordActive = computed(() => showEditorOnMobile.value || mobileClosing.value)
-const renderCrossRouteEditor = computed(() => !desktop.value && crossRouteOwned.value && showEditorOnMobile.value)
+const mobileTransition = computed(() => {
+  if (skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'nav-pop' : 'nav-push'
+})
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 const suggestedCount = computed(() => RECORDS.related?.suggested.length ?? 0)
 const relationTotalCount = computed(() => {
@@ -335,24 +347,22 @@ watch(
   ([id, rev], previous) => {
     // Saving a new note replaces the URL while its selection or lookup is still active.
     if (previous?.[0] === 'new' && id === RECORDS.loaded?.noteId && id === RECORDS.currentKey && !rev) return
+    if (!desktop.value && !id && previous?.[0]) {
+      relationsOpen.value = false
+      return
+    }
     titleFocused.value = false
     bodySession.value++
     copied.value = false
     copyFallback.value = ''
     if (!id || id === 'new') relationsOpen.value = false
-    if (!desktop.value && !id && previous?.[0] && !crossRouteOwned.value) {
-      mobileClosing.value = true
-      return
-    }
-    mobileClosing.value = false
     void openRecord(id, rev)
   },
   { immediate: true },
 )
 
-function onMobileEditorAfterLeave() {
-  if (!showEditorOnMobile.value && mobileClosing.value) {
-    mobileClosing.value = false
+function onMobileAfterLeave() {
+  if (!desktop.value && !props.id && RECORDS.currentKey) {
     void openRecord(undefined, undefined)
   }
 }
@@ -374,6 +384,9 @@ async function refreshFromLive(refreshDiary: boolean) {
 }
 
 onMounted(() => {
+  registerRecordAutoCreated(createdId => {
+    if (!disposed && props.id === 'new') replaceRoute(`/diaries/${encodeURIComponent(createdId)}`)
+  })
   if (LIBRARY.state === 'error') void loadLibrary()
   void loadRecordMeta()
   void loadRecordList()
@@ -391,6 +404,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  registerRecordAutoCreated(undefined)
+  void flushRecord()
   clearTimeout(liveTimer)
   unsubscribeLiveEvents?.()
   STUDIO_SHELL.mobileChromeMode = 'tabs'
@@ -420,17 +435,12 @@ onBeforeUnmount(() => {
   </DefineRelations>
 
   <DefineRecordEditor>
-    <main
-      ref="recordScroll"
-      aria-label="记录内容"
-      class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-y-contain md:scroll-py-0"
-      @keydown="onEditorKeydown"
-    >
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper" @keydown="onEditorKeydown">
       <header
-        v-if="!desktop && mobileRecordActive"
+        v-if="!desktop"
         ref="header"
         data-record-header
-        class="mobile-header sticky top-0 z-20 flex-none bg-paper"
+        class="mobile-header flex-none bg-paper"
       >
         <MobileBackButton fallback="/diaries" />
         <h1 class="mobile-title">{{ props.id === 'new' ? '新记录' : '记录' }}</h1>
@@ -466,6 +476,11 @@ onBeforeUnmount(() => {
           </Button>
         </div>
       </header>
+      <main
+        ref="recordScroll"
+        aria-label="记录内容"
+        class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-y-contain md:scroll-py-0"
+      >
 
       <div
         class="mx-auto flex w-full max-w-4xl flex-col"
@@ -517,7 +532,7 @@ onBeforeUnmount(() => {
           <p class="select-all whitespace-pre-wrap break-words text-meta text-ink-2">{{ copyFallback }}</p>
         </div>
 
-        <div v-if="!props.id" class="my-auto space-y-3 py-12 text-center">
+        <div v-if="!props.id && desktop" class="my-auto space-y-3 py-12 text-center">
           <h2 class="text-head font-semibold text-ink">随手记一笔，或者从左侧选一条记录</h2>
           <p class="text-ui text-ink-2">标题、日期、作品归属都可以留空；打开右上方「关联与线索」可随时把零散片段串起来。</p>
           <Button type="button" class="min-h-11 rounded-lg px-5 sm:min-h-9" @click="navigate('/diaries/new')">
@@ -625,7 +640,8 @@ onBeforeUnmount(() => {
           </RecordSheet>
         </template>
       </div>
-    </main>
+      </main>
+    </div>
   </DefineRecordEditor>
 
   <div data-records-page class="flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
@@ -654,16 +670,11 @@ onBeforeUnmount(() => {
       />
       <RecordEditorPane />
     </template>
-    <RecordEditorPane v-else-if="renderCrossRouteEditor" />
-    <MobileStack
-      v-else
-      :open="showEditorOnMobile"
-      :has-blocking-leave="() => isRecordDirty()"
-      @back="opts => back('/diaries', opts)"
-      @after-leave="onMobileEditorAfterLeave"
-    >
-      <template #underlay>
+    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <Transition :name="mobileTransition" @before-leave="onBeforeLeave" @enter="onEnter" @after-leave="onMobileAfterLeave">
         <RecordsListMobile
+          v-if="!showEditorOnMobile"
+          key="records-list"
           v-model:filters-open="filtersOpen"
           :active-id="props.id"
           :show-editor-on-mobile="showEditorOnMobile"
@@ -691,11 +702,9 @@ onBeforeUnmount(() => {
           @reload-meta="loadRecordMeta"
           @reload-list="loadRecordList"
         />
-      </template>
-      <template #top>
-        <RecordEditorPane />
-      </template>
-    </MobileStack>
+        <RecordEditorPane v-else key="records-editor" />
+      </Transition>
+    </div>
 
     <RecordRelationsDrawer
       v-if="RECORDS.loaded"
@@ -723,24 +732,20 @@ onBeforeUnmount(() => {
     scroll-padding-bottom: calc(var(--spacing) * 20);
   }
 
-  .mobile-record-detail > .mobile-header {
-    position: sticky;
-    top: 0;
-  }
-
   .mobile-record-detail :deep([data-annotation-toolbar]) {
     margin-right: calc(var(--spacing) * -4);
     margin-left: calc(var(--spacing) * -4);
-    padding: calc(var(--spacing) * 2) var(--spacing) 0;
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3) max(0.5rem, env(safe-area-inset-bottom, 0px));
     background-color: var(--paper);
+    border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   }
 
-  .mobile-record-detail :deep([data-annotation-toolbar] > div) {
-    margin-bottom: calc(var(--spacing) * 3);
+  :root[data-mobile-keyboard="open"] .mobile-record-detail :deep([data-annotation-toolbar]) {
+    padding-bottom: calc(var(--spacing) * 1.5);
   }
 
   .mobile-record-detail :deep([data-annotation-detail]) {
-    padding-bottom: calc(var(--spacing) * 3);
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

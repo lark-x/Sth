@@ -2,7 +2,7 @@
 // Apple Atelier v4「章节与正文」工作区：章节目录 Teleport 进左侧统一栏 + 悬浮玻璃胶囊工具栏 + 纸面正文 + 移动端底部 Sheet。
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
-import { ChevronDownIcon as ChevronDown, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@/components/icons/solar'
+import { ArrowUturnLeftIcon as UndoIcon, ArrowUturnRightIcon as RedoIcon, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PencilIcon, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@/components/icons/solar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Scene } from '../../src/story/contracts.ts'
@@ -11,11 +11,11 @@ import type { Chapter, Draft, PlanSummary } from '../api/types'
 import DocumentExport from '../export/DocumentExport.vue'
 import { projectTitle } from '../library/library'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
-import MobileStack from '../layouts/MobileStack.vue'
 import { useMobilePanel, useRouter, type BackOptions } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
+import { haptic } from '../lib/haptics'
 import { diffTexts } from '../lib/text-diff'
 import { P, loadEvidence, loadPlans, restorePendingWrites, submitDraft } from '../panel/panel'
 import { composeFromText } from '../navigation/art-source'
@@ -51,7 +51,23 @@ const buffer = computed(() => active.value?.buffers.find(b => b.key === active.v
 const immersive = defineModel<boolean>('immersive', { default: false })
 const desktop = computed(() => STUDIO_SHELL.desktop)
 const wide = useMediaQuery('(min-width: 80rem)')
-const { navigate, back } = useRouter()
+const { navigate, back, navDirection, skipNextTransition } = useRouter()
+const mobileTransition = computed(() => {
+  if (skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'nav-pop' : 'nav-push'
+})
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 const selectionText = ref('')
 watch(() => buffer.value?.key, () => { selectionText.value = '' })
 
@@ -79,6 +95,8 @@ const compare = ref(false)
 const highlightDiff = ref(true)
 const comparisonKey = ref('')
 const editorPaper = ref<HTMLElement>()
+const proseRef = ref<InstanceType<typeof StoryProse>>()
+const mobileEditing = ref(false)
 const comparison = computed(() => active.value?.buffers.find(b => b.key === comparisonKey.value))
 const compareDiff = computed(() =>
   compare.value && comparison.value && buffer.value ? diffTexts(buffer.value.body, comparison.value.body) : null,
@@ -198,6 +216,26 @@ async function restoreEditorFocus() {
   await nextTick()
   if (!disposed) (document.getElementById(`${uid}-body`) ?? document.getElementById(`${uid}-settings`))?.focus({ preventScroll: true })
 }
+async function enterMobileEdit() {
+  if (desktop.value || locked.value || buffer.value?.write.conflict) return
+  mobileEditing.value = true
+  await nextTick()
+  if (!disposed) proseRef.value?.focus()
+}
+function finishMobileEdit() {
+  void saveActive()
+  const focused = document.activeElement
+  if (focused instanceof HTMLElement && focused.matches('input, textarea, [contenteditable]')) {
+    focused.blur()
+  }
+  mobileEditing.value = false
+}
+function onProseContainerClick() {
+  if (desktop.value || mobileEditing.value || locked.value || buffer.value?.write.conflict) return
+  const selection = typeof window !== 'undefined' ? window.getSelection() : null
+  if (selection && !selection.isCollapsed) return
+  void enterMobileEdit()
+}
 async function toggleImmersive() {
   mobileSheetOpen.value = false
   const paper = editorPaper.value
@@ -238,7 +276,10 @@ async function selectScene(sceneId: string, focusEditor = true, requestedDraft?:
     }
   }
   if (s.loaded && !s.error) rememberScene(s.projectId, sceneId)
-  if (focusEditor && s.loaded) await focus(`${uid}-body`)
+  if (!desktop.value && s.loaded) {
+    mobileEditing.value = !buffer.value?.body.trim()
+  }
+  if (focusEditor && desktop.value && s.loaded) await focus(`${uid}-body`)
 }
 async function refreshActiveScene(updated?: Scene) {
   const s = updated ? project.value.scenes[updated.sceneId] : active.value
@@ -272,10 +313,11 @@ function toggleCompare() {
   mobileSheetOpen.value = false
   compare.value = !compare.value
   if (compare.value) {
+    mobileEditing.value = false
     comparisonKey.value = s.buffers.find(b => b.key !== s.selected)?.key ?? ''
     drawerOpen.value = false
     void focus(`${uid}-compare`)
-  } else {
+  } else if (desktop.value) {
     void focus(`${uid}-body`)
   }
 }
@@ -293,6 +335,7 @@ function returnToTree(opts?: BackOptions) {
 async function showTree() {
   immersive.value = false
   compare.value = false
+  mobileEditing.value = false
   if (active.value) void flushScene(active.value)
   mobileSheetOpen.value = false
   mobilePane.value = 'tree'; drawerOpen.value = false
@@ -369,6 +412,7 @@ async function confirmAdoption() {
     const chosen = target.owner.buffers.find(b => matchesPin(target.owner, b.server))
     if (chosen) target.owner.selected = chosen.key
     compare.value = false; confirmOpen.value = false; notice.value = '已定稿采用，其他版本仍保留。'
+    haptic('success')
   } catch (error) {
     if (error instanceof ApiError && error.code === 'scene_revision_conflict') {
       confirmError.value = '采用记录或本幕设定已在别处更新，请核对下方最新记录，再确认一次。'
@@ -406,7 +450,7 @@ watch(() => [props.projectId, props.focusSceneId, props.focusDraftId, props.focu
     mobileSheetOpen.value = false
     const previousProject = previous?.[0] ? projectFor(previous[0]) : undefined
     if (previousProject) for (const s of Object.values(previousProject.scenes)) void flushScene(s)
-    activeSceneId.value = ''; mobilePane.value = 'tree'; drawerOpen.value = false; compare.value = false
+    activeSceneId.value = ''; mobilePane.value = 'tree'; mobileEditing.value = false; drawerOpen.value = false; compare.value = false
     chapterForm.value = false; actionError.value = ''; notice.value = ''; confirmOpen.value = false
   }
   if (sceneId) { void loadStoryTree(p); await selectScene(sceneId, desktop.value, draftId); return }
@@ -520,18 +564,8 @@ onBeforeUnmount(() => {
 
         <div v-else-if="!desktop" class="sticky top-0 z-10 shrink-0 bg-paper">
           <header class="mobile-header">
-            <MobileBackButton :fallback="treePath" :disabled="locked" />
-            <button
-              type="button"
-              class="mobile-title flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border-0 bg-transparent p-0 text-ink focus-visible:outline-2 focus-visible:outline-ring"
-              :disabled="locked"
-              aria-label="目录"
-              :title="`返回章节目录：${projectName}`"
-              @click="returnToTree()"
-            >
-              <span class="min-w-0 truncate">{{ projectName }}</span>
-              <ChevronDown class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-            </button>
+            <MobileBackButton :fallback="treePath" label="章节" :disabled="locked" />
+            <h1 class="mobile-title">{{ active?.title || '本幕正文' }}</h1>
             <div class="mobile-pill">
               <Button :id="`${uid}-focus-toggle`" type="button" variant="ghost" size="icon" aria-label="专注写作"
                 :disabled="locked || compare || drawerOpen || !buffer" @click="toggleImmersive">
@@ -572,7 +606,7 @@ onBeforeUnmount(() => {
                       :id="`${uid}-title`"
                       :model-value="active.title"
                       :maxlength="300"
-                      :readonly="locked || active.titleWrite.conflict"
+                      :readonly="locked || active.titleWrite.conflict || (!desktop && !mobileEditing)"
                       placeholder="无标题场景"
                       class="h-auto rounded-none border-0 bg-transparent px-0 py-0.5 text-title font-semibold shadow-none focus-visible:ring-0"
                       :aria-invalid="!!active.titleWrite.error"
@@ -640,13 +674,19 @@ onBeforeUnmount(() => {
                     @adopt="openAdoption($event)"
                   />
 
-                  <div v-else class="flex flex-1 flex-col space-y-2 pt-2">
+                  <div
+                    v-else
+                    data-story-prose-wrap
+                    class="flex flex-1 flex-col space-y-2 pt-2"
+                    @click="onProseContainerClick"
+                  >
                     <label :for="`${uid}-body`" class="sr-only">本幕正文</label>
                     <StoryProse
                       :id="`${uid}-body`"
+                      ref="proseRef"
                       :key="buffer.key"
                       :model-value="buffer.body"
-                      :readonly="locked || buffer.write.conflict"
+                      :readonly="locked || buffer.write.conflict || (!desktop && !mobileEditing)"
                       :immersive="immersive"
                       :aria-invalid="!!buffer.write.error"
                       :aria-describedby="buffer.write.conflict ? `${uid}-body-conflict` : buffer.write.error ? `${uid}-body-error` : `${uid}-save-status`"
@@ -656,7 +696,7 @@ onBeforeUnmount(() => {
                       @compositionstart="buffer.composing = true"
                       @compositionend="buffer.composing = false; scheduleBody(active, buffer)"
                     />
-                    <p v-if="!buffer.body" class="text-meta text-ink-3">开始写下这一幕…</p>
+                    <p v-if="!buffer.body" class="text-meta text-ink-3">{{ !desktop && !mobileEditing ? '轻点此处或下方「编辑」开始写作…' : '开始写下这一幕…' }}</p>
                   </div>
 
                   <!-- 安静文档底栏（手机端流式置于独立 Tab Bar 上方，绝不遮挡） -->
@@ -676,21 +716,58 @@ onBeforeUnmount(() => {
       <div
         v-if="!desktop && showingEditor && !immersive && mobilePane === 'editor' && active?.loaded && active.scene && buffer"
         data-mobile-toolbar
-        class="flex shrink-0 items-center bg-paper px-3 py-1 text-ink-3"
+        class="flex shrink-0 items-center gap-1 border-t border-line/70 bg-paper px-3 pt-1.5 text-ink-3"
+        :class="STUDIO_SHELL.mobileKeyboard ? 'pb-1.5' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'"
       >
-        <Button v-if="selectionText.trim() && selectionText.length <= 12000 && clean" variant="ghost" size="icon" aria-label="选段构思画面"
-          class="size-11 rounded-full" @pointerdown.prevent @click="composeSelection">
-          <ImagePlus class="size-4.5" aria-hidden="true" />
-        </Button>
-        <CopyBodyButton v-else :text="buffer.body" />
-        <Button type="button" variant="ghost" class="min-h-11 rounded-full text-ui text-ink-2"
-          aria-label="版本与操作" :aria-expanded="mobileSheetOpen" @click="mobileSheetOpen = !mobileSheetOpen">
-          <Layers class="size-4.5" aria-hidden="true" />版本
-        </Button>
-        <Button :id="uid + '-settings'" type="button" variant="ghost" class="ml-auto min-h-11 rounded-full text-ui text-ink-2"
-          aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
-          <SlidersHorizontal class="size-4.5" aria-hidden="true" />本幕设定
-        </Button>
+        <template v-if="mobileEditing && !compare">
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full text-ink-2" aria-label="撤销"
+            @pointerdown.prevent @click="proseRef?.undo()">
+            <UndoIcon class="size-4.5" aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full text-ink-2" aria-label="重做"
+            @pointerdown.prevent @click="proseRef?.redo()">
+            <RedoIcon class="size-4.5" aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full text-ink-2"
+            aria-label="版本与操作" :aria-expanded="mobileSheetOpen" @click="mobileSheetOpen = !mobileSheetOpen">
+            <Layers class="size-4.5" aria-hidden="true" />
+          </Button>
+          <Button :id="uid + '-settings'" type="button" variant="ghost" size="icon" class="size-10 rounded-full text-ink-2"
+            aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
+            <SlidersHorizontal class="size-4.5" aria-hidden="true" />
+          </Button>
+          <Button type="button" size="sm" class="ml-auto min-h-9 rounded-full px-4 text-row font-semibold"
+            aria-label="完成编辑" @click="finishMobileEdit">
+            完成
+          </Button>
+        </template>
+        <template v-else>
+          <Button
+            v-if="!compare"
+            type="button"
+            variant="default"
+            size="sm"
+            class="min-h-10 rounded-full px-4 text-row font-medium"
+            aria-label="进入编辑"
+            :disabled="locked || buffer.write.conflict"
+            @click="enterMobileEdit"
+          >
+            <PencilIcon class="size-4" aria-hidden="true" />编辑
+          </Button>
+          <Button v-if="selectionText.trim() && selectionText.length <= 12000 && clean" variant="ghost" size="icon" aria-label="选段构思画面"
+            class="size-10 rounded-full text-ink-2" @pointerdown.prevent @click="composeSelection">
+            <ImagePlus class="size-4.5" aria-hidden="true" />
+          </Button>
+          <CopyBodyButton v-else :text="buffer.body" />
+          <Button type="button" variant="ghost" class="min-h-10 rounded-full px-3 text-ui text-ink-2"
+            aria-label="版本与操作" :aria-expanded="mobileSheetOpen" @click="mobileSheetOpen = !mobileSheetOpen">
+            <Layers class="size-4.5" aria-hidden="true" />版本
+          </Button>
+          <Button :id="uid + '-settings'" type="button" variant="ghost" class="ml-auto min-h-10 rounded-full px-3 text-ui text-ink-2"
+            aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
+            <SlidersHorizontal class="size-4.5" aria-hidden="true" />设定
+          </Button>
+        </template>
       </div>
 
       <!-- 手机端版本切换与操作 Bottom Sheet -->
@@ -740,34 +817,29 @@ onBeforeUnmount(() => {
     </DefineStoryWorkspace>
 
     <StoryWorkspacePane v-if="desktop" />
-    <MobileStack
-      v-else
-      :open="showingWorkspace"
-      :locked="immersive || drawerOpen || mobileSheetOpen"
-      @back="opts => returnToTree(opts)"
-    >
-      <template #underlay>
-        <WorkbenchMobileHeader :project-id="projectId" step="story" />
-        <StoryChapterTree
-          v-model:chapter-form="chapterForm"
-          v-model:chapter-title="chapterTitle"
-          :uid="uid"
-          :project="project"
-          :active-scene-id="activeSceneId"
-          :showing="true"
-          :locked="locked"
-          :embedded="false"
-          @show-chapter-form="showChapterForm"
-          @create-chapter="createChapterHere"
-          @add-scene="addSceneHere"
-          @select-scene="openScene"
-          @refresh-tree="loadStoryTree(project)"
-        />
-      </template>
-      <template #top>
-        <StoryWorkspacePane />
-      </template>
-    </MobileStack>
+    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+      <Transition :name="mobileTransition" @before-leave="onBeforeLeave" @enter="onEnter">
+        <div v-if="!showingWorkspace" key="story-tree" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+          <WorkbenchMobileHeader :project-id="projectId" step="story" />
+          <StoryChapterTree
+            v-model:chapter-form="chapterForm"
+            v-model:chapter-title="chapterTitle"
+            :uid="uid"
+            :project="project"
+            :active-scene-id="activeSceneId"
+            :showing="true"
+            :locked="locked"
+            :embedded="false"
+            @show-chapter-form="showChapterForm"
+            @create-chapter="createChapterHere"
+            @add-scene="addSceneHere"
+            @select-scene="openScene"
+            @refresh-tree="loadStoryTree(project)"
+          />
+        </div>
+        <StoryWorkspacePane v-else key="story-editor" />
+      </Transition>
+    </div>
 
     <StoryAdoptDialog
       :uid="uid"

@@ -1,5 +1,23 @@
 # Sth 写作界面设计
 
+## 2026-12-25 移动端路线 A · 阶段 2–4：原生操作流、功能降级、手势与离线速记（用户拍板）
+
+- **统一底部操作表（`AtelierActionSheet`）**：手机端（`< 64rem`）的记录列表更多菜单、归属范围筛选、注释查找条数与操作、图库 `+` / 相册 / 详情更多菜单、搜索最近访问管理、拍板决定关联及素材画廊筛选全部改为底部 Action Sheet；桌面端保持原有 `DropdownMenu`。
+- **「今天」页重构 + 上半区速记弹层（`TodayComposerSheet`）**：手机端移除居中欢迎语与底部常驻输入框，直出「继续写作 → 待我过目（含一键已阅）→ 未编入记录（含一键复制 AI 指令）」；底部固定触发栏点击弹出贴顶上半区速记弹层（`data-upper-composer`，彻底避开 iOS PWA 软键盘遮挡与跳动），选项折叠在弹层内部避免双层弹窗。
+- **移动端作品概览 Hub（`ProjectMobileHub`）与干净顶栏**：书架在手机端进入 `/projects/:id?step=hub` 展示封面、进度、「继续写作」主按钮与 6 大模块分组入口；移除原顶栏 `切换作品模块` 下拉框，模块页与正文编辑器统一采用 `< 返回` + 清晰标题。
+- **保存统一与手机正文阅读优先**：`/diaries/new` 非空正文接入防抖自动保存与离开自动冲刷（仅在冲突/未确认/仅标题空正文时拦截离开）；手机端 `StoryStep` 打开已有正文默认进入阅读态（轻点正文或底部「编辑」进入编辑态），编辑态底部工具栏提供 `撤销 / 重做 / 版本 / 设定 / 完成`。
+- **移动端功能降级与单列对比**：`StoryComparePane` 在手机端改为单列合并行内差异（`unifiedParagraphs`）；`WorldStep` 与 `CastStep` 手机端默认只读概览（`CastStep` 支持「追加一条随手笔记」），重表单收归「在手机上临时编辑 / 完整编辑」且底部固定保存条；`ExportStep` 主推可读导出与摘要卡片，体检清单与 CLI 故事包折叠进「电脑端导出与体检工具」。
+- **图库原生手势与 Android 壳融合**：`GalleryDetailView` 标记 `data-pinch-zoom`，支持双指缩放（1x–4x）、缩放后拖拽平移、双击 1x/2.2x 切换、左右滑动切图（`replace` 不污染返回栈）及顶部下拉关闭；新增 `haptics.ts` 并扩展 Android `SthNative` 桥接，同步系统栏主题色/图标亮暗与轻触反馈，软键盘弹起时跳过 `[data-upper-composer]` 的 `scrollIntoView`。
+- **冷启动秒开与离线速记队列**：新增 `web/sw.js` 静态外壳缓存（`src/http/static.ts` 对 `/sw.js`、`/index.html` 返回 `no-cache`，绝不拦截 `/api/`、`/mcp`、`/.well-known/`）；新增 IndexedDB `local-cache.ts` 只读 SWR 快照（`today` / `diary:list:default` / `project:list` / `gallery:list:all`，登出与 401 立即清空）；新增 `offline-notes.ts` 仅缓存新建速记（`diary.create`），联网后严格先查 `receipt` 再补交。
+
+## 2026-12-25 移动端路线 A · 阶段 1：导航地基重构（用户拍板）
+
+- **移除左侧滑出抽屉与多层 `scroll-snap` / 边缘滑返黑科技**：彻底删除 `MobileHistory.vue`、`MobileMenuButton.vue`、`MobileStack.vue`、`use-drawer-scroll.ts`、`use-back-scroll.ts`、`use-edge-gesture.ts`、`edge-gesture-helpers.ts`、`scroll-snap-track.ts` 及相关 CSS 轨道；`ios-pwa.ts` 仅保留双指缩放拦截（并为未来看图容器预留 `[data-pinch-zoom]` 豁免），不再拦截屏幕左右 `20px` 单指触摸。
+- **单一层级规则与严格根页底栏**：`MobileTabBar`（`今天 / 记录 / 作品 / 图库`）仅在 4 个一级根页（`routeDepthOf(route) === 0` 且未打开搜索/专注/软键盘）显示；进入单条记录、作品、正文、人物、相册、大图、构思、设置或任务等所有二级及详情页立即隐藏底栏，由页面自身单一上下文底栏接管。全站 `.mobile-sheet` 底部弹窗统一贴紧视口底边并避让安全区（键盘弹出时贴键盘上方），彻底消除悬空弹窗与双底栏堆叠。
+- **四个一级根页左对齐大标题 + 统一右上角入口**：去掉左上汉堡菜单，使用 `.mobile-root-title` 左对齐标题，右上统一收口高频动作与「设置」圆钮（`MobileSettingsButton`，含 AI 已连接绿点）。
+- **迁移原抽屉入口**：移动端全站搜索（`GlobalSearchDialog` embedded）吸收本地「最近访问」分组（支持置顶、修改侧栏名称、按别名搜索、从最近访问移除，空查询直达替换搜索历史条目）；移动端「设置」顶部新增「工作区」分组，收口「任务」与「全站搜索」（从设置进入任务时左上角显示返回箭头回到设置）。
+- **确定性切页过渡**：全站移动端二级钻取与跨页跳转统一由 `<Transition>`（`nav-push` / `nav-pop` / `nav-modal-in` / `nav-modal-out`）驱动，离开节点立即 `inert` 与 `aria-hidden="true"`。
+
 ## 2026-12-24 Solar Icons 全站迁移与图库图片详情页单层底栏重做（用户拍板）
 
 - **全站图标库切换为 Solar Icons（`Linear` + `Bold Duotone`）**：

@@ -1,41 +1,39 @@
 <script setup lang="ts">
-// 首页「今天」（PRODUCT.md）：极简排版阅读流 —— 速记 → 待我过目 → 还没编入的记录 → 我的作品。
+// 首页「今天」：桌面双栏工作台；手机端直出「继续写作 → 待我过目 → 未编入记录」并由底部触发栏打开上半区速记弹层。
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import {
   ArrowRightIcon as ArrowRight,
-  CheckCircleIcon as CircleCheck,
   DocumentDuplicateIcon as Copy,
-  ArrowUpIcon as IconArrowUp,
-  BookOpenIcon as IconBooks,
   CheckIcon as IconCheck,
   ChevronRightIcon as IconChevronRight,
   PlusIcon as IconPlus,
-  DocumentTextIcon as IconRecords,
   MagnifyingGlassIcon as IconSearch,
-  EllipsisHorizontalIcon as MoreHorizontal,
 } from '@/components/icons/solar'
-import { ApiError, callOperation, describe, newStep, receipt, type PendingOp } from '../api/invoke'
+import { ApiError, callOperation, describe, newStep, receipt, type OperationOutput, type PendingOp } from '../api/invoke'
 import { mobileSync } from '../api/mobile-sync'
 import { subscribeLiveEvents } from '../api/live-events'
 import { getWorkspaceToday } from '../api/query-cache'
 import type { ProvenanceState } from '../api/provenance-types'
 import type { Diary } from '../api/types'
 import { Button } from '../components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Textarea } from '../components/ui/textarea'
-import MobileMenuButton from '../layouts/MobileMenuButton.vue'
+import MobileSettingsButton from '../layouts/MobileSettingsButton.vue'
 import { rememberVisit, visits, visitHref } from '../layouts/visits'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { LIBRARY, loadLibrary } from '../library/library'
+import { haptic } from '../lib/haptics'
+import { readSnapshot, writeSnapshot } from '../lib/local-cache'
+import { OFFLINE_NOTES, enqueueOfflineNote, flushOfflineNotes, removeOfflineNote } from '../lib/offline-notes'
 import { noteListPreview } from '../lib/text-preview'
 import { registerLeaveGuard } from '../navigation/guards'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import { recordPrompt } from '../records/prompt'
 import { workbenchHref } from '../router'
+import BookCover from '../workbench/BookCover.vue'
 import { resumeHref } from '../workbench/reading'
+import TodayComposerSheet from './TodayComposerSheet.vue'
 import TodayProjectsShelf, { formatMobileProgress, type ProjectProgressCounts } from './TodayProjectsShelf.vue'
-import TodayQuickNoteSheet from './TodayQuickNoteSheet.vue'
 import TodayReviewSection from './TodayReviewSection.vue'
 
 const props = withDefaults(defineProps<{ activeConnections?: number }>(), { activeConnections: 0 })
@@ -45,6 +43,7 @@ const { navigate, openSearch } = useRouter()
 type LoadState = 'loading' | 'ready' | 'error'
 type ReviewFilter = 'all' | 'unseen_ai' | 'discuss'
 type Progress = ProjectProgressCounts
+type TodayPayload = OperationOutput<'workspace.today'>
 
 const nowDate = new Date()
 const todayLabel = `${new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(nowDate)} · ${new Intl.DateTimeFormat('zh-CN', { weekday: 'long' }).format(nowDate)}`
@@ -60,7 +59,7 @@ const saving = ref(false)
 const saveError = ref('')
 const savedNotice = ref('')
 const savedHref = ref('')
-const metaOpen = useMobilePanel('quick-note')
+const composerOpen = useMobilePanel('quick-note')
 const meta = reactive({ title: '', diaryDate: '', tags: '', projectId: '' })
 let pending: PendingOp | undefined
 
@@ -104,11 +103,21 @@ const metaSummary = computed(() => {
   return parts.join(' · ')
 })
 
+const draftPreview = computed(() => draft.value.trim().replace(/\s+/g, ' '))
+const offlineErrorEntry = computed(() => OFFLINE_NOTES.items.find(item => item.lastError))
+
 function resetMeta() {
   meta.title = ''
   meta.diaryDate = ''
   meta.tags = ''
   meta.projectId = ''
+}
+
+function clearComposerDraft() {
+  draft.value = ''
+  resetMeta()
+  saveError.value = ''
+  pending = undefined
 }
 
 const unregisterDraft = registerLeaveGuard({
@@ -123,26 +132,62 @@ function acceptNote(note: Diary, inputKey: string) {
   if (!STUDIO_SHELL.desktop) {
     rememberVisit({ kind: 'diary', id: note.noteId, title: note.title, projectId: note.projectId })
   }
+  haptic('success')
   if (noteInputKey(noteInput(draft.value)) === inputKey) {
     draft.value = ''
     resetMeta()
     savedNotice.value = '已记下：' + note.title
+    if (!STUDIO_SHELL.desktop && composerOpen.value) composerOpen.value = false
   } else {
     savedNotice.value = '已记下：' + note.title + ' · 当前改动仍保留'
   }
   void loadToday(true)
 }
 
+async function queueOffline(stepId: string, input: ReturnType<typeof noteInput>, inputKey: string) {
+  await enqueueOfflineNote(stepId, input)
+  pending = undefined
+  if (disposed) return
+  haptic('success')
+  savedHref.value = ''
+  saveError.value = ''
+  if (noteInputKey(noteInput(draft.value)) === inputKey) {
+    draft.value = ''
+    resetMeta()
+    savedNotice.value = '已暂存到本机离线队列，联网后自动提交。'
+    if (!STUDIO_SHELL.desktop && composerOpen.value) composerOpen.value = false
+  } else {
+    savedNotice.value = '已暂存离线速记 · 当前改动仍保留'
+  }
+}
+
 async function saveNote() {
   const input = noteInput(draft.value)
   if (saving.value || !input.body.trim()) return
-  if (tagError.value) { metaOpen.value = true; return }
+  if (tagError.value) {
+    if (!STUDIO_SHELL.desktop) composerOpen.value = true
+    return
+  }
   const inputKey = noteInputKey(input)
   saving.value = true
   saveError.value = ''
+  const prior = pending
+  const same = prior ? noteInputKey(prior.input) === inputKey : false
+  const step: PendingOp = same && prior
+    ? prior
+    : { operationId: 'diary.create', stepId: newStep(), input }
+  pending = step
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    try {
+      await queueOffline(step.stepId, input, inputKey)
+    } finally {
+      if (!disposed) saving.value = false
+    }
+    return
+  }
+
   try {
-    const prior = pending
-    const same = prior ? noteInputKey(prior.input) === inputKey : false
     if (prior) {
       const landed = await receipt<Diary>('diary.create', prior.stepId)
       if (landed) {
@@ -151,12 +196,8 @@ async function saveNote() {
         acceptNote(landed, noteInputKey(prior.input))
         return
       }
-      if (!same) pending = undefined
+      if (!same) pending = { operationId: 'diary.create', stepId: step.stepId, input }
     }
-    const step: PendingOp = same && prior
-      ? prior
-      : { operationId: 'diary.create', stepId: newStep(), input }
-    pending = step
     const saved = await callOperation('diary.create', input, { write: true, stepId: step.stepId })
     pending = undefined
     if (disposed) return
@@ -164,8 +205,13 @@ async function saveNote() {
   } catch (error) {
     if (disposed) return
     const uncertain = error instanceof ApiError && error.kind === 'network'
-    if (!uncertain) pending = undefined
-    saveError.value = uncertain ? '保存结果未确认。内容还在，再点一次保存会先核对是否已经保存。' : describe(error)
+    if (uncertain) {
+      // Persist to the receipt-first offline queue so the note survives navigation/reloads.
+      await queueOffline(step.stepId, input, inputKey)
+      return
+    }
+    pending = undefined
+    saveError.value = describe(error)
   } finally {
     if (!disposed) saving.value = false
   }
@@ -178,14 +224,8 @@ function onNoteKey(event: KeyboardEvent) {
   }
 }
 
-function dismissMobileKeyboard(event: Event) {
-  if (STUDIO_SHELL.desktop || !STUDIO_SHELL.mobileKeyboard) return
-  const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, textarea, [role="button"], [contenteditable]')) return
-  const active = document.activeElement
-  if (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable]')) {
-    active.blur()
-  }
+function retryOfflineNotes() {
+  void flushOfflineNotes({ force: true, onSynced: () => { void loadToday(true) } })
 }
 
 // ---- 待我过目 / 记录 / 我的作品 ----
@@ -219,6 +259,7 @@ async function markReviewed(item: ProvenanceState) {
       { write: true },
     )
     if (disposed) return
+    haptic('light')
     review.items = review.items.filter(entry => reviewKey(entry) !== key)
   } catch (error) {
     if (!disposed) review.actionError = describe(error)
@@ -238,7 +279,10 @@ async function copyPrompt(note: TodayRecord) {
   copiedId.value = ''
   try {
     await navigator.clipboard.writeText(text)
-    if (!disposed) copiedId.value = note.noteId
+    if (!disposed) {
+      copiedId.value = note.noteId
+      haptic('light')
+    }
   } catch {
     if (!disposed) {
       copyFallback.noteId = note.noteId
@@ -257,22 +301,41 @@ const resumeScene = computed(() => visits.value.find(item =>
 ))
 const firstProject = computed(() =>
   projects.value.find(project => project.projectId === resumeScene.value?.projectId)
-    ?? projects.value.find(project => resumeHref(project.projectId)),
+    ?? projects.value.find(project => resumeHref(project.projectId))
+    ?? projects.value[0],
 )
-const expandedSection = ref<'review' | 'records'>()
-function toggleSection(section: 'review' | 'records') {
-  expandedSection.value = expandedSection.value === section ? undefined : section
-}
 
 function continueFirstProject() {
   const project = firstProject.value
   if (!project) return
   const recent = resumeScene.value && visitHref(resumeScene.value)
-  navigate(recent || resumeHref(project.projectId) || workbenchHref(project.projectId, 'story'), { transition: 'push' })
+  navigate(
+    recent || resumeHref(project.projectId) || workbenchHref(project.projectId, STUDIO_SHELL.desktop ? 'story' : 'hub'),
+    { transition: 'push' },
+  )
 }
 
 function mobileProgress(projectId: string) {
   return formatMobileProgress(progress[projectId])
+}
+
+function applyTodayPayload(res: TodayPayload) {
+  review.items = res.reviewItems
+  review.error = ''
+  review.state = 'ready'
+  records.items = res.unusedRecords
+  records.error = ''
+  records.state = 'ready'
+  for (const item of res.projects) {
+    projectSummary[item.projectId] = item.summary
+    progress[item.projectId] = item.counts
+  }
+  if (res.totalProjects <= res.projects.length) {
+    LIBRARY.projects = res.projects.map(({ projectId, title }) => ({ projectId, title }))
+    LIBRARY.state = 'ready'
+    projectsError.value = ''
+    projectsState.value = 'ready'
+  }
 }
 
 async function loadToday(force = false) {
@@ -283,22 +346,9 @@ async function loadToday(force = false) {
   try {
     const res = await getWorkspaceToday(force)
     if (disposed || ticket !== tickets.today) return
-    review.items = res.reviewItems
-    review.error = ''
-    review.state = 'ready'
-    records.items = res.unusedRecords
-    records.error = ''
-    records.state = 'ready'
-    for (const item of res.projects) {
-      projectSummary[item.projectId] = item.summary
-      progress[item.projectId] = item.counts
-    }
-    if (res.totalProjects <= res.projects.length) {
-      LIBRARY.projects = res.projects.map(({ projectId, title }) => ({ projectId, title }))
-      LIBRARY.state = 'ready'
-      projectsError.value = ''
-      projectsState.value = 'ready'
-    } else {
+    applyTodayPayload(res)
+    void writeSnapshot('workspace:today', res)
+    if (res.totalProjects > res.projects.length) {
       await loadLibrary()
       if (disposed || ticket !== tickets.today) return
       projectsError.value = ''
@@ -307,12 +357,9 @@ async function loadToday(force = false) {
   } catch (error) {
     if (disposed || ticket !== tickets.today) return
     const message = describe(error)
-    review.error = message
-    review.state = 'error'
-    records.error = message
-    records.state = 'error'
-    projectsError.value = message
-    projectsState.value = 'error'
+    if (review.state === 'loading') { review.error = message; review.state = 'error' }
+    if (records.state === 'loading') { records.error = message; records.state = 'error' }
+    if (projectsState.value === 'loading') { projectsError.value = message; projectsState.value = 'error' }
   }
 }
 
@@ -320,9 +367,20 @@ function onVisible() {
   if (document.visibilityState === 'visible') void loadToday(true)
 }
 
+function onOfflineNotesSynced() {
+  if (!disposed) void loadToday(true)
+}
+
 onMounted(() => {
+  void readSnapshot<TodayPayload>('workspace:today').then(snapshot => {
+    if (disposed || !snapshot) return
+    if (review.state === 'loading' && records.state === 'loading') {
+      applyTodayPayload(snapshot)
+    }
+  })
   void loadToday()
   document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('sth:offline-notes-synced', onOfflineNotesSynced)
   unsubscribeLiveEvents = subscribeLiveEvents(event => {
     if (event.type !== 'write' || disposed || saving.value || document.visibilityState !== 'visible') return
     clearTimeout(liveRefreshTimer)
@@ -337,6 +395,7 @@ onUnmounted(() => {
   clearTimeout(liveRefreshTimer)
   unsubscribeLiveEvents?.()
   document.removeEventListener('visibilitychange', onVisible)
+  window.removeEventListener('sth:offline-notes-synced', onOfflineNotesSynced)
 })
 </script>
 
@@ -348,12 +407,12 @@ onUnmounted(() => {
   >
     <div v-if="!STUDIO_SHELL.desktop" class="shrink-0">
       <header class="mobile-header">
-        <MobileMenuButton />
-        <h1 id="today-title-mobile" class="sr-only">今天</h1>
+        <h1 id="today-title-mobile" class="mobile-root-title">今天</h1>
         <div class="mobile-pill">
           <Button type="button" variant="ghost" size="icon" class="size-11 sm:size-11" data-global-search-trigger aria-label="全站搜索" @click="openSearch()">
             <IconSearch class="size-5" />
           </Button>
+          <MobileSettingsButton />
         </div>
       </header>
     </div>
@@ -369,161 +428,116 @@ onUnmounted(() => {
         </Button>
       </header>
 
-      <div class="flex min-h-0 flex-1 flex-col md:grid md:gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start lg:gap-10">
-        <!-- 手机速记独占底部空间，内容列表单独滚动。 -->
-        <section
-          data-today-section="note"
-          class="order-last shrink-0 px-0 pt-0 pb-0 md:order-none md:col-start-1 md:rounded-3xl md:border md:border-input md:bg-paper md:px-5 md:py-4 md:transition-colors"
+      <div
+        v-if="OFFLINE_NOTES.items.length"
+        role="status"
+        data-offline-notes-banner
+        class="mx-4 mt-1 flex flex-wrap items-center gap-2 rounded-2xl bg-accent-brand-soft/75 px-3.5 py-2.5 text-meta text-ink md:mx-0 md:mt-0"
+      >
+        <span class="min-w-0 flex-1">
+          本机有 {{ OFFLINE_NOTES.items.length }} 条离线速记，联网后自动提交。
+          <span v-if="offlineErrorEntry" class="ml-1 text-brand">{{ offlineErrorEntry.lastError }}</span>
+        </span>
+        <Button
+          v-if="offlineErrorEntry"
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="min-h-9 shrink-0 rounded-full px-2.5 text-brand"
+          @click="removeOfflineNote(offlineErrorEntry.stepId)"
         >
-          <p v-if="mobileSync.pending" role="status" class="mx-4 mb-2 text-meta text-ink-2 md:mx-0">本机速记尚未确认提交，联网后自动重试。</p>
-          <div v-if="!STUDIO_SHELL.desktop && saveError" role="alert" class="mx-4 mb-2 flex items-center gap-3">
-            <p class="min-w-0 flex-1 text-meta text-brand">{{ saveError }}</p>
-            <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-full px-3 text-accent-brand" :disabled="saving" @click="saveNote">重试</Button>
-          </div>
-          <div class="mx-4 mt-1.5 mb-2 rounded-[22px] border border-line bg-grouped-card px-3.5 pt-2.5 pb-2 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input md:mx-0 md:mt-0 md:mb-0 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          移除
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-9 shrink-0 rounded-full bg-paper px-3 text-meta"
+          :disabled="OFFLINE_NOTES.syncing"
+          @click="retryOfflineNotes"
+        >
+          {{ OFFLINE_NOTES.syncing ? '提交中…' : '立即重试' }}
+        </Button>
+      </div>
+
+      <div class="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_20rem] md:items-start md:gap-8 lg:gap-10">
+        <!-- 桌面端内联速记框；手机端改为底部触发条打开上半区弹层 -->
+        <section
+          v-if="STUDIO_SHELL.desktop"
+          data-today-section="note"
+          class="md:col-start-1 md:rounded-3xl md:border md:border-input md:bg-paper md:px-5 md:py-4 md:transition-colors"
+        >
+          <p v-if="mobileSync.pending" role="status" class="mb-2 text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
+          <div class="rounded-none border-0 bg-transparent p-0 shadow-none">
             <label for="today-note-input" class="sr-only">随手记一笔</label>
             <Textarea
               id="today-note-input"
               v-model="draft"
               rows="1"
               enterkeyhint="enter"
-              class="max-h-44 min-h-9 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 md:max-h-none md:min-h-18 md:px-0 md:py-0 md:text-body"
+              class="min-h-18 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body leading-6 shadow-none focus-visible:ring-0"
               placeholder="随手记一笔…"
               @keydown="onNoteKey"
             />
-            <div class="mt-1.5 flex items-center justify-between gap-2 md:mt-4 md:gap-3">
+            <div class="mt-4 flex items-center justify-between gap-3">
               <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="relative -ml-1 size-9 shrink-0 rounded-full text-ink-2 hover:bg-chip after:absolute after:-inset-1 after:content-[''] sm:size-9 coarse:size-9 md:hidden"
-                  aria-label="速记选项"
-                  @click="metaOpen = true"
-                >
-                  <IconPlus class="size-5" />
-                </Button>
-                <button
-                  v-if="metaSummary"
-                  type="button"
-                  class="min-w-0 truncate rounded-full bg-chip px-2.5 py-1 text-meta text-ink-2 transition active:opacity-75 md:hidden"
-                  @click="metaOpen = true"
-                >
-                  {{ metaSummary }}
-                </button>
-                <template v-if="STUDIO_SHELL.desktop">
-                  <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
-                  <p v-else-if="savedNotice" role="status" class="break-words text-meta text-ink-2">{{ savedNotice }}</p>
-                  <p v-else class="hidden text-meta text-ink-3 sm:block">Ctrl / ⌘ + Enter 保存</p>
-                </template>
+                <p v-if="saveError" role="alert" class="text-ui text-brand">{{ saveError }}</p>
+                <p v-else-if="savedNotice" role="status" class="break-words text-meta text-ink-2">{{ savedNotice }}</p>
+                <p v-else class="hidden text-meta text-ink-3 sm:block">Ctrl / ⌘ + Enter 保存</p>
               </div>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                class="relative size-9 shrink-0 rounded-full px-0 after:absolute after:-inset-1 after:content-[''] disabled:opacity-100 sm:size-9 coarse:size-9 md:h-9 md:min-h-9 md:w-auto md:bg-transparent md:px-4 md:after:hidden md:disabled:opacity-70"
-                :class="draft.trim() ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92 md:bg-transparent md:text-ink md:hover:bg-sel-side' : 'bg-chip text-ink-3 md:bg-transparent md:text-ink-2'"
+                class="h-9 min-h-9 w-auto rounded-full bg-transparent px-4 text-ink-2 disabled:opacity-70"
+                :class="draft.trim() ? 'text-ink hover:bg-sel-side' : 'text-ink-2'"
                 :aria-label="saving ? '正在保存…' : '记下'"
                 :disabled="saving || !draft.trim()"
                 @click="saveNote"
               >
-                <IconArrowUp class="size-4.5 md:hidden" />
-                <span class="hidden md:inline">{{ saving ? '正在保存…' : '记下' }}</span><ArrowRight class="hidden size-3.5 md:block" aria-hidden="true" />
+                <span>{{ saving ? '正在保存…' : '记下' }}</span><ArrowRight class="size-3.5" aria-hidden="true" />
               </Button>
             </div>
           </div>
         </section>
 
-        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-0 pb-2 sm:px-8 md:contents md:gap-6 md:pt-2" @click="dismissMobileKeyboard">
-          <section
-            v-if="!STUDIO_SHELL.mobileKeyboard"
-            :class="expandedSection
-              ? 'flex shrink-0 items-center justify-center gap-2.5 py-2 md:hidden'
-              : 'flex min-h-24 flex-1 flex-col items-center justify-center py-4 text-center md:hidden'"
-            aria-label="今天"
-          >
-            <img src="../../web/assets/app-icon.svg" :class="expandedSection ? 'size-7' : 'mb-4 size-11'" alt="" />
-            <h2 :class="expandedSection ? 'text-head font-semibold text-ink' : 'mobile-greeting'">今天想写点什么？</h2>
-          </section>
-          <div v-else class="min-h-2 flex-1 md:hidden" aria-hidden="true" />
+        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-2 pb-4 sm:px-6 md:contents md:gap-6 md:pt-2">
+          <p v-if="!STUDIO_SHELL.desktop && mobileSync.pending" role="status" class="text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
 
           <div
-            v-if="savedNotice && savedHref"
+            v-if="!STUDIO_SHELL.desktop && savedNotice"
             role="status"
-            class="flex items-center gap-2.5 rounded-2xl bg-accent-brand-soft/70 px-3.5 py-2 text-row md:hidden"
+            class="flex items-center gap-2.5 rounded-2xl bg-accent-brand-soft/70 px-3.5 py-2.5 text-row"
           >
             <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink" aria-hidden="true">
               <IconCheck class="size-3.5 stroke-[2.5]" />
             </span>
-            <span class="min-w-0 flex-1 truncate font-medium text-ink">{{ savedNotice }}</span>
-            <Button type="button" variant="ghost" size="sm" class="min-h-9 shrink-0 rounded-full bg-grouped-card px-3 text-meta font-medium text-accent-brand shadow-xs hover:bg-grouped-card/90" @click="navigate(savedHref)">打开</Button>
+            <span class="min-w-0 flex-1 break-words font-medium text-ink">{{ savedNotice }}</span>
+            <Button v-if="savedHref" type="button" variant="ghost" size="sm" class="min-h-9 shrink-0 rounded-full bg-grouped-card px-3 text-meta font-medium text-accent-brand shadow-xs hover:bg-grouped-card/90" @click="navigate(savedHref)">打开</Button>
           </div>
 
-          <section
-            v-if="firstProject || review.state !== 'ready' || review.items.length || records.state !== 'ready' || records.items.length"
-            class="shrink-0 md:hidden"
-            aria-label="快捷入口"
-          >
-            <div class="overflow-hidden rounded-2xl bg-side/70 ios-list [--ios-divider-inset:3rem]">
-              <button
-                v-if="firstProject"
-                type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip"
-                @click="continueFirstProject"
-              >
-                <IconBooks class="size-5 shrink-0 text-ink-3" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-row font-medium text-ink">继续写《{{ resumeScene?.title || firstProject.title }}》</span>
-                  <span class="block truncate text-meta text-ink-3">
-                    {{ resumeScene ? firstProject.title : mobileProgress(firstProject.projectId) }}
-                  </span>
+          <section v-if="!STUDIO_SHELL.desktop && firstProject" aria-label="继续写作" class="shrink-0">
+            <button
+              type="button"
+              data-today-continue-card
+              class="flex min-h-20 w-full items-center gap-3.5 rounded-2xl bg-side/75 px-3.5 py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+              @click="continueFirstProject"
+            >
+              <BookCover :id="firstProject.projectId" :title="firstProject.title" class="w-12 shrink-0 rounded-md shadow-book" />
+              <span class="min-w-0 flex-1">
+                <span class="block text-cap font-medium text-accent-brand">继续写作</span>
+                <span class="mt-0.5 block truncate text-row font-semibold text-ink">《{{ resumeScene?.title || firstProject.title }}》</span>
+                <span class="mt-0.5 block truncate text-meta text-ink-3">
+                  {{ resumeScene ? firstProject.title : mobileProgress(firstProject.projectId) }}
                 </span>
-                <IconChevronRight class="size-4 shrink-0 text-ink-3/70" />
-              </button>
-              <button
-                v-if="review.state !== 'ready' || review.items.length"
-                type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip"
-                :aria-expanded="expandedSection === 'review'" @click="toggleSection('review')"
-              >
-                <CircleCheck class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">待我过目</span>
-                <span
-                  class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
-                  :class="expandedSection === 'review' ? 'bg-accent-brand-soft text-accent-brand' : 'bg-chip text-ink-2'"
-                >
-                  {{ review.state === 'ready' ? `${review.items.length} 项` : review.state === 'error' ? '重新读取' : '读取中' }}
-                </span>
-                <IconChevronRight
-                  class="size-4 shrink-0 transition-transform duration-200"
-                  :class="expandedSection === 'review' ? 'rotate-90 text-accent-brand' : 'text-ink-3/70'"
-                />
-              </button>
-              <button
-                v-if="records.state !== 'ready' || records.items.length"
-                type="button"
-                class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-chip"
-                :aria-expanded="expandedSection === 'records'" @click="toggleSection('records')"
-              >
-                <IconRecords class="size-5 shrink-0 text-ink-3" />
-                <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">还没编入的记录</span>
-                <span
-                  class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
-                  :class="expandedSection === 'records' ? 'bg-accent-brand-soft text-accent-brand' : 'bg-chip text-ink-2'"
-                >
-                  {{ records.state === 'ready' ? `${records.items.length} 条` : records.state === 'error' ? '重新读取' : '读取中' }}
-                </span>
-                <IconChevronRight
-                  class="size-4 shrink-0 transition-transform duration-200"
-                  :class="expandedSection === 'records' ? 'rotate-90 text-accent-brand' : 'text-ink-3/70'"
-                />
-              </button>
-            </div>
+              </span>
+              <IconChevronRight class="size-5 shrink-0 text-ink-3/70" aria-hidden="true" />
+            </button>
           </section>
 
           <TodayReviewSection
             v-model:filter="review.filter"
-            :expanded="expandedSection === 'review'"
+            :expanded="true"
             :state="review.state"
             :items="review.items"
             :visible-items="visibleReviewItems"
@@ -535,14 +549,10 @@ onUnmounted(() => {
             @mark-reviewed="markReviewed"
           />
 
-          <!-- 还没编入的记录（极简发丝列表 + 悬停显示指令按钮） -->
-          <section :class="expandedSection !== 'records' && 'max-md:hidden'" data-today-section="records" aria-labelledby="today-records" class="shrink-0 space-y-3 max-md:space-y-0 md:col-start-1" :aria-busy="records.state === 'loading'">
-            <div class="flex flex-wrap items-center justify-between gap-2 max-md:h-0 max-md:overflow-hidden">
-              <h2
-                id="today-records"
-                class="text-head font-semibold tracking-tight text-ink max-md:sr-only"
-              ><span class="md:hidden">还没编入的记录</span><span class="hidden md:inline">未编入的记录</span></h2>
-              <Button as="a" href="/diaries" variant="ghost" size="sm" class="hidden min-h-11 rounded-lg text-ui text-accent-brand md:inline-flex" @click.prevent="navigate('/diaries')">全部记录</Button>
+          <section data-today-section="records" aria-labelledby="today-records" class="shrink-0 space-y-2.5 md:col-start-1 md:space-y-3" :aria-busy="records.state === 'loading'">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="today-records" class="text-head font-semibold tracking-tight text-ink">未编入的记录</h2>
+              <Button as="a" href="/diaries" variant="ghost" size="sm" class="min-h-9 rounded-full px-2.5 text-meta font-medium text-accent-brand md:min-h-11 md:rounded-lg md:text-ui" @click.prevent="navigate('/diaries')">全部记录</Button>
             </div>
             <div v-if="records.state === 'loading'" role="status" class="space-y-2.5 border-t border-line pt-3">
               <span class="sr-only">正在读取…</span>
@@ -553,38 +563,28 @@ onUnmounted(() => {
               <p class="text-ui text-brand">{{ records.error }}</p>
               <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="loadToday(true)">重新读取</Button>
             </div>
-            <div v-else-if="!records.items.length" class="max-md:overflow-hidden max-md:rounded-2xl max-md:bg-side/55">
-              <p class="px-3.5 py-3 text-ui text-ink-3 md:border-t md:border-line md:px-0">记录都已经编进故事了。</p>
-              <a
-                href="/diaries"
-                class="flex min-h-11 items-center justify-between border-t border-line/70 px-3.5 py-2 text-row font-medium text-accent-brand transition active:bg-chip md:hidden"
-                @click.prevent="navigate('/diaries')"
-              >
-                <span>全部记录</span>
-                <IconChevronRight class="size-4" aria-hidden="true" />
-              </a>
-            </div>
-            <div v-else class="max-md:overflow-hidden max-md:rounded-2xl max-md:bg-side/55">
+            <p v-else-if="!records.items.length" class="rounded-2xl bg-side/55 px-3.5 py-3 text-ui text-ink-3 md:rounded-none md:border-t md:border-line md:bg-transparent md:px-0">记录都已经编进故事了。</p>
+            <div v-else class="max-md:overflow-hidden max-md:rounded-2xl max-md:bg-side/60">
               <ul role="list" class="max-md:ios-list max-md:[--ios-divider-inset:1rem] md:divide-y md:divide-line md:border-t md:border-line">
                 <li v-for="{ note, preview } in previewRecords" :key="note.noteId" class="group space-y-2 px-3.5 py-2.5 transition hover:bg-side/60 max-md:[&:nth-child(n+5)]:hidden md:px-1.5 md:py-3">
-                  <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-2.5">
                     <a :href="note.href" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 sm:min-h-0" @click.prevent="navigate(note.href)">
                       <span class="truncate text-row font-medium text-ink">{{ preview.headline }}</span>
                       <span v-if="note.diaryDate || preview.excerpt" class="truncate text-meta tabular-nums text-ink-3">
                         {{ [note.diaryDate, preview.excerpt].filter(Boolean).join(' · ') }}
                       </span>
                     </a>
-                    <DropdownMenu :modal="false">
-                      <DropdownMenuTrigger as-child>
-                        <Button variant="ghost" size="icon" class="size-11 shrink-0 rounded-full text-ink-2 sm:size-11 md:hidden" :aria-label="'记录操作：' + note.title">
-                          <IconCheck v-if="copiedId === note.noteId" class="size-5" />
-                          <MoreHorizontal v-else class="size-5" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" class="rounded-xl bg-paper p-1.5">
-                        <DropdownMenuItem class="min-h-11 text-row" @select="copyPrompt(note)"><Copy />复制给 AI 的指令</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      class="size-10 shrink-0 rounded-full text-ink-2 hover:bg-chip md:hidden"
+                      :aria-label="copiedId === note.noteId ? `已复制指令：${note.title}` : `复制给 AI 的指令：${note.title}`"
+                      @click="copyPrompt(note)"
+                    >
+                      <IconCheck v-if="copiedId === note.noteId" class="size-4.5 text-accent-brand" aria-hidden="true" />
+                      <Copy v-else class="size-4.5" aria-hidden="true" />
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -607,14 +607,6 @@ onUnmounted(() => {
                   </div>
                 </li>
               </ul>
-              <a
-                href="/diaries"
-                class="flex min-h-11 items-center justify-between border-t border-line/70 px-3.5 py-2 text-row font-medium text-accent-brand transition active:bg-chip md:hidden"
-                @click.prevent="navigate('/diaries')"
-              >
-                <span>全部记录</span>
-                <IconChevronRight class="size-4" aria-hidden="true" />
-              </a>
             </div>
           </section>
 
@@ -632,11 +624,36 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <TodayQuickNoteSheet
-      v-model:open="metaOpen"
+    <!-- 手机端底部速记触发 bar，点击打开上半区速记弹层，彻底避开软键盘遮挡 -->
+    <div v-if="!STUDIO_SHELL.desktop" class="shrink-0 bg-paper px-4 pt-1.5 pb-1.5">
+      <button
+        type="button"
+        data-today-composer-trigger
+        aria-label="随手记一笔"
+        class="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-grouped-card pr-1.5 pl-4 text-left shadow-(--mobile-composer-shadow) transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-ring"
+        @click="composerOpen = true"
+      >
+        <span class="min-w-0 flex-1 truncate text-field" :class="draftPreview ? 'text-ink' : 'text-ink-3'">
+          {{ draftPreview ? `草稿：${draftPreview}` : '随手记一笔…' }}
+        </span>
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-brand text-accent-brand-ink" aria-hidden="true">
+          <IconPlus class="size-5" />
+        </span>
+      </button>
+    </div>
+
+    <TodayComposerSheet
+      v-if="!STUDIO_SHELL.desktop"
+      v-model:open="composerOpen"
+      v-model:draft="draft"
       :meta="meta"
+      :meta-summary="metaSummary"
       :tag-error="tagError"
+      :saving="saving"
+      :save-error="saveError"
       :projects="projects"
+      @save="saveNote"
+      @clear="clearComposerDraft"
     />
   </main>
 </template>

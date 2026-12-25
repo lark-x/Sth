@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // 顺滑滑块开关：替代硬切布尔切换按钮。
+import { haptic } from '../../lib/haptics'
+
 const props = withDefaults(defineProps<{
   id?: string
   modelValue: boolean
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 
 function toggle() {
   if (props.disabled) return
+  haptic('light')
   emit('update:modelValue', !props.modelValue)
 }
 </script>

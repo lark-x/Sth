@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   ArrowsRightLeftIcon as ArrowLeftRight,
   ChevronLeftIcon as ChevronLeft,
@@ -20,12 +20,16 @@ import {
   XMarkIcon as X,
 } from '@/components/icons/solar'
 import SaveInspiration from '../art/SaveInspiration.vue'
+import { AtelierActionSheet, type ActionSheetItem } from '../components/atelier'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
+import { STUDIO_SHELL } from '../layouts/studio-state'
+import { haptic } from '../lib/haptics'
 import type { GalleryAlbum, GalleryDetail, GalleryItem, GalleryScope } from './gallery-api'
+import { useGalleryGestures } from './use-gallery-gestures'
 
 const props = defineProps<{
   detail: GalleryDetail | null
@@ -35,6 +39,11 @@ const props = defineProps<{
   currentAlbum?: GalleryAlbum
   sharedImageVisible: boolean
   methodLabels: Record<string, string>
+  currentIndex?: number
+  totalImages?: number
+  canPrev?: boolean
+  canNext?: boolean
+  isAtTop?: () => boolean
   imageTitle: (item: GalleryItem) => string
   fullTime: (item: GalleryItem) => string
   clockText: (item: GalleryItem, group?: readonly GalleryItem[]) => string
@@ -54,11 +63,58 @@ const emit = defineEmits<{
   openImage: [key: string]
   openCompare: []
   composeFrom: [key: string]
+  prev: []
+  next: []
 }>()
 
 const infoOpen = ref(false)
+const actionSheetOpen = ref(false)
+
+const gestures = useGalleryGestures({
+  canPrev: () => Boolean(props.canPrev),
+  canNext: () => Boolean(props.canNext),
+  isAtTop: () => props.isAtTop?.() ?? true,
+  onPrev: () => emit('prev'),
+  onNext: () => emit('next'),
+  onDismiss: () => emit('close'),
+})
+
+const actionSheetItems = computed<ActionSheetItem[]>(() => {
+  const detail = props.detail
+  if (!detail) return []
+  const rows: ActionSheetItem[] = [
+    { id: 'album', label: '加入相册', icon: FolderPlus, group: 0 },
+  ]
+  if (props.scope === 'album' && props.currentAlbum) {
+    rows.push({ id: 'remove-album', label: `移出「${props.currentAlbum.name}」`, icon: X, group: 0 })
+  }
+  if (detail.versions.length > 1) {
+    rows.push({ id: 'idea', label: '管理同一构思', icon: Images, group: 0 })
+  }
+  if (detail.item.deletedAt) {
+    rows.push({ id: 'restore', label: '从回收站恢复', icon: RotateCcw, group: 1 })
+  } else {
+    rows.push({ id: 'trash', label: '移入回收站', icon: Trash2, destructive: true, group: 1 })
+  }
+  return rows
+})
+
+function onActionSheetSelect(id: string) {
+  if (id === 'album') emit('openAlbumPicker')
+  else if (id === 'remove-album') emit('removeFromFilterAlbum')
+  else if (id === 'idea') emit('selectIdea')
+  else if (id === 'restore') emit('restore')
+  else if (id === 'trash') emit('askTrash')
+}
+
+function onToggleFavorite() {
+  haptic('light')
+  emit('toggleFavorite')
+}
+
 watch(() => props.detail?.item.key, () => {
   infoOpen.value = false
+  gestures.reset()
 })
 </script>
 
@@ -71,6 +127,13 @@ watch(() => props.detail?.item.key, () => {
       <div class="min-w-0 flex-1 px-1">
         <p class="truncate text-row font-semibold text-ink lg:text-ui">{{ props.detail ? props.imageTitle(props.detail.item) : '图片详情' }}</p>
       </div>
+      <span
+        v-if="!STUDIO_SHELL.desktop && props.totalImages && props.totalImages > 1 && props.currentIndex && props.currentIndex > 0"
+        data-gallery-index
+        class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap font-medium tabular-nums text-ink-2"
+      >
+        {{ props.currentIndex }} / {{ props.totalImages }}
+      </span>
       <div class="hidden items-center gap-0.5 lg:flex">
         <Button type="button" variant="ghost" size="icon" class="size-9 rounded-full" aria-label="下载原图" :disabled="props.busy || !props.detail" @click="emit('download')">
           <Download class="size-4" aria-hidden="true" />
@@ -86,36 +149,49 @@ watch(() => props.detail?.item.key, () => {
           class="size-9 rounded-full"
           :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
           :disabled="props.busy"
-          @click="emit('toggleFavorite')"
+          @click="onToggleFavorite"
         >
           <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-4" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
         </Button>
       </div>
-      <DropdownMenu v-if="props.detail">
+      <DropdownMenu v-if="STUDIO_SHELL.desktop && props.detail">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="icon" class="-mr-1.5 size-11 rounded-full sm:size-9 lg:mr-0" aria-label="更多图片操作">
-            <MoreHorizontal class="size-5 lg:size-4" aria-hidden="true" />
+          <Button type="button" variant="ghost" size="icon" class="size-9 rounded-full" aria-label="更多图片操作">
+            <MoreHorizontal class="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openAlbumPicker')">
+          <DropdownMenuItem class="min-h-8" @select="emit('openAlbumPicker')">
             <FolderPlus class="size-4" aria-hidden="true" />加入相册
           </DropdownMenuItem>
-          <DropdownMenuItem v-if="props.scope === 'album' && props.currentAlbum" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('removeFromFilterAlbum')">
+          <DropdownMenuItem v-if="props.scope === 'album' && props.currentAlbum" class="min-h-8" @select="emit('removeFromFilterAlbum')">
             <X class="size-4" aria-hidden="true" />移出「{{ props.currentAlbum.name }}」
           </DropdownMenuItem>
-          <DropdownMenuItem v-if="props.detail.versions.length > 1" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('selectIdea')">
+          <DropdownMenuItem v-if="props.detail.versions.length > 1" class="min-h-8" @select="emit('selectIdea')">
             <Images class="size-4" aria-hidden="true" />管理同一构思
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem v-if="props.detail.item.deletedAt" class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('restore')">
+          <DropdownMenuItem v-if="props.detail.item.deletedAt" class="min-h-8" @select="emit('restore')">
             <RotateCcw class="size-4" aria-hidden="true" />从回收站恢复
           </DropdownMenuItem>
-          <DropdownMenuItem v-else class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('askTrash')">
+          <DropdownMenuItem v-else class="min-h-8" @select="emit('askTrash')">
             <Trash2 class="size-4" aria-hidden="true" />移入回收站
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button
+        v-else-if="props.detail"
+        type="button"
+        variant="ghost"
+        size="icon"
+        class="-mr-1.5 size-11 rounded-full"
+        aria-label="更多图片操作"
+        aria-haspopup="dialog"
+        :aria-expanded="actionSheetOpen"
+        @click="actionSheetOpen = true"
+      >
+        <MoreHorizontal class="size-5" aria-hidden="true" />
+      </Button>
     </header>
 
     <div v-if="props.detailLoading && !props.detail" class="flex min-h-72 flex-col items-center justify-center gap-3 text-ui text-ink-3" role="status">
@@ -126,14 +202,33 @@ watch(() => props.detail?.item.key, () => {
     <div v-else-if="props.detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
       <div class="grid gap-5 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
         <div class="min-w-0">
-          <div class="relative flex max-h-[62dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side lg:max-h-[72dvh]">
+          <div
+            data-pinch-zoom
+            class="relative flex max-h-[62dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side select-none lg:max-h-[72dvh]"
+            :style="gestures.stageStyle.value"
+            @touchstart="gestures.onTouchStart"
+            @touchmove="gestures.onTouchMove"
+            @touchend="gestures.onTouchEnd"
+            @touchcancel="gestures.onTouchCancel"
+          >
             <img
               :src="props.detail.item.contentHref"
               :alt="props.detail.item.name || '图库图片'"
               data-gallery-hero
-              class="max-h-[62dvh] max-w-full object-contain transition-opacity duration-100 lg:max-h-[72dvh]"
+              class="max-h-[62dvh] max-w-full object-contain will-change-transform lg:max-h-[72dvh]"
               :class="props.sharedImageVisible ? '' : 'opacity-0'"
+              :style="gestures.imageStyle.value"
             />
+            <Button
+              v-if="gestures.isZoomed.value"
+              type="button"
+              variant="secondary"
+              size="sm"
+              class="absolute right-3 bottom-3 min-h-9 rounded-full px-3 text-cap shadow-xs"
+              @click.stop="gestures.reset()"
+            >
+              还原缩放
+            </Button>
             <Badge v-if="props.detail.item.deletedAt" variant="destructive" class="absolute top-3 left-3">回收站</Badge>
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-2 text-meta text-ink-3">
@@ -310,7 +405,7 @@ watch(() => props.detail?.item.key, () => {
           class="size-11 rounded-full text-ink-2"
           :aria-label="props.detail.item.favorite ? '取消收藏' : '收藏'"
           :disabled="props.busy"
-          @click="emit('toggleFavorite')"
+          @click="onToggleFavorite"
         >
           <component :is="props.detail.item.favorite ? HeartSolid : Heart" class="size-5" :class="props.detail.item.favorite ? 'text-brand' : ''" aria-hidden="true" />
         </Button>
@@ -346,6 +441,15 @@ watch(() => props.detail?.item.key, () => {
         </Button>
       </div>
     </div>
+
+    <AtelierActionSheet
+      v-if="!STUDIO_SHELL.desktop && props.detail"
+      v-model:open="actionSheetOpen"
+      :title="props.imageTitle(props.detail.item)"
+      :items="actionSheetItems"
+      prevent-restore-focus
+      @select="onActionSheetSelect"
+    />
   </section>
 </template>
 

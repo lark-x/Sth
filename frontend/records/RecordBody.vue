@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { BookOpenIcon as BookOpenText, CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PhotoIcon as ImagePlus, ArrowPathIcon as LoaderCircle, EllipsisHorizontalIcon as MoreHorizontal, PencilIcon as Pencil, ArrowUturnLeftIcon as RotateCcw, XMarkIcon as X } from '@/components/icons/solar'
-import { AtelierCheckbox, AtelierDisclosure } from '@/components/atelier'
+import { AtelierActionSheet, AtelierCheckbox, AtelierDisclosure, type ActionSheetItem } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,7 +11,7 @@ import RecordSheet from './RecordSheet.vue'
 import TextModels from '../settings/TextModels.vue'
 import { composeFromText } from '../navigation/art-source'
 import { useRouter } from '../navigation/context'
-import { RECORDS, editRecordDraft } from './store'
+import { RECORDS, editRecordDraft, flushRecord } from './store'
 import { useRecordAnnotations } from './annotation-store'
 import AnnotatedText from './AnnotatedText.vue'
 import AnnotationContent from './AnnotationContent.vue'
@@ -79,6 +79,26 @@ function composeSelection() {
   if (text.trim() && text.length <= 12000 && RECORDS.body === RECORDS.baselineBody) navigate(composeFromText({ kind: 'diary', id: record.noteId, revision: record.revision, text }))
 }
 
+const countSheetOpen = ref(false)
+const noteMenuOpen = ref(false)
+const countSheetItems = computed<ActionSheetItem[]>(() =>
+  Array.from({ length: 10 }, (_, idx) => {
+    const n = idx + 1
+    return { id: String(n), label: `${n} 条`, active: s.count === n }
+  }),
+)
+const noteMenuItems = computed<ActionSheetItem[]>(() => {
+  const list: ActionSheetItem[] = [{ id: 'move', label: '标到选段', group: 0 }]
+  if (active.value?.range) list.push({ id: 'unmark', label: '解除标记，保留在文末', group: 0 })
+  list.push({ id: 'delete', label: '删除注释', destructive: true, group: 1 })
+  return list
+})
+function onNoteMenuSelect(id: string) {
+  if (id === 'move') move()
+  else if (id === 'unmark') void commit({ action: 'move', annotationId: s.activeId, range: null })
+  else if (id === 'delete') void commit({ action: 'delete', annotationId: s.activeId })
+}
+
 function choose(index: number, checked: boolean) {
   s.chosen = checked ? [...s.chosen, index] : s.chosen.filter(i => i !== index)
 }
@@ -97,8 +117,8 @@ function escape(event: KeyboardEvent) {
   <div ref="root" class="flex min-w-0 flex-1 flex-col gap-3" @keydown.esc="escape">
     <div v-if="!RECORDS.readonly || !desktop" data-annotation-toolbar
       :class="{ 'max-sm:hidden': (active || s.draft) && !s.range || (!RECORDS.body.trim() && !RECORDS.loaded) }"
-      class="sticky bottom-0 z-10 order-last -mx-5 mt-auto shrink-0 bg-paper px-4 pt-2 pb-safe-inset sm:-mx-8 sm:px-7 md:static md:order-first md:mx-0 md:mt-0 md:p-0">
-      <div class="flex flex-wrap items-center gap-1 max-md:mb-3">
+      class="sticky bottom-0 z-10 order-last -mx-5 mt-auto shrink-0 bg-paper px-4 pt-1.5 sm:-mx-8 sm:px-7 md:static md:order-first md:mx-0 md:mt-0 md:p-0">
+      <div class="flex flex-wrap items-center gap-1">
         <CopyBodyButton v-if="!desktop && !s.range" :text="RECORDS.body" />
         <template v-if="!RECORDS.readonly">
           <div class="flex items-center rounded-full max-md:bg-chip md:gap-1">
@@ -109,18 +129,20 @@ function escape(event: KeyboardEvent) {
               <BookOpenText v-else class="size-4.5" :class="{ 'max-sm:hidden': s.range && deleted.length > 0 }" aria-hidden="true" />
               <span>{{ s.queryPending ? '核对查询' : s.searching ? '查询中…' : s.activeJob ? '查看结果' : s.range ? '给选段找注释' : '找注释' }}</span>
             </Button>
-            <DropdownMenu v-if="!s.activeJob && !s.searching" :modal="false">
+            <DropdownMenu v-if="desktop && !s.activeJob && !s.searching" :modal="false">
               <DropdownMenuTrigger as-child>
-                <Button type="button" variant="ghost" size="sm" class="min-h-11 min-w-11 px-2 text-row font-normal text-ink-2 max-md:rounded-full md:min-h-8 md:text-ui"
-                  :aria-label="'返回条数，当前 ' + s.count + ' 条'"><span class="max-md:text-meta">{{ s.count }} 条</span><ChevronDown class="size-4" data-caret aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="sm" class="min-h-8 min-w-11 px-2 text-ui font-normal text-ink-2"
+                  :aria-label="'返回条数，当前 ' + s.count + ' 条'"><span>{{ s.count }} 条</span><ChevronDown class="size-4" data-caret aria-hidden="true" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" class="max-h-[min(18rem,var(--reka-dropdown-menu-content-available-height))]">
-                <p v-if="!desktop" class="px-3 py-2 text-ui text-ink-2">查找条数</p>
                 <DropdownMenuRadioGroup :model-value="String(s.count)" aria-label="返回条数" @update:model-value="setCount(String($event))">
-                  <DropdownMenuRadioItem v-for="n in 10" :key="n" :value="String(n)" class="min-h-11 md:min-h-8">{{ n }} 条</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem v-for="n in 10" :key="n" :value="String(n)" class="min-h-8">{{ n }} 条</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button v-else-if="!desktop && !s.activeJob && !s.searching" type="button" variant="ghost" size="sm" class="min-h-11 min-w-11 rounded-full px-2 text-row font-normal text-ink-2"
+              aria-haspopup="dialog" :aria-expanded="countSheetOpen"
+              :aria-label="'返回条数，当前 ' + s.count + ' 条'" @click="countSheetOpen = true"><span class="text-meta">{{ s.count }} 条</span><ChevronDown class="size-4" data-caret aria-hidden="true" /></Button>
           </div>
           <Button v-if="s.range && RECORDS.loaded && s.range.end - s.range.start <= 12000 && RECORDS.body === RECORDS.baselineBody" type="button" variant="ghost" size="icon"
             class="size-11 rounded-full text-ink-2" title="选段构思画面" aria-label="选段构思画面"
@@ -199,6 +221,7 @@ function escape(event: KeyboardEvent) {
         <Textarea id="record-body" :model-value="RECORDS.body" :readonly="!editable" rows="3" placeholder="写点什么…"
           class="min-h-24 flex-1 rounded-none border-0 px-0 py-0 text-body leading-[1.9] shadow-none focus-visible:ring-0 md:min-h-[45dvh] sm:text-body"
           @select="capture" @selectionchange="capture" @keyup="capture" @pointerup="capture" @input="select(null)"
+          @blur="!desktop && flushRecord()"
           @update:model-value="editRecordDraft({ body: String($event) })" />
       </template>
       <div v-if="tail.length" class="mt-2 flex flex-wrap items-center gap-1 text-meta text-ink-3" data-annotation-tail>
@@ -210,7 +233,7 @@ function escape(event: KeyboardEvent) {
     </div>
     <section v-if="active || s.draft" aria-label="当前注释" data-annotation-detail
       :class="{ 'max-sm:sticky max-sm:bottom-0 max-sm:max-h-[46dvh] max-sm:overflow-auto max-sm:overscroll-contain': !s.draft && !s.range && !s.error }"
-      class="scroll-sth min-w-0 shrink-0 scroll-m-4 space-y-3 border-t border-line pt-3 max-sm:z-10 max-sm:-mx-4 max-sm:rounded-t-3xl max-sm:bg-paper max-sm:px-4 max-sm:pb-safe max-sm:shadow-sheet">
+      class="scroll-sth min-w-0 shrink-0 scroll-m-4 space-y-3 border-t border-line pt-3 max-sm:z-10 max-sm:-mx-4 max-sm:rounded-t-3xl max-sm:bg-paper max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] max-sm:shadow-sheet">
       <div class="flex items-center justify-between gap-2">
         <h3 tabindex="-1" data-annotation-heading class="min-w-0 scroll-m-4 break-words text-head font-semibold text-ink outline-none">
           <span class="mr-1.5 text-accent-brand">{{ active?.number }}</span>{{ active?.title ?? '注释已被移除' }}
@@ -254,16 +277,17 @@ function escape(event: KeyboardEvent) {
           <Button type="button" variant="ghost" size="sm" class="text-ink-2" @click="copyReference">
             <Check v-if="s.copied" aria-hidden="true" /><Copy v-else aria-hidden="true" />{{ s.copied ? '已复制' : '复制并附出处' }}
           </Button>
-          <DropdownMenu v-if="!RECORDS.readonly" :modal="false">
+          <DropdownMenu v-if="desktop && !RECORDS.readonly" :modal="false">
             <DropdownMenuTrigger as-child>
               <Button type="button" variant="ghost" size="icon" class="text-ink-2" aria-label="注释更多操作" :disabled="blocked"><MoreHorizontal class="size-5" aria-hidden="true" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem class="min-h-11 sm:min-h-8" @select="move">标到选段</DropdownMenuItem>
-              <DropdownMenuItem v-if="active.range" class="min-h-11 sm:min-h-8" @select="commit({ action: 'move', annotationId: s.activeId, range: null })">解除标记，保留在文末</DropdownMenuItem>
-              <DropdownMenuItem class="min-h-11 text-brand sm:min-h-8" @select="commit({ action: 'delete', annotationId: s.activeId })">删除注释</DropdownMenuItem>
+              <DropdownMenuItem class="min-h-8" @select="move">标到选段</DropdownMenuItem>
+              <DropdownMenuItem v-if="active.range" class="min-h-8" @select="commit({ action: 'move', annotationId: s.activeId, range: null })">解除标记，保留在文末</DropdownMenuItem>
+              <DropdownMenuItem class="min-h-8 text-brand" @select="commit({ action: 'delete', annotationId: s.activeId })">删除注释</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button v-else-if="!desktop && !RECORDS.readonly" type="button" variant="ghost" size="icon" class="size-11 rounded-full text-ink-2" aria-label="注释更多操作" aria-haspopup="dialog" :aria-expanded="noteMenuOpen" :disabled="blocked" @click="noteMenuOpen = true"><MoreHorizontal class="size-5" aria-hidden="true" /></Button>
         </div>
         <p v-if="s.copyFallback" class="select-all text-ui break-words whitespace-pre-wrap text-ink-2">{{ s.copyFallback }}</p>
       </template>
@@ -274,5 +298,21 @@ function escape(event: KeyboardEvent) {
       <Button v-if="s.writePending" type="button" size="sm" variant="outline" :disabled="s.busy" @click="commit()">核对上次操作</Button>
       <Button v-if="s.conflict" type="button" size="sm" variant="outline" :disabled="s.busy" @click="refresh">读取最新版本</Button>
     </div>
+
+    <AtelierActionSheet
+      v-if="!desktop"
+      v-model:open="countSheetOpen"
+      title="查找条数"
+      :items="countSheetItems"
+      @select="setCount($event)"
+    />
+    <AtelierActionSheet
+      v-if="!desktop"
+      v-model:open="noteMenuOpen"
+      title="注释操作"
+      :items="noteMenuItems"
+      prevent-restore-focus
+      @select="onNoteMenuSelect"
+    />
   </div>
 </template>

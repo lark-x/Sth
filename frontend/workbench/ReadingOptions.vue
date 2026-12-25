@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AdjustmentsHorizontalIcon, XMarkIcon } from '@/components/icons/solar'
 import { useMobilePanel } from '../navigation/context'
 import { useMediaQuery } from '@vueuse/core'
 import { AtelierSegmented, AtelierSheet } from '@/components/atelier'

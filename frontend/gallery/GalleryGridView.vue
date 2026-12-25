@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   ExclamationCircleIcon as AlertCircle,
   CheckIcon as Check,
@@ -21,12 +21,13 @@ import {
   XMarkIcon as X,
   HeartSolidIcon as HeartSolid,
 } from '@/components/icons/solar'
+import { AtelierActionSheet, type ActionSheetItem } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
-import MobileMenuButton from '../layouts/MobileMenuButton.vue'
+import MobileSettingsButton from '../layouts/MobileSettingsButton.vue'
 import GalleryAlbumsView from './GalleryAlbumsView.vue'
 import type { GalleryAlbum, GalleryItem, GalleryScope } from './gallery-api'
 import { aspectNumber, clockText, imageTitle } from './gallery-format'
@@ -88,6 +89,27 @@ const emit = defineEmits<{
 }>()
 
 const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album' && Boolean(props.albumFilter))
+const addSheetOpen = ref(false)
+const albumSheetOpen = ref(false)
+const addSheetItems = computed<ActionSheetItem[]>(() => [
+  { id: 'compose', label: '新建构思', icon: Sparkles },
+  { id: 'ideas', label: '最近构思', icon: Clock },
+  { id: 'import', label: '导入图片', icon: Upload },
+])
+const albumSheetItems = computed<ActionSheetItem[]>(() => [
+  { id: 'rename', label: '重命名', group: 0 },
+  { id: 'delete', label: '删除相册', destructive: true, group: 1 },
+])
+function onAddSheetSelect(id: string) {
+  if (id === 'compose') emit('composeNew')
+  else if (id === 'ideas') emit('openIdeas')
+  else if (id === 'import') emit('openFilePicker')
+}
+function onAlbumSheetSelect(id: string) {
+  if (!props.currentAlbum) return
+  if (id === 'rename') emit('openRenameAlbum', props.currentAlbum)
+  else if (id === 'delete') emit('askDeleteAlbum', props.currentAlbum)
+}
 </script>
 
 <template>
@@ -118,43 +140,35 @@ const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album'
         <Button v-if="items.length" type="button" variant="ghost" size="sm" class="px-2.5 text-row text-ink-2" @click="emit('toggleSelecting')">
           {{ selecting ? '完成' : '选择' }}
         </Button>
-        <DropdownMenu v-if="currentAlbum">
-          <DropdownMenuTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" aria-label="相册操作">
-              <MoreHorizontal class="size-5" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openRenameAlbum', currentAlbum)">
-              重命名
-            </DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('askDeleteAlbum', currentAlbum)">
-              删除相册
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          v-if="currentAlbum"
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="相册操作"
+          aria-haspopup="dialog"
+          :aria-expanded="albumSheetOpen"
+          @click="albumSheetOpen = true"
+        >
+          <MoreHorizontal class="size-5" aria-hidden="true" />
+        </Button>
       </div>
     </header>
     <header v-else-if="!desktop" class="mobile-header sticky top-0 z-30 bg-paper">
-      <MobileMenuButton />
-      <h1 class="mobile-title">图库</h1>
+      <h1 class="mobile-root-title">图库</h1>
       <div class="mobile-pill">
-        <DropdownMenu>
-          <DropdownMenuTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" aria-label="图库操作">
-              <Plus class="size-5" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('composeNew')">
-              <Sparkles class="size-4" aria-hidden="true" />新建构思
-            </DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openIdeas')"><Clock class="size-4" />最近构思</DropdownMenuItem>
-            <DropdownMenuItem class="min-h-11 sm:min-h-8 coarse:min-h-11" @select="emit('openFilePicker')">
-              <Upload class="size-4" aria-hidden="true" />导入图片
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="图库操作"
+          aria-haspopup="dialog"
+          :aria-expanded="addSheetOpen"
+          @click="addSheetOpen = true"
+        >
+          <Plus class="size-5" aria-hidden="true" />
+        </Button>
+        <MobileSettingsButton />
       </div>
     </header>
 
@@ -424,7 +438,7 @@ const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album'
 
     <div
       v-if="selecting && selectedKeys.length"
-      class="sticky bottom-0 z-30 border-t border-line bg-paper px-4 py-3 lg:px-10"
+      class="sticky bottom-0 z-30 border-t border-line bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] lg:px-10 lg:py-3"
     >
       <div class="mx-auto flex max-w-[96rem] flex-wrap items-center gap-2">
         <span class="mr-auto text-meta text-ink-2">已选 {{ selectedKeys.length }} 张</span>
@@ -445,5 +459,22 @@ const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album'
         </Button>
       </div>
     </div>
+
+    <AtelierActionSheet
+      v-if="!desktop"
+      v-model:open="addSheetOpen"
+      title="图库操作"
+      :items="addSheetItems"
+      prevent-restore-focus
+      @select="onAddSheetSelect"
+    />
+    <AtelierActionSheet
+      v-if="!desktop && currentAlbum"
+      v-model:open="albumSheetOpen"
+      :title="currentAlbum.name"
+      :items="albumSheetItems"
+      prevent-restore-focus
+      @select="onAlbumSheetSelect"
+    />
   </section>
 </template>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, PlusIcon as Plus } from '@/components/icons/solar'
+import { AtelierActionSheet, type ActionSheetItem } from '@/components/atelier'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { STUDIO_SHELL } from '../layouts/studio-state'
+import { haptic } from '../lib/haptics'
 import { useRouter } from '../navigation/context'
 import FactsTab from './FactsTab.vue'
 import {
@@ -34,6 +37,26 @@ const deepLink = computed(() => {
 const locked = computed(() => state.value.busy || state.value.uncertain)
 const showResolved = ref(false)
 const showAllConfirmed = ref(false)
+const activeQuestionIdForSheet = ref('')
+const resolutionSheetOpen = computed({
+  get: () => Boolean(activeQuestionIdForSheet.value),
+  set: value => { if (!value) activeQuestionIdForSheet.value = '' },
+})
+const resolutionSheetQuestion = computed(() =>
+  state.value.openQuestions.find(q => q.questionId === activeQuestionIdForSheet.value),
+)
+const resolutionSheetItems = computed<ActionSheetItem[]>(() => {
+  const qid = activeQuestionIdForSheet.value
+  return state.value.confirmedDecisions.map(decision => ({
+    id: resolutionKey(decision),
+    label: decision.title,
+    description: `修订 ${decision.revision}`,
+    active: state.value.resolutions[qid] === resolutionKey(decision),
+  }))
+})
+function onResolutionSelect(key: string) {
+  if (activeQuestionIdForSheet.value) state.value.resolutions[activeQuestionIdForSheet.value] = key
+}
 const confirmed = computed(() => showAllConfirmed.value ? state.value.confirmedDecisions : state.value.confirmedDecisions.slice(0, 5))
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 let view = 0
@@ -103,7 +126,12 @@ function submit(kind: CanonDraftKind) {
   const { title, body } = draft
   void act(id => kind === 'decisionDraft' ? proposeDecision(id, title, body) : saveQuestion(id, title, body), `${kind}-add`)
 }
-function confirm(decision: DecisionSummary) { void act(id => confirmDecision(id, decision), 'pending-heading') }
+function confirm(decision: DecisionSummary) {
+  void act(async id => {
+    await confirmDecision(id, decision)
+    haptic('success')
+  }, 'pending-heading')
+}
 function resolve(question: OpenQuestion) {
   const decision = selectedResolution(props.projectId, question.questionId)
   if (!decision) return
@@ -233,9 +261,9 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
           <div v-if="state.confirmedDecisions.length" class="space-y-2">
             <label :for="`${uid}-answer-${question.questionId}`" class="block text-meta font-medium text-ink-2">关联已确认决定</label>
             <div class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
-              <DropdownMenu :modal="false">
+              <DropdownMenu v-if="STUDIO_SHELL.desktop" :modal="false">
                 <DropdownMenuTrigger as-child>
-                  <Button :id="`${uid}-answer-${question.questionId}`" type="button" variant="outline" :disabled="locked || state.state === 'loading'" class="min-h-11 w-full min-w-0 justify-between rounded-lg bg-paper sm:min-h-9 sm:flex-1" :aria-label="`关联已确认决定：${question.title}`">
+                  <Button :id="`${uid}-answer-${question.questionId}`" type="button" variant="outline" :disabled="locked || state.state === 'loading'" class="min-h-9 w-full min-w-0 justify-between rounded-lg bg-paper sm:flex-1" :aria-label="`关联已确认决定：${question.title}`">
                     <span class="truncate">{{ selectedResolution(projectId, question.questionId)?.title ?? '选择一条已确认决定' }}</span>
                     <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
                   </Button>
@@ -248,6 +276,21 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
+              <Button
+                v-else
+                :id="`${uid}-answer-${question.questionId}`"
+                type="button"
+                variant="outline"
+                :disabled="locked || state.state === 'loading'"
+                class="min-h-11 w-full min-w-0 justify-between rounded-lg bg-paper"
+                aria-haspopup="dialog"
+                :aria-expanded="activeQuestionIdForSheet === question.questionId"
+                :aria-label="`关联已确认决定：${question.title}`"
+                @click="activeQuestionIdForSheet = question.questionId"
+              >
+                <span class="truncate">{{ selectedResolution(projectId, question.questionId)?.title ?? '选择一条已确认决定' }}</span>
+                <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
+              </Button>
               <Button type="button" variant="default" class="min-h-11 rounded-full px-4 sm:min-h-9" :disabled="locked || state.state === 'loading' || !selectedResolution(projectId, question.questionId)" :aria-label="`标记已解决：${question.title}`" @click="resolve(question)">{{ state.action === `question.resolve:${question.questionId}` ? '正在标记…' : '标记已解决' }}</Button>
             </div>
             <p v-if="selectedResolution(projectId, question.questionId)" class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ selectedResolution(projectId, question.questionId)?.body }}</p>
@@ -300,5 +343,13 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       <h2 :id="`${uid}-facts-heading`" class="mb-3 text-head font-semibold">世界状态事实</h2>
       <FactsTab :project-id="projectId" />
     </section>
+
+    <AtelierActionSheet
+      v-if="!STUDIO_SHELL.desktop"
+      v-model:open="resolutionSheetOpen"
+      :title="resolutionSheetQuestion ? `选择解决决定：${resolutionSheetQuestion.title}` : '选择已确认决定'"
+      :items="resolutionSheetItems"
+      @select="onResolutionSelect"
+    />
   </div>
 </template>

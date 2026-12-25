@@ -59,6 +59,17 @@ describe('text-diff', () => {
     expect(res.changed).toBe(true)
     expect(res.leftParagraphs).toHaveLength(700)
     expect(res.rightParagraphs).toHaveLength(700)
+    expect(res.unifiedParagraphs.length).toBeGreaterThanOrEqual(700)
     expect(elapsed).toBeLessThan(1000)
+  })
+
+  it('merges inline del and ins spans cleanly in unifiedParagraphs', () => {
+    const res = diffTexts('风穿过雾港老街，远处的灯亮了。', '风穿过雾港码头，远处的灯亮了。')
+    expect(res.unifiedParagraphs).toHaveLength(1)
+    const row = res.unifiedParagraphs[0]!
+    expect(row.some(s => s.kind === 'equal' && s.text.includes('风穿过雾港'))).toBe(true)
+    expect(row.some(s => s.kind === 'del' && s.text.includes('老街'))).toBe(true)
+    expect(row.some(s => s.kind === 'ins' && s.text.includes('码头'))).toBe(true)
+    expect(row.some(s => s.kind === 'equal' && s.text.includes('灯亮了'))).toBe(true)
   })
 })

@@ -17,26 +17,31 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const openProjectNav = async () => {
       if (size === 'mobile') {
-        // Deep editors have their own header. Return to the library to switch modules.
+        // Deep editors return to their list/tree, then back to the Project Hub.
         const backToList = page.getByRole('button', { name: '返回列表', exact: true });
         if (await backToList.isVisible().catch(() => false)) {
           await activate(backToList);
         }
-        const backToTree = page.getByRole('button', { name: '目录', exact: true });
+        const backToTree = page.getByRole('button', { name: '章节', exact: true });
         if (await backToTree.isVisible().catch(() => false)) {
           await activate(backToTree);
         }
-        await activate(page.getByRole('button', { name: '切换作品模块' }));
-        const strip = page.locator('[data-mobile-project-steps]');
-        await strip.waitFor();
-        return strip;
+        const hub = page.locator('[data-project-hub]');
+        if (!(await hub.isVisible().catch(() => false))) {
+          const backToHub = page.getByRole('button', { name: '返回', exact: true });
+          if (await backToHub.isVisible().catch(() => false)) {
+            await activate(backToHub);
+          }
+        }
+        await hub.waitFor();
+        return hub;
       }
       return page.locator('[data-studio-sidebar]').getByRole('navigation', { name: '作品审阅流程' });
     };
 
     const goStep = async (id, labelRegex) => {
       const nav = await openProjectNav();
-      await activate(nav.getByRole(size === 'mobile' ? 'menuitem' : 'button', { name: labelRegex }));
+      await activate(size === 'mobile' ? nav.locator(`[data-hub-step="${id}"]`) : nav.getByRole('button', { name: labelRegex }));
       await page.waitForURL((url) => url.searchParams.get('step') === id);
       await assertFitsViewport(page);
     };
@@ -44,23 +49,28 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     // 1. 今天首页：随手记与新建作品
     await page.goto('/');
     await page.locator('[data-today-page]').waitFor();
-    const noteInput = page.getByLabel('随手记一笔');
     if (size === 'mobile') {
       await page.locator('[data-today-section="records"][aria-busy="false"]').waitFor({ state: 'attached' });
       await screenshot(page, 'mobile', 'today-start');
-      const input = await noteInput.boundingBox();
+      const trigger = page.locator('[data-today-composer-trigger]');
+      const triggerBox = await trigger.boundingBox();
       const tabs = await page.locator('[data-mobile-tabbar]').boundingBox();
-      assert.ok(input.y > tabs.y - 110 && input.y + input.height <= tabs.y);
-      const navButton = page.getByRole('button', { name: '打开导航' });
-      await navButton.press('Enter');
-      const nav = page.getByRole('dialog', { name: 'Sth' });
-      await nav.getByRole('button', { name: '展开搜索' }).waitFor();
-      await page.keyboard.press('Escape');
-      await nav.waitFor({ state: 'detached' });
-      assert.ok(await navButton.evaluate(button => button === document.activeElement));
+      assert.ok(triggerBox.y + triggerBox.height <= tabs.y + 1);
+      assert.equal(await page.getByRole('button', { name: '打开导航' }).count(), 0);
+      await page.getByRole('button', { name: '设置', exact: true }).waitFor();
+      await activate(trigger);
+      const composer = page.locator('[data-today-composer]');
+      await composer.waitFor();
+      const noteInput = composer.getByLabel('随手记一笔');
+      await noteInput.waitFor();
+      await noteInput.fill('涨潮前的风向变化。');
+      await operation(page, 'diary.create', () => noteInput.press('ControlOrMeta+Enter'));
+      await composer.waitFor({ state: 'detached' });
+    } else {
+      const noteInput = page.getByLabel('随手记一笔');
+      await noteInput.fill('涨潮前的风向变化。');
+      await operation(page, 'diary.create', () => noteInput.press('ControlOrMeta+Enter'));
     }
-    await noteInput.fill('涨潮前的风向变化。');
-    await operation(page, 'diary.create', () => noteInput.press('ControlOrMeta+Enter'));
     await assertFitsViewport(page);
 
     if (size === 'mobile') await activate(page.locator('[data-mobile-tabbar]').getByRole('button', { name: '作品' }));
@@ -74,6 +84,10 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     await page.waitForURL(`**/projects/${project.projectId}?step=world`);
 
     // 2. 世界与画风：独立作品不出现「恢复沿用上级」，上传母图与保存
+    if (size === 'mobile') {
+      await page.locator('[data-world-mobile-readonly]').waitFor();
+      await activate(page.getByRole('button', { name: '在手机上临时编辑', exact: true }));
+    }
     await page.getByLabel('作品简介', { exact: true }).fill('守灯人在潮汐里找回旧信。');
     await page.getByLabel('审美基调', { exact: true }).fill('胶片海雾质感。');
     await page.getByLabel('色板关键词', { exact: true }).fill('雾蓝\n暖纸白');
@@ -116,11 +130,15 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const prose = page.getByRole('textbox', { name: '本幕正文', exact: true });
     const body = Array.from({ length: 12 }, (_, i) => `第 ${i + 1} 段：雾从海堤外侧漫进来，灯塔亮着。`).join('\n\n');
     const draft = await operation(page, 'draft.create', () => prose.fill(body));
+    if (size === 'mobile') {
+      await activate(page.getByRole('button', { name: '完成编辑', exact: true }));
+    }
 
     if (size === 'mobile') {
       await screenshot(page, 'mobile', 'manuscript');
+      assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
       await activate(page.getByRole('button', { name: '专注写作', exact: true }));
-      await page.locator('[data-mobile-tabbar] [aria-current="page"]').filter({ hasText: '作品' }).waitFor();
+      assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
       await activate(page.getByRole('button', { name: '退出专注', exact: true }));
     }
     await activate(page.getByRole('button', { name: '本幕设定', exact: true }));
@@ -156,7 +174,7 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
       assert.equal(new URL(page.url()).searchParams.get('focusKind'), 'scene');
       await page.goBack();
-      await page.getByRole('button', { name: '切换作品模块' }).waitFor();
+      await page.getByRole('button', { name: '返回', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.has('focusId'), false);
       const emptyChapter = page.locator('[data-workbench-step="story"] nav[aria-label="章节目录"] > ol > li').filter({ hasText: '第二章 · 空章' });
       await emptyChapter.waitFor();
@@ -169,7 +187,8 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     if (size === 'mobile') await activate(page.getByRole('button', { name: '版本与操作', exact: true }));
     await activate(page.getByRole('button', { name: '刷新版本', exact: true }));
     await activate(page.getByRole('button', { name: '并排对比', exact: true }));
-    await page.getByLabel('版本 2正文，只读').waitFor();
+    if (size === 'mobile') await page.locator('[data-unified-diff]').waitFor();
+    else await page.getByLabel('版本 2正文，只读').waitFor();
     await page.keyboard.press('Escape');
 
     await activate(page.getByRole('button', { name: '主题与排版', exact: true }));
@@ -193,7 +212,11 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
     const confirmed = await operation(page, 'decision.confirm', () => activate(page.getByRole('button', { name: /^确认生效：灯塔遵循潮汐/ })));
     assert.equal(confirmed.decisionId, proposal.decisionId);
     await activate(page.getByRole('button', { name: '关联已确认决定：何时点灯？' }));
-    await activate(page.getByRole('menuitemradio', { name: /灯塔遵循潮汐/ }));
+    if (size === 'mobile') {
+      await activate(page.locator('[data-action-sheet]').getByRole('button', { name: /灯塔遵循潮汐/ }));
+    } else {
+      await activate(page.getByRole('menuitemradio', { name: /灯塔遵循潮汐/ }));
+    }
     const resolved = await operation(page, 'question.resolve', () => activate(page.getByRole('button', { name: '标记已解决：何时点灯？' })));
     assert.equal(resolved.questionId, question.questionId);
     await activate(page.getByRole('button', { name: '添加故事事实', exact: true }));
@@ -203,19 +226,22 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     // 7. 导出与盘点
     await goStep('export', /导出/);
+    await page.locator('[data-readable-export]').waitFor();
+    if (size === 'mobile') {
+      await activate(page.getByRole('button', { name: /电脑端导出与体检工具/ }));
+    }
     await page.locator('[data-content-sha]').waitFor();
     await page.locator('[data-inventory-view]').waitFor();
-    await page.locator('[data-readable-export]').waitFor();
     await assertFitsViewport(page);
 
-    // 8. 手机侧栏与任务导航，桌面/移动深链接直达第 2 幕不闪跳第 1 幕
+    // 8. 手机经设置进入任务页，桌面/移动深链接直达第 2 幕不闪跳第 1 幕
     if (size === 'mobile') {
-      await activate(page.locator('[data-mobile-tabbar]').getByRole('button', { name: '作品' }));
-      await activate(page.getByRole('button', { name: '打开导航' }));
-      const navigation = page.getByRole('dialog', { name: 'Sth' });
-      await navigation.waitFor();
-      await screenshot(page, 'mobile', 'navigation');
-      await activate(navigation.getByRole('button', { name: '任务', exact: true }));
+      await page.goto('/books');
+      await page.locator('[data-mobile-tabbar]').waitFor();
+      await activate(page.getByRole('button', { name: '设置', exact: true }));
+      await page.waitForURL('**/settings');
+      assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
+      await activate(page.locator('a[href="/jobs"]'));
       await page.waitForURL('**/jobs');
       await assertFitsViewport(page);
     }

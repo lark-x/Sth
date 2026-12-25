@@ -12,6 +12,7 @@ export interface DiffSummary {
   removedChars: number
   leftParagraphs: DiffSpan[][]
   rightParagraphs: DiffSpan[][]
+  unifiedParagraphs: DiffSpan[][]
 }
 
 const MAX_DP_CELLS = 400_000
@@ -125,19 +126,23 @@ function tokenizeSentences(line: string): string[] {
   return line.match(/\s+|[^。！？；.!?;]+[。！？；.!?;]*|./gu) ?? [line]
 }
 
-function diffInlinePair(beforeLine: string, afterLine: string): { left: DiffSpan[]; right: DiffSpan[] } {
+function diffInlinePair(beforeLine: string, afterLine: string): { left: DiffSpan[]; right: DiffSpan[]; unified: DiffSpan[] } {
   const left: DiffSpan[] = []
   const right: DiffSpan[] = []
+  const unified: DiffSpan[] = []
 
   if (beforeLine === afterLine) {
     pushSpan(left, 'equal', beforeLine)
     pushSpan(right, 'equal', afterLine)
-    return { left, right }
+    pushSpan(unified, 'equal', beforeLine)
+    return { left, right, unified }
   }
   if (!beforeLine || !afterLine) {
     pushSpan(left, 'del', beforeLine)
     pushSpan(right, 'ins', afterLine)
-    return { left, right }
+    pushSpan(unified, 'del', beforeLine)
+    pushSpan(unified, 'ins', afterLine)
+    return { left, right, unified }
   }
 
   let ops = lcsOps(tokenizeWords(beforeLine), tokenizeWords(afterLine), (a, b) => a === b)
@@ -147,7 +152,9 @@ function diffInlinePair(beforeLine: string, afterLine: string): { left: DiffSpan
   if (!ops) {
     pushSpan(left, 'del', beforeLine)
     pushSpan(right, 'ins', afterLine)
-    return { left, right }
+    pushSpan(unified, 'del', beforeLine)
+    pushSpan(unified, 'ins', afterLine)
+    return { left, right, unified }
   }
 
   let equalChars = 0
@@ -162,20 +169,25 @@ function diffInlinePair(beforeLine: string, afterLine: string): { left: DiffSpan
   if (minLen > 0 && equalChars / minLen < 0.25) {
     pushSpan(left, 'del', beforeLine)
     pushSpan(right, 'ins', afterLine)
-    return { left, right }
+    pushSpan(unified, 'del', beforeLine)
+    pushSpan(unified, 'ins', afterLine)
+    return { left, right, unified }
   }
 
   for (const op of ops) {
     if (op.kind === 'equal') {
       pushSpan(left, 'equal', op.value)
       pushSpan(right, 'equal', op.value)
+      pushSpan(unified, 'equal', op.value)
     } else if (op.kind === 'del') {
       pushSpan(left, 'del', op.value)
+      pushSpan(unified, 'del', op.value)
     } else {
       pushSpan(right, 'ins', op.value)
+      pushSpan(unified, 'ins', op.value)
     }
   }
-  return { left, right }
+  return { left, right, unified }
 }
 
 function countNonSpace(text: string): number {
@@ -189,12 +201,14 @@ export function diffTexts(before: string, after: string): DiffSummary {
   const afterLines = normAfter.split('\n')
 
   if (normBefore === normAfter) {
+    const equalParas = beforeLines.map(line => (line ? [{ kind: 'equal' as const, text: line }] : []))
     return {
       changed: false,
       addedChars: 0,
       removedChars: 0,
-      leftParagraphs: beforeLines.map(line => (line ? [{ kind: 'equal', text: line }] : [])),
+      leftParagraphs: equalParas,
       rightParagraphs: afterLines.map(line => (line ? [{ kind: 'equal', text: line }] : [])),
+      unifiedParagraphs: equalParas,
     }
   }
 
@@ -206,13 +220,16 @@ export function diffTexts(before: string, after: string): DiffSummary {
 
   const leftParagraphs: DiffSpan[][] = []
   const rightParagraphs: DiffSpan[][] = []
+  const unifiedParagraphs: DiffSpan[][] = []
 
   let i = 0
   while (i < lineOps.length) {
     const current = lineOps[i]!
     if (current.kind === 'equal') {
-      leftParagraphs.push(current.value ? [{ kind: 'equal', text: current.value }] : [])
-      rightParagraphs.push(current.value ? [{ kind: 'equal', text: current.value }] : [])
+      const para = current.value ? [{ kind: 'equal' as const, text: current.value }] : []
+      leftParagraphs.push(para)
+      rightParagraphs.push(para)
+      unifiedParagraphs.push(para)
       i++
       continue
     }
@@ -231,14 +248,19 @@ export function diffTexts(before: string, after: string): DiffSummary {
       const pair = diffInlinePair(dels[k]!, ins[k]!)
       leftParagraphs.push(pair.left)
       rightParagraphs.push(pair.right)
+      unifiedParagraphs.push(pair.unified)
     }
     for (let k = paired; k < dels.length; k++) {
       const line = dels[k]!
-      leftParagraphs.push(line ? [{ kind: 'del', text: line }] : [])
+      const para = line ? [{ kind: 'del' as const, text: line }] : []
+      leftParagraphs.push(para)
+      unifiedParagraphs.push(para)
     }
     for (let k = paired; k < ins.length; k++) {
       const line = ins[k]!
-      rightParagraphs.push(line ? [{ kind: 'ins', text: line }] : [])
+      const para = line ? [{ kind: 'ins' as const, text: line }] : []
+      rightParagraphs.push(para)
+      unifiedParagraphs.push(para)
     }
   }
 
@@ -261,5 +283,6 @@ export function diffTexts(before: string, after: string): DiffSummary {
     removedChars,
     leftParagraphs,
     rightParagraphs,
+    unifiedParagraphs,
   }
 }

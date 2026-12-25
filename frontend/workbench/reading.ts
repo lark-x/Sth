@@ -28,6 +28,12 @@ export function syncThemeMeta(theme: string, surface?: 'paper' | 'grouped') {
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', color)
   document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')
     ?.setAttribute('content', theme === 'night' ? 'black' : 'default')
+  const native = (window as { SthNative?: { postMessage: (data: string) => void } }).SthNative
+  if (native?.postMessage) {
+    try {
+      native.postMessage(JSON.stringify({ type: 'theme', theme, color }))
+    } catch { /* Ignore native bridge errors */ }
+  }
 }
 
 export const themes = { day: '浅色', night: '深色' }

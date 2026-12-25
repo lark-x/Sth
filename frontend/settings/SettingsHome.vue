@@ -6,8 +6,10 @@ import {
 } from '@/components/icons/solar'
 import {
   ChevronRightIcon as IconChevronRight,
+  ClipboardDocumentCheckIcon as IconTasks,
   GlobeAltIcon as IconGlobe,
   LinkIcon as IconLink,
+  MagnifyingGlassIcon as IconSearch,
   SparklesIcon as IconModels,
   WifiIcon as IconWifi,
 } from '@/components/icons/solar'
@@ -25,7 +27,7 @@ import { STUDIO_SHELL } from '../layouts/studio-state'
 import { measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from '../workbench/reading'
 
 defineProps<{ showLab?: boolean }>()
-const { navigate, routePath, requestExternalLeave } = useRouter()
+const { navigate, openSearch, routePath, requestExternalLeave } = useRouter()
 const { current: currentTextModel, state: textModelState, load: loadTextModels } = useTextModels()
 const artSettings = ref<ArtSettings | null>(null)
 
@@ -108,6 +110,37 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
         <header class="hidden items-center justify-between gap-3 md:flex">
           <h1 class="page-title min-w-0 flex-1 truncate tracking-tight text-ink">设置</h1>
         </header>
+
+        <!-- 工作区（手机端收拢原抽屉里的任务与全局搜索） -->
+        <section aria-labelledby="workspace-cap" class="space-y-2 md:hidden">
+          <h2 id="workspace-cap" class="px-4 text-meta font-medium text-ink-3">工作区</h2>
+          <div class="ios-group ios-list ios-list-icon">
+            <a
+              href="/jobs"
+              :class="rowClass"
+              @click.prevent="navigate('/jobs', { transition: 'push' })"
+            >
+              <IconTasks class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span class="min-w-0 flex-1">
+                <span class="block text-row font-medium text-ink">任务</span>
+                <span class="mt-0.5 block truncate text-meta text-ink-3">查看生成、批处理与外部研究进度</span>
+              </span>
+              <IconChevronRight class="size-4 flex-none text-ink-3/70" />
+            </a>
+            <button
+              type="button"
+              :class="rowClass"
+              @click="openSearch()"
+            >
+              <IconSearch class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span class="min-w-0 flex-1">
+                <span class="block text-row font-medium text-ink">全站搜索</span>
+                <span class="mt-0.5 block truncate text-meta text-ink-3">查找记录、正文、人物与最近访问</span>
+              </span>
+              <IconChevronRight class="size-4 flex-none text-ink-3/70" />
+            </button>
+          </div>
+        </section>
 
         <!-- 连接与服务 -->
         <section aria-labelledby="connections-cap" class="space-y-2">

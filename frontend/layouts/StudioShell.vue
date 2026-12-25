@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 桌面分栏；手机常驻四等分底栏，四个首页自绘顶栏，其余页面由壳层提供顶栏与最近访问抽屉。
+// 桌面分栏；手机根页常驻四等分底栏，二级及详情页自动隐藏底栏并交由上下文工具栏接管。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
@@ -35,8 +35,7 @@ import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
-import { useMobilePanel, useRouter, type NavDirection } from '../navigation/context'
-import { blockingGuards } from '../navigation/guards'
+import { useRouter, type NavDirection } from '../navigation/context'
 import { prefetchRoute } from '../navigation/prefetch'
 import { pendingDecisionCount } from '../projects/decisions'
 import { routeDepthOf, routeTabOf, workbenchHref, workbenchStep, type MatchedRoute, type PrimaryTab, type WorkbenchStep } from '../router'
@@ -48,10 +47,7 @@ import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { PROJECT_SECTIONS as projectSections } from '../workbench/sections'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
-import { useDrawerScroll } from './use-drawer-scroll'
-import { useEdgeGesture } from './use-edge-gesture'
 import { useMobileKeyboard } from './use-mobile-keyboard'
-import MobileHistory from './MobileHistory.vue'
 import MobileBackButton from './MobileBackButton.vue'
 import MobileTabBar from './MobileTabBar.vue'
 import { STUDIO_SHELL } from './studio-state'
@@ -68,7 +64,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ statusChange: [count: number] }>()
 
-const { navigate, back, openSearch, routePath, requestExternalLeave, tabMemory } = useRouter()
+const { navigate, openSearch, routePath, requestExternalLeave, tabMemory } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
@@ -102,7 +98,11 @@ function openSidebar() {
 const activeProject = computed(() =>
   props.activeProjectId ? LIBRARY.projects.find(item => item.projectId === props.activeProjectId) : undefined,
 )
-const normalizedStep = computed(() => (props.activeProjectId ? workbenchStep(props.activeStep) : undefined))
+const normalizedStep = computed(() => {
+  if (!props.activeProjectId) return undefined
+  const raw = workbenchStep(props.activeStep)
+  return desktop.value && raw === 'hub' ? 'story' : raw
+})
 const decisionCount = computed(() => props.activeProjectId ? pendingDecisionCount(props.activeProjectId) : 0)
 const hasProjectContext = computed(() => Boolean(props.activeProjectId))
 const showDesktopSidebar = computed(() => desktop.value && !props.immersive && hasProjectContext.value && !sidebarCollapsed.value)
@@ -114,16 +114,17 @@ const showMobileHeader = computed(() =>
 const showShellMobileHeader = computed(() =>
   showMobileHeader.value && !MOBILE_SELF_HEADER_ROUTES.has(props.route.name),
 )
+const ROOT_MOBILE_ROUTES = new Set<MatchedRoute['name']>(['today', 'records', 'books', 'gallery'])
 const isStandaloneMobileRoute = computed(() =>
   !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
 )
-const isGallerySubRoute = computed(() => {
-  if (desktop.value || props.route.name !== 'gallery') return false
-  const params = new URLSearchParams(props.route.search ?? '')
-  return params.has('compose') || params.has('image') || params.has('compare')
-})
+const isRootMobileRoute = computed(() =>
+  !desktop.value
+  && ROOT_MOBILE_ROUTES.has(props.route.name)
+  && routeDepthOf(props.route) === 0,
+)
 const showMobileTabBar = computed(() =>
-  !desktop.value && !isStandaloneMobileRoute.value && !isGallerySubRoute.value && !mobileKeyboardOpen.value,
+  isRootMobileRoute.value && !props.searching && !props.immersive && !mobileKeyboardOpen.value,
 )
 const isStandaloneRoot = computed(() =>
   (props.route.name === 'settings' && props.route.path === '/settings')
@@ -159,48 +160,7 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   return current === 'more' ? undefined : current
 })
 const shellRef = ref<HTMLElement>()
-const drawerTrackRef = ref<HTMLElement>()
-const drawerPaneRef = ref<HTMLElement>()
-const drawerScrimRef = ref<HTMLElement>()
-const workspaceSheetRef = ref<HTMLElement>()
-const backScrimRef = ref<HTMLElement>()
 const mobileContent = ref<HTMLElement>()
-const navigationOpen = useMobilePanel('history')
-const {
-  drawerReady,
-  drawerLocked,
-  closeDrawer,
-  onDrawerScroll,
-} = useDrawerScroll({
-  desktop,
-  immersive: () => Boolean(props.immersive),
-  searching: () => Boolean(props.searching),
-  mobileKeyboardOpen,
-  route: () => props.route,
-  routePath,
-  navigationOpen,
-  trackRef: drawerTrackRef,
-  paneRef: drawerPaneRef,
-  scrimRef: drawerScrimRef,
-  mobileContent,
-})
-const {
-  startMobileGesture,
-} = useEdgeGesture({
-  desktop,
-  immersive: () => Boolean(props.immersive),
-  searching: () => Boolean(props.searching),
-  route: () => props.route,
-  routePath,
-  navigationOpen,
-  mobileParent: () => mobileParent.value,
-  shellRef,
-  workspaceSheetRef,
-  backScrimRef,
-  mobileContent,
-  onBack: (fallback, opts) => back(fallback, opts),
-  hasBlockingLeave: target => blockingGuards(props.route, target).length > 0,
-})
 
 function setContextSlot(el: unknown) {
   STUDIO_SHELL.contextReady = Boolean(el)
@@ -338,6 +298,7 @@ function handleOriginSwitch() {
 
 function statusChange(count: number) {
   activeConnections.value = count
+  STUDIO_SHELL.activeConnections = count
   emit('statusChange', count)
 }
 
@@ -390,7 +351,7 @@ function scrollActiveMobilePaneToTop() {
   if (!root) return
   const candidates = Array.from(root.querySelectorAll<HTMLElement>('.scroll-sth, [data-gallery-page], [data-workbench-body]'))
     .filter(el => {
-      if (el.closest('[inert], [aria-hidden="true"], [data-stack-inactive="true"]')) return false
+      if (el.closest('[inert], [aria-hidden="true"]')) return false
       return el.offsetParent !== null || window.getComputedStyle(el).position === 'fixed'
     })
   const scroller = candidates.find(el => el.scrollTop > 0)
@@ -439,10 +400,6 @@ function onGlobalKey(event: KeyboardEvent) {
   if (!props.immersive && (event.metaKey || event.ctrlKey) && event.key === '\\') {
     event.preventDefault()
     if (desktop.value && hasProjectContext.value) toggleSidebar()
-    else if (!desktop.value && !props.immersive) {
-      if (navigationOpen.value) closeDrawer()
-      else navigationOpen.value = true
-    }
   }
 }
 
@@ -494,8 +451,7 @@ defineExpose({
 <template>
   <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
     :class="!desktop && keyboardBounds ? 'fixed inset-x-0' : 'relative'"
-    :style="!desktop ? keyboardBounds : undefined"
-    @touchstart.passive="startMobileGesture">
+    :style="!desktop ? keyboardBounds : undefined">
     <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->
     <aside
       v-if="desktop && !immersive"
@@ -726,26 +682,8 @@ defineExpose({
       </div>
     </aside>
 
-    <div
-      ref="drawerTrackRef"
-      data-drawer-track
-      :data-drawer-locked="drawerLocked || undefined"
-      :data-drawer-ready="drawerReady || undefined"
-      class="mobile-drawer-track"
-      @scroll.passive="onDrawerScroll"
-    >
-      <div v-if="!desktop" class="mobile-drawer-snap-open" aria-hidden="true" />
-      <div v-if="!desktop" class="mobile-drawer-snap-closed" aria-hidden="true" />
-      <div
-        v-if="!desktop"
-        ref="backScrimRef"
-        aria-hidden="true"
-        class="mobile-back-scrim"
-      />
-
-      <div ref="workspaceSheetRef" class="mobile-main-pane workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
-        :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
-        :inert="!desktop && navigationOpen || undefined">
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
+      :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">
           <slot name="search" />
@@ -880,23 +818,6 @@ defineExpose({
       </div>
 
       <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" @select="onMobileTab" />
-      </div>
-
-      <div
-        v-if="!desktop"
-        ref="drawerScrimRef"
-        aria-hidden="true"
-        class="mobile-drawer-scrim"
-        @click="closeDrawer"
-      />
-      <div v-if="!desktop" ref="drawerPaneRef" class="mobile-drawer-pane">
-        <MobileHistory
-          :active="navigationOpen"
-          @close="closeDrawer"
-          @search="openSearch"
-          @go="path => go(path, 'push')"
-        />
-      </div>
     </div>
 
     <Dialog v-model:open="coverOpen">

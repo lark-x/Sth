@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { AtelierSegmented } from '@/components/atelier'
 import MobilePageHeader from '../layouts/MobilePageHeader.vue'
-import MobileStack from '../layouts/MobileStack.vue'
 import { useRouter } from '../navigation/context'
 import { clearSearchContext } from './context'
 import FindPage from './pages/FindPage.vue'
@@ -21,7 +20,7 @@ const props = defineProps<{
   id?: string
 }>()
 
-const { navigate, back } = useRouter()
+const { navigate, navDirection, skipNextTransition } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
 
 const navOptions: Array<{ value: ResearchTab; label: string }> = [
@@ -36,17 +35,28 @@ const activeTab = computed<ResearchTab>(() => {
   return props.view
 })
 
-const detailFallback = computed(() => (props.view === 'question' || cachedDetail.value?.view === 'question' ? '/research/questions' : '/research/stories'))
+const detailFallback = computed(() => (props.view === 'question' ? '/research/questions' : '/research/stories'))
 const currentDetail = computed(() =>
   props.id && (props.view === 'story' || props.view === 'question')
     ? { view: props.view, id: props.id }
     : null,
 )
-const cachedDetail = ref<{ view: 'story' | 'question'; id: string } | null>(currentDetail.value)
-watch(currentDetail, value => {
-  if (value) cachedDetail.value = value
+const transitionName = computed(() => {
+  if (skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'nav-pop' : 'nav-push'
 })
-const renderedDetail = computed(() => currentDetail.value ?? cachedDetail.value)
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 function onTabChange(tab: ResearchTab): void {
   if (tab === 'find') {
@@ -98,13 +108,9 @@ function onTabChange(tab: ResearchTab): void {
     </div>
   </main>
 
-  <main v-else class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
-    <MobileStack
-      :open="Boolean(currentDetail)"
-      @back="opts => back(detailFallback, opts)"
-      @after-leave="cachedDetail = null"
-    >
-      <template #underlay>
+  <main v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+    <Transition :name="transitionName" @before-leave="onBeforeLeave" @enter="onEnter">
+      <div v-if="!currentDetail" key="research-list" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
         <MobilePageHeader kind="back" label="返回" title="故事与典故" fallback="/diaries" />
         <div class="flex-none border-b border-line bg-paper px-4 py-2">
           <AtelierSegmented
@@ -118,25 +124,25 @@ function onTabChange(tab: ResearchTab): void {
         <FindPage v-if="activeTab === 'find'" />
         <StoriesPage v-else-if="activeTab === 'stories'" />
         <QuestionsPage v-else />
-      </template>
-      <template #top>
+      </div>
+      <div v-else :key="currentDetail.view + ':' + currentDetail.id" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
         <MobilePageHeader
           kind="back"
           label="返回"
-          :title="renderedDetail?.view === 'story' ? '故事详情' : '问题详情'"
+          :title="currentDetail.view === 'story' ? '故事详情' : '问题详情'"
           :fallback="detailFallback"
         />
         <StoryDetailPage
-          v-if="renderedDetail?.view === 'story'"
-          :key="renderedDetail.id"
-          :story-id="renderedDetail.id"
+          v-if="currentDetail.view === 'story'"
+          :key="currentDetail.id"
+          :story-id="currentDetail.id"
         />
         <QuestionDetailPage
-          v-else-if="renderedDetail?.view === 'question'"
-          :key="renderedDetail.id"
-          :question-id="renderedDetail.id"
+          v-else
+          :key="currentDetail.id"
+          :question-id="currentDetail.id"
         />
-      </template>
-    </MobileStack>
+      </div>
+    </Transition>
   </main>
 </template>

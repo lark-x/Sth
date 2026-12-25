@@ -1,4 +1,7 @@
 import { reactive } from 'vue'
+import { invalidateQueryCache } from '../api/query-cache'
+import { clearAllOfflineNotes, clearAllSnapshots } from '../lib/local-cache'
+import { resetOfflineNotesState } from '../lib/offline-notes'
 
 export type WebAuthMode = 'local' | 'session' | 'basic' | 'none'
 type SessionStatus = { authRequired: boolean; authenticated: boolean; mode: WebAuthMode }
@@ -45,6 +48,8 @@ export function expireAuth() {
   AUTH.mode = 'none'
   AUTH.expired = true
   AUTH.error = ''
+  invalidateQueryCache()
+  void clearAllSnapshots()
 }
 
 export async function login(password: string): Promise<boolean> {
@@ -87,6 +92,8 @@ export async function logout() {
       AUTH.error = '退出请求未确认，请检查连接后重试。'
       return
     }
+    resetOfflineNotesState()
+    await Promise.all([clearAllSnapshots(), clearAllOfflineNotes()])
     expireAuth()
   } catch {
     AUTH.error = '退出请求未确认，请检查连接后重试。'

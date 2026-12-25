@@ -11,9 +11,15 @@ import {
   PhotoIcon,
 } from '@/components/icons/solar'
 import type { PrimaryTab } from '../router'
+import { haptic } from '../lib/haptics'
 
 const props = defineProps<{ active?: PrimaryTab }>()
 const emit = defineEmits<{ select: [tab: PrimaryTab] }>()
+
+function onTabSelect(tab: PrimaryTab) {
+  haptic('light')
+  emit('select', tab)
+}
 
 const tabs = [
   { id: 'today', label: '今天', icon: HomeIcon, activeIcon: HomeSolid },
@@ -82,7 +88,7 @@ watch(() => props.active, () => {
         :class="tab.id === active && !indicatorReady && 'mobile-tabbar__item--fallback'"
         :aria-current="tab.id === active ? 'page' : undefined"
         :aria-label="tab.label"
-        @click="emit('select', tab.id)"
+        @click="onTabSelect(tab.id)"
       >
         <component :is="tab.id === active ? tab.activeIcon : tab.icon" class="mobile-tabbar__icon" aria-hidden="true" />
         <span class="mobile-tabbar__label">{{ tab.label }}</span>

@@ -22,7 +22,7 @@ import { callOperation } from '../api/invoke'
 import type { RecentItem } from '../api/types'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import { formatRelativeTime } from '../lib/time'
-import MobileMenuButton from './MobileMenuButton.vue'
+import MobilePageHeader from './MobilePageHeader.vue'
 import { STUDIO_SHELL } from './studio-state'
 
 const emit = defineEmits<{ connect: [] }>()
@@ -128,10 +128,7 @@ function recentTime(item: RecentItem) {
     </div>
 
     <template v-else>
-      <header class="mobile-header">
-        <MobileMenuButton />
-        <h1 class="mobile-title">更多</h1>
-      </header>
+      <MobilePageHeader kind="close" label="关闭" title="更多" fallback="/" standalone />
 
       <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
         <div class="mt-3 space-y-5">

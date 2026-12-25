@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import TextDiffView from '../components/TextDiffView.vue'
+import { STUDIO_SHELL } from '../layouts/studio-state'
 import type { diffTexts } from '../lib/text-diff'
 import { bodyDirty, type StoryBuffer, type StoryScene } from './story-store'
 
@@ -23,6 +24,10 @@ const emit = defineEmits<{
   'update:highlightDiff': [value: boolean]
   adopt: [entry: StoryBuffer]
 }>()
+
+function adoptDisabled(scene: StoryScene, entry: StoryBuffer, locked: boolean) {
+  return !entry.server || bodyDirty(entry) || entry.write.saving || entry.write.conflict || entry.write.uncertain || locked || false
+}
 </script>
 
 <template>
@@ -45,7 +50,40 @@ const emit = defineEmits<{
         {{ highlightDiff ? '高亮差异' : '纯净对比' }}
       </Button>
     </div>
-    <div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
+
+    <!-- 手机端：单列合并行内差异视图，避开小屏双栏挤压 -->
+    <div v-if="!STUDIO_SHELL.desktop" data-unified-diff class="space-y-3">
+      <p class="text-meta text-ink-3">
+        删除线 = {{ versionLabel(scene, buffer) }} · 高亮 = {{ versionLabel(scene, comparison) }}
+      </p>
+      <div
+        tabindex="0"
+        aria-label="合并差异对比，只读"
+        class="min-h-64 rounded-2xl border border-line bg-side/45 p-4 text-body leading-[1.9] focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <TextDiffView
+          :paragraphs="compareDiff.unifiedParagraphs"
+          :highlight="highlightDiff"
+          empty-text="尚未填写正文"
+        />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <Button
+          v-for="entry in [buffer, comparison]"
+          :key="entry.key"
+          variant="outline"
+          size="sm"
+          class="min-h-11 rounded-xl text-meta font-medium"
+          :disabled="adoptDisabled(scene, entry, locked) || isAdopted(scene, entry)"
+          @click="emit('adopt', entry)"
+        >
+          {{ isAdopted(scene, entry) && !bodyDirty(entry) ? `已采用${versionLabel(scene, entry)}` : `采用${versionLabel(scene, entry)}` }}
+        </Button>
+      </div>
+    </div>
+
+    <!-- 桌面端：保持双栏并排对照 -->
+    <div v-else class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
       <article v-for="(entry, index) in [buffer, comparison]" :key="entry.key" class="min-w-0 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-row font-semibold">{{ versionLabel(scene, entry) }}</h3>

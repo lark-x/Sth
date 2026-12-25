@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertFitsViewport, openContext, screenshot, startService } from './harness.mjs';
-import { pairPersonalAgent, webInvoke } from './writing-fixture.mjs';
+import { operation, pairPersonalAgent, webInvoke } from './writing-fixture.mjs';
 import { body, ideas, poem, providers, quote, secret, url } from './annotation-fixture.mjs';
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -92,49 +92,36 @@ async function swipeSteps(session, from, to, steps = 12, pauseMs = 12) {
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项，返回只收起面板', async t => {
+test('手机根页底栏切换，软键盘上方可以完成上半区速记选项，返回只收起面板', async t => {
   const origin = await startService(t);
-  const { page, context } = await openContext(t, origin, mobile);
-  const session = await context.newCDPSession(page);
+  const { page } = await openContext(t, origin, mobile);
   await page.goto('/diaries');
   const tabs = page.locator('[data-mobile-tabbar]');
   await button(tabs, '今天').tap();
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await checkTabs(page, '今天');
-  await swipe(session, 6, 268, 290);
-  const drawer = page.getByRole('dialog', { name: 'Sth 最近访问' });
-  await drawer.waitFor();
-  await page.waitForFunction(() => Math.abs(document.querySelector('.mobile-library')?.getBoundingClientRect().left) < 1);
-  const panelBox = await page.locator('.mobile-library').boundingBox();
-  assert.ok(Math.abs(panelBox.width - 312) < 1, `drawer width ${panelBox.width}`);
-  await drawer.locator('[data-app-version]').waitFor();
-  assert.equal((await drawer.locator('[data-app-version]').innerText()).trim(), appVersionLabel);
-  await screenshot(page, 'mobile', 'swipe-drawer');
-  await swipeSteps(session, [240, 330], [110, 338]);
-  await drawer.waitFor({ state: 'detached' });
-  await checkTabs(page, '今天');
-  await swipeSteps(session, [6, 290], [268, 292]);
-  await drawer.waitFor();
-  await page.waitForFunction(() => Math.abs(document.querySelector('.mobile-library')?.getBoundingClientRect().left) < 1);
-  // Short fast left flick (< 22% of 312px) must close the drawer via velocity.
-  // Use 2 steps with no delay so Windows timer granularity doesn't flatten dt to ~46ms (< 0.45 px/ms).
-  await swipeSteps(session, [240, 330], [190, 332], 2, 0);
-  await drawer.waitFor({ state: 'detached' });
-  await swipeSteps(session, [6, 290], [56, 298], 6, 35);
-  await page.waitForTimeout(350);
-  await drawer.waitFor({ state: 'detached' });
-  await button(page, '速记选项').press('Enter');
-  const sheet = page.getByRole('dialog', { name: '速记选项' });
+  assert.equal(await page.locator('[aria-label="打开导航"]').count(), 0);
+  await page.locator('[data-today-composer-trigger]').tap();
+  const sheet = page.locator('[data-today-composer]');
+  await sheet.waitFor();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-today-composer]');
+    return el && el.getAnimations().every(a => a.playState !== 'running');
+  });
+  const sheetBox = await sheet.boundingBox();
+  assert.ok(sheetBox && sheetBox.y <= 2, `upper composer should anchor to top: ${JSON.stringify(sheetBox)}`);
+  await button(sheet, '速记选项').press('Enter');
   await sheet.getByPlaceholder('可选', { exact: true }).focus();
   await setKeyboardHeight(page, 410);
   assert.equal(await tabs.count(), 0);
-  const done = await button(sheet, '完成').boundingBox();
-  assert.ok(done.y > 0 && done.y + done.height <= 410 + 1);
+  const saveBtn = button(sheet, '记下');
+  const saveBox = await saveBtn.boundingBox();
+  assert.ok(saveBox.y > 0 && saveBox.y + saveBox.height <= 410 + 1);
   const tags = sheet.getByPlaceholder('用逗号分隔，可选');
   await tags.scrollIntoViewIfNeeded();
   await tags.fill('雨夜');
   const tagBox = await tags.boundingBox();
-  assert.ok(tagBox.y > 0 && tagBox.y + tagBox.height <= done.y);
+  assert.ok(tagBox.y > 0 && tagBox.y + tagBox.height <= 410 + 1);
   await screenshot(page, 'mobile', 'quick-options-keyboard');
   await setKeyboardHeight(page);
   await page.goBack();
@@ -143,65 +130,40 @@ test('手机边缘滑动开关侧栏，软键盘上方可以完成速记选项�
   assert.equal(new URL(page.url()).pathname, '/');
 });
 
-test('手机速记随键盘上移，左侧导航可直接找回刚写的内容', async t => {
+test('手机上半区速记避开软键盘，保存后可通过全站搜索打开刚写的内容', async t => {
   const { origin, invoke } = await providers(t);
   const { page } = await openContext(t, origin, mobile);
   await page.goto('/');
-  const input = page.getByLabel('随手记一笔');
-  await button(page, '速记选项').press('Enter');
-  const options = page.getByRole('dialog', { name: '速记选项' });
-  await options.getByLabel('日期').fill('2026-12-20');
-  await options.getByPlaceholder('用逗号分隔，可选').fill('渡口，雪，渡口');
-  await button(options, '完成').press('Enter');
-  await input.fill('如果\n你觉得好吗？\n我觉得还行吧\n换行\n雪停在渡口');
+  await page.locator('[data-today-composer-trigger]').tap();
+  const composer = page.locator('[data-today-composer]');
+  await composer.waitFor();
+  const input = composer.getByLabel('随手记一笔');
+  await button(composer, '速记选项').press('Enter');
+  await composer.getByLabel('日期').fill('2026-12-20');
+  await composer.getByPlaceholder('用逗号分隔，可选').fill('渡口，雪，渡口');
+  await button(composer, '速记选项').press('Enter');
+  await input.fill('雪停在渡口');
   await input.focus();
   await setKeyboardHeight(page, 410);
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
-  const headerBox = await page.locator('.workspace-sheet .mobile-header').boundingBox();
-  assert.ok(headerBox.y >= 0 && headerBox.y < 20, `header shifted off top: ${JSON.stringify(headerBox)}`);
-  const inputBox = await input.boundingBox();
-  assert.ok(inputBox.width >= 300, `expected full-width composer textarea, got ${inputBox.width}`);
-  const save = button(page, '记下');
-  await page.waitForFunction(() => document.querySelector('#today-note-input').getBoundingClientRect().bottom <= 410);
-  const box = await save.boundingBox();
-  assert.ok(box.y + box.height <= 410 + 1 && 410 - (box.y + box.height) <= 30, `save not anchored above keyboard: ${JSON.stringify(box)}`);
-  // Tap blank spacer to dismiss focus when keyboard is open.
-  await page.locator('[data-today-page] .scroll-sth').click({ position: { x: 40, y: 12 } });
-  assert.equal(await input.evaluate(el => el === document.activeElement), false);
-  await input.fill('雪停在渡口');
+  const composerBox = await composer.boundingBox();
+  assert.ok(composerBox.y >= 0 && composerBox.y + composerBox.height <= 410 + 1, `upper composer clipped by keyboard: ${JSON.stringify(composerBox)}`);
+  const save = button(composer, '记下');
   await save.tap();
   await page.getByText(/^已记下：/).waitFor();
+  await composer.waitFor({ state: 'detached' });
   await setKeyboardHeight(page);
   await checkTabs(page, '今天');
-  await button(page, '打开导航').press('Enter');
-  const nav = page.getByRole('dialog', { name: 'Sth' });
-  const recent = nav.locator('[data-visit]').filter({ hasText: '雪停在渡口' });
-  await recent.waitFor();
-  await page.waitForFunction(() => document.querySelector('.mobile-library')?.getBoundingClientRect().left === 0);
-  const panel = await nav.boundingBox();
-  await page.waitForFunction(() => {
-    const tabs = document.querySelector('[data-mobile-tabbar]');
-    const sidebar = document.querySelector('.mobile-library');
-    return tabs && sidebar && Math.abs(tabs.getBoundingClientRect().left) < 1 && Math.abs(sidebar.getBoundingClientRect().left) < 1;
-  });
-  await page.waitForFunction(() => {
-    const tabs = document.querySelector('[data-mobile-tabbar]');
-    const footer = document.querySelector('.mobile-library-footer');
-    return tabs && footer && Math.abs(footer.getBoundingClientRect().top - tabs.getBoundingClientRect().top) < 1;
-  });
-  assert.ok(Math.abs(panel.y + panel.height - mobile.height) <= 1);
-  assert.equal(await page.locator('[data-mobile-tabbar]').evaluate(el => !!el.closest('[inert]')), true);
-  assert.ok(panel.width < mobile.width);
-  await recent.press('Enter');
+  await page.getByText(/^已记下：/).locator('..').getByRole('button', { name: '打开' }).tap();
   await page.waitForURL('**/diaries/*');
   assert.equal(await page.locator('#record-body').inputValue(), '雪停在渡口');
   const noteId = new URL(page.url()).pathname.split('/').at(-1);
   const saved = await invoke('diary.read', { noteId });
   assert.deepEqual(saved.tags, ['渡口', '雪']);
   assert.equal(saved.diaryDate, '2026-12-20');
-  await checkTabs(page, '记录');
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   await button(page, '返回').press('Enter');
-  await input.waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await button(page, '全站搜索').press('Enter');
   const search = page.getByRole('searchbox', { name: '全站搜索关键词' });
   await search.fill('雪停在渡口');
@@ -213,32 +175,28 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await button(page, '返回').tap();
   await result.first().waitFor();
   assert.equal(await search.inputValue(), '雪停在渡口');
+  await search.fill('');
+  const searchPanel = page.locator('[data-global-search-embedded]');
+  await button(searchPanel, '管理 雪停在渡口').press('Enter');
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '置顶', exact: true }).press('Enter');
+  await searchPanel.getByText('置顶', { exact: true }).waitFor();
+  await button(searchPanel, '管理 雪停在渡口').press('Enter');
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '修改侧栏名称' }).press('Enter');
+  await searchPanel.getByLabel('侧栏名称').fill('渡口手记');
+  await searchPanel.getByLabel('侧栏名称').press('Enter');
+  await search.fill('渡口手记');
+  await searchPanel.locator('[data-visit]').filter({ hasText: '渡口手记' }).waitFor();
   await search.press('Escape');
-  await input.waitFor();
-  await button(page.locator('[data-mobile-tabbar]'), '记录').tap();
-  await button(page, '打开导航').tap();
-  await button(nav, '管理 雪停在渡口').press('Enter');
-  await page.getByRole('menuitem', { name: '置顶', exact: true }).press('Enter');
-  await nav.getByRole('heading', { name: '置顶' }).waitFor();
-  await button(nav, '管理 雪停在渡口').press('Enter');
-  await page.getByRole('menuitem', { name: '修改侧栏名称' }).press('Enter');
-  await nav.getByLabel('侧栏名称').fill('渡口手记');
-  await nav.getByLabel('侧栏名称').press('Enter');
-  await button(nav, '展开搜索').press('Enter');
-  await nav.getByLabel('搜索最近访问').fill('渡口手记');
-  await nav.locator('[data-visit]').filter({ hasText: '渡口手记' }).waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   const tabs = page.locator('[data-mobile-tabbar]');
-  await button(nav, '关闭导航').press('Enter');
   await button(tabs, '作品').tap();
-  await nav.waitFor({ state: 'detached' });
   await page.getByLabel('搜索作品').waitFor();
   await checkTabs(page, '作品');
   await screenshot(page, 'mobile', 'books');
   await button(tabs, '图库').press('Enter');
   await page.waitForURL('**/gallery');
   await checkTabs(page, '图库');
-  await button(page, '打开导航').tap();
-  await button(nav, '设置').press('Enter');
+  await button(page, '设置').tap();
   await page.waitForURL('**/settings');
   await page.waitForFunction(() => document.querySelectorAll('[data-mobile-tabbar]').length === 0);
   await page.locator('[data-mobile-layer="standalone"]').waitFor();
@@ -368,24 +326,20 @@ test('手机速记随键盘上移，左侧导航可直接找回刚写的内容',
   await connections.waitFor();
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   await button(page, '关闭设置').press('Enter');
-  await nav.waitFor();
+  await page.waitForURL('**/gallery');
   await page.waitForFunction(() => document.querySelectorAll('[data-mobile-tabbar]').length === 1);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.mobileTabs ?? null), null);
-  await button(nav, '关闭导航').tap();
-  await nav.waitFor({ state: 'detached' });
-  await page.waitForURL('**/gallery');
   await page.reload();
-  await button(page, '打开导航').tap();
-  await nav.getByRole('heading', { name: '置顶' }).waitFor();
-  await button(nav, '展开搜索').press('Enter');
-  await nav.getByLabel('搜索最近访问').fill('雪停');
-  await button(nav, '管理 渡口手记').tap();
-  await page.getByRole('menuitem', { name: '从最近访问移除' }).tap();
-  await nav.getByText('没有匹配的内容').waitFor();
-  assert.equal((await invoke('diary.read', { noteId })).body, '雪停在渡口');
-  await button(nav, '关闭导航').tap();
   await button(tabs, '今天').tap();
-  await input.waitFor();
+  await button(page, '全站搜索').tap();
+  await searchPanel.getByText('置顶', { exact: true }).waitFor();
+  await search.fill('雪停');
+  await button(searchPanel, '管理 渡口手记').tap();
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '从最近访问移除' }).tap();
+  await searchPanel.locator('[data-visit]').waitFor({ state: 'detached' });
+  assert.equal((await invoke('diary.read', { noteId })).body, '雪停在渡口');
+  await button(searchPanel, '取消').tap();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await assertFitsViewport(page);
 });
 
@@ -398,14 +352,14 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'day');
   const editor = page.locator('#record-body');
   await editor.waitFor();
-  const bar = await checkTabs(page, '记录');
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   const top = (await editor.boundingBox()).y;
   assert.ok(top < 120, '正文应紧跟单行顶栏');
   assert.equal(await page.locator('#record-title').count(), 0);
   assert.equal(await page.getByRole('banner', { name: '工作台顶栏' }).count(), 0);
   await screenshot(page, 'mobile', 'record-editor');
   const findButton = await button(page, '找注释').boundingBox();
-  assert.ok(findButton.y > bar.y - 95 && findButton.y + findButton.height <= bar.y, JSON.stringify(findButton));
+  assert.ok(findButton.y > mobile.height - 95 && findButton.y + findButton.height <= mobile.height + 1, JSON.stringify(findButton));
   await editor.tap();
   await setKeyboardHeight(page, 454);
   const toolbar = page.locator('[data-annotation-toolbar]');
@@ -413,7 +367,7 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   assert.ok(bounds.y + bounds.height <= 454 + 1 && bounds.y > 454 - 95);
   await setKeyboardHeight(page);
-  await checkTabs(page, '记录');
+  assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   await button(page, '记录更多操作').press('Enter');
   const details = page.getByRole('dialog', { name: '记录详情' });
   await details.getByLabel('标题', { exact: true }).fill('夜归');
@@ -438,7 +392,7 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   assert.equal(saved.title, '夜归');
   assert.equal(saved.diaryDate, '2026-12-21');
   await button(page, '返回条数，当前 2 条').tap();
-  await page.getByRole('menuitemradio', { name: '1 条', exact: true }).tap();
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '1 条', exact: true }).tap();
   await button(page, '找注释').tap();
   const result = page.locator('[data-annotation-candidate]');
   await button(page, '收起').tap();
@@ -458,7 +412,7 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   await button(page, '返回').tap();
   await page.locator('aside[aria-label="记录列表"] a').filter({ hasText: '夜归' }).waitFor();
   await page.locator('[data-mobile-toolbar]').waitFor();
-  await page.waitForFunction(() => document.querySelector('[data-mobile-toolbar]').getBoundingClientRect().bottom <= innerHeight + 1);
+  await checkTabs(page, '记录');
   await screenshot(page, 'mobile', 'record-list');
   await page.setViewportSize({ width: 320, height: 640 });
   await checkTabs(page, '记录');
@@ -471,23 +425,22 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   await screenshot(page, 'narrow', 'record-filters');
   await filters.tap();
   await button(page, '记录列表更多操作').press('Enter');
-  await page.getByRole('menuitem', { name: '多选' }).press('Enter');
-  await button(page, '取消').tap();
+  const actionSheet = page.locator('[data-action-sheet]');
+  await actionSheet.getByRole('button', { name: /多选/ }).press('Enter');
+  await actionSheet.waitFor({ state: 'detached' });
+  await button(page.getByLabel('记录列表'), '取消').tap();
   await assertFitsViewport(page);
   await button(page, '新建记录').tap();
   const draft = page.getByPlaceholder('写点什么…');
   await draft.waitFor();
   await page.waitForURL('**/diaries/new');
   await assertFitsViewport(page);
-  await draft.fill('未保存的段落');
-  await button(page, '返回').press('Enter');
-  await button(page, '继续编辑').press('Enter');
-  await page.waitForURL('**/diaries/new');
-  assert.equal(await draft.inputValue(), '未保存的段落');
-  await page.goBack();
-  await button(page, '丢弃草稿').press('Enter');
+  await draft.fill('自动保存的段落');
+  // Leaving a non-empty new record auto-flushes seamlessly instead of popping a discard modal.
+  await operation(page, 'diary.create', () => button(page, '返回').press('Enter'));
   await page.waitForURL('**/diaries');
   await button(page, '新建记录').waitFor();
+  await page.getByText('自动保存的段落').first().waitFor();
 });
 
 async function addModel(root, baseUrl, name, key = '', waitDone = true) {
@@ -512,7 +465,13 @@ async function addBoth(page) {
 
 async function menu(page, name) {
   await button(page, '注释更多操作').click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
+  const container = page.locator('[data-action-sheet], [role="menu"]').first();
+  await container.waitFor();
+  if (await container.getAttribute('data-action-sheet') !== null) {
+    await container.getByRole('button', { name, exact: true }).click();
+  } else {
+    await container.getByRole('menuitem', { name, exact: true }).click();
+  }
 }
 
 test('无模型时从随手记配置，设置页切换默认模型，密钥不回显也不进入网页持久存储', async t => {
@@ -673,7 +632,7 @@ test('新记录只查询第二处选段，选区失焦仍然保留，两个编�
   }, { start, end: start + phrase.length });
   await button(page, '给选段找注释').waitFor();
   await button(page, '返回条数，当前 2 条').press('Enter');
-  await page.getByRole('menuitemradio', { name: '3 条', exact: true }).press('Enter');
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '3 条', exact: true }).press('Enter');
   await button(page, '给选段找注释').click();
   await page.locator('[data-annotation-candidate]').nth(1).waitFor();
   const created = (await invoke('diary.list')).items;
@@ -741,7 +700,7 @@ test('新记录只查询第二处选段，选区失焦仍然保留，两个编�
   for (let i = 0; i < prefix.length; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.up('Shift');
   await button(page, '返回条数，当前 3 条').click();
-  await page.getByRole('menuitemradio', { name: '1 条', exact: true }).click();
+  await page.locator('[data-action-sheet]').getByRole('button', { name: '1 条', exact: true }).click();
   await button(page, '给选段找注释').click();
   await page.locator('[data-annotation-candidate]').first().waitFor();
   assert.equal(await page.locator('[data-annotation-candidate]').count(), 1);
@@ -854,7 +813,8 @@ test('混合换行选段边界精确，配对端写入在网页可见，长记�
   const mark = await phonePin.boundingBox();
   const footnote = await detail.boundingBox();
   assert.ok(mark.y >= 50 && mark.y + mark.height < footnote.y);
-  assert.ok(Math.abs(footnote.y + footnote.height - (await checkTabs(phone, '记录')).y) <= 1);
+  assert.equal(await phone.locator('[data-mobile-tabbar]').count(), 0);
+  assert.ok(Math.abs(footnote.y + footnote.height - mobile.height) <= 2, JSON.stringify(footnote));
   assert.equal(await paper.evaluate(el => el.scrollTop), position);
   await screenshot(phone, 'mobile', 'long-reading');
   await button(phone, '收起注释').tap();
@@ -921,9 +881,13 @@ test('手机长记录切回后恢复位置，专注写作保留正在读的段�
   await page.goto(note.href);
   await page.locator('#record-body').waitFor();
   await page.locator('.mobile-record-detail').evaluate(el => { el.scrollTop = 1200; });
+  await button(page, '返回').tap();
+  await page.waitForURL('**/diaries');
   await button(tabs, '今天').tap();
-  await page.locator('#today-note-input').waitFor();
-  await button(tabs, '记录').tap();
+  await page.locator('[data-today-composer-trigger]').waitFor();
+  await button(page, '全站搜索').tap();
+  await page.locator(`[data-global-search-embedded] [data-visit="diary:${note.noteId}"]`).tap();
+  await page.waitForURL('**/diaries/' + note.noteId);
   await page.locator('#record-body').waitFor();
   await page.waitForFunction(() => Math.abs(document.querySelector('.mobile-record-detail').scrollTop - 1200) < 2);
   const project = await invoke('project.create', { title: '海边' });
@@ -966,19 +930,19 @@ test('构思草稿发生冲突后切回再离开，另一端的版本仍然保�
   await button(page, '返回上一级').first().press('Enter');
   await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await button(tabs, '今天').tap();
-  await page.locator('#today-note-input').waitFor();
-  await button(page, '打开导航').tap();
-  await page.locator('[data-visit^="art:"]').first().tap();
+  await page.locator('[data-today-composer-trigger]').waitFor();
+  await button(page, '全站搜索').tap();
+  await page.locator('[data-global-search-embedded] [data-visit^="art:"]').first().tap();
   await field.waitFor();
   assert.equal(await field.inputValue(), '本机旧稿');
   await screenshot(page, 'mobile', 'draft-conflict');
   await button(page, '返回上一级').first().press('Enter');
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await page.locator('[data-art-page]').waitFor({ state: 'detached' });
   const { draft } = await invoke('art.branch.read', { branchId });
   assert.deepEqual(draft, remote);
-  await button(page, '打开导航').tap();
-  await page.locator('[data-visit^="art:"]').first().tap();
+  await button(page, '全站搜索').tap();
+  await page.locator('[data-global-search-embedded] [data-visit^="art:"]').first().tap();
   await button(page, '改用服务器稿').press('Enter');
   await page.getByText('已改用最新草稿。').waitFor();
   assert.equal(await field.inputValue(), remote.text);
@@ -1050,6 +1014,12 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await result.press('Enter');
   const create = button(page.locator('[data-gallery-detail]'), '继续创作');
   await create.waitFor();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-gallery-detail]');
+    return el && el.closest('[style]')?.getAnimations().every(a => a.playState !== 'running') !== false
+      && Math.abs(el.getBoundingClientRect().left) < 1;
+  });
+  await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-mobile-tabbar]').count(), 0);
   const createBox = await create.boundingBox();
   assert.ok(createBox && createBox.y > 700 && createBox.y + createBox.height <= 845, '继续创作位于底部单层操作栏，实际位置 ' + JSON.stringify(createBox));
@@ -1079,19 +1049,18 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await button(page, '返回上一级').first().press('Enter');
   await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await button(tabs, '今天').tap();
-  await page.locator('#today-note-input').waitFor();
-  await button(page, '打开导航').tap();
-  const history = page.locator('[data-visit^="art:"]');
+  await page.locator('[data-today-composer-trigger]').waitFor();
+  await button(page, '全站搜索').tap();
+  const history = page.locator('[data-global-search-embedded] [data-visit^="art:"]');
   await history.first().waitFor();
   assert.equal(await history.count(), 1);
-  await page.waitForFunction(() => document.querySelector('.mobile-library')?.getBoundingClientRect().left === 0);
   await screenshot(page, 'mobile', 'art-history');
   await history.first().tap();
   await page.waitForURL(editBranch);
   await preview.waitFor();
   assert.equal(await preview.inputValue(), '渡口细雨');
   await page.goBack();
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await page.goForward();
   await page.waitForURL(editBranch);
   await preview.waitFor();
@@ -1129,7 +1098,7 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await page.goBack();
   await field.waitFor();
   await button(page, '返回上一级').first().press('Enter');
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   await button(tabs, '图库').tap();
   await page.waitForURL(url => url.pathname === '/gallery' && !url.searchParams.has('compose'));
   await page.locator('[data-gallery-card]').nth(1).waitFor();
@@ -1137,10 +1106,10 @@ test('手机构思按启用版本整理并出图，原图编辑保留同内容�
   await assertFitsViewport(page);
 });
 
-test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及刷新后面板可正常关闭', async t => {
+test('iOS PWA 禁缩放元信息、系统边缘手势不劫持及刷新后面板可正常关闭', async t => {
   const origin = await startService(t);
   const invoke = webInvoke(origin);
-  const note = await invoke('diary.create', { title: '手势验证', body: '确认边缘滑动与刷新后收起面板。' });
+  await invoke('diary.create', { title: '手势验证', body: '确认不劫持单指边缘手势且刷新后收起面板。' });
   // Seed enough records to make the mobile records list scrollable for tap-active-tab scroll-to-top.
   for (let i = 1; i <= 14; i++) {
     await invoke('diary.create', { title: `滚动条目 ${i}`, body: `用于校验再点当前底栏返回顶部的测试记录 ${i}。` });
@@ -1148,7 +1117,7 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   const { page, context } = await openContext(t, origin, mobile);
   const session = await context.newCDPSession(page);
   await page.goto('/');
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
 
   const bootCheck = await page.evaluate(async () => {
     const scriptRes = await fetch('/assets/boot-theme.js');
@@ -1175,7 +1144,7 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
     localStorage.setItem('sth.reader.v1', JSON.stringify({ theme: 'day' }));
   });
   await page.goto('/');
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
 
   const meta = await page.evaluate(() => ({
     viewport: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
@@ -1199,7 +1168,7 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
     document.body.dispatchEvent(leftEdge);
     const rightEdge = new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [makeTouch(4, 380)] });
     document.body.dispatchEvent(rightEdge);
-    const btn = document.querySelector('[aria-label="打开导航"]') ?? document.querySelector('button');
+    const btn = document.querySelector('button');
     const edgeButton = new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [makeTouch(5, 18, btn)] });
     btn.dispatchEvent(edgeButton);
     return {
@@ -1215,8 +1184,8 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
     gesture: true,
     twoFinger: true,
     oneFinger: false,
-    leftEdge: true,
-    rightEdge: true,
+    leftEdge: false,
+    rightEdge: false,
     edgeButton: false,
   });
 
@@ -1246,16 +1215,24 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   await button(tabBar, '图库').tap();
   await page.waitForURL('**/gallery');
   await button(tabBar, '今天').tap();
-  await page.locator('#today-note-input').waitFor();
+  await page.locator('[data-today-composer-trigger]').waitFor();
   assert.equal(await page.evaluate(() => history.length), initialHistoryLen);
 
   // Refresh while a mobile panel is recorded in history.state; closing must still dismiss it cleanly.
-  await button(page, '速记选项').press('Enter');
-  const options = page.getByRole('dialog', { name: '速记选项' });
-  await options.waitFor();
+  await page.locator('[data-today-composer-trigger]').tap();
+  const composer = page.locator('[data-today-composer]');
+  await composer.waitFor();
   await page.reload();
+  await composer.waitFor();
+  await button(composer, '取消').tap();
+  await composer.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => history.state?.sthPanel ?? null), null);
+
+  // Pull-down gesture on an Action Sheet handle: tiny drag stays open, long drag closes.
+  await button(tabBar, '记录').tap();
+  await button(page, '记录列表更多操作').tap();
+  const options = page.locator('[data-action-sheet]');
   await options.waitFor();
-  // Pull-down gesture on the sheet handle: tiny drag stays open, long drag closes.
   const handleBox = await options.locator('[data-sheet-handle]').boundingBox();
   assert.ok(handleBox);
   const hx = handleBox.x + handleBox.width / 2;
@@ -1265,17 +1242,4 @@ test('iOS PWA 禁缩放元信息与手势拦截、详情页左缘返回阈值及
   assert.equal(await options.isVisible(), true);
   await swipeSteps(session, [hx, hy], [hx, hy + 180], 6, 18);
   await options.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => history.state?.sthPanel ?? null), null);
-
-  // Left-edge back gesture requires drag distance > 30% or fast right flick.
-  await button(page.locator('[data-mobile-tabbar]'), '记录').tap();
-  await page.locator('[data-records-page]').waitFor();
-  await page.getByRole('link', { name: /手势验证/ }).tap();
-  await page.waitForURL('**/diaries/' + note.noteId);
-  await page.locator('#record-body').waitFor();
-  await swipeSteps(session, [6, 300], [32, 302], 8, 35);
-  await page.waitForTimeout(260);
-  assert.equal(new URL(page.url()).pathname, '/diaries/' + note.noteId);
-  await swipeSteps(session, [6, 300], [220, 304], 6, 12);
-  await page.waitForURL('**/diaries');
 });

@@ -4,7 +4,6 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from
 import { useMediaQuery, createReusableTemplate } from '@vueuse/core'
 import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft } from '@/components/icons/solar'
 import { assetContentHref } from '../api/assets'
-import MobileStack from '../layouts/MobileStack.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
 import { useRouter, type BackOptions } from '../navigation/context'
@@ -51,6 +50,10 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const failedSelection = ref<{ kind: CastKind; id: string }>()
 const moreOpen = ref(false)
+const mobileEditMode = ref(false)
+const quickNoteTitle = ref('')
+const quickNoteBody = ref('')
+const quickNoteSaving = ref(false)
 const relationKind = ref<RelationKind>('located_in')
 const relationTarget = ref('')
 const assetNames = reactive<Record<string, string>>({})
@@ -177,6 +180,9 @@ function selectCached(e: CastEditor, show = true) {
   selectedKey.value = e.key; tab.value = e.kind; detailShown.value = show
   detailLoading.value = false; detailError.value = ''; failedSelection.value = undefined
   relationTarget.value = ''
+  quickNoteTitle.value = ''
+  quickNoteBody.value = ''
+  mobileEditMode.value = !e.id || dirtyEditor(e) || Boolean(e.restored) || e.write.conflict || e.write.uncertain
   if (show && !desktop.value) focusPart('detail-title')
   if (e.kind === 'entity' && e.id) void loadRelations(e)
   if (e.write.conflict && !e.write.latest) void loadCastConflict(e, castHooks(e))
@@ -220,7 +226,23 @@ function switchTab(kind: CastKind) {
   detailShown.value = false; detailLoading.value = false; detailError.value = ''
 }
 
-const { navigate, back } = useRouter()
+const { navigate, back, navDirection, skipNextTransition } = useRouter()
+const mobileTransition = computed(() => {
+  if (skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'nav-pop' : 'nav-push'
+})
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 function openItem(kind: CastKind, id: string) {
   if (desktop.value) return selectItem(kind, id)
@@ -287,6 +309,26 @@ function addNote() {
 }
 
 function removeNote(index: number) { cardModel.value?.notes.splice(index, 1); focusPart('add-note') }
+
+async function saveQuickNote() {
+  const e = editor.value
+  const model = cardModel.value
+  if (!e || !model || blocked.value || quickNoteSaving.value || !quickNoteBody.value.trim()) return
+  const note = addSimpleNote(model)
+  note.label = quickNoteTitle.value.trim() || '随手笔记'
+  note.text = quickNoteBody.value.trim()
+  model.notes.push(note)
+  quickNoteSaving.value = true
+  try {
+    const ok = await saveCastEditor(e, castHooks(e))
+    if (ok && !disposed) {
+      quickNoteTitle.value = ''
+      quickNoteBody.value = ''
+    }
+  } finally {
+    if (!disposed) quickNoteSaving.value = false
+  }
+}
 
 function toggleWip(note: CardMediaModel['notes'][number], checked: boolean) {
   note.isWip = checked
@@ -438,6 +480,86 @@ onBeforeUnmount(() => {
           <Button v-if="failedSelection" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" @click="selectItem(failedSelection.kind, failedSelection.id)">重新读取内容</Button>
         </div>
 
+        <div v-else-if="!desktop && editor && cardModel && !mobileEditMode" data-cast-mobile-readonly class="space-y-6">
+          <header class="flex items-start gap-4">
+            <img
+              v-if="heroPortrait"
+              :src="assetContentHref(heroPortrait)"
+              alt=""
+              class="size-20 shrink-0 rounded-2xl border border-line object-cover shadow-xs"
+              @error="mediaErrors[heroPortrait] = true"
+            />
+            <span
+              v-else
+              aria-hidden="true"
+              class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-side text-title font-bold text-accent-brand"
+            >
+              {{ (editor.form.name || (editor.kind === 'character' ? '角' : '设')).slice(0, 1) }}
+            </span>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h2 :id="`${uid}-detail-title`" tabindex="-1" class="break-words text-title font-bold tracking-[-0.025em] text-ink outline-none">{{ editor.form.name }}</h2>
+              <p class="text-meta text-ink-3">
+                {{ editor.kind === 'entity' ? KIND_LABEL[editor.form.kind] : '人物' }}
+                <template v-if="editor.document"> · 修订 {{ editor.document.revision }}</template>
+              </p>
+              <p v-if="editor.document && !editor.document.projectId" class="text-meta text-ink-3">跨作品共享</p>
+            </div>
+          </header>
+
+          <section class="rounded-2xl bg-side/65 p-4">
+            <p class="whitespace-pre-wrap break-words text-body leading-relaxed text-ink">
+              {{ editor.form.intro.trim() || '还没有填写简介。' }}
+            </p>
+          </section>
+
+          <section v-if="cardModel.visualRefAssetIds.length" class="space-y-2.5" aria-label="视觉参考">
+            <h3 class="mobile-section px-1">视觉参考</h3>
+            <div class="grid grid-cols-3 gap-2.5">
+              <img
+                v-for="assetId in cardModel.visualRefAssetIds"
+                :key="assetId"
+                :src="assetContentHref(assetId)"
+                :alt="assetNames[assetId] || '参考图'"
+                loading="lazy"
+                class="aspect-square w-full rounded-xl border border-line bg-side object-cover"
+              />
+            </div>
+          </section>
+
+          <section v-if="cardModel.notes.length" class="space-y-2.5" aria-label="已有笔记">
+            <h3 class="mobile-section px-1">笔记</h3>
+            <div class="ios-group ios-list overflow-hidden">
+              <article v-for="note in cardModel.notes" :key="note.key" class="space-y-1 px-4 py-3">
+                <h4 class="text-row font-semibold text-ink">{{ note.label || '随手笔记' }}</h4>
+                <p class="whitespace-pre-wrap break-words text-ui text-ink-2">{{ note.text }}</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="space-y-3 rounded-2xl bg-side/70 p-4" aria-label="追加随手笔记">
+            <h3 class="text-row font-semibold text-ink">追加一条随手笔记</h3>
+            <Input v-model="quickNoteTitle" maxlength="160" placeholder="标题（可选）" class="rounded-xl bg-paper text-field" />
+            <Textarea v-model="quickNoteBody" rows="3" maxlength="8000" placeholder="记下灵感、台词或细节…" class="rounded-xl bg-paper text-field" />
+            <div class="flex items-center justify-between gap-2">
+              <p v-if="editor.write.error" role="alert" class="text-meta text-brand">{{ editor.write.error }}</p>
+              <span v-else />
+              <Button type="button" size="sm" class="min-h-10 rounded-full px-4 font-medium" :disabled="quickNoteSaving || blocked || !quickNoteBody.trim()" @click="saveQuickNote">
+                {{ quickNoteSaving ? '保存中…' : '保存笔记' }}
+              </Button>
+            </div>
+          </section>
+
+          <div class="space-y-3 rounded-2xl border border-dashed border-line bg-side/40 p-4 text-center">
+            <p class="text-meta text-ink-2">人物关系图谱、音频参考与导出代号建议在电脑端维护。</p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-full px-4 text-ui" @click="mobileEditMode = true">完整编辑</Button>
+              <Button v-if="historyHref" as-child variant="ghost" size="sm" class="min-h-10 rounded-full px-4 text-ui">
+                <a :href="historyHref" @click.prevent="navigate(historyHref, { transition: 'push' })">历史修订</a>
+              </Button>
+            </div>
+          </div>
+        </div>
+
         <form v-else-if="editor && cardModel" :key="editor.key" aria-label="编辑角色与设定" class="min-w-0 space-y-7" @submit.prevent="save" @keydown="composingEnter">
           <section class="space-y-5">
             <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -474,10 +596,11 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="dirty || editor.write.saving || editor.write.uncertain" class="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <Button v-if="dirty" type="button" variant="ghost" size="sm" class="min-h-11 min-w-11 rounded-lg text-ui sm:min-h-8 sm:min-w-0" :disabled="blocked || editor.write.uncertain || editor.relationPending" @click="revert">还原</Button>
-                <Button type="submit" :variant="dirty || editor.write.uncertain ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-lg px-4 font-semibold text-ui sm:min-h-8" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
+              <div v-if="desktop && (dirty || editor.write.saving || editor.write.uncertain)" class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <Button v-if="dirty" type="button" variant="ghost" size="sm" class="min-h-8 rounded-lg text-ui" :disabled="blocked || editor.write.uncertain || editor.relationPending" @click="revert">还原</Button>
+                <Button type="submit" :variant="dirty || editor.write.uncertain ? 'default' : 'outline'" size="sm" class="min-h-8 rounded-lg px-4 font-semibold text-ui" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
               </div>
+              <Button v-else-if="!desktop && editor.id && !dirty && !editor.write.saving && !editor.write.uncertain && !editor.write.conflict" type="button" variant="ghost" size="sm" class="min-h-10 self-end rounded-full text-meta text-ink-2" @click="mobileEditMode = false">收起编辑</Button>
             </header>
 
             <div v-if="editor.restored" role="status" class="flex flex-wrap items-center gap-2 rounded-xl bg-side px-3.5 py-2.5 text-ui text-ink-2">
@@ -544,6 +667,13 @@ onBeforeUnmount(() => {
               </div>
             </AtelierDisclosure>
           </div>
+          <div
+            v-if="!desktop && mobileEditMode && (dirty || editor.write.saving || editor.write.uncertain)"
+            class="sticky bottom-0 z-20 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper px-5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
+          >
+            <Button v-if="dirty" type="button" variant="ghost" size="sm" class="min-h-11 rounded-full px-4 text-ui" :disabled="blocked || editor.write.uncertain || editor.relationPending" @click="revert">还原</Button>
+            <Button type="submit" size="sm" class="min-h-11 rounded-full px-5 font-semibold text-ui" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
+          </div>
         </form>
         <div v-else class="space-y-3 px-6 py-16 text-center">
           <h2 class="text-head font-semibold tracking-tight text-ink">审阅角色与设定</h2>
@@ -555,42 +685,37 @@ onBeforeUnmount(() => {
     </DefineCastDetail>
 
     <CastDetailPane v-if="desktop" />
-    <MobileStack
-      v-else
-      :open="detailShown"
-      :has-blocking-leave="() => dirty"
-      @back="opts => backToList(opts)"
-    >
-      <template #underlay>
-        <WorkbenchMobileHeader :project-id="projectId" step="cast" />
-        <CastRosterSidebar
-          v-model:query="query"
-          v-model:include-personal="includePersonal"
-          :uid="uid"
-          :project-id="projectId"
-          :detail-shown="false"
-          :embedded="false"
-          :tab="tab"
-          :counts="counts"
-          :nodes="nodes"
-          :roster="roster"
-          :new-drafts="newDrafts"
-          :selected-key="selectedKey"
-          :active-editor-id="editor?.id"
-          :active-editor-kind="editor?.kind"
-          :list-loading="listLoading"
-          :list-error="listErrors[tab]"
-          :media-errors="mediaErrors"
-          @switch-tab="switchTab"
-          @create-item="createItem"
-          @select-cached="openCached"
-          @select-item="openItem"
-          @reload-roster="loadRoster"
-        />
-      </template>
-      <template #top>
-        <CastDetailPane />
-      </template>
-    </MobileStack>
+    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+      <Transition :name="mobileTransition" @before-leave="onBeforeLeave" @enter="onEnter">
+        <div v-if="!detailShown" key="cast-list" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+          <WorkbenchMobileHeader :project-id="projectId" step="cast" />
+          <CastRosterSidebar
+            v-model:query="query"
+            v-model:include-personal="includePersonal"
+            :uid="uid"
+            :project-id="projectId"
+            :detail-shown="false"
+            :embedded="false"
+            :tab="tab"
+            :counts="counts"
+            :nodes="nodes"
+            :roster="roster"
+            :new-drafts="newDrafts"
+            :selected-key="selectedKey"
+            :active-editor-id="editor?.id"
+            :active-editor-kind="editor?.kind"
+            :list-loading="listLoading"
+            :list-error="listErrors[tab]"
+            :media-errors="mediaErrors"
+            @switch-tab="switchTab"
+            @create-item="createItem"
+            @select-cached="openCached"
+            @select-item="openItem"
+            @reload-roster="loadRoster"
+          />
+        </div>
+        <CastDetailPane v-else key="cast-detail" />
+      </Transition>
+    </div>
   </div>
 </template>
