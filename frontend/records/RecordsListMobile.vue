@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { kList, kListItem } from 'konsta/vue'
 import {
   BookOpenIcon as BookOpenText,
   CheckIcon as Check,
   ChevronDownIcon as ChevronDown,
-  ChevronRightIcon as ChevronRight,
   DocumentDuplicateIcon as Copy,
   Squares2X2Icon as FolderTree,
   Square3Stack3DIcon as Layers,
@@ -16,6 +16,7 @@ import {
   PencilSquareIcon as SquarePen,
 } from '@/components/icons/solar'
 import { AtelierActionSheet, AtelierSegmented, type ActionSheetItem } from '@/components/atelier'
+import { KONSTA_LIST_COLORS, KONSTA_LIST_ITEM_COLORS } from '@/components/atelier/konsta-colors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Diary } from '../api/types'
@@ -329,17 +330,27 @@ function recordClock(item: Diary) {
       <template v-else>
         <section v-for="group in mobileGroups" :key="group.label" :aria-label="group.label">
           <h2 class="mobile-section px-1 pt-5 pb-1.5">{{ group.label }}</h2>
-          <ul role="list" class="ios-group rounded-[20px] ios-list [--ios-divider-inset:1rem]">
-            <li v-for="item in group.items" :key="item.noteId">
-              <Button
-                v-if="controller.batch.selecting"
-                variant="ghost"
-                type="button"
-                :aria-pressed="controller.ids.value.has(item.noteId)"
-                :disabled="controller.batch.notes.length >= 50 && !controller.ids.value.has(item.noteId)"
-                class="h-auto min-h-14 w-full min-w-0 justify-start gap-3 rounded-none px-4 py-3.5 text-left transition active:bg-sel-paper aria-pressed:bg-accent-brand-soft/45 aria-pressed:text-ink"
-                @click="controller.toggle(item)"
-              >
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+            <k-list-item
+              v-for="item in group.items"
+              :key="item.noteId"
+              link
+              :chevron="!controller.batch.selecting"
+              :link-component="controller.batch.selecting ? 'button' : 'a'"
+              :link-props="controller.batch.selecting
+                ? { type: 'button', 'aria-pressed': controller.ids.value.has(item.noteId), disabled: controller.batch.notes.length >= 50 && !controller.ids.value.has(item.noteId) }
+                : { href: `/diaries/${encodeURIComponent(item.noteId)}`, 'aria-current': activeId === item.noteId ? 'page' : undefined }"
+              :colors="KONSTA_LIST_ITEM_COLORS"
+              title-font-size-ios="text-row"
+              :title="noteListPreview(item).headline"
+              :subtitle="controller.batch.selecting
+                ? (noteListPreview(item).excerpt || undefined)
+                : ([recordClock(item), item.projectId && projectNameById.get(item.projectId), noteListPreview(item).excerpt].filter(Boolean).join(' · ') || undefined)"
+              :class="controller.batch.selecting && controller.ids.value.has(item.noteId) ? 'bg-accent-brand-soft/45' : ''"
+              :content-class="controller.batch.selecting ? 'w-full text-left' : 'w-full'"
+              @click.prevent="controller.batch.selecting ? controller.toggle(item) : emit('openItem', item.noteId)"
+            >
+              <template v-if="controller.batch.selecting" #media>
                 <span
                   class="flex size-5 shrink-0 items-center justify-center rounded-full"
                   :class="controller.ids.value.has(item.noteId) ? 'bg-accent-brand text-accent-brand-ink' : 'border border-input'"
@@ -347,31 +358,9 @@ function recordClock(item: Diary) {
                 >
                   <Check v-if="controller.ids.value.has(item.noteId)" class="size-3.5 stroke-[2.5]" />
                 </span>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-row font-medium text-ink">{{ noteListPreview(item).headline }}</span>
-                  <span v-if="noteListPreview(item).excerpt" class="mt-0.5 block truncate text-meta text-ink-3">{{ noteListPreview(item).excerpt }}</span>
-                </span>
-              </Button>
-              <a
-                v-else
-                :href="`/diaries/${encodeURIComponent(item.noteId)}`"
-                class="flex min-h-14 items-center gap-3 px-4 py-3.5 transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
-                :aria-current="activeId === item.noteId ? 'page' : undefined"
-                @click.prevent="emit('openItem', item.noteId)"
-              >
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-row font-medium text-ink">{{ noteListPreview(item).headline }}</span>
-                  <span
-                    v-if="item.projectId || item.updatedAt || noteListPreview(item).excerpt"
-                    class="mt-0.5 block truncate text-meta tabular-nums text-ink-3"
-                  >
-                    {{ [recordClock(item), item.projectId && projectNameById.get(item.projectId), noteListPreview(item).excerpt].filter(Boolean).join(' · ') }}
-                  </span>
-                </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-              </a>
-            </li>
-          </ul>
+              </template>
+            </k-list-item>
+          </k-list>
         </section>
       </template>
     </div>

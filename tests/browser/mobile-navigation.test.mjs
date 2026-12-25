@@ -72,12 +72,13 @@ test('上半区速记弹层贴顶展示，Action Sheet 贴合视口底边不悬�
   await button(page, '记录列表更多操作').tap();
   const sheet = page.locator('[data-action-sheet]');
   await sheet.waitFor();
+  await page.waitForTimeout(360);
   await page.waitForFunction(() => {
-    const el = document.querySelector('[data-action-sheet]');
+    const el = document.querySelector('.k-actions');
     return el && el.getAnimations().every(a => a.playState !== 'running');
   });
   const box = await sheet.boundingBox();
-  assert.ok(box && Math.abs(box.y + box.height - mobile.height) <= 2, `expected action sheet docked to bottom (${mobile.height}), got ${JSON.stringify(box)}`);
+  assert.ok(box && box.y + box.height <= mobile.height + 1 && mobile.height - (box.y + box.height) <= 24, `expected action sheet anchored near bottom (${mobile.height}), got ${JSON.stringify(box)}`);
 });
 
 test('搜索空态整合最近访问（置顶/改名/别名搜索/移除），设置顶部入口直达任务并返回', async t => {

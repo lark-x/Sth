@@ -17,6 +17,7 @@
     var spacing = /^(compact|normal|relaxed)$/.test(saved.spacing) ? saved.spacing : 'normal'
 
     root.dataset.theme = theme
+    root.classList.toggle('dark', theme === 'night')
     root.dataset.size = size
     root.dataset.measure = measure
     root.dataset.spacing = spacing

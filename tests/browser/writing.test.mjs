@@ -74,10 +74,10 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   await page.waitForFunction(() => {
     const ind = document.querySelector('.mobile-tabbar__indicator')?.getBoundingClientRect();
     const cur = document.querySelector('[data-mobile-tabbar] [aria-current]')?.getBoundingClientRect();
-    return ind && cur && Math.abs((ind.x + ind.width / 2) - (cur.x + cur.width / 2)) <= 1.5 && ind.width >= 36 && ind.width <= cur.width;
+    return ind && cur && Math.abs((ind.x + ind.width / 2) - (cur.x + cur.width / 2)) <= 1.5 && ind.width >= 20 && ind.width <= cur.width;
   });
   const indBox = await indicator.boundingBox();
-  assert.ok(Math.abs((indBox.x + indBox.width / 2) - (currentBox.x + currentBox.width / 2)) <= 1.5 && indBox.width >= 36 && indBox.width <= currentBox.width);
+  assert.ok(Math.abs((indBox.x + indBox.width / 2) - (currentBox.x + currentBox.width / 2)) <= 1.5 && indBox.width >= 20 && indBox.width <= currentBox.width);
   return rect;
 }
 
@@ -1233,6 +1233,11 @@ test('iOS PWA 禁缩放元信息、系统边缘手势不劫持及刷新后面板
   await button(page, '记录列表更多操作').tap();
   const options = page.locator('[data-action-sheet]');
   await options.waitFor();
+  await page.waitForTimeout(360);
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.k-actions');
+    return el && el.getAnimations().every(a => a.playState !== 'running');
+  });
   const handleBox = await options.locator('[data-sheet-handle]').boundingBox();
   assert.ok(handleBox);
   const hx = handleBox.x + handleBox.width / 2;

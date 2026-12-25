@@ -1,5 +1,13 @@
 # Sth 写作界面设计
 
+## 2026-12-25 v0.1.18 Konsta UI v5（iOS）+ Framework7 图标 + 底部导航选中条重做
+
+- **引入 Konsta UI v5（`konsta/vue`）iOS 主题**：全站根部接入 `<k-provider theme="ios" :dark="reader.theme === 'night'">`，同步在 `boot-theme.js` 与 `reading.ts` 切换 `html.dark`；在 `tokens.css` / `responsive.css` 与 `frontend/components/atelier/konsta-colors.ts` 将 Konsta 品牌色与表面色映射到 Claude 暖米纸（`#f5f4ee` / `#ffffff`）与暖炭（`#1c1b18` / `#272622`）及陶土强调色（`#c6613f` / `#cf6a47`），同时保留桌面端 `shadcn-vue` 既有 `--color-primary` 体系不冲突。
+- **核心移动控件与页面迁移**：`AtelierActionSheet`（`k-actions` + `k-actions-group` + `k-actions-button`）、`AtelierSwitch`（`k-toggle`）、`AtelierSegmented`（`k-segmented` + `k-segmented-button`）以及 `ProjectMobileHub`、`BooksPage`（手机其他作品）、`RecordsListMobile`、`TodayComposerSheet`、`StoryStep`（手机主操作）统一改用 Konsta iOS 组件。
+- **图标体系切换为 Apple SF 风格 Framework7 Icons（`@iconify-json/f7`）**：卸载 `@iconify-json/solar`，`scripts/generate-solar-icons.mjs` 离线生成 83 个 `fill="currentColor"` CSP 安全图标组件（含底栏实心/线框双态）。
+- **彻底移除底部导航粉色椭圆**：`MobileTabBar` 选中态改为顶部居中 `2.5px × 28px` 陶土细指示条（CSSOM `translate3d` 弹簧滑动）+ 实心图标 + 加粗陶土文字，干净利落。
+- **修复首页「今天」中段纯白断层**：移除 `RouteView.vue` 中 `<TodayPage class="min-h-0 flex-1 bg-paper">` 的强制白底覆盖，让暖米纸 `#f5f4ee` 从顶部状态栏无缝贯穿到底部速记条；任务/设置包装层同步改为 `bg-grouped-bg md:bg-paper`。
+
 ## 2026-12-25 v0.1.17 移动端暖纸视觉语言与原生弹层动效精修
 
 - **暖纸底面与浮升白卡（Inverted Warm Parchment Elevation）**：Day 全站移动端底色由刺眼纯白改为 Claude 式暖米纸色 `--canvas: #f5f4ee`（正文读写画布专用温润象牙纸 `--reading-paper: #faf9f5`），内容分组统一为浮升纯白 `.ios-group`（`#ffffff` 配细发丝边与极轻投影），Night 同步校准为暖炭阶调（`#1c1b18` 底 / `#272622` 卡 / `#1f1e1b` 读写纸 / `#cf6a47` 陶土强调）。同步更新 `boot-theme.js`、`manifest.webmanifest`、`index.html` 与 `THEME_META_COLORS`，消除冷启动与顶底栏色差。

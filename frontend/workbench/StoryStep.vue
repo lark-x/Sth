@@ -2,7 +2,9 @@
 // Apple Atelier v4「章节与正文」工作区：章节目录 Teleport 进左侧统一栏 + 悬浮玻璃胶囊工具栏 + 纸面正文 + 移动端底部 Sheet。
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
+import { kButton } from 'konsta/vue'
 import { ArrowUturnLeftIcon as UndoIcon, ArrowUturnRightIcon as RedoIcon, ViewfinderCircleIcon as Focus, PhotoIcon as ImagePlus, Square3Stack3DIcon as Layers, PencilIcon, PlusIcon as Plus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@/components/icons/solar'
+import { KONSTA_ACCENT_BUTTON_COLORS } from '../components/atelier/konsta-colors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Scene } from '../../src/story/contracts.ts'
@@ -736,24 +738,32 @@ onBeforeUnmount(() => {
             aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
             <SlidersHorizontal class="size-4.5" aria-hidden="true" />
           </Button>
-          <Button type="button" variant="accent" size="sm" class="ml-auto h-9.5 rounded-full px-4 text-ui font-medium"
-            aria-label="完成编辑" @click="finishMobileEdit">
+          <k-button
+            inline
+            small
+            rounded
+            :colors="KONSTA_ACCENT_BUTTON_COLORS"
+            class="ml-auto h-9.5 shrink-0 px-4 font-medium"
+            aria-label="完成编辑"
+            @click="finishMobileEdit"
+          >
             完成
-          </Button>
+          </k-button>
         </template>
         <template v-else>
-          <Button
+          <k-button
             v-if="!compare"
-            type="button"
-            variant="accent"
-            size="sm"
-            class="h-9.5 rounded-full px-4 text-ui font-medium"
+            inline
+            small
+            rounded
+            :colors="KONSTA_ACCENT_BUTTON_COLORS"
+            class="h-9.5 shrink-0 gap-1.5 px-4 font-medium"
             aria-label="进入编辑"
             :disabled="locked || buffer.write.conflict"
             @click="enterMobileEdit"
           >
             <PencilIcon class="size-4" aria-hidden="true" />编辑
-          </Button>
+          </k-button>
           <Button v-if="selectionText.trim() && selectionText.length <= 12000 && clean" variant="ghost" size="icon" aria-label="选段构思画面"
             class="size-10 rounded-full text-ink-2" @pointerdown.prevent @click="composeSelection">
             <ImagePlus class="size-4.5" aria-hidden="true" />

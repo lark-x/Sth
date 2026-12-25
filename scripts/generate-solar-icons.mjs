@@ -1,98 +1,98 @@
-// Generates offline, CSP-safe Vue icon components from @iconify-json/solar.
+// Generates offline, CSP-safe Vue icon components from @iconify-json/f7 (Apple SF Symbols-style).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sourcePath = resolve(root, 'node_modules/@iconify-json/solar/icons.json');
+const sourcePath = resolve(root, 'node_modules/@iconify-json/f7/icons.json');
 const outputPath = resolve(root, 'frontend/components/icons/solar.ts');
 
 const MANIFEST = [
-  // Linear (outline) icons — 76
-  ['AdjustmentsHorizontalIcon', 'tuning-2-linear'],
-  ['ArrowDownIcon', 'arrow-down-linear'],
-  ['ArrowDownOnSquareIcon', 'import-linear'],
-  ['ArrowDownTrayIcon', 'download-minimalistic-linear'],
-  ['ArrowLeftIcon', 'arrow-left-linear'],
-  ['ArrowPathIcon', 'refresh-linear'],
-  ['ArrowRightIcon', 'arrow-right-linear'],
-  ['ArrowTopRightOnSquareIcon', 'square-top-down-linear'],
-  ['ArrowUpIcon', 'arrow-up-linear'],
-  ['ArrowUpOnSquareIcon', 'export-linear'],
-  ['ArrowUpTrayIcon', 'upload-minimalistic-linear'],
-  ['ArrowUturnLeftIcon', 'undo-left-round-linear'],
-  ['ArrowUturnRightIcon', 'undo-right-round-linear'],
-  ['ArrowsPointingOutIcon', 'maximize-linear'],
-  ['ArrowsRightLeftIcon', 'transfer-horizontal-linear'],
-  ['Bars3BottomLeftIcon', 'hamburger-menu-linear'],
-  ['BeakerIcon', 'test-tube-minimalistic-linear'],
-  ['BookOpenIcon', 'book-bookmark-linear'],
-  ['BookmarkIcon', 'bookmark-linear'],
-  ['CheckCircleIcon', 'check-circle-linear'],
-  ['CheckIcon', 'check-linear'],
-  ['ChevronDownIcon', 'alt-arrow-down-linear'],
-  ['ChevronLeftIcon', 'alt-arrow-left-linear'],
-  ['ChevronRightIcon', 'alt-arrow-right-linear'],
-  ['ChevronUpIcon', 'alt-arrow-up-linear'],
-  ['ClipboardDocumentCheckIcon', 'checklist-minimalistic-linear'],
-  ['ClockIcon', 'clock-circle-linear'],
-  ['CodeBracketIcon', 'code-linear'],
-  ['Cog6ToothIcon', 'settings-linear'],
-  ['DocumentDuplicateIcon', 'copy-linear'],
-  ['DocumentPlusIcon', 'document-add-linear'],
-  ['DocumentTextIcon', 'document-text-linear'],
-  ['EllipsisHorizontalIcon', 'menu-dots-linear'],
-  ['EllipsisVerticalIcon', 'menu-dots-vertical-linear'],
-  ['ExclamationCircleIcon', 'danger-circle-linear'],
-  ['ExclamationTriangleIcon', 'danger-triangle-linear'],
-  ['EyeIcon', 'eye-linear'],
-  ['FolderIcon', 'folder-2-linear'],
-  ['FolderPlusIcon', 'add-folder-linear'],
-  ['GlobeAltIcon', 'global-linear'],
-  ['HandThumbDownIcon', 'dislike-linear'],
-  ['HeartIcon', 'heart-linear'],
-  ['HomeIcon', 'home-2-linear'],
-  ['InformationCircleIcon', 'info-circle-linear'],
-  ['LinkIcon', 'link-minimalistic-2-linear'],
-  ['LinkSlashIcon', 'unlink-minimalistic-linear'],
-  ['MagnifyingGlassIcon', 'magnifier-linear'],
-  ['MapIcon', 'compass-linear'],
-  ['MapPinIcon', 'map-point-linear'],
-  ['MinusCircleIcon', 'minus-circle-linear'],
-  ['MinusIcon', 'minus-linear'],
-  ['MusicalNoteIcon', 'music-note-linear'],
-  ['PanelLeftCloseIcon', 'panel-left-close-linear'],
-  ['PanelLeftOpenIcon', 'panel-left-open-linear'],
-  ['PencilIcon', 'pen-2-linear'],
-  ['PencilSquareIcon', 'pen-new-square-linear'],
-  ['PhotoIcon', 'gallery-linear'],
-  ['PlayIcon', 'play-linear'],
-  ['PlusIcon', 'add-linear'],
-  ['QuestionMarkCircleIcon', 'question-circle-linear'],
-  ['ScaleIcon', 'justice-scale-linear'],
-  ['ShieldCheckIcon', 'shield-check-linear'],
-  ['SparklesIcon', 'stars-minimalistic-linear'],
-  ['Square3Stack3DIcon', 'layers-minimalistic-linear'],
-  ['Squares2X2Icon', 'widget-2-linear'],
-  ['StopIcon', 'stop-linear'],
-  ['SwatchIcon', 'palette-linear'],
-  ['TagIcon', 'tag-horizontal-linear'],
-  ['TrashIcon', 'trash-bin-trash-linear'],
-  ['UserIcon', 'user-rounded-linear'],
-  ['UsersIcon', 'users-group-rounded-linear'],
-  ['ViewColumnsIcon', 'columns-2-linear'],
-  ['ViewfinderCircleIcon', 'scanner-linear'],
-  ['WifiIcon', 'wi-fi-linear'],
-  ['XCircleIcon', 'close-circle-linear'],
-  ['XMarkIcon', 'close-linear'],
-  // Active Bold-Duotone / Bold icons — 7
-  ['BookOpenActiveIcon', 'book-bookmark-bold-duotone'],
-  ['ClipboardDocumentCheckActiveIcon', 'checklist-minimalistic-bold-duotone'],
-  ['Cog6ToothActiveIcon', 'settings-bold-duotone'],
-  ['DocumentTextActiveIcon', 'document-text-bold-duotone'],
-  ['HeartSolidIcon', 'heart-bold'],
-  ['HomeActiveIcon', 'home-2-bold-duotone'],
-  ['PhotoActiveIcon', 'gallery-bold-duotone'],
+  // Outline / default icons — 76
+  ['AdjustmentsHorizontalIcon', 'slider-horizontal-3'],
+  ['ArrowDownIcon', 'arrow-down'],
+  ['ArrowDownOnSquareIcon', 'arrow-down-doc'],
+  ['ArrowDownTrayIcon', 'arrow-down-to-line'],
+  ['ArrowLeftIcon', 'arrow-left'],
+  ['ArrowPathIcon', 'arrow-2-circlepath'],
+  ['ArrowRightIcon', 'arrow-right'],
+  ['ArrowTopRightOnSquareIcon', 'arrow-up-right-square'],
+  ['ArrowUpIcon', 'arrow-up'],
+  ['ArrowUpOnSquareIcon', 'square-arrow-up'],
+  ['ArrowUpTrayIcon', 'arrow-up-to-line'],
+  ['ArrowUturnLeftIcon', 'arrow-uturn-left'],
+  ['ArrowUturnRightIcon', 'arrow-uturn-right'],
+  ['ArrowsPointingOutIcon', 'arrow-up-left-arrow-down-right'],
+  ['ArrowsRightLeftIcon', 'arrow-left-right'],
+  ['Bars3BottomLeftIcon', 'line-horizontal-3-decrease'],
+  ['BeakerIcon', 'wand-stars'],
+  ['BookOpenIcon', 'book'],
+  ['BookmarkIcon', 'bookmark'],
+  ['CheckCircleIcon', 'checkmark-circle'],
+  ['CheckIcon', 'checkmark'],
+  ['ChevronDownIcon', 'chevron-down'],
+  ['ChevronLeftIcon', 'chevron-left'],
+  ['ChevronRightIcon', 'chevron-right'],
+  ['ChevronUpIcon', 'chevron-up'],
+  ['ClipboardDocumentCheckIcon', 'doc-checkmark'],
+  ['ClockIcon', 'clock'],
+  ['CodeBracketIcon', 'chevron-left-slash-chevron-right'],
+  ['Cog6ToothIcon', 'gear-alt'],
+  ['DocumentDuplicateIcon', 'doc-on-doc'],
+  ['DocumentPlusIcon', 'doc-append'],
+  ['DocumentTextIcon', 'doc-text'],
+  ['EllipsisHorizontalIcon', 'ellipsis'],
+  ['EllipsisVerticalIcon', 'ellipsis-vertical'],
+  ['ExclamationCircleIcon', 'exclamationmark-circle'],
+  ['ExclamationTriangleIcon', 'exclamationmark-triangle'],
+  ['EyeIcon', 'eye'],
+  ['FolderIcon', 'folder'],
+  ['FolderPlusIcon', 'folder-badge-plus'],
+  ['GlobeAltIcon', 'globe'],
+  ['HandThumbDownIcon', 'hand-thumbsdown'],
+  ['HeartIcon', 'heart'],
+  ['HomeIcon', 'house'],
+  ['InformationCircleIcon', 'info-circle'],
+  ['LinkIcon', 'link'],
+  ['LinkSlashIcon', 'link-circle'],
+  ['MagnifyingGlassIcon', 'search'],
+  ['MapIcon', 'compass'],
+  ['MapPinIcon', 'placemark'],
+  ['MinusCircleIcon', 'minus-circle'],
+  ['MinusIcon', 'minus'],
+  ['MusicalNoteIcon', 'music-note'],
+  ['PanelLeftCloseIcon', 'sidebar-left'],
+  ['PanelLeftOpenIcon', 'sidebar-left'],
+  ['PencilIcon', 'pencil'],
+  ['PencilSquareIcon', 'square-pencil'],
+  ['PhotoIcon', 'photo-on-rectangle'],
+  ['PlayIcon', 'play'],
+  ['PlusIcon', 'plus'],
+  ['QuestionMarkCircleIcon', 'question-circle'],
+  ['ScaleIcon', 'checkmark-seal'],
+  ['ShieldCheckIcon', 'checkmark-shield'],
+  ['SparklesIcon', 'sparkles'],
+  ['Square3Stack3DIcon', 'square-stack-3d-up'],
+  ['Squares2X2Icon', 'square-grid-2x2'],
+  ['StopIcon', 'stop'],
+  ['SwatchIcon', 'paintbrush'],
+  ['TagIcon', 'tag'],
+  ['TrashIcon', 'trash'],
+  ['UserIcon', 'person'],
+  ['UsersIcon', 'person-2'],
+  ['ViewColumnsIcon', 'rectangle-split-3x1'],
+  ['ViewfinderCircleIcon', 'viewfinder'],
+  ['WifiIcon', 'wifi'],
+  ['XCircleIcon', 'xmark-circle'],
+  ['XMarkIcon', 'xmark'],
+  // Active solid-fill icons — 7
+  ['BookOpenActiveIcon', 'book-fill'],
+  ['ClipboardDocumentCheckActiveIcon', 'doc-checkmark-fill'],
+  ['Cog6ToothActiveIcon', 'gear-alt-fill'],
+  ['DocumentTextActiveIcon', 'doc-text-fill'],
+  ['HeartSolidIcon', 'heart-fill'],
+  ['HomeActiveIcon', 'house-fill'],
+  ['PhotoActiveIcon', 'photo-fill-on-rectangle-fill'],
 ];
 
 const ALLOWED_TAGS = new Set(['g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon']);
@@ -152,26 +152,30 @@ function parseSvgBody(body, iconId) {
 
 function renderOutput() {
   const dataset = JSON.parse(readFileSync(sourcePath, 'utf8'));
+  const defaultW = dataset.width ?? 56;
+  const defaultH = dataset.height ?? 56;
   const lines = [
-    '// Generated by scripts/generate-solar-icons.mjs from @iconify-json/solar. Do not edit manually.',
+    '// Generated by scripts/generate-solar-icons.mjs from @iconify-json/f7. Do not edit manually.',
     "import { h, type FunctionalComponent, type SVGAttributes, type VNode } from 'vue'",
     '',
-    'type SolarNode = readonly [tag: string, attrs: Record<string, string>, children?: readonly SolarNode[]]',
+    'type IconNode = readonly [tag: string, attrs: Record<string, string>, children?: readonly IconNode[]]',
     '',
-    'function renderNodes(nodes: readonly SolarNode[]): VNode[] {',
+    'function renderNodes(nodes: readonly IconNode[]): VNode[] {',
     '  return nodes.map(([tag, attrs, children]) => h(tag, attrs, children ? renderNodes(children) : undefined))',
     '}',
     '',
-    'function solar(nodes: readonly SolarNode[]): FunctionalComponent<SVGAttributes> {',
-    "  return (_props, { attrs }) => h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', ...attrs }, renderNodes(nodes))",
+    'function icon(nodes: readonly IconNode[], viewBox: string): FunctionalComponent<SVGAttributes> {',
+    "  return (_props, { attrs }) => h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox, fill: 'currentColor', 'aria-hidden': 'true', ...attrs }, renderNodes(nodes))",
     '}',
     '',
   ];
-  for (const [exportName, solarId] of MANIFEST) {
-    const entry = dataset.icons?.[solarId];
-    if (!entry?.body) throw new Error(`Missing Solar icon: ${solarId} (for ${exportName})`);
-    const parsed = parseSvgBody(entry.body, solarId);
-    lines.push(`export const ${exportName} = solar(${JSON.stringify(parsed)})`);
+  for (const [exportName, iconId] of MANIFEST) {
+    const entry = dataset.icons?.[iconId];
+    if (!entry?.body) throw new Error(`Missing F7 icon: ${iconId} (for ${exportName})`);
+    const w = entry.width ?? defaultW;
+    const h = entry.height ?? defaultH;
+    const parsed = parseSvgBody(entry.body, iconId);
+    lines.push(`export const ${exportName} = icon(${JSON.stringify(parsed)}, '0 0 ${w} ${h}')`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -191,9 +195,9 @@ if (checkOnly) {
     console.error('frontend/components/icons/solar.ts is out of date. Run: node scripts/generate-solar-icons.mjs');
     process.exit(1);
   }
-  console.log(`Verified ${MANIFEST.length} generated Solar icon components.`);
+  console.log(`Verified ${MANIFEST.length} generated F7 icon components.`);
 } else {
   mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, generated, 'utf8');
-  console.log(`Generated ${MANIFEST.length} Solar icon components -> frontend/components/icons/solar.ts`);
+  console.log(`Generated ${MANIFEST.length} F7 icon components -> frontend/components/icons/solar.ts`);
 }

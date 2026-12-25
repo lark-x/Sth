@@ -1,9 +1,15 @@
 <script setup lang="ts">
-// 移动端底部操作表（Action Sheet）：替代桌面 DropdownMenu，支持分组、图标、危险项、单选勾选与下拉关闭。
-import { computed, type Component } from 'vue'
+// Konsta UI v5 原生感 iOS 底部操作表（k-actions）：替代桌面 DropdownMenu 与自绘弹窗。
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { kActions, kActionsButton, kActionsGroup, kActionsLabel } from 'konsta/vue'
 import { CheckIcon } from '@/components/icons/solar'
-import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import AtelierSheet from './AtelierSheet.vue'
+import { haptic } from '../../lib/haptics'
+import { useSheetDrag } from '../../lib/sheet-drag'
+import {
+  KONSTA_ACTIONS_BUTTON_COLORS,
+  KONSTA_ACTIONS_CANCEL_COLORS,
+  KONSTA_ACTIONS_DANGER_COLORS,
+} from './konsta-colors'
 
 export interface ActionSheetItem {
   id: string
@@ -33,6 +39,11 @@ const emit = defineEmits<{
   select: [id: string]
 }>()
 
+const rendered = ref(open.value)
+const visuallyOpen = ref(open.value)
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+let opener: HTMLElement | null = null
+
 const groupedItems = computed(() => {
   const groups = new Map<number, ActionSheetItem[]>()
   for (const item of props.items) {
@@ -44,48 +55,101 @@ const groupedItems = computed(() => {
   return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, rows]) => rows)
 })
 
+function onEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape' && open.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    open.value = false
+  }
+}
+
+watch(open, isOpen => {
+  clearTimeout(closeTimer)
+  if (isOpen) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    rendered.value = true
+    window.addEventListener('keydown', onEscape, true)
+    requestAnimationFrame(() => {
+      visuallyOpen.value = true
+    })
+  } else {
+    visuallyOpen.value = false
+    window.removeEventListener('keydown', onEscape, true)
+    closeTimer = setTimeout(() => {
+      rendered.value = false
+      if (!props.preventRestoreFocus && opener?.isConnected) {
+        opener.focus({ preventScroll: true })
+      }
+      opener = null
+    }, 240)
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(closeTimer)
+  window.removeEventListener('keydown', onEscape, true)
+})
+
 function onPick(item: ActionSheetItem) {
   if (item.disabled) return
+  haptic('light')
   emit('select', item.id)
   open.value = false
 }
 
-function onCloseAutoFocus(event: Event) {
-  if (props.preventRestoreFocus) event.preventDefault()
+function onCancel() {
+  haptic('light')
+  open.value = false
 }
+
+const sheetDrag = useSheetDrag({
+  onClose: onCancel,
+  disabled: () => !visuallyOpen.value,
+})
 </script>
 
 <template>
-  <Dialog v-model:open="open">
-    <AtelierSheet
-      class="md:max-w-sm"
-      data-action-sheet
-      @close="open = false"
-      @close-auto-focus="onCloseAutoFocus"
-    >
-      <template #header>
-        <div v-if="title" class="border-b border-line/70 px-4 py-3 text-center">
-          <DialogTitle class="text-row font-semibold text-ink">{{ title }}</DialogTitle>
-        </div>
-        <DialogTitle v-else class="sr-only">操作菜单</DialogTitle>
-      </template>
-      <DialogDescription class="sr-only">{{ description || title || '选择一项操作' }}</DialogDescription>
-
-      <div class="scroll-sth min-h-0 space-y-2.5 overflow-y-auto overscroll-contain px-3 pt-3 pb-3">
+  <Teleport to="body">
+    <div v-if="rendered" class="atelier-konsta-actions">
+      <k-actions
+        :opened="visuallyOpen"
+        class="z-50"
+        @backdropclick="onCancel"
+      >
         <div
+          :data-action-sheet="visuallyOpen ? '' : undefined"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title || description || '操作菜单'"
+          class="space-y-2"
+          @touchstart.passive="sheetDrag.onTouchStart"
+          @touchmove="sheetDrag.onTouchMove"
+          @touchend="sheetDrag.onTouchEnd()"
+          @touchcancel="sheetDrag.onTouchCancel"
+        >
+        <k-actions-group
           v-for="(group, groupIndex) in groupedItems"
           :key="groupIndex"
-          class="ios-group ios-list overflow-hidden rounded-[18px]"
+          class="!mt-0"
         >
-          <button
+          <k-actions-label
+            v-if="groupIndex === 0 && title"
+            data-sheet-handle
+            class="border-b border-line/70 py-3 font-semibold text-ink-3"
+          >
+            {{ title }}
+          </k-actions-label>
+          <k-actions-button
             v-for="item in group"
             :key="item.id"
-            type="button"
+            :colors="item.destructive ? KONSTA_ACTIONS_DANGER_COLORS : KONSTA_ACTIONS_BUTTON_COLORS"
+            font-size-ios="text-base"
+            :bold="item.active"
             :disabled="item.disabled"
-            class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+            class="min-h-13 gap-3 px-4 py-2.5 text-left font-medium justify-start"
             :class="[
-              item.destructive ? 'text-brand' : 'text-ink',
               item.active && 'bg-accent-brand-soft/45',
+              item.disabled && 'pointer-events-none opacity-45',
             ]"
             @click="onPick(item)"
           >
@@ -96,26 +160,31 @@ function onCloseAutoFocus(event: Event) {
               :class="item.destructive ? 'text-brand' : item.active ? 'text-accent-brand' : 'text-ink-2'"
               aria-hidden="true"
             />
-            <span class="min-w-0 flex-1">
-              <span class="block break-words text-row font-medium">{{ item.label }}</span>
-              <span v-if="item.description" class="mt-0.5 block text-meta font-normal text-ink-3">{{ item.description }}</span>
+            <span class="min-w-0 flex-1 text-left">
+              <span class="block break-words text-row leading-snug">{{ item.label }}</span>
+              <span v-if="item.description" class="mt-0.5 block text-cap font-normal text-ink-3">{{ item.description }}</span>
             </span>
             <CheckIcon
               v-if="item.active"
               class="size-4.5 shrink-0 text-accent-brand"
               aria-hidden="true"
             />
-          </button>
-        </div>
+          </k-actions-button>
+        </k-actions-group>
 
-        <button
-          type="button"
-          class="flex min-h-12 w-full items-center justify-center rounded-[18px] bg-grouped-card px-4 text-row font-semibold text-ink shadow-[var(--grouped-shadow)] transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-          @click="open = false"
-        >
-          {{ cancelLabel }}
-        </button>
-      </div>
-    </AtelierSheet>
-  </Dialog>
+        <k-actions-group class="!mt-0">
+          <k-actions-button
+            :colors="KONSTA_ACTIONS_CANCEL_COLORS"
+            font-size-ios="text-base"
+            bold
+            class="min-h-13 justify-center font-semibold"
+            @click="onCancel"
+          >
+            {{ cancelLabel }}
+          </k-actions-button>
+        </k-actions-group>
+        </div>
+      </k-actions>
+    </div>
+  </Teleport>
 </template>

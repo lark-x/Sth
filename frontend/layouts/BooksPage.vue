@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { kList, kListItem } from 'konsta/vue'
 import { ArrowRightIcon as ArrowRight, BookOpenIcon as BookOpen, ChevronRightIcon as ChevronRight, PlusIcon as Plus, MagnifyingGlassIcon as Search } from '@/components/icons/solar'
+import { KONSTA_LIST_COLORS, KONSTA_LIST_ITEM_COLORS } from '../components/atelier/konsta-colors'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import BookCover from '../workbench/BookCover.vue'
@@ -199,24 +201,26 @@ function projectUpdated(project: ProjectSummary) {
 
           <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects" class="space-y-2">
             <h2 id="mobile-other-projects" class="mobile-section px-1">{{ otherHeading }}</h2>
-            <div class="ios-group rounded-[20px] ios-list [--ios-divider-inset:5.25rem]">
-              <button
+            <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+              <k-list-item
                 v-for="project in otherProjects"
                 :key="project.projectId"
-                type="button"
-                :aria-label="'打开作品：' + project.title"
-                class="group flex min-h-18 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                link
+                link-component="button"
+                :link-props="{ type: 'button', 'aria-label': '打开作品：' + project.title }"
+                :colors="KONSTA_LIST_ITEM_COLORS"
+                title-font-size-ios="text-row"
+                :title="project.title"
+                :subtitle="projectSubtitle(project)"
+                :text="projectUpdated(project) || undefined"
+                content-class="w-full text-left"
                 @click="openProject(project.projectId)"
               >
-                <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-row font-semibold text-ink">{{ project.title }}</span>
-                  <span class="mt-1 block truncate text-meta text-ink-3">{{ projectSubtitle(project) }}</span>
-                  <span v-if="projectUpdated(project)" class="mt-1 block truncate text-meta text-ink-3">{{ projectUpdated(project) }}</span>
-                </span>
-                <ChevronRight class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-              </button>
-            </div>
+                <template #media>
+                  <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />
+                </template>
+              </k-list-item>
+            </k-list>
           </section>
         </div>
       </div>

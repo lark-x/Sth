@@ -3,8 +3,19 @@
   --reader-leading: 1.85;
   --reader-width: 54rem;
 }
-:root[data-theme="night"] {
+.atelier-konsta-actions > div {
+  z-index: 60;
+}
+:root[data-theme="night"],
+.dark {
   color-scheme: dark;
+  background-color: var(--canvas);
+  color: var(--ink);
+  --k-hairline-color: rgb(255 251 245 / 0.095);
+  --k-color-primary: #cf6a47;
+  --k-color-ios-primary: #cf6a47;
+  --k-color-ios-primary-tint: #da7d5d;
+  --k-color-ios-primary-shade: #b85838;
   --canvas: #1c1b18;
   --side: #252420;
   --paper: #272622;

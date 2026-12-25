@@ -1,15 +1,19 @@
 <script setup lang="ts">
 // 移动端作品概览 Hub：承接书架到六大模块间的统一入口，替代顶栏下拉切换器。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { kButton, kList, kListItem } from 'konsta/vue'
 import {
-  ChevronRightIcon,
   GlobeAltIcon as Globe,
   PhotoIcon as ImageIcon,
   WifiIcon as Wifi,
 } from '@/components/icons/solar'
 import { getProjectInventory } from '../api/query-cache'
 import type { ProjectInventory } from '../api/provenance-types'
-import { Button } from '@/components/ui/button'
+import {
+  KONSTA_ACCENT_BUTTON_COLORS,
+  KONSTA_LIST_COLORS,
+  KONSTA_LIST_ITEM_COLORS,
+} from '../components/atelier/konsta-colors'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { LIBRARY } from '../library/library'
@@ -142,90 +146,116 @@ function handleOriginSwitch() {
               <p v-else class="text-meta text-ink-3">选择下方模块开始阅读或创作</p>
             </div>
           </div>
-          <Button type="button" variant="accent" class="mt-4 h-11 w-full rounded-[14px] text-row font-semibold" @click="handleContinue">
+          <k-button
+            large
+            rounded
+            :colors="KONSTA_ACCENT_BUTTON_COLORS"
+            class="mt-4 font-semibold"
+            @click="handleContinue"
+          >
             {{ resumeTarget ? '继续写作' : '进入章节与正文' }}
-          </Button>
+          </k-button>
         </section>
 
         <section data-project-hub-modules aria-labelledby="hub-primary-heading" class="space-y-2">
           <h3 id="hub-primary-heading" class="mobile-section px-1">创作与审阅</h3>
-          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
-            <button
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+            <k-list-item
               v-for="section in primarySections"
               :key="section.id"
-              type="button"
-              :data-hub-step="section.id"
-              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              link
+              link-component="button"
+              :link-props="{ type: 'button', 'data-hub-step': section.id }"
+              :colors="KONSTA_LIST_ITEM_COLORS"
+              title-font-size-ios="text-row"
+              :title="section.label"
+              content-class="min-h-14 w-full text-left"
               @click="openModule(section.id)"
             >
-              <span
-                class="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
-                :class="section.id === 'canon' && decisionCount > 0 ? 'bg-accent-brand-soft text-accent-brand' : 'bg-canvas text-ink-2'"
-                aria-hidden="true"
-              >
-                <component :is="section.icon" class="size-4.5" />
-              </span>
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ section.label }}</span>
-              <span
-                class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
-                :class="sectionMeta(section.id).accent ? 'bg-accent-brand-soft text-accent-brand' : 'text-ink-3'"
-              >
-                {{ sectionMeta(section.id).text }}
-              </span>
-              <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-            </button>
-          </div>
+              <template #media>
+                <span
+                  class="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
+                  :class="section.id === 'canon' && decisionCount > 0 ? 'bg-accent-brand-soft text-accent-brand' : 'bg-canvas text-ink-2'"
+                  aria-hidden="true"
+                >
+                  <component :is="section.icon" class="size-4.5" />
+                </span>
+              </template>
+              <template #after>
+                <span
+                  class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
+                  :class="sectionMeta(section.id).accent ? 'bg-accent-brand-soft text-accent-brand' : 'text-ink-3'"
+                >
+                  {{ sectionMeta(section.id).text }}
+                </span>
+              </template>
+            </k-list-item>
+          </k-list>
         </section>
 
         <section aria-labelledby="hub-secondary-heading" class="space-y-2">
           <h3 id="hub-secondary-heading" class="mobile-section px-1">设定与输出</h3>
-          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
-            <button
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+            <k-list-item
               v-for="section in secondarySections"
               :key="section.id"
-              type="button"
-              :data-hub-step="section.id"
-              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              link
+              link-component="button"
+              :link-props="{ type: 'button', 'data-hub-step': section.id }"
+              :colors="KONSTA_LIST_ITEM_COLORS"
+              title-font-size-ios="text-row"
+              :title="section.label"
+              content-class="min-h-14 w-full text-left"
               @click="openModule(section.id)"
             >
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                <component :is="section.icon" class="size-4.5" />
-              </span>
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ section.label }}</span>
-              <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
-              <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-            </button>
-          </div>
+              <template #media>
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                  <component :is="section.icon" class="size-4.5" />
+                </span>
+              </template>
+              <template #after>
+                <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
+              </template>
+            </k-list-item>
+          </k-list>
         </section>
 
         <section aria-label="作品工具" class="space-y-2">
-          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
-            <button
-              type="button"
-              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+            <k-list-item
+              link
+              link-component="button"
+              :link-props="{ type: 'button' }"
+              :colors="KONSTA_LIST_ITEM_COLORS"
+              title-font-size-ios="text-row"
+              title="更换封面"
+              content-class="min-h-14 w-full text-left"
               @click="STUDIO_SHELL.openCoverDialog()"
             >
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                <ImageIcon class="size-4.5" />
-              </span>
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">更换封面</span>
-              <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-            </button>
-            <button
+              <template #media>
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                  <ImageIcon class="size-4.5" />
+                </span>
+              </template>
+            </k-list-item>
+            <k-list-item
               v-if="originSwitch"
-              type="button"
-              data-origin-switch-mobile
-              :data-origin-target="originSwitchUrl"
-              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              link
+              link-component="button"
+              :link-props="{ type: 'button', 'data-origin-switch-mobile': '', 'data-origin-target': originSwitchUrl }"
+              :colors="KONSTA_LIST_ITEM_COLORS"
+              title-font-size-ios="text-row"
+              :title="originSwitch.label"
+              content-class="min-h-14 w-full text-left"
               @click="handleOriginSwitch"
             >
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4.5" />
-              </span>
-              <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ originSwitch.label }}</span>
-              <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
-            </button>
-          </div>
+              <template #media>
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                  <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4.5" />
+                </span>
+              </template>
+            </k-list-item>
+          </k-list>
         </section>
       </div>
     </main>

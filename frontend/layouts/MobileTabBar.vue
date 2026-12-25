@@ -31,10 +31,9 @@ const tabs = [
 const capsuleRef = ref<HTMLElement>()
 const btnRefs = new Map<string, HTMLElement>()
 const indicatorReady = ref(false)
-const indicatorStyle = ref<{ transform: string; width: string; height: string }>({
+const indicatorStyle = ref<{ transform: string; width: string }>({
   transform: 'translate3d(0, 0, 0)',
-  width: '0px',
-  height: '0px',
+  width: '28px',
 })
 
 function setBtnRef(id: string, el: unknown) {
@@ -48,14 +47,11 @@ function measure() {
     indicatorReady.value = false
     return
   }
-  const pillW = Math.min(56, Math.max(40, activeEl.offsetWidth - 20))
-  const pillH = Math.max(28, activeEl.offsetHeight - 16)
-  const left = activeEl.offsetLeft + Math.round((activeEl.offsetWidth - pillW) / 2)
-  const top = activeEl.offsetTop + 2
+  const barW = 28
+  const left = activeEl.offsetLeft + Math.round((activeEl.offsetWidth - barW) / 2)
   indicatorStyle.value = {
-    transform: `translate3d(${left}px, ${top}px, 0)`,
-    width: `${pillW}px`,
-    height: `${pillH}px`,
+    transform: `translate3d(${left}px, 0, 0)`,
+    width: `${barW}px`,
   }
   indicatorReady.value = true
 }
@@ -112,7 +108,7 @@ watch(() => props.active, () => {
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 0;
   border-top: 0.5px solid var(--tabbar-border);
-  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+  padding: 0 8px calc(6px + env(safe-area-inset-bottom, 0px));
 }
 .mobile-tabbar__capsule {
   position: relative;
@@ -121,7 +117,7 @@ watch(() => props.active, () => {
   contain: layout style;
   max-width: 30rem;
   margin-inline: auto;
-  padding: 0;
+  padding: 4px 0 0;
   border-radius: 0;
   background: transparent;
   border: 0;
@@ -131,11 +127,12 @@ watch(() => props.active, () => {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 14px;
-  background: var(--tabbar-active-bg);
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--accent-brand);
   box-shadow: none;
   pointer-events: none;
-  transition: transform 240ms var(--ease-spring), width 240ms var(--ease-spring), height 240ms var(--ease-spring);
+  transition: transform 260ms var(--ease-spring), width 260ms var(--ease-spring);
 }
 .mobile-tabbar__item {
   position: relative;
@@ -145,10 +142,10 @@ watch(() => props.active, () => {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 46px;
-  padding: 3px 6px 2px;
+  min-height: 48px;
+  padding: 5px 6px 2px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
   color: var(--ink-3);
   font-size: var(--text-tab);
@@ -160,7 +157,7 @@ watch(() => props.active, () => {
   transition: color 160ms ease;
 }
 .mobile-tabbar__item:active .mobile-tabbar__icon {
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 .mobile-tabbar__item:focus-visible {
   outline: 2px solid var(--ring);
@@ -170,13 +167,20 @@ watch(() => props.active, () => {
   color: var(--accent-brand);
   font-weight: 600;
 }
-.mobile-tabbar__item--fallback {
-  background: var(--tabbar-active-bg);
-  box-shadow: none;
+.mobile-tabbar__item--fallback::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 28px;
+  height: 2.5px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--accent-brand);
 }
 .mobile-tabbar__icon {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   transition: transform 160ms var(--ease-spring);
 }
@@ -192,11 +196,11 @@ watch(() => props.active, () => {
 }
 @media (max-height: 500px) {
   .mobile-tabbar {
-    padding: 3px 8px calc(3px + env(safe-area-inset-bottom, 0px));
+    padding: 0 8px calc(3px + env(safe-area-inset-bottom, 0px));
   }
   .mobile-tabbar__item {
     min-height: 44px;
-    padding: 2px 6px;
+    padding: 3px 6px 2px;
   }
 }
 </style>

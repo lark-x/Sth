@@ -19,5 +19,10 @@ export default defineConfig({
     include: ['tests/frontend/**/*.test.ts'],
     restoreMocks: true,
     clearMocks: true,
+    server: {
+      deps: {
+        inline: ['konsta'],
+      },
+    },
   },
 });

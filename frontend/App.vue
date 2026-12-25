@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
+import { kProvider } from 'konsta/vue'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -20,7 +21,7 @@ import RouteView from './navigation/RouteView.vue'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
 import type { MatchedRoute } from './router'
-import { hydratePreferences } from './workbench/reading'
+import { hydratePreferences, reader } from './workbench/reading'
 
 const CreateDialog = defineAsyncComponent(routeLoaders.createDialog)
 const GlobalSearchDialog = defineAsyncComponent(routeLoaders.searchDialog)
@@ -195,6 +196,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <k-provider theme="ios" :dark="reader.theme === 'night'">
   <TooltipProvider :delay-duration="500">
     <div v-if="workspaceMounted && AUTH.authenticated" class="contents">
       <StudioShell
@@ -247,4 +249,5 @@ onUnmounted(() => {
     </div>
     <LoginScreen v-if="!AUTH.authenticated" />
   </TooltipProvider>
+  </k-provider>
 </template>

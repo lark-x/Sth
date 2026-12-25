@@ -125,6 +125,7 @@ watch(
       }, 260)
     }
     Object.assign(document.documentElement.dataset, reader)
+    document.documentElement.classList.toggle('dark', reader.theme === 'night')
     syncThemeMeta(reader.theme)
     store(key, JSON.stringify(reader))
     if (hydrating || !syncEnabled) return

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // 手机端「今天」上半区速记弹层：输入区贴近视口顶部，避开 iOS PWA 软键盘弹起时的遮挡与跳动。
 import { nextTick, ref, watch } from 'vue'
+import { kButton } from 'konsta/vue'
 import { CheckIcon as IconCheck, ChevronDownIcon as IconChevronDown } from '@/components/icons/solar'
+import { KONSTA_ACCENT_BUTTON_COLORS } from '../components/atelier/konsta-colors'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -74,16 +76,17 @@ function focusComposer(event: Event) {
           取消
         </Button>
         <DialogTitle class="min-w-0 truncate text-head font-semibold text-ink">速记</DialogTitle>
-        <Button
-          type="button"
-          variant="accent"
-          size="sm"
-          class="min-h-9 rounded-full px-4 text-row font-semibold"
+        <k-button
+          inline
+          small
+          rounded
+          :colors="KONSTA_ACCENT_BUTTON_COLORS"
+          class="min-h-9 shrink-0 px-4 font-semibold"
           :disabled="saving || !draft.trim()"
           @click="emit('save')"
         >
           {{ saving ? '保存中…' : '记下' }}
-        </Button>
+        </k-button>
       </header>
       <DialogDescription class="sr-only">写下速记内容并可选填写标题、日期、标签与归属作品。</DialogDescription>
 
