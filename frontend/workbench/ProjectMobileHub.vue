@@ -147,10 +147,9 @@ function handleOriginSwitch() {
             </div>
           </div>
           <k-button
-            large
             rounded
             :colors="KONSTA_ACCENT_BUTTON_COLORS"
-            class="mt-4 font-semibold"
+            class="mt-4 h-11 font-medium"
             @click="handleContinue"
           >
             {{ resumeTarget ? '继续写作' : '进入章节与正文' }}

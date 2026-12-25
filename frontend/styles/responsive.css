@@ -30,7 +30,7 @@
   --grouped-card: #272622;
   --grouped-shadow: inset 0 0.5px 0 rgb(255 251 245 / 0.06), 0 0 0 1px rgb(255 251 245 / 0.075);
   --sheet-bg: #22211d;
-  --seg-thumb: #35342f;
+  --seg-thumb: #45433d;
   --switch-thumb: #ffffff;
   --switch-off: rgb(255 251 245 / 0.18);
   --scrim: rgb(0 0 0 / 0.60);
@@ -75,7 +75,7 @@
   --tabbar-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 251 245 / 0.10);
   --tabbar-active-bg: rgb(207 106 71 / 0.18);
   --tabbar-active-shadow: none;
-  --shadow-seg-thumb: 0 1px 3px rgb(0 0 0 / 0.36), inset 0 0.5px 0 rgb(255 251 245 / 0.10);
+  --shadow-seg-thumb: 0 1px 4px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(255 251 245 / 0.14);
 }
 @media (width < 64rem) {
   :root {

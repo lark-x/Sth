@@ -92,6 +92,13 @@ function recordClock(item: Diary) {
   if (!Number.isFinite(date.getTime())) return ''
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
+
+function recordSubtitle(item: Diary) {
+  if (props.controller.batch.selecting) return noteListPreview(item).excerpt || ''
+  return [recordClock(item), item.projectId && props.projectNameById.get(item.projectId), noteListPreview(item).excerpt]
+    .filter(Boolean)
+    .join(' · ')
+}
 </script>
 
 <template>
@@ -343,13 +350,13 @@ function recordClock(item: Diary) {
               :colors="KONSTA_LIST_ITEM_COLORS"
               title-font-size-ios="text-row"
               :title="noteListPreview(item).headline"
-              :subtitle="controller.batch.selecting
-                ? (noteListPreview(item).excerpt || undefined)
-                : ([recordClock(item), item.projectId && projectNameById.get(item.projectId), noteListPreview(item).excerpt].filter(Boolean).join(' · ') || undefined)"
               :class="controller.batch.selecting && controller.ids.value.has(item.noteId) ? 'bg-accent-brand-soft/45' : ''"
               :content-class="controller.batch.selecting ? 'w-full text-left' : 'w-full'"
               @click.prevent="controller.batch.selecting ? controller.toggle(item) : emit('openItem', item.noteId)"
             >
+              <template v-if="recordSubtitle(item)" #subtitle>
+                <span class="mt-0.5 block truncate text-meta tabular-nums text-ink-3">{{ recordSubtitle(item) }}</span>
+              </template>
               <template v-if="controller.batch.selecting" #media>
                 <span
                   class="flex size-5 shrink-0 items-center justify-center rounded-full"

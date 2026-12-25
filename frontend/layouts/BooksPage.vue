@@ -211,11 +211,15 @@ function projectUpdated(project: ProjectSummary) {
                 :colors="KONSTA_LIST_ITEM_COLORS"
                 title-font-size-ios="text-row"
                 :title="project.title"
-                :subtitle="projectSubtitle(project)"
-                :text="projectUpdated(project) || undefined"
                 content-class="w-full text-left"
                 @click="openProject(project.projectId)"
               >
+                <template #subtitle>
+                  <span class="mt-0.5 block truncate text-meta text-ink-2">{{ projectSubtitle(project) }}</span>
+                </template>
+                <template v-if="projectUpdated(project)" #text>
+                  <span class="mt-0.5 block truncate text-cap text-ink-3">{{ projectUpdated(project) }}</span>
+                </template>
                 <template #media>
                   <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />
                 </template>

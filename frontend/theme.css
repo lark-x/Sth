@@ -34,6 +34,10 @@
   --color-ios-primary-tint: var(--k-color-ios-primary-tint);
   --color-ios-primary-shade: var(--k-color-ios-primary-shade);
   --color-ios-hover-highlight: rgb(255 255 255 / 0.5);
+  --color-ios-light-glass: rgb(255 255 255 / 0.94);
+  --color-ios-dark-glass: rgb(39 38 34 / 0.96);
+  --shadow-ios-light-glass: 0 10px 30px -8px rgb(20 19 17 / 0.16), 0 0 0 0.5px rgb(31 30 27 / 0.08);
+  --shadow-ios-dark-glass: 0 12px 34px -6px rgb(0 0 0 / 0.62), 0 0 0 0.5px rgb(255 251 245 / 0.11);
 }
 
 @font-face {

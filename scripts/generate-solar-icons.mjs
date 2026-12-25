@@ -1,98 +1,98 @@
-// Generates offline, CSP-safe Vue icon components from @iconify-json/f7 (Apple SF Symbols-style).
+// Generates offline, CSP-safe Vue icon components from @iconify-json/hugeicons.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sourcePath = resolve(root, 'node_modules/@iconify-json/f7/icons.json');
+const sourcePath = resolve(root, 'node_modules/@iconify-json/hugeicons/icons.json');
 const outputPath = resolve(root, 'frontend/components/icons/solar.ts');
 
 const MANIFEST = [
   // Outline / default icons — 76
-  ['AdjustmentsHorizontalIcon', 'slider-horizontal-3'],
-  ['ArrowDownIcon', 'arrow-down'],
-  ['ArrowDownOnSquareIcon', 'arrow-down-doc'],
-  ['ArrowDownTrayIcon', 'arrow-down-to-line'],
-  ['ArrowLeftIcon', 'arrow-left'],
-  ['ArrowPathIcon', 'arrow-2-circlepath'],
-  ['ArrowRightIcon', 'arrow-right'],
-  ['ArrowTopRightOnSquareIcon', 'arrow-up-right-square'],
-  ['ArrowUpIcon', 'arrow-up'],
-  ['ArrowUpOnSquareIcon', 'square-arrow-up'],
-  ['ArrowUpTrayIcon', 'arrow-up-to-line'],
-  ['ArrowUturnLeftIcon', 'arrow-uturn-left'],
-  ['ArrowUturnRightIcon', 'arrow-uturn-right'],
-  ['ArrowsPointingOutIcon', 'arrow-up-left-arrow-down-right'],
+  ['AdjustmentsHorizontalIcon', 'preference-horizontal'],
+  ['ArrowDownIcon', 'arrow-down-02'],
+  ['ArrowDownOnSquareIcon', 'file-download'],
+  ['ArrowDownTrayIcon', 'download-04'],
+  ['ArrowLeftIcon', 'arrow-left-02'],
+  ['ArrowPathIcon', 'refresh'],
+  ['ArrowRightIcon', 'arrow-right-02'],
+  ['ArrowTopRightOnSquareIcon', 'link-square-02'],
+  ['ArrowUpIcon', 'arrow-up-02'],
+  ['ArrowUpOnSquareIcon', 'share-01'],
+  ['ArrowUpTrayIcon', 'upload-04'],
+  ['ArrowUturnLeftIcon', 'arrow-turn-backward'],
+  ['ArrowUturnRightIcon', 'arrow-turn-forward'],
+  ['ArrowsPointingOutIcon', 'arrow-expand'],
   ['ArrowsRightLeftIcon', 'arrow-left-right'],
-  ['Bars3BottomLeftIcon', 'line-horizontal-3-decrease'],
-  ['BeakerIcon', 'wand-stars'],
-  ['BookOpenIcon', 'book'],
-  ['BookmarkIcon', 'bookmark'],
-  ['CheckCircleIcon', 'checkmark-circle'],
-  ['CheckIcon', 'checkmark'],
-  ['ChevronDownIcon', 'chevron-down'],
-  ['ChevronLeftIcon', 'chevron-left'],
-  ['ChevronRightIcon', 'chevron-right'],
-  ['ChevronUpIcon', 'chevron-up'],
-  ['ClipboardDocumentCheckIcon', 'doc-checkmark'],
-  ['ClockIcon', 'clock'],
-  ['CodeBracketIcon', 'chevron-left-slash-chevron-right'],
-  ['Cog6ToothIcon', 'gear-alt'],
-  ['DocumentDuplicateIcon', 'doc-on-doc'],
-  ['DocumentPlusIcon', 'doc-append'],
-  ['DocumentTextIcon', 'doc-text'],
-  ['EllipsisHorizontalIcon', 'ellipsis'],
-  ['EllipsisVerticalIcon', 'ellipsis-vertical'],
-  ['ExclamationCircleIcon', 'exclamationmark-circle'],
-  ['ExclamationTriangleIcon', 'exclamationmark-triangle'],
-  ['EyeIcon', 'eye'],
-  ['FolderIcon', 'folder'],
-  ['FolderPlusIcon', 'folder-badge-plus'],
-  ['GlobeAltIcon', 'globe'],
-  ['HandThumbDownIcon', 'hand-thumbsdown'],
-  ['HeartIcon', 'heart'],
-  ['HomeIcon', 'house'],
-  ['InformationCircleIcon', 'info-circle'],
-  ['LinkIcon', 'link'],
-  ['LinkSlashIcon', 'link-circle'],
-  ['MagnifyingGlassIcon', 'search'],
-  ['MapIcon', 'compass'],
-  ['MapPinIcon', 'placemark'],
-  ['MinusCircleIcon', 'minus-circle'],
-  ['MinusIcon', 'minus'],
-  ['MusicalNoteIcon', 'music-note'],
-  ['PanelLeftCloseIcon', 'sidebar-left'],
-  ['PanelLeftOpenIcon', 'sidebar-left'],
-  ['PencilIcon', 'pencil'],
-  ['PencilSquareIcon', 'square-pencil'],
-  ['PhotoIcon', 'photo-on-rectangle'],
+  ['Bars3BottomLeftIcon', 'menu-02'],
+  ['BeakerIcon', 'magic-wand-01'],
+  ['BookOpenIcon', 'book-open-01'],
+  ['BookmarkIcon', 'bookmark-02'],
+  ['CheckCircleIcon', 'checkmark-circle-02'],
+  ['CheckIcon', 'tick-02'],
+  ['ChevronDownIcon', 'arrow-down-01'],
+  ['ChevronLeftIcon', 'arrow-left-01'],
+  ['ChevronRightIcon', 'arrow-right-01'],
+  ['ChevronUpIcon', 'arrow-up-01'],
+  ['ClipboardDocumentCheckIcon', 'task-done-01'],
+  ['ClockIcon', 'clock-01'],
+  ['CodeBracketIcon', 'code'],
+  ['Cog6ToothIcon', 'settings-01'],
+  ['DocumentDuplicateIcon', 'copy-01'],
+  ['DocumentPlusIcon', 'file-add'],
+  ['DocumentTextIcon', 'note-01'],
+  ['EllipsisHorizontalIcon', 'more-horizontal'],
+  ['EllipsisVerticalIcon', 'more-vertical'],
+  ['ExclamationCircleIcon', 'alert-circle'],
+  ['ExclamationTriangleIcon', 'alert-02'],
+  ['EyeIcon', 'view'],
+  ['FolderIcon', 'folder-01'],
+  ['FolderPlusIcon', 'folder-add'],
+  ['GlobeAltIcon', 'globe-02'],
+  ['HandThumbDownIcon', 'thumbs-down'],
+  ['HeartIcon', 'favourite'],
+  ['HomeIcon', 'home-09'],
+  ['InformationCircleIcon', 'information-circle'],
+  ['LinkIcon', 'link-01'],
+  ['LinkSlashIcon', 'unlink-01'],
+  ['MagnifyingGlassIcon', 'search-01'],
+  ['MapIcon', 'discover-circle'],
+  ['MapPinIcon', 'location-01'],
+  ['MinusCircleIcon', 'remove-circle'],
+  ['MinusIcon', 'minus-sign'],
+  ['MusicalNoteIcon', 'music-note-01'],
+  ['PanelLeftCloseIcon', 'panel-left-open'],
+  ['PanelLeftOpenIcon', 'panel-left-close'],
+  ['PencilIcon', 'pencil-edit-01'],
+  ['PencilSquareIcon', 'pencil-edit-02'],
+  ['PhotoIcon', 'image-02'],
   ['PlayIcon', 'play'],
-  ['PlusIcon', 'plus'],
-  ['QuestionMarkCircleIcon', 'question-circle'],
-  ['ScaleIcon', 'checkmark-seal'],
-  ['ShieldCheckIcon', 'checkmark-shield'],
+  ['PlusIcon', 'plus-sign'],
+  ['QuestionMarkCircleIcon', 'help-circle'],
+  ['ScaleIcon', 'checkmark-badge-01'],
+  ['ShieldCheckIcon', 'security-check'],
   ['SparklesIcon', 'sparkles'],
-  ['Square3Stack3DIcon', 'square-stack-3d-up'],
-  ['Squares2X2Icon', 'square-grid-2x2'],
+  ['Square3Stack3DIcon', 'layers-01'],
+  ['Squares2X2Icon', 'grid-view'],
   ['StopIcon', 'stop'],
-  ['SwatchIcon', 'paintbrush'],
-  ['TagIcon', 'tag'],
-  ['TrashIcon', 'trash'],
-  ['UserIcon', 'person'],
-  ['UsersIcon', 'person-2'],
-  ['ViewColumnsIcon', 'rectangle-split-3x1'],
-  ['ViewfinderCircleIcon', 'viewfinder'],
-  ['WifiIcon', 'wifi'],
-  ['XCircleIcon', 'xmark-circle'],
-  ['XMarkIcon', 'xmark'],
-  // Active solid-fill icons — 7
-  ['BookOpenActiveIcon', 'book-fill'],
-  ['ClipboardDocumentCheckActiveIcon', 'doc-checkmark-fill'],
-  ['Cog6ToothActiveIcon', 'gear-alt-fill'],
-  ['DocumentTextActiveIcon', 'doc-text-fill'],
-  ['HeartSolidIcon', 'heart-fill'],
-  ['HomeActiveIcon', 'house-fill'],
-  ['PhotoActiveIcon', 'photo-fill-on-rectangle-fill'],
+  ['SwatchIcon', 'paint-board'],
+  ['TagIcon', 'tag-01'],
+  ['TrashIcon', 'delete-02'],
+  ['UserIcon', 'user'],
+  ['UsersIcon', 'user-multiple'],
+  ['ViewColumnsIcon', 'layout-3-column'],
+  ['ViewfinderCircleIcon', 'full-screen'],
+  ['WifiIcon', 'wifi-01'],
+  ['XCircleIcon', 'cancel-circle'],
+  ['XMarkIcon', 'cancel-01'],
+  // Active duotone / solid icons — 7
+  ['BookOpenActiveIcon', 'book-open-01', 'duotone'],
+  ['ClipboardDocumentCheckActiveIcon', 'task-done-01', 'bold'],
+  ['Cog6ToothActiveIcon', 'settings-01', 'duotone-path1'],
+  ['DocumentTextActiveIcon', 'note-01', 'duotone'],
+  ['HeartSolidIcon', 'favourite', 'solid'],
+  ['HomeActiveIcon', 'home-09', 'duotone'],
+  ['PhotoActiveIcon', 'image-02', 'duotone-path2'],
 ];
 
 const ALLOWED_TAGS = new Set(['g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon']);
@@ -150,12 +150,74 @@ function parseSvgBody(body, iconId) {
   return rootChildren;
 }
 
+function boostStrokeWidth(nodes, targetWidth) {
+  for (const node of nodes) {
+    const attrs = node[1];
+    if (attrs['stroke-width'] === '1.5') attrs['stroke-width'] = targetWidth;
+    if (node[2]) boostStrokeWidth(node[2], targetWidth);
+  }
+}
+
+function findNthPath(nodes, targetIndex) {
+  const container = nodes.length === 1 && nodes[0][0] === 'g' && nodes[0][2] ? nodes[0][2] : nodes;
+  let seen = 0;
+  for (const node of container) {
+    if (node[0] === 'path') {
+      seen += 1;
+      if (seen === targetIndex) return node;
+    }
+  }
+  return undefined;
+}
+
+function applyMode(nodes, mode, iconId) {
+  if (!mode) return nodes;
+  if (mode === 'duotone') {
+    boostStrokeWidth(nodes, '1.8');
+    let tinted = false;
+    for (const node of nodes) {
+      if (node[1].fill === 'none') {
+        node[1].fill = 'currentColor';
+        node[1]['fill-opacity'] = '0.16';
+        tinted = true;
+      }
+    }
+    if (!tinted) throw new Error(`${iconId}: duotone mode found no root node with fill="none"`);
+    return nodes;
+  }
+  if (mode === 'duotone-path1' || mode === 'duotone-path2') {
+    boostStrokeWidth(nodes, '1.8');
+    const targetIndex = mode === 'duotone-path1' ? 1 : 2;
+    const pathNode = findNthPath(nodes, targetIndex);
+    if (!pathNode) throw new Error(`${iconId}: ${mode} mode could not find path #${targetIndex}`);
+    pathNode[1].fill = 'currentColor';
+    pathNode[1]['fill-opacity'] = '0.16';
+    return nodes;
+  }
+  if (mode === 'bold') {
+    boostStrokeWidth(nodes, '1.9');
+    return nodes;
+  }
+  if (mode === 'solid') {
+    let filled = false;
+    for (const node of nodes) {
+      if (node[1].fill === 'none') {
+        node[1].fill = 'currentColor';
+        filled = true;
+      }
+    }
+    if (!filled) throw new Error(`${iconId}: solid mode found no root node with fill="none"`);
+    return nodes;
+  }
+  throw new Error(`${iconId}: unknown icon mode "${mode}"`);
+}
+
 function renderOutput() {
   const dataset = JSON.parse(readFileSync(sourcePath, 'utf8'));
-  const defaultW = dataset.width ?? 56;
-  const defaultH = dataset.height ?? 56;
+  const defaultW = dataset.width ?? 24;
+  const defaultH = dataset.height ?? 24;
   const lines = [
-    '// Generated by scripts/generate-solar-icons.mjs from @iconify-json/f7. Do not edit manually.',
+    '// Generated by scripts/generate-solar-icons.mjs from @iconify-json/hugeicons. Do not edit manually.',
     "import { h, type FunctionalComponent, type SVGAttributes, type VNode } from 'vue'",
     '',
     'type IconNode = readonly [tag: string, attrs: Record<string, string>, children?: readonly IconNode[]]',
@@ -165,16 +227,16 @@ function renderOutput() {
     '}',
     '',
     'function icon(nodes: readonly IconNode[], viewBox: string): FunctionalComponent<SVGAttributes> {',
-    "  return (_props, { attrs }) => h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox, fill: 'currentColor', 'aria-hidden': 'true', ...attrs }, renderNodes(nodes))",
+    "  return (_props, { attrs }) => h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox, fill: 'none', 'aria-hidden': 'true', ...attrs }, renderNodes(nodes))",
     '}',
     '',
   ];
-  for (const [exportName, iconId] of MANIFEST) {
+  for (const [exportName, iconId, mode] of MANIFEST) {
     const entry = dataset.icons?.[iconId];
-    if (!entry?.body) throw new Error(`Missing F7 icon: ${iconId} (for ${exportName})`);
+    if (!entry?.body) throw new Error(`Missing Hugeicons icon: ${iconId} (for ${exportName})`);
     const w = entry.width ?? defaultW;
     const h = entry.height ?? defaultH;
-    const parsed = parseSvgBody(entry.body, iconId);
+    const parsed = applyMode(parseSvgBody(entry.body, iconId), mode, iconId);
     lines.push(`export const ${exportName} = icon(${JSON.stringify(parsed)}, '0 0 ${w} ${h}')`);
   }
   return `${lines.join('\n')}\n`;
@@ -195,9 +257,9 @@ if (checkOnly) {
     console.error('frontend/components/icons/solar.ts is out of date. Run: node scripts/generate-solar-icons.mjs');
     process.exit(1);
   }
-  console.log(`Verified ${MANIFEST.length} generated F7 icon components.`);
+  console.log(`Verified ${MANIFEST.length} generated Hugeicons icon components.`);
 } else {
   mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, generated, 'utf8');
-  console.log(`Generated ${MANIFEST.length} F7 icon components -> frontend/components/icons/solar.ts`);
+  console.log(`Generated ${MANIFEST.length} Hugeicons icon components -> frontend/components/icons/solar.ts`);
 }

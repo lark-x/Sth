@@ -130,7 +130,7 @@ const sheetDrag = useSheetDrag({
         <k-actions-group
           v-for="(group, groupIndex) in groupedItems"
           :key="groupIndex"
-          class="!mt-0"
+          class="!mt-0 !rounded-[22px]"
         >
           <k-actions-label
             v-if="groupIndex === 0 && title"
@@ -172,7 +172,7 @@ const sheetDrag = useSheetDrag({
           </k-actions-button>
         </k-actions-group>
 
-        <k-actions-group class="!mt-0">
+        <k-actions-group class="!mt-0 !rounded-[22px]">
           <k-actions-button
             :colors="KONSTA_ACTIONS_CANCEL_COLORS"
             font-size-ios="text-base"

@@ -1,5 +1,14 @@
 # Sth 写作界面设计
 
+## 2026-12-25 v0.1.19 Hugeicons 现代极简图标体系 + 移动端视觉层次与质感精修
+
+- **图标库切换为 Hugeicons（`@iconify-json/hugeicons`）**：卸载 `@iconify-json/f7`，`scripts/generate-solar-icons.mjs` 离线生成 83 个 CSP 安全的 `1.5px` 圆角 squircle 细线图标组件（底栏与侧栏激活态使用 AST 级双色调 `1.8px` + `16%` 暖陶土微填，`task-done-01` 为 `1.9px` 加粗线框，图库收藏保持实心心形）。
+- **修复移动端四项视觉层次缺陷**：
+  - `RecordsListMobile` 与 `BooksPage`（其他作品）改用 Konsta `#subtitle` / `#text` 插槽渲染次级信息，恢复温润灰石色（`text-ink-3` / `text-ink-2`），修复暗黑色副标题问题。
+  - 深色模式 `AtelierSegmented` 激活滑块提升为 `--seg-thumb: #45433d` 与微亮描边，确保「主题 / 字体大小 / 行距」当前选项清晰可辨。
+  - `theme.css` 覆写 Konsta `--color-ios-*-glass` 与 `--shadow-ios-*-glass`，`AtelierActionSheet` 收紧为 `!rounded-[22px]` 暖色磨砂浮层，去除塑料高光鼓包质感。
+  - `ProjectMobileHub` 主操作按钮由过厚 `large` 调整为 `h-11`、`font-medium`，比例更克制协调。
+
 ## 2026-12-25 v0.1.18 Konsta UI v5（iOS）+ Framework7 图标 + 底部导航选中条重做
 
 - **引入 Konsta UI v5（`konsta/vue`）iOS 主题**：全站根部接入 `<k-provider theme="ios" :dark="reader.theme === 'night'">`，同步在 `boot-theme.js` 与 `reading.ts` 切换 `html.dark`；在 `tokens.css` / `responsive.css` 与 `frontend/components/atelier/konsta-colors.ts` 将 Konsta 品牌色与表面色映射到 Claude 暖米纸（`#f5f4ee` / `#ffffff`）与暖炭（`#1c1b18` / `#272622`）及陶土强调色（`#c6613f` / `#cf6a47`），同时保留桌面端 `shadcn-vue` 既有 `--color-primary` 体系不冲突。
