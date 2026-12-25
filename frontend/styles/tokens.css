@@ -3,42 +3,44 @@
  * 阅读偏好在 responsive.css 末尾覆盖默认排版。
  */
 :root {
-  --canvas: #f2f0e9;
-  --side: #f5f3ec;
+  --canvas: #f5f4ee;
+  --side: #efede5;
   --paper: #ffffff;
+  --reading-paper: #faf9f5;
   --popover: #ffffff;
-  --glass: rgb(252 251 248 / 0.84);
-  --glass-strong: rgb(252 251 248 / 0.90);
+  --glass: rgb(250 249 245 / 0.88);
+  --glass-strong: rgb(250 249 245 / 0.92);
   --glass-border: rgb(255 255 255 / 0.85);
-  --drawer: #f5f3ec;
-  --dock: rgb(252 251 248 / 0.90);
-  --grouped-bg: #f5f3ec;
+  --drawer: #f5f4ee;
+  --dock: rgb(250 249 245 / 0.92);
+  --grouped-bg: #f5f4ee;
   --grouped-card: #ffffff;
-  --grouped-shadow: 0 1px 2px rgb(28 25 20 / 0.035), 0 0 0 1px rgb(28 25 20 / 0.055);
-  --sheet-bg: #f5f3ec;
+  --grouped-shadow: 0 1px 2px rgb(20 19 17 / 0.03), 0 0 0 1px rgb(31 30 27 / 0.065);
+  --sheet-bg: #f5f4ee;
   --seg-thumb: #ffffff;
   --switch-thumb: #ffffff;
-  --switch-off: rgb(28 25 20 / 0.16);
-  --scrim: rgb(28 25 20 / 0.28);
-  --ink: #1a1917;
-  --ink-2: #57544e;
-  --ink-3: #736f67;
-  --line: rgb(28 25 20 / 0.08);
-  --input: rgb(28 25 20 / 0.14);
-  --chip: rgb(28 25 20 / 0.055);
-  --sel-side: rgb(28 25 20 / 0.045);
-  --sel-side-strong: rgb(184 86 51 / 0.11);
-  --sel-paper: #f3f1ea;
-  --sel-paper-strong: rgb(184 86 51 / 0.10);
-  --mark: rgb(184 86 51 / 0.12);
+  --switch-off: rgb(31 30 27 / 0.16);
+  --scrim: rgb(20 19 17 / 0.30);
+  --ink: #1f1e1b;
+  --ink-2: #5c5952;
+  --ink-3: #8a867d;
+  --line: rgb(31 30 27 / 0.08);
+  --line-strong: rgb(31 30 27 / 0.13);
+  --input: rgb(31 30 27 / 0.14);
+  --chip: rgb(31 30 27 / 0.055);
+  --sel-side: rgb(31 30 27 / 0.045);
+  --sel-side-strong: rgb(198 97 63 / 0.11);
+  --sel-paper: #efede5;
+  --sel-paper-strong: rgb(198 97 63 / 0.11);
+  --mark: rgb(198 97 63 / 0.12);
   --flash: #efe5cf;
 
-  --primary: #1a1917;
+  --primary: #262522;
   --primary-foreground: #faf9f5;
 
-  --accent-brand: #b85633;
+  --accent-brand: #c6613f;
   --accent-brand-ink: #ffffff;
-  --accent-brand-soft: rgb(184 86 51 / 0.10);
+  --accent-brand-soft: rgb(198 97 63 / 0.11);
 
   --brand: #c83232;
   --brand-foreground: #ffffff;
@@ -85,11 +87,11 @@
   --shadow-pill: 0 2px 12px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
   --shadow-sheet: 0 -10px 34px rgb(15 23 42 / 0.14);
   --shadow-book: -2px 5px 14px -4px rgb(15 23 42 / 0.25), 0 1px 2px rgb(15 23 42 / 0.12);
-  --tabbar-glass: rgb(255 255 255 / 0.86);
-  --tabbar-border: rgb(28 25 20 / 0.08);
+  --tabbar-glass: rgb(245 244 238 / 0.90);
+  --tabbar-border: rgb(31 30 27 / 0.08);
   --tabbar-shadow: 0 8px 26px -8px rgb(28 25 20 / 0.14), 0 2px 6px -1px rgb(28 25 20 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.92);
-  --tabbar-active-bg: rgb(184 86 51 / 0.11);
-  --tabbar-active-shadow: inset 0 0 0 1px rgb(184 86 51 / 0.14), 0 1px 2px rgb(184 86 51 / 0.06);
+  --tabbar-active-bg: rgb(198 97 63 / 0.12);
+  --tabbar-active-shadow: none;
   --shadow-seg-thumb: 0 1px 3px rgb(28 25 20 / 0.10), 0 1px 1px rgb(28 25 20 / 0.05);
 
   --radius: 0.625rem;
@@ -185,6 +187,7 @@
   --color-canvas: var(--canvas);
   --color-side: var(--side);
   --color-paper: var(--paper);
+  --color-reading-paper: var(--reading-paper);
   --color-grouped-bg: var(--grouped-bg);
   --color-grouped-card: var(--grouped-card);
   --color-sheet-bg: var(--sheet-bg);
@@ -196,6 +199,7 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-chip: var(--chip);
   --color-sel-side: var(--sel-side);
   --color-sel-side-strong: var(--sel-side-strong);

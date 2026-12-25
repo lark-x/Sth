@@ -59,7 +59,7 @@ function adoptDisabled(scene: StoryScene, entry: StoryBuffer, locked: boolean) {
       <div
         tabindex="0"
         aria-label="合并差异对比，只读"
-        class="min-h-64 rounded-2xl border border-line bg-side/45 p-4 text-body leading-[1.9] focus-visible:outline-2 focus-visible:outline-ring"
+        class="min-h-64 rounded-[20px] bg-paper p-4.5 text-body leading-[1.9] shadow-[var(--grouped-shadow)] focus-visible:outline-2 focus-visible:outline-ring"
       >
         <TextDiffView
           :paragraphs="compareDiff.unifiedParagraphs"

@@ -1,5 +1,12 @@
 # Sth 写作界面设计
 
+## 2026-12-25 v0.1.17 移动端暖纸视觉语言与原生弹层动效精修
+
+- **暖纸底面与浮升白卡（Inverted Warm Parchment Elevation）**：Day 全站移动端底色由刺眼纯白改为 Claude 式暖米纸色 `--canvas: #f5f4ee`（正文读写画布专用温润象牙纸 `--reading-paper: #faf9f5`），内容分组统一为浮升纯白 `.ios-group`（`#ffffff` 配细发丝边与极轻投影），Night 同步校准为暖炭阶调（`#1c1b18` 底 / `#272622` 卡 / `#1f1e1b` 读写纸 / `#cf6a47` 陶土强调）。同步更新 `boot-theme.js`、`manifest.webmanifest`、`index.html` 与 `THEME_META_COLORS`，消除冷启动与顶底栏色差。
+- **消灭悬浮双下巴与笨重胶囊**：`MobileTabBar` 重做为全宽贴底磨砂细边原生底栏（顶部 `0.5px` 发丝线、轻量 14px 柔和选中衬底），与「今天」底部单一浮升白岛速记条清晰分层；移除 `.mobile-pill` 与 `MobileBackButton` / `WorkbenchMobileHeader` 的白圆阴影泡泡，顶栏按钮改为无框触控图标并附带按压微缩反馈。
+- **真正的原生感 Sheet 与速记弹层动效**：为移动端 `.mobile-sheet` 与 `[data-upper-composer]` 补充独立 GPU `translate3d` 弹簧滑入/滑出关键帧（覆盖桌面 `DialogContent` 原地放大闪现），移动端 `DialogOverlay` 移除全屏实时模糊，动作表取消按钮改为浮升白卡。
+- **五大核心页排版与强调色统一**：「今天」补上轻盈日期副行、`待我过目` 空态收拢为单行安静状态、`继续写作` 与「作品概览 Hub」主按钮统一为陶土色（告别粗黑药丸）；`StoryStep` 顶栏改为低调作品名（消除与正文大标题重复），正文读写工具栏与「速记」保存按钮统一陶土主操作；「记录」搜索框改为浮升白胶囊配白圆筛选按钮。
+
 ## 2026-12-25 移动端路线 A · 阶段 2–4：原生操作流、功能降级、手势与离线速记（用户拍板）
 
 - **统一底部操作表（`AtelierActionSheet`）**：手机端（`< 64rem`）的记录列表更多菜单、归属范围筛选、注释查找条数与操作、图库 `+` / 相册 / 详情更多菜单、搜索最近访问管理、拍板决定关联及素材画廊筛选全部改为底部 Action Sheet；桌面端保持原有 `DropdownMenu`。

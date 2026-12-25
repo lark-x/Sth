@@ -902,7 +902,7 @@ defineExpose({ openImage, reload })
 </script>
 
 <template>
-  <main ref="main" data-gallery-page class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink">
+  <main ref="main" data-gallery-page class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas text-ink md:bg-paper">
     <input
       ref="fileInput"
       class="sr-only"
@@ -915,7 +915,7 @@ defineExpose({ openImage, reload })
     <div
       v-if="!props.detailOnlyKey"
       ref="listScroller"
-      class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+      class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-canvas md:bg-paper"
       :class="(detail || detailLoading || compareOpen) ? 'hidden' : 'flex'"
       :inert="Boolean(detail || detailLoading || compareOpen) || undefined"
       :aria-hidden="Boolean(detail || detailLoading || compareOpen) || undefined"
@@ -969,7 +969,7 @@ defineExpose({ openImage, reload })
 
     <div
       ref="detailScroller"
-      class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-paper"
+      class="scroll-sth min-h-0 flex-1 flex-col overflow-y-auto bg-canvas md:bg-paper"
       :class="((!props.detailOnlyKey && !detail && !detailLoading) || compareOpen) ? 'hidden' : 'flex'"
       :inert="((!props.detailOnlyKey && !detail && !detailLoading) || compareOpen) || undefined"
       :aria-hidden="((!props.detailOnlyKey && !detail && !detailLoading) || compareOpen) || undefined"

@@ -114,7 +114,7 @@ function onAlbumSheetSelect(id: string) {
 
 <template>
   <section class="min-h-0 flex-1">
-    <header v-if="mobileAlbumView" data-album-header class="mobile-header sticky top-0 z-30 gap-1 border-b border-line/60 bg-paper">
+    <header v-if="mobileAlbumView" data-album-header class="mobile-header sticky top-0 z-30 gap-1 border-b border-line/60 bg-canvas">
       <Button
         type="button"
         variant="ghost"
@@ -154,7 +154,7 @@ function onAlbumSheetSelect(id: string) {
         </Button>
       </div>
     </header>
-    <header v-else-if="!desktop" class="mobile-header sticky top-0 z-30 bg-paper">
+    <header v-else-if="!desktop" class="mobile-header sticky top-0 z-30 bg-canvas">
       <h1 class="mobile-root-title">图库</h1>
       <div class="mobile-pill">
         <Button

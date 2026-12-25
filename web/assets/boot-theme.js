@@ -25,7 +25,7 @@
     var isGrouped = isMobile && /^\/(settings|jobs|tasks|generations|generation-batches)(\/|$)/.test(location.pathname)
     if (isGrouped) root.dataset.mobileSurface = 'grouped'
 
-    var color = theme === 'night' ? '#1c1b18' : (isGrouped ? '#f5f3ec' : '#ffffff')
+    var color = theme === 'night' ? '#1c1b18' : '#f5f4ee'
     var themeMeta = document.querySelector('meta[name="theme-color"]')
     if (themeMeta) themeMeta.setAttribute('content', color)
     var statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')

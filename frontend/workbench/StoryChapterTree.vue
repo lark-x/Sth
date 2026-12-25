@@ -39,7 +39,7 @@ function sceneStatus(row: SceneSummary) {
     :class="
       embedded
         ? 'w-full space-y-2'
-        : 'scroll-sth min-h-0 flex-1 overflow-y-auto bg-paper px-4 pt-1 pb-6'
+        : 'scroll-sth min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-1 pb-6'
     "
     :aria-label="'章节目录'"
   >
@@ -140,13 +140,13 @@ function sceneStatus(row: SceneSummary) {
           </Button>
         </div>
         <p v-if="!chapter.scenes.length" class="px-3 py-2 text-ui text-ink-3 md:px-2 md:py-1.5">还没有幕</p>
-        <ol v-else class="space-y-1">
+        <ol v-else :class="embedded ? 'space-y-1' : 'ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:2rem]'">
           <li v-for="row in chapter.scenes" :key="row.sceneId">
             <button
               :id="`${uid}-scene-${row.sceneId}`"
               type="button"
-              class="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition duration-150 active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:min-h-9 md:gap-2 md:rounded-xl md:px-2.5 md:py-1.5"
-              :class="activeSceneId === row.sceneId ? 'bg-chip font-semibold text-ink' : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
+              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition duration-150 active:bg-sel-paper motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring md:min-h-9 md:gap-2 md:rounded-xl md:px-2.5 md:py-1.5 md:active:scale-[0.985]"
+              :class="activeSceneId === row.sceneId ? (embedded ? 'bg-chip font-semibold text-ink' : 'bg-accent-brand-soft/40 font-semibold text-ink') : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
               :aria-current="activeSceneId === row.sceneId ? 'true' : undefined"
               :disabled="locked"
               @click="emit('selectScene', row.sceneId)"

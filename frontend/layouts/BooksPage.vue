@@ -85,7 +85,7 @@ function projectUpdated(project: ProjectSummary) {
 </script>
 
 <template>
-  <section data-books-page class="flex min-h-0 flex-1 flex-col bg-paper text-ink">
+  <section data-books-page class="flex min-h-0 flex-1 flex-col bg-canvas text-ink md:bg-paper">
     <div v-if="STUDIO_SHELL.desktop" class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div class="mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
         <header class="flex flex-wrap items-end justify-between gap-3">
@@ -182,28 +182,30 @@ function projectUpdated(project: ProjectSummary) {
             <button
               type="button"
               :aria-label="'打开作品：' + featuredProject.title"
-              class="group flex min-h-24 w-full items-center gap-4 rounded-2xl bg-side/70 px-3.5 py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="ios-group group flex min-h-24 w-full items-center gap-4 rounded-[22px] p-4 text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="openProject(featuredProject.projectId)"
             >
-              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-20 shrink-0 rounded-sm shadow-book" />
+              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-20 shrink-0 rounded-md shadow-book" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-head font-semibold tracking-tight text-ink">{{ featuredProject.title }}</span>
                 <span class="mt-1 block truncate text-ui text-ink-2">{{ projectSubtitle(featuredProject, true) }}</span>
                 <span v-if="projectUpdated(featuredProject)" class="mt-1 block truncate text-meta text-ink-3">{{ projectUpdated(featuredProject) }}</span>
               </span>
-              <ChevronRight class="size-5 shrink-0 text-ink-3/70" aria-hidden="true" />
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-3" aria-hidden="true">
+                <ChevronRight class="size-4.5" />
+              </span>
             </button>
           </section>
 
           <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects" class="space-y-2">
             <h2 id="mobile-other-projects" class="mobile-section px-1">{{ otherHeading }}</h2>
-            <div class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:5.25rem]">
+            <div class="ios-group rounded-[20px] ios-list [--ios-divider-inset:5.25rem]">
               <button
                 v-for="project in otherProjects"
                 :key="project.projectId"
                 type="button"
                 :aria-label="'打开作品：' + project.title"
-                class="group flex min-h-18 w-full items-center gap-3.5 px-3 py-3 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                class="group flex min-h-18 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                 @click="openProject(project.projectId)"
               >
                 <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />

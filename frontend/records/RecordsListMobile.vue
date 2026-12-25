@@ -97,7 +97,7 @@ function recordClock(item: Diary) {
   <aside
     aria-label="记录列表"
     :aria-busy="RECORDS.listState === 'loading'"
-    class="flex min-h-0 flex-1 flex-col bg-paper"
+    class="flex min-h-0 flex-1 flex-col bg-canvas"
   >
     <header class="mobile-header flex-none" data-mobile-toolbar>
       <template v-if="!controller.batch.selecting && !controller.batch.pending">
@@ -175,10 +175,10 @@ function recordClock(item: Diary) {
         type="button"
         variant="ghost"
         size="icon"
-        class="size-11 shrink-0 rounded-full bg-chip text-ink-2"
+        class="size-11 shrink-0 rounded-full"
         aria-label="筛选条件"
         :aria-expanded="filtersOpen"
-        :class="(filtersOpen || filterSummary) && 'bg-accent-brand-soft text-accent-brand'"
+        :class="(filtersOpen || filterSummary) ? 'bg-accent-brand-soft text-accent-brand' : 'bg-paper text-ink-2 shadow-[var(--grouped-shadow)]'"
         @click="emit('update:filtersOpen', !filtersOpen)"
       >
         <ListFilter class="size-5" aria-hidden="true" />
@@ -189,7 +189,7 @@ function recordClock(item: Diary) {
       v-if="!filtersOpen && filterSummary"
       type="button"
       variant="ghost"
-      class="mx-4 mb-3 min-h-11 flex-none justify-start rounded-2xl bg-chip px-3 text-row font-normal text-ink-2"
+      class="mx-4 mb-3 min-h-11 flex-none justify-start rounded-2xl bg-paper px-3.5 text-row font-normal text-ink-2 shadow-[var(--grouped-shadow)]"
       @click="emit('update:filtersOpen', true)"
     >
       <span class="truncate">{{ filterSummary }}</span>
@@ -199,7 +199,7 @@ function recordClock(item: Diary) {
     <section
       v-if="filtersOpen"
       aria-label="筛选记录"
-      class="scroll-sth mx-4 mb-2 max-h-[52dvh] flex-none space-y-3 overflow-y-auto rounded-2xl bg-side/75 p-3.5"
+      class="scroll-sth ios-group mx-4 mb-2 max-h-[52dvh] flex-none space-y-3 overflow-y-auto rounded-[20px] p-3.5"
     >
       <AtelierSegmented
         :model-value="RECORDS.filter"
@@ -329,7 +329,7 @@ function recordClock(item: Diary) {
       <template v-else>
         <section v-for="group in mobileGroups" :key="group.label" :aria-label="group.label">
           <h2 class="mobile-section px-1 pt-5 pb-1.5">{{ group.label }}</h2>
-          <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:1rem]">
+          <ul role="list" class="ios-group rounded-[20px] ios-list [--ios-divider-inset:1rem]">
             <li v-for="item in group.items" :key="item.noteId">
               <Button
                 v-if="controller.batch.selecting"
@@ -337,7 +337,7 @@ function recordClock(item: Diary) {
                 type="button"
                 :aria-pressed="controller.ids.value.has(item.noteId)"
                 :disabled="controller.batch.notes.length >= 50 && !controller.ids.value.has(item.noteId)"
-                class="h-auto min-h-14 w-full min-w-0 justify-start gap-3 rounded-none px-3.5 py-3 text-left transition active:bg-chip aria-pressed:bg-accent-brand-soft/45 aria-pressed:text-ink"
+                class="h-auto min-h-14 w-full min-w-0 justify-start gap-3 rounded-none px-4 py-3.5 text-left transition active:bg-sel-paper aria-pressed:bg-accent-brand-soft/45 aria-pressed:text-ink"
                 @click="controller.toggle(item)"
               >
                 <span
@@ -355,7 +355,7 @@ function recordClock(item: Diary) {
               <a
                 v-else
                 :href="`/diaries/${encodeURIComponent(item.noteId)}`"
-                class="flex min-h-14 items-center gap-3 px-3.5 py-3 transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+                class="flex min-h-14 items-center gap-3 px-4 py-3.5 transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
                 :aria-current="activeId === item.noteId ? 'page' : undefined"
                 @click.prevent="emit('openItem', item.noteId)"
               >

@@ -449,7 +449,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
+  <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-canvas text-ink md:bg-paper"
     :class="!desktop && keyboardBounds ? 'fixed inset-x-0' : 'relative'"
     :style="!desktop ? keyboardBounds : undefined">
     <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->
@@ -682,7 +682,7 @@ defineExpose({
       </div>
     </aside>
 
-    <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:bg-paper"
       :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">

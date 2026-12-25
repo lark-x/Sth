@@ -435,12 +435,12 @@ onBeforeUnmount(() => {
   </DefineRelations>
 
   <DefineRecordEditor>
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper" @keydown="onEditorKeydown">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-reading-paper md:bg-paper" @keydown="onEditorKeydown">
       <header
         v-if="!desktop"
         ref="header"
         data-record-header
-        class="mobile-header flex-none bg-paper"
+        class="mobile-header flex-none bg-reading-paper"
       >
         <MobileBackButton fallback="/diaries" />
         <h1 class="mobile-title">{{ props.id === 'new' ? '新记录' : '记录' }}</h1>
@@ -479,12 +479,12 @@ onBeforeUnmount(() => {
       <main
         ref="recordScroll"
         aria-label="记录内容"
-        class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-y-contain md:scroll-py-0"
+        class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-reading-paper max-md:overscroll-y-contain md:scroll-py-0 md:bg-paper"
       >
 
       <div
         class="mx-auto flex w-full max-w-4xl flex-col"
-        :class="desktop ? 'min-h-full flex-auto px-5 sm:px-8 md:py-8 lg:px-12' : 'min-h-0 flex-1 px-4 pb-0 pt-3'"
+        :class="desktop ? 'min-h-full flex-auto px-5 sm:px-8 md:py-8 lg:px-12' : 'min-h-0 flex-1 px-5 pb-0 pt-3'"
       >
         <div
           v-if="desktop"

@@ -28,13 +28,13 @@ function backToHub() {
 </script>
 
 <template>
-  <header class="mobile-header flex-none bg-paper" aria-label="工作台顶栏">
+  <header class="mobile-header flex-none bg-canvas" aria-label="工作台顶栏">
     <Button
       type="button"
       variant="ghost"
       size="icon"
       aria-label="返回"
-      class="size-11 shrink-0 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11"
+      class="-ml-2 size-11 shrink-0 rounded-full bg-transparent text-ink shadow-none transition-[transform,background-color] duration-150 hover:bg-chip/60 active:scale-[0.92] active:bg-chip sm:size-11"
       @click="backToHub"
     >
       <ChevronLeftIcon class="size-6" aria-hidden="true" />

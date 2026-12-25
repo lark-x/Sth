@@ -17,7 +17,7 @@ withDefaults(defineProps<{
 <template>
   <header
     class="mobile-header flex-none"
-    :class="standalone ? 'border-b border-line/70 bg-grouped-bg' : 'bg-paper'"
+    :class="standalone ? 'border-b border-line/70 bg-grouped-bg' : 'bg-canvas'"
     data-mobile-toolbar
     aria-label="工作台顶栏"
   >

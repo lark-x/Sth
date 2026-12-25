@@ -75,14 +75,14 @@ function onCloseAutoFocus(event: Event) {
         <div
           v-for="(group, groupIndex) in groupedItems"
           :key="groupIndex"
-          class="ios-group ios-list overflow-hidden"
+          class="ios-group ios-list overflow-hidden rounded-[18px]"
         >
           <button
             v-for="item in group"
             :key="item.id"
             type="button"
             :disabled="item.disabled"
-            class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-chip disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+            class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             :class="[
               item.destructive ? 'text-brand' : 'text-ink',
               item.active && 'bg-accent-brand-soft/45',
@@ -110,7 +110,7 @@ function onCloseAutoFocus(event: Event) {
 
         <button
           type="button"
-          class="flex min-h-12 w-full items-center justify-center rounded-2xl bg-side/85 px-4 text-row font-semibold text-ink transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          class="flex min-h-12 w-full items-center justify-center rounded-[18px] bg-grouped-card px-4 text-row font-semibold text-ink shadow-[var(--grouped-shadow)] transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           @click="open = false"
         >
           {{ cancelLabel }}

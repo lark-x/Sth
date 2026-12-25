@@ -59,11 +59,11 @@ function focusComposer(event: Event) {
       :show-close-button="false"
       data-upper-composer
       data-today-composer
-      class="fixed inset-x-0 top-0 left-0 right-0 z-50 mx-auto flex max-h-[min(62dvh,calc(var(--visible-height,100dvh)-0.75rem))] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-none rounded-b-3xl border-x-0 border-t-0 border-b border-line bg-sheet-bg p-0 pt-safe shadow-[var(--shadow-sheet)]"
+      class="fixed inset-x-0 top-0 left-0 right-0 z-50 mx-auto flex max-h-[min(62dvh,calc(var(--visible-height,100dvh)-0.75rem))] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-none rounded-b-[28px] border-x-0 border-t-0 border-b border-line bg-reading-paper p-0 pt-safe shadow-[var(--shadow-sheet)]"
       @open-auto-focus="focusComposer"
       @close-auto-focus.prevent
     >
-      <header class="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
+      <header class="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-line/70 px-3">
         <Button
           type="button"
           variant="ghost"
@@ -76,6 +76,7 @@ function focusComposer(event: Event) {
         <DialogTitle class="min-w-0 truncate text-head font-semibold text-ink">速记</DialogTitle>
         <Button
           type="button"
+          variant="accent"
           size="sm"
           class="min-h-9 rounded-full px-4 text-row font-semibold"
           :disabled="saving || !draft.trim()"
@@ -102,7 +103,7 @@ function focusComposer(event: Event) {
             rows="4"
             enterkeyhint="enter"
             placeholder="随手记一笔…"
-            class="max-h-48 min-h-28 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-field leading-6 shadow-none focus-visible:ring-0"
+            class="max-h-48 min-h-28 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body leading-7 shadow-none focus-visible:ring-0"
             @keydown="onKeydown"
           />
         </div>
@@ -110,7 +111,7 @@ function focusComposer(event: Event) {
         <div class="flex items-center gap-2 border-t border-line/70 pt-2.5">
           <button
             type="button"
-            class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl bg-side/70 px-3 text-left text-meta transition active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+            class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line/70 bg-canvas px-3 text-left text-meta transition active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
             :aria-expanded="metaExpanded"
             aria-label="速记选项"
             @click="metaExpanded = !metaExpanded"

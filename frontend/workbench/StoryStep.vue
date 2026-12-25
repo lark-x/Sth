@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
       <section
         ref="editorPaper"
         data-scene-paper
-        class="scroll-sth relative min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-paper"
+        class="scroll-sth relative min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-reading-paper md:bg-paper"
         :class="!showingEditor ? 'hidden' : 'flex'"
         :inert="!showingEditor"
         aria-label="章节与正文编辑器"
@@ -562,10 +562,10 @@ onBeforeUnmount(() => {
           <Button :id="`${uid}-focus-toggle`" variant="outline" size="sm" class="rounded-lg" @click="toggleImmersive">退出专注</Button>
         </div>
 
-        <div v-else-if="!desktop" class="sticky top-0 z-10 shrink-0 bg-paper">
+        <div v-else-if="!desktop" class="sticky top-0 z-10 shrink-0 bg-reading-paper/92 backdrop-blur-lg">
           <header class="mobile-header">
             <MobileBackButton :fallback="treePath" label="章节" :disabled="locked" />
-            <h1 class="mobile-title">{{ active?.title || '本幕正文' }}</h1>
+            <span class="mobile-title text-meta font-medium text-ink-3">{{ projectName }}</span>
             <div class="mobile-pill">
               <Button :id="`${uid}-focus-toggle`" type="button" variant="ghost" size="icon" aria-label="专注写作"
                 :disabled="locked || compare || drawerOpen || !buffer" @click="toggleImmersive">
@@ -578,8 +578,8 @@ onBeforeUnmount(() => {
 
         <!-- 无框连续纸面画布 -->
         <div
-          class="flex flex-1 flex-col px-5 sm:px-8 md:px-10 md:pt-10 md:pb-10 lg:px-14 lg:pt-12 lg:pb-12"
-          :class="immersive ? 'pt-6 pb-safe' : 'pt-3 pb-8'"
+          class="flex flex-1 flex-col px-6 sm:px-8 md:px-10 md:pt-10 md:pb-10 lg:px-14 lg:pt-12 lg:pb-12"
+          :class="immersive ? 'pt-6 pb-safe' : 'pt-3 pb-10'"
         >
           <div
             class="mx-auto flex w-full flex-1 flex-col"
@@ -617,7 +617,7 @@ onBeforeUnmount(() => {
                       @compositionend="active.titleComposing = false; scheduleTitle(active)"
                     />
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3 empty:hidden">
-                      <p v-if="!desktop" :id="uid + '-save-status'" role="status" :class="clean ? 'text-ink-3' : 'text-ink-2'">
+                      <p v-if="!desktop" :id="uid + '-save-status'" role="status" :class="clean ? 'text-cap text-ink-3/80' : 'text-meta text-ink-2'">
                         {{ saveStatus }}
                       </p>
                       <p v-if="active.scene.adopted && (desktop || buffer.historical || bodyDirty(buffer))">
@@ -716,8 +716,8 @@ onBeforeUnmount(() => {
       <div
         v-if="!desktop && showingEditor && !immersive && mobilePane === 'editor' && active?.loaded && active.scene && buffer"
         data-mobile-toolbar
-        class="flex shrink-0 items-center gap-1 border-t border-line/70 bg-paper px-3 pt-1.5 text-ink-3"
-        :class="STUDIO_SHELL.mobileKeyboard ? 'pb-1.5' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'"
+        class="flex shrink-0 items-center gap-1 border-t border-line bg-reading-paper/92 px-4 pt-2 text-ink-3 backdrop-blur-xl"
+        :class="STUDIO_SHELL.mobileKeyboard ? 'pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'"
       >
         <template v-if="mobileEditing && !compare">
           <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full text-ink-2" aria-label="撤销"
@@ -736,7 +736,7 @@ onBeforeUnmount(() => {
             aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
             <SlidersHorizontal class="size-4.5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" class="ml-auto min-h-9 rounded-full px-4 text-row font-semibold"
+          <Button type="button" variant="accent" size="sm" class="ml-auto h-9.5 rounded-full px-4 text-ui font-medium"
             aria-label="完成编辑" @click="finishMobileEdit">
             完成
           </Button>
@@ -745,9 +745,9 @@ onBeforeUnmount(() => {
           <Button
             v-if="!compare"
             type="button"
-            variant="default"
+            variant="accent"
             size="sm"
-            class="min-h-10 rounded-full px-4 text-row font-medium"
+            class="h-9.5 rounded-full px-4 text-ui font-medium"
             aria-label="进入编辑"
             :disabled="locked || buffer.write.conflict"
             @click="enterMobileEdit"
@@ -817,9 +817,9 @@ onBeforeUnmount(() => {
     </DefineStoryWorkspace>
 
     <StoryWorkspacePane v-if="desktop" />
-    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
       <Transition :name="mobileTransition" @before-leave="onBeforeLeave" @enter="onEnter">
-        <div v-if="!showingWorkspace" key="story-tree" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+        <div v-if="!showingWorkspace" key="story-tree" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
           <WorkbenchMobileHeader :project-id="projectId" step="story" />
           <StoryChapterTree
             v-model:chapter-form="chapterForm"

@@ -21,7 +21,7 @@ const { navigate } = useRouter()
     <span
       v-if="STUDIO_SHELL.activeConnections > 0"
       aria-hidden="true"
-      class="pointer-events-none absolute top-2.5 right-2.5 size-2 rounded-full bg-prov-ai ring-2 ring-paper"
+      class="pointer-events-none absolute top-2.5 right-2.5 size-2 rounded-full bg-prov-ai ring-2 ring-canvas"
     />
   </Button>
 </template>

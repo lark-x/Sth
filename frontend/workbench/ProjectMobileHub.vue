@@ -116,8 +116,8 @@ function handleOriginSwitch() {
 </script>
 
 <template>
-  <div data-project-hub class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper text-ink">
-    <header class="mobile-header flex-none bg-paper" aria-label="作品概览顶栏">
+  <div data-project-hub class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas text-ink">
+    <header class="mobile-header flex-none bg-canvas" aria-label="作品概览顶栏">
       <MobileBackButton fallback="/books" label="作品" />
       <h1 class="mobile-title">{{ project?.title ?? '作品' }}</h1>
       <div class="flex shrink-0 items-center gap-1">
@@ -125,9 +125,9 @@ function handleOriginSwitch() {
       </div>
     </header>
 
-    <main class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+    <main class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))]">
       <div class="mx-auto w-full max-w-xl space-y-6">
-        <section class="rounded-3xl bg-side/75 p-4">
+        <section class="ios-group rounded-[24px] p-4.5">
           <div class="flex items-start gap-4">
             <BookCover
               v-if="project"
@@ -142,23 +142,29 @@ function handleOriginSwitch() {
               <p v-else class="text-meta text-ink-3">选择下方模块开始阅读或创作</p>
             </div>
           </div>
-          <Button type="button" class="mt-4 h-11 w-full rounded-full text-row font-semibold" @click="handleContinue">
+          <Button type="button" variant="accent" class="mt-4 h-11 w-full rounded-[14px] text-row font-semibold" @click="handleContinue">
             {{ resumeTarget ? '继续写作' : '进入章节与正文' }}
           </Button>
         </section>
 
         <section data-project-hub-modules aria-labelledby="hub-primary-heading" class="space-y-2">
           <h3 id="hub-primary-heading" class="mobile-section px-1">创作与审阅</h3>
-          <div class="ios-group ios-list overflow-hidden [--ios-divider-inset:3rem]">
+          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
             <button
               v-for="section in primarySections"
               :key="section.id"
               type="button"
               :data-hub-step="section.id"
-              class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="openModule(section.id)"
             >
-              <component :is="section.icon" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span
+                class="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
+                :class="section.id === 'canon' && decisionCount > 0 ? 'bg-accent-brand-soft text-accent-brand' : 'bg-canvas text-ink-2'"
+                aria-hidden="true"
+              >
+                <component :is="section.icon" class="size-4.5" />
+              </span>
               <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ section.label }}</span>
               <span
                 class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
@@ -173,16 +179,18 @@ function handleOriginSwitch() {
 
         <section aria-labelledby="hub-secondary-heading" class="space-y-2">
           <h3 id="hub-secondary-heading" class="mobile-section px-1">设定与输出</h3>
-          <div class="ios-group ios-list overflow-hidden [--ios-divider-inset:3rem]">
+          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
             <button
               v-for="section in secondarySections"
               :key="section.id"
               type="button"
               :data-hub-step="section.id"
-              class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="openModule(section.id)"
             >
-              <component :is="section.icon" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                <component :is="section.icon" class="size-4.5" />
+              </span>
               <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ section.label }}</span>
               <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
               <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
@@ -191,13 +199,15 @@ function handleOriginSwitch() {
         </section>
 
         <section aria-label="作品工具" class="space-y-2">
-          <div class="ios-group ios-list overflow-hidden [--ios-divider-inset:3rem]">
+          <div class="ios-group ios-list overflow-hidden rounded-[20px] [--ios-divider-inset:3.75rem]">
             <button
               type="button"
-              class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="STUDIO_SHELL.openCoverDialog()"
             >
-              <ImageIcon class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                <ImageIcon class="size-4.5" />
+              </span>
               <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">更换封面</span>
               <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
             </button>
@@ -206,10 +216,12 @@ function handleOriginSwitch() {
               type="button"
               data-origin-switch-mobile
               :data-origin-target="originSwitchUrl"
-              class="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="handleOriginSwitch"
             >
-              <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
+                <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4.5" />
+              </span>
               <span class="min-w-0 flex-1 truncate text-row font-medium text-ink">{{ originSwitch.label }}</span>
               <ChevronRightIcon class="size-4 shrink-0 text-ink-3/70" aria-hidden="true" />
             </button>

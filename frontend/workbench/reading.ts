@@ -11,12 +11,12 @@ function store(k: string, v: string) {
   try { localStorage.setItem(k, v) } catch { /* Session-only in restricted browsers. */ }
 }
 export const THEME_META_COLORS: Record<string, string> = {
-  day: '#ffffff',
+  day: '#f5f4ee',
   night: '#1c1b18',
 }
 
 export const THEME_GROUPED_META_COLORS: Record<string, string> = {
-  day: '#f5f3ec',
+  day: '#f5f4ee',
   night: '#1c1b18',
 }
 

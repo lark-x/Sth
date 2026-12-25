@@ -120,7 +120,7 @@ watch(() => props.detail?.item.key, () => {
 
 <template>
   <section data-gallery-detail class="flex min-h-full flex-col">
-    <header class="mobile-header sticky top-0 z-30 flex items-center gap-1 border-b border-line/60 bg-paper px-2 lg:min-h-14 lg:px-6 lg:pt-0">
+    <header class="mobile-header sticky top-0 z-30 flex items-center gap-1 border-b border-line/60 bg-canvas px-2 md:bg-paper lg:min-h-14 lg:px-6 lg:pt-0">
       <Button type="button" variant="ghost" size="icon" class="-ml-1.5 size-11 rounded-full sm:size-9 lg:ml-0" aria-label="返回上一级" @click="emit('close')">
         <ChevronLeft class="size-5" aria-hidden="true" />
       </Button>
@@ -237,7 +237,7 @@ watch(() => props.detail?.item.key, () => {
             <span v-if="props.detail.item.favorite" class="inline-flex items-center gap-1 text-cap font-medium text-brand"><HeartSolid class="size-3" aria-hidden="true" />已收藏</span>
           </div>
 
-          <div v-if="props.detail.source" class="mt-5 rounded-2xl border border-line/60 bg-side/70 p-4">
+          <div v-if="props.detail.source" class="ios-group mt-5 rounded-[20px] p-4">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-cap font-medium text-ink-3">来源图</p>
@@ -311,7 +311,7 @@ watch(() => props.detail?.item.key, () => {
         </div>
 
         <aside class="space-y-4">
-          <div class="divide-y divide-line/70 overflow-hidden rounded-2xl border border-line/60 bg-side/70">
+          <div class="ios-group divide-y divide-line/70 overflow-hidden rounded-[20px]">
             <div v-if="props.detail.usages.length" class="px-4 py-3">
               <h2 class="text-meta font-medium text-ink-3">作品用途</h2>
               <ul class="mt-2 space-y-2">
@@ -397,7 +397,7 @@ watch(() => props.detail?.item.key, () => {
         </aside>
       </div>
 
-      <div class="gallery-detail-bar sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-1 border-t border-line/70 bg-paper px-3 pt-2.5 lg:hidden">
+      <div class="gallery-detail-bar sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-1 border-t border-line bg-canvas/92 px-3 pt-2.5 backdrop-blur-xl lg:hidden">
         <Button
           type="button"
           variant="ghost"

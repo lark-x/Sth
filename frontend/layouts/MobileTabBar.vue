@@ -48,10 +48,14 @@ function measure() {
     indicatorReady.value = false
     return
   }
+  const pillW = Math.min(56, Math.max(40, activeEl.offsetWidth - 20))
+  const pillH = Math.max(28, activeEl.offsetHeight - 16)
+  const left = activeEl.offsetLeft + Math.round((activeEl.offsetWidth - pillW) / 2)
+  const top = activeEl.offsetTop + 2
   indicatorStyle.value = {
-    transform: `translate3d(${activeEl.offsetLeft}px, ${activeEl.offsetTop}px, 0)`,
-    width: `${activeEl.offsetWidth}px`,
-    height: `${activeEl.offsetHeight}px`,
+    transform: `translate3d(${left}px, ${top}px, 0)`,
+    width: `${pillW}px`,
+    height: `${pillH}px`,
   }
   indicatorReady.value = true
 }
@@ -103,30 +107,33 @@ watch(() => props.active, () => {
   z-index: 30;
   flex: none;
   width: 100%;
-  background: transparent;
+  background-color: var(--tabbar-glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 0;
-  padding: 6px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 0.5px solid var(--tabbar-border);
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
 }
 .mobile-tabbar__capsule {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   contain: layout style;
-  padding: 4px;
-  border-radius: 999px;
-  background-color: var(--tabbar-glass);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
-  border: 1px solid var(--tabbar-border);
-  box-shadow: var(--tabbar-shadow);
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .mobile-tabbar__indicator {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--tabbar-active-bg);
-  box-shadow: var(--tabbar-active-shadow);
+  box-shadow: none;
   pointer-events: none;
   transition: transform 240ms var(--ease-spring), width 240ms var(--ease-spring), height 240ms var(--ease-spring);
 }
@@ -137,15 +144,15 @@ watch(() => props.active, () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 48px;
-  padding: 4px 6px;
+  gap: 3px;
+  min-height: 46px;
+  padding: 3px 6px 2px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 14px;
   background: transparent;
   color: var(--ink-3);
   font-size: var(--text-tab);
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -153,7 +160,7 @@ watch(() => props.active, () => {
   transition: color 160ms ease;
 }
 .mobile-tabbar__item:active .mobile-tabbar__icon {
-  transform: scale(0.88);
+  transform: scale(0.92);
 }
 .mobile-tabbar__item:focus-visible {
   outline: 2px solid var(--ring);
@@ -165,11 +172,11 @@ watch(() => props.active, () => {
 }
 .mobile-tabbar__item--fallback {
   background: var(--tabbar-active-bg);
-  box-shadow: var(--tabbar-active-shadow);
+  box-shadow: none;
 }
 .mobile-tabbar__icon {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   flex-shrink: 0;
   transition: transform 160ms var(--ease-spring);
 }
@@ -185,14 +192,11 @@ watch(() => props.active, () => {
 }
 @media (max-height: 500px) {
   .mobile-tabbar {
-    padding: 4px 12px calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-  .mobile-tabbar__capsule {
-    padding: 3px;
+    padding: 3px 8px calc(3px + env(safe-area-inset-bottom, 0px));
   }
   .mobile-tabbar__item {
     min-height: 44px;
-    padding: 3px 6px;
+    padding: 2px 6px;
   }
 }
 </style>

@@ -59,11 +59,11 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   const rect = await bar.boundingBox();
   const capsule = await bar.locator('.mobile-tabbar__capsule').boundingBox();
   assert.ok(capsule.x > rect.x && Math.abs((capsule.x - rect.x) - ((rect.x + rect.width) - (capsule.x + capsule.width))) < 1);
-  const innerWidth = capsule.width - 10;
+  const innerWidth = capsule.width;
   const width = innerWidth / 4;
   for (let i = 0; i < 4; i++) {
     const box = await items.nth(i).boundingBox();
-    assert.ok(box.height >= 44 && Math.abs(box.x + box.width / 2 - (capsule.x + 5 + width * (i + 0.5))) < 1.5);
+    assert.ok(box.height >= 44 && Math.abs(box.x + box.width / 2 - (capsule.x + width * (i + 0.5))) < 1.5);
     assert.ok(Math.abs(box.width - width) < 1.5);
   }
   assert.ok(Math.abs(rect.y + rect.height - height) <= 1);
@@ -74,10 +74,10 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   await page.waitForFunction(() => {
     const ind = document.querySelector('.mobile-tabbar__indicator')?.getBoundingClientRect();
     const cur = document.querySelector('[data-mobile-tabbar] [aria-current]')?.getBoundingClientRect();
-    return ind && cur && Math.abs(ind.x - cur.x) <= 1.5 && Math.abs(ind.width - cur.width) <= 1.5;
+    return ind && cur && Math.abs((ind.x + ind.width / 2) - (cur.x + cur.width / 2)) <= 1.5 && ind.width >= 36 && ind.width <= cur.width;
   });
   const indBox = await indicator.boundingBox();
-  assert.ok(Math.abs(indBox.x - currentBox.x) <= 1.5 && Math.abs(indBox.width - currentBox.width) <= 1.5);
+  assert.ok(Math.abs((indBox.x + indBox.width / 2) - (currentBox.x + currentBox.width / 2)) <= 1.5 && indBox.width >= 36 && indBox.width <= currentBox.width);
   return rect;
 }
 
@@ -1126,8 +1126,8 @@ test('iOS PWA 禁缩放元信息、系统边缘手势不劫持及刷新后面板
     return { scriptStatus: scriptRes.status, bg: manifest.background_color, theme: manifest.theme_color };
   });
   assert.equal(bootCheck.scriptStatus, 200);
-  assert.equal(bootCheck.bg, '#f5f3ec');
-  assert.equal(bootCheck.theme, '#ffffff');
+  assert.equal(bootCheck.bg, '#f5f4ee');
+  assert.equal(bootCheck.theme, '#f5f4ee');
 
   // Verify pre-paint night theme boot on grouped mobile surface (/settings), then restore day theme.
   await page.evaluate(() => {
