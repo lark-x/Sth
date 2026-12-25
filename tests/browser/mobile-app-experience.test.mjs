@@ -17,7 +17,7 @@ test('移动端 Today 直出待办与继续写作，支持一键已阅、复制�
   await page.goto('/');
   await page.locator('[data-today-continue-card]').waitFor();
   assert.equal(await page.getByText('今天想写点什么？').count(), 0);
-  await page.locator('[data-today-section="review"]').waitFor();
+  await page.locator('[data-today-section="review"]').waitFor({ state: 'hidden' });
   await page.locator('[data-today-section="records"]').getByText('潮声碎记').waitFor();
   await assertFitsViewport(page);
 

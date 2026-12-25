@@ -402,14 +402,14 @@ onUnmounted(() => {
 <template>
   <main
     data-today-page
-    class="scroll-sth flex min-h-0 flex-1 flex-col bg-canvas md:block md:overflow-y-auto md:bg-paper"
+    class="scroll-sth flex min-h-0 flex-1 flex-col bg-canvas md:block md:overflow-y-auto md:bg-canvas"
     :aria-labelledby="STUDIO_SHELL.desktop ? 'today-title' : 'today-title-mobile'"
   >
     <div v-if="!STUDIO_SHELL.desktop" class="shrink-0">
-      <header class="mobile-header items-center pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-1.5">
+      <header class="mobile-header items-center pt-[calc(env(safe-area-inset-top,0px)+14px)] pb-2">
         <div class="min-w-0">
           <h1 id="today-title-mobile" class="mobile-root-title">今天</h1>
-          <p class="mt-0.5 truncate text-cap font-normal text-ink-3">{{ todayLabel }}</p>
+          <p class="mt-1 truncate text-cap font-normal text-ink-3">{{ todayLabel }}</p>
         </div>
         <div class="mobile-pill">
           <Button type="button" variant="ghost" size="icon" class="size-11 sm:size-11" data-global-search-trigger aria-label="全站搜索" @click="openSearch()">
@@ -420,7 +420,7 @@ onUnmounted(() => {
       </header>
     </div>
 
-    <div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:block md:space-y-8 md:px-10 md:py-10">
+    <div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:block md:space-y-[var(--section-gap)] md:px-10 md:py-9">
       <header v-if="STUDIO_SHELL.desktop" class="flex flex-wrap items-end justify-between gap-4">
         <div class="space-y-1.5">
           <p class="text-meta font-medium tracking-wide text-ink-3">{{ todayLabel }}</p>
@@ -468,7 +468,7 @@ onUnmounted(() => {
         <section
           v-if="STUDIO_SHELL.desktop"
           data-today-section="note"
-          class="md:col-start-1 md:rounded-3xl md:border md:border-input md:bg-paper md:px-5 md:py-4 md:transition-colors"
+          class="md:col-start-1 md:rounded-[var(--card-radius)] md:border-0 md:bg-paper md:p-[var(--card-pad)] md:shadow-[var(--grouped-shadow)] md:ring-1 md:ring-transparent md:transition-[box-shadow]"
         >
           <p v-if="mobileSync.pending" role="status" class="mb-2 text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
           <div class="rounded-none border-0 bg-transparent p-0 shadow-none">
@@ -504,7 +504,7 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-2 pb-4 sm:px-6 md:contents md:gap-6 md:pt-2">
+        <div class="scroll-sth flex min-h-0 flex-1 flex-col gap-[var(--section-gap)] overflow-y-auto px-4 pt-3 pb-4 md:contents md:gap-6 md:pt-2">
           <p v-if="!STUDIO_SHELL.desktop && mobileSync.pending" role="status" class="text-meta text-ink-2">本机速记尚未确认提交，联网后自动重试。</p>
 
           <div
@@ -523,13 +523,13 @@ onUnmounted(() => {
             <button
               type="button"
               data-today-continue-card
-              class="ios-group flex min-h-22 w-full items-center gap-4 rounded-[22px] p-4 text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-ring"
+              class="ios-group flex w-full items-center gap-3.5 rounded-[var(--card-radius)] p-[var(--card-pad)] text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-ring"
               @click="continueFirstProject"
             >
-              <BookCover :id="firstProject.projectId" :title="firstProject.title" class="w-13 shrink-0 rounded-lg shadow-book" />
+              <BookCover :id="firstProject.projectId" :title="firstProject.title" class="w-12 shrink-0 rounded-md shadow-book" />
               <span class="min-w-0 flex-1">
                 <span class="block text-cap font-medium tracking-wide text-accent-brand">继续写作</span>
-                <span class="mt-0.5 -ml-1.5 block truncate text-head font-semibold tracking-tight text-ink">《{{ resumeScene?.title || firstProject.title }}》</span>
+                <span class="mt-0.5 block truncate text-head font-semibold tracking-tight text-ink">{{ resumeScene?.title || firstProject.title }}</span>
                 <span class="mt-0.5 block truncate text-meta text-ink-3">
                   {{ resumeScene ? firstProject.title : mobileProgress(firstProject.projectId) }}
                 </span>
@@ -554,26 +554,26 @@ onUnmounted(() => {
             @mark-reviewed="markReviewed"
           />
 
-          <section data-today-section="records" aria-labelledby="today-records" class="shrink-0 space-y-2 md:col-start-1 md:space-y-3" :aria-busy="records.state === 'loading'">
-            <div class="flex items-center justify-between gap-2 px-1 md:px-0">
-              <h2 id="today-records" class="text-meta font-medium text-ink-3 md:text-head md:font-semibold md:tracking-tight md:text-ink">未编入的记录</h2>
-              <Button as="a" href="/diaries" variant="ghost" size="sm" class="min-h-8 rounded-full px-2 text-meta font-medium text-accent-brand md:min-h-11 md:rounded-lg md:text-ui" @click.prevent="navigate('/diaries')">全部记录</Button>
+          <section data-today-section="records" aria-labelledby="today-records" class="shrink-0 space-y-2 md:col-start-1 md:space-y-2.5" :aria-busy="records.state === 'loading'">
+            <div class="flex items-center justify-between gap-2 px-4 md:px-1">
+              <h2 id="today-records" class="mobile-section md:text-head md:font-semibold md:tracking-tight md:text-ink">未编入的记录</h2>
+              <Button as="a" href="/diaries" variant="ghost" size="sm" class="min-h-8 rounded-full px-2 text-cap font-medium text-accent-brand md:min-h-9 md:text-ui" @click.prevent="navigate('/diaries')">全部记录</Button>
             </div>
-            <div v-if="records.state === 'loading'" role="status" class="space-y-2.5 border-t border-line pt-3">
+            <div v-if="records.state === 'loading'" role="status" class="space-y-2.5 rounded-[var(--card-radius)] bg-grouped-card p-4 shadow-[var(--grouped-shadow)]">
               <span class="sr-only">正在读取…</span>
               <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
               <div class="atelier-skeleton h-10 w-3/4 animate-pulse" aria-hidden="true" />
             </div>
-            <div v-else-if="records.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 max-md:rounded-[20px] max-md:bg-grouped-card max-md:px-4 max-md:py-3 max-md:shadow-[var(--grouped-shadow)] md:border-t md:border-line md:pt-3">
+            <div v-else-if="records.state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 rounded-[var(--card-radius)] bg-grouped-card px-4 py-3 shadow-[var(--grouped-shadow)]">
               <p class="text-ui text-brand">{{ records.error }}</p>
               <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="loadToday(true)">重新读取</Button>
             </div>
-            <p v-else-if="!records.items.length" class="max-md:rounded-[20px] max-md:bg-grouped-card max-md:px-4 max-md:py-3.5 max-md:shadow-[var(--grouped-shadow)] text-ui text-ink-3 md:border-t md:border-line md:px-0 md:py-3">记录都已经编进故事了。</p>
-            <div v-else class="max-md:overflow-hidden max-md:rounded-[20px] max-md:bg-grouped-card max-md:shadow-[var(--grouped-shadow)]">
-              <ul role="list" class="divide-y divide-line md:border-t md:border-line">
-                <li v-for="{ note, preview } in previewRecords" :key="note.noteId" class="group space-y-2 px-4 py-3.5 transition-colors max-md:active:bg-sel-paper max-md:[&:nth-child(n+5)]:hidden md:px-1.5 md:py-3 md:hover:bg-side/60">
+            <p v-else-if="!records.items.length" class="rounded-[var(--card-radius)] bg-grouped-card px-4 py-3.5 text-ui text-ink-3 shadow-[var(--grouped-shadow)]">记录都已经编进故事了。</p>
+            <div v-else class="overflow-hidden rounded-[var(--card-radius)] bg-grouped-card shadow-[var(--grouped-shadow)]">
+              <ul role="list" class="divide-y divide-line">
+                <li v-for="{ note, preview } in previewRecords" :key="note.noteId" class="group space-y-2 px-4 py-[var(--row-py)] transition-colors active:bg-sel-paper max-md:[&:nth-child(n+5)]:hidden md:hover:bg-sel-side/60">
                   <div class="flex items-center gap-2.5">
-                    <a :href="note.href" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 sm:min-h-0" @click.prevent="navigate(note.href)">
+                    <a :href="note.href" class="flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-0.5" @click.prevent="navigate(note.href)">
                       <span class="truncate text-row font-medium text-ink">{{ preview.headline }}</span>
                       <span v-if="note.diaryDate || preview.excerpt" class="truncate text-meta tabular-nums text-ink-3">
                         {{ [note.diaryDate, preview.excerpt].filter(Boolean).join(' · ') }}

@@ -79,22 +79,45 @@
 }
 @media (width < 64rem) {
   :root {
-    --chrome-ui-size: 14px;
     --caption-size: 12px;
+    --tab-label-size: 10.5px;
     --meta-size: 13px;
+    --chrome-ui-size: 14px;
     --input-size: 16px;
-    --row-size: 16px;
-    --body-size: 17px;
+    --row-size: 15px;
+    --section-size: 18px;
+    --body-size: 16.5px;
     --body-leading: 1.82;
     --reader-leading: var(--body-leading);
     --reader-size: var(--body-size);
-    --doc-title-size: 24px;
-    --page-title-size: 22px;
+    --doc-title-size: 26px;
+    --page-title-size: 26px;
+    --page-title-leading: 1.2;
+    --card-pad: 14px;
+    --row-py: 11px;
+    --row-min-h: 48px;
+    --section-gap: 20px;
     --mobile-greeting: 25px;
-    --mobile-tab-height: calc(58px + env(safe-area-inset-bottom, 0px));
+    --mobile-tab-height: calc(56px + env(safe-area-inset-bottom, 0px));
     --mobile-tool-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent),
       0 0 0 0.75px color-mix(in srgb, var(--ink) 9%, transparent);
     --mobile-composer-shadow: 0 4px 20px -4px rgb(20 19 17 / 0.08), 0 1px 3px rgb(20 19 17 / 0.04), 0 0 0 1px var(--line-strong);
+  }
+  :root[data-density="comfortable"] {
+    --caption-size: 12.5px;
+    --tab-label-size: 11px;
+    --meta-size: 13.5px;
+    --chrome-ui-size: 14.5px;
+    --row-size: 16px;
+    --section-size: 19px;
+    --body-size: 17.5px;
+    --body-leading: 1.88;
+    --doc-title-size: 27px;
+    --page-title-size: 28px;
+    --card-pad: 18px;
+    --row-py: 14px;
+    --row-min-h: 56px;
+    --section-gap: 26px;
   }
   :root[data-theme="night"] {
     --mobile-composer-shadow: 0 6px 24px -4px rgb(0 0 0 / 0.45), 0 0 0 1px var(--line-strong);
@@ -112,7 +135,7 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
-    min-height: calc(54px + env(safe-area-inset-top, 0px));
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 16px 0;
   }
   :root[data-mobile-keyboard="open"] .mobile-header {
@@ -151,7 +174,7 @@
     font-size: var(--page-title-size);
     font-weight: 600;
     letter-spacing: -0.025em;
-    line-height: 1.25;
+    line-height: 1.2;
     color: var(--ink);
   }
   .mobile-title {
@@ -207,11 +230,18 @@
   input.mobile-search::-webkit-search-cancel-button {
     filter: grayscale(1) opacity(0.55);
   }
-  .mobile-section { color: var(--ink-3); font-weight: 500; font-size: var(--meta-size); letter-spacing: 0.01em; }
+  .mobile-section {
+    color: var(--ink-3);
+    font-weight: 500;
+    font-size: var(--caption-size);
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+  }
 }
 @media (width < 22.25rem) {
-  :root { --mobile-greeting: 23px; }
-  .mobile-header { padding-inline: 10px; }
+  :root { --mobile-greeting: 23px; --page-title-size: 24px; }
+  :root[data-density="comfortable"] { --page-title-size: 26px; }
+  .mobile-header { padding-inline: 12px; }
   .mobile-root-title {
     min-width: 0;
     overflow: hidden;
@@ -220,7 +250,7 @@
     font-size: var(--page-title-size);
     font-weight: 600;
     letter-spacing: -0.025em;
-    line-height: 1.25;
+    line-height: 1.2;
     color: var(--ink);
   }
   .mobile-title { max-width: 105px; font-size: var(--section-size); }
@@ -232,21 +262,41 @@
 @media (min-width: 64rem) {
   :root {
     --caption-size: 12px;
-    --meta-size: 13px;
-    --chrome-ui-size: 14px;
+    --meta-size: 12.5px;
+    --chrome-ui-size: 13.5px;
     --input-size: 14px;
-    --row-size: 15px;
-    --excerpt-size: 13px;
+    --row-size: 14.5px;
+    --excerpt-size: 12.5px;
     --section-size: 17px;
-    --body-size: 17px;
-    --body-leading: 1.72;
+    --body-size: 16.5px;
+    --body-leading: 1.74;
     --reader-size: var(--body-size);
     --reader-leading: var(--body-leading);
     --page-title-size: 28px;
     --doc-title-size: 28px;
     --title-weight: 600;
+    --card-pad: 16px;
+    --row-py: 10px;
+    --row-min-h: 44px;
+    --section-gap: 24px;
     --radius: 0.6875rem;
     --shadow-composer: 0 4px 14px -6px rgb(28 25 20 / 0.14);
+  }
+  :root[data-density="comfortable"] {
+    --caption-size: 12px;
+    --meta-size: 13px;
+    --chrome-ui-size: 14px;
+    --row-size: 15.5px;
+    --excerpt-size: 13px;
+    --section-size: 18px;
+    --body-size: 17.5px;
+    --body-leading: 1.82;
+    --page-title-size: 30px;
+    --doc-title-size: 30px;
+    --card-pad: 20px;
+    --row-py: 13px;
+    --row-min-h: 52px;
+    --section-gap: 32px;
   }
   :root[data-theme="day"], :root:not([data-theme]) {
     --shadow-btn: 0 1px 2px rgb(28 25 20 / 0.08);

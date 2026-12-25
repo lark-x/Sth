@@ -150,8 +150,8 @@ function projectUpdated(project: ProjectSummary) {
         </div>
       </header>
 
-      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
-        <label class="relative mt-2 block">
+      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+        <label class="relative mt-1.5 block">
           <Search class="pointer-events-none absolute top-3 left-3.5 size-5 text-ink-3" aria-hidden="true" />
           <Input v-model="query" type="search" aria-label="搜索作品" placeholder="搜索作品" class="mobile-search" />
         </label>
@@ -178,20 +178,20 @@ function projectUpdated(project: ProjectSummary) {
           <p class="mt-1 text-meta text-ink-3">{{ query ? '换个关键词试试。' : '新建一部作品，把记录慢慢写成完整故事。' }}</p>
         </div>
 
-        <div v-else class="mt-6 space-y-6">
+        <div v-else class="mt-5 space-y-[var(--section-gap)]">
           <section v-if="featuredProject" aria-labelledby="mobile-recent-project" class="space-y-2">
-            <h2 id="mobile-recent-project" class="mobile-section px-1">{{ featuredHeading }}</h2>
+            <h2 id="mobile-recent-project" class="mobile-section px-4">{{ featuredHeading }}</h2>
             <button
               type="button"
               :aria-label="'打开作品：' + featuredProject.title"
-              class="ios-group group flex min-h-24 w-full items-center gap-4 rounded-[22px] p-4 text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              class="ios-group group flex w-full items-center gap-3.5 rounded-[var(--card-radius)] p-[var(--card-pad)] text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
               @click="openProject(featuredProject.projectId)"
             >
-              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-20 shrink-0 rounded-md shadow-book" />
+              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-16 shrink-0 rounded-md shadow-book" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-head font-semibold tracking-tight text-ink">{{ featuredProject.title }}</span>
-                <span class="mt-1 block truncate text-ui text-ink-2">{{ projectSubtitle(featuredProject, true) }}</span>
-                <span v-if="projectUpdated(featuredProject)" class="mt-1 block truncate text-meta text-ink-3">{{ projectUpdated(featuredProject) }}</span>
+                <span class="mt-0.5 block truncate text-meta text-ink-2">{{ projectSubtitle(featuredProject, true) }}</span>
+                <span v-if="projectUpdated(featuredProject)" class="mt-0.5 block truncate text-cap text-ink-3">{{ projectUpdated(featuredProject) }}</span>
               </span>
               <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-3" aria-hidden="true">
                 <ChevronRight class="size-4.5" />
@@ -200,8 +200,8 @@ function projectUpdated(project: ProjectSummary) {
           </section>
 
           <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects" class="space-y-2">
-            <h2 id="mobile-other-projects" class="mobile-section px-1">{{ otherHeading }}</h2>
-            <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+            <h2 id="mobile-other-projects" class="mobile-section px-4">{{ otherHeading }}</h2>
+            <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
               <k-list-item
                 v-for="project in otherProjects"
                 :key="project.projectId"
@@ -209,7 +209,10 @@ function projectUpdated(project: ProjectSummary) {
                 link-component="button"
                 :link-props="{ type: 'button', 'aria-label': '打开作品：' + project.title }"
                 :colors="KONSTA_LIST_ITEM_COLORS"
+                :strong-title="false"
                 title-font-size-ios="text-row"
+                title-wrap-class="font-medium"
+                inner-class="!py-[var(--row-py)]"
                 :title="project.title"
                 content-class="w-full text-left"
                 @click="openProject(project.projectId)"
@@ -221,7 +224,7 @@ function projectUpdated(project: ProjectSummary) {
                   <span class="mt-0.5 block truncate text-cap text-ink-3">{{ projectUpdated(project) }}</span>
                 </template>
                 <template #media>
-                  <BookCover :id="project.projectId" :title="project.title" class="w-15 shrink-0 rounded-sm shadow-book" />
+                  <BookCover :id="project.projectId" :title="project.title" class="w-11 shrink-0 rounded-sm shadow-book" />
                 </template>
               </k-list-item>
             </k-list>

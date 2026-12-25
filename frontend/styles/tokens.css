@@ -61,20 +61,26 @@
   --prov-muted: #6e7687;
   --prov-muted-soft: rgb(15 23 42 / 0.055);
 
-  --chrome-ui-size: 13px;
-  --caption-size: 11px;
-  --tab-label-size: 11px;
-  --meta-size: 12px;
-  --row-size: 14px;
+  --card-radius: 18px;
+  --card-pad: 14px;
+  --row-py: 11px;
+  --row-min-h: 48px;
+  --section-gap: 20px;
+
+  --chrome-ui-size: 13.5px;
+  --caption-size: 12px;
+  --tab-label-size: 10.5px;
+  --meta-size: 12.5px;
+  --row-size: 14.5px;
   --excerpt-size: 12.5px;
-  --section-size: 16px;
+  --section-size: 17px;
   --body-size: 16.5px;
   --body-leading: 1.88;
   --title-weight: 700;
   --input-size: 13px;
-  --doc-title-size: 30px;
-  --page-title-size: 26px;
-  --page-title-leading: 1.22;
+  --doc-title-size: 28px;
+  --page-title-size: 28px;
+  --page-title-leading: 1.2;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);

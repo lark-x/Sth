@@ -65,7 +65,7 @@ function progressLine(projectId: string) {
     aria-labelledby="today-projects"
     class="hidden shrink-0 space-y-3 md:block md:col-start-2 md:row-span-3 md:row-start-1 md:sticky md:top-8"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
       <h2
         id="today-projects"
         class="text-head font-semibold tracking-tight text-ink"
@@ -95,12 +95,12 @@ function progressLine(projectId: string) {
       <li
         v-for="project in projects"
         :key="project.projectId"
-        class="flex min-w-0 flex-col transition hover:bg-side md:rounded-2xl md:border md:border-line md:bg-paper md:hover:border-input"
+        class="flex min-w-0 flex-col transition md:rounded-[var(--card-radius)] md:bg-grouped-card md:shadow-[var(--grouped-shadow)] md:hover:brightness-[0.99]"
       >
         <button
           type="button"
           :aria-label="`打开作品：${project.title}`"
-          class="group flex min-h-11 w-full flex-col gap-3 rounded-2xl py-2 text-left md:p-4 transition active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+          class="group flex min-h-11 w-full flex-col gap-3 rounded-[var(--card-radius)] py-2 text-left md:p-[var(--card-pad)] transition active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           @click="emit('navigate', workbenchHref(project.projectId))"
         >
           <div class="flex w-full min-w-0 items-start gap-4">

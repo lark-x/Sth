@@ -172,7 +172,7 @@ function onAlbumSheetSelect(id: string) {
       </div>
     </header>
 
-    <div class="mx-auto w-full max-w-[96rem] px-4 pb-24 pt-3 lg:px-10 lg:pb-12 lg:pt-8">
+    <div class="mx-auto w-full max-w-[96rem] px-4 pb-24 pt-2 lg:px-10 lg:pb-12 lg:pt-8">
       <header class="hidden items-end justify-between gap-4 lg:flex">
         <div class="space-y-1.5">
           <h1 class="page-title text-ink">图库</h1>

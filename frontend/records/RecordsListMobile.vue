@@ -112,7 +112,7 @@ function recordSubtitle(item: Diary) {
         <h1 class="mobile-root-title">记录</h1>
         <div class="mobile-pill">
           <Button type="button" variant="ghost" size="icon" aria-label="新建记录" @click="emit('navigate', '/diaries/new')">
-            <SquarePen class="size-5" aria-hidden="true" />
+            <SquarePen class="size-5 text-accent-brand" aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -168,7 +168,7 @@ function recordSubtitle(item: Diary) {
     <p v-if="!controller.batch.open && controller.batch.message" role="status" class="flex-none px-4 pb-2 text-meta text-ink-2">{{ controller.batch.message }}</p>
     <p v-if="controller.batch.notes.length === 50" class="flex-none px-4 pb-2 text-meta text-ink-2">每批最多 50 条。</p>
 
-    <div class="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
+    <div class="flex flex-none items-center gap-2 px-4 pt-1.5 pb-1">
       <label class="relative min-w-0 flex-1">
         <Search aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-ink-3" />
         <Input
@@ -336,8 +336,8 @@ function recordSubtitle(item: Diary) {
       <p v-else-if="!filteredItems.length" class="py-10 text-center text-row text-ink-3">{{ emptyListText }}</p>
       <template v-else>
         <section v-for="group in mobileGroups" :key="group.label" :aria-label="group.label">
-          <h2 class="mobile-section px-1 pt-5 pb-1.5">{{ group.label }}</h2>
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+          <h2 class="mobile-section px-4 pt-4 pb-1.5">{{ group.label }}</h2>
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
             <k-list-item
               v-for="item in group.items"
               :key="item.noteId"
@@ -348,7 +348,10 @@ function recordSubtitle(item: Diary) {
                 ? { type: 'button', 'aria-pressed': controller.ids.value.has(item.noteId), disabled: controller.batch.notes.length >= 50 && !controller.ids.value.has(item.noteId) }
                 : { href: `/diaries/${encodeURIComponent(item.noteId)}`, 'aria-current': activeId === item.noteId ? 'page' : undefined }"
               :colors="KONSTA_LIST_ITEM_COLORS"
+              :strong-title="false"
               title-font-size-ios="text-row"
+              title-wrap-class="font-medium"
+              inner-class="!py-[var(--row-py)]"
               :title="noteListPreview(item).headline"
               :class="controller.batch.selecting && controller.ids.value.has(item.noteId) ? 'bg-accent-brand-soft/45' : ''"
               :content-class="controller.batch.selecting ? 'w-full text-left' : 'w-full'"

@@ -24,7 +24,7 @@ import { useTextModels } from './text-models'
 import { AUTH, logout } from '../auth/store'
 import { APP_VERSION_LABEL } from '../lib/version'
 import { STUDIO_SHELL } from '../layouts/studio-state'
-import { measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from '../workbench/reading'
+import { densityOptions, measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from '../workbench/reading'
 
 defineProps<{ showLab?: boolean }>()
 const { navigate, openSearch, routePath, requestExternalLeave } = useRouter()
@@ -100,20 +100,20 @@ const showMediaRow = computed(() => {
   return SETTINGS.mediaState === 'error'
 })
 
-const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left outline-none transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:min-h-12 md:px-5 md:py-3.5 md:hover:bg-sel-side md:active:bg-sel-side md:focus-visible:outline-hidden md:focus-visible:ring-2 md:focus-visible:ring-ring/45'
+const rowClass = 'group flex min-h-[var(--row-min-h)] w-full items-center gap-3.5 px-4 py-[var(--row-py)] text-left outline-none transition active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-5 md:hover:bg-sel-side md:active:bg-sel-side md:focus-visible:outline-hidden md:focus-visible:ring-2 md:focus-visible:ring-ring/45'
 </script>
 
 <template>
   <section data-col="editor" class="flex h-full min-w-0 flex-col bg-grouped-bg text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-4 pb-safe md:space-y-7 md:px-8 md:pt-8 md:pb-12">
+      <div class="mx-auto w-full max-w-3xl space-y-[var(--section-gap)] px-4 pt-3 pb-safe md:space-y-[var(--section-gap)] md:px-8 md:pt-8 md:pb-12">
         <header class="hidden items-center justify-between gap-3 md:flex">
           <h1 class="page-title min-w-0 flex-1 truncate tracking-tight text-ink">设置</h1>
         </header>
 
         <!-- 工作区（手机端收拢原抽屉里的任务与全局搜索） -->
         <section aria-labelledby="workspace-cap" class="space-y-2 md:hidden">
-          <h2 id="workspace-cap" class="px-4 text-meta font-medium text-ink-3">工作区</h2>
+          <h2 id="workspace-cap" class="mobile-section px-4">工作区</h2>
           <div class="ios-group ios-list ios-list-icon">
             <a
               href="/jobs"
@@ -144,7 +144,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
         <!-- 连接与服务 -->
         <section aria-labelledby="connections-cap" class="space-y-2">
-          <h2 id="connections-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">连接与服务</h2>
+          <h2 id="connections-cap" class="mobile-section px-4 md:px-5">连接与服务</h2>
           <div class="ios-group ios-list ios-list-icon md:[--ios-divider-inset:3.375rem]">
             <a
               href="/settings/connections"
@@ -190,7 +190,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
             <div
               v-if="showMediaRow || STUDIO_SHELL.desktop"
-              class="flex min-h-14 items-center gap-3.5 px-4 py-3 md:min-h-12 md:px-5 md:py-3.5"
+              class="flex min-h-[var(--row-min-h)] items-center gap-3.5 px-4 py-[var(--row-py)] md:px-5"
             >
               <Sparkles class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               <div class="min-w-0 flex-1">
@@ -207,9 +207,9 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
         <!-- 外观 -->
         <section aria-labelledby="appearance-cap" class="space-y-2">
-          <h2 id="appearance-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">外观</h2>
+          <h2 id="appearance-cap" class="mobile-section px-4 md:px-5">外观</h2>
           <div data-appearance-card class="ios-group ios-list md:[--ios-divider-inset:1.25rem]">
-            <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:px-5">
+            <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:px-5">
               <span class="shrink-0 text-row font-medium text-ink md:text-ui">主题</span>
               <AtelierSegmented
                 :model-value="reader.theme"
@@ -219,7 +219,17 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
                 @update:model-value="reader.theme = $event"
               />
             </div>
-            <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:px-5">
+            <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:px-5">
+              <span class="shrink-0 text-row font-medium text-ink md:text-ui">界面密度</span>
+              <AtelierSegmented
+                :model-value="reader.density"
+                :options="densityOptions"
+                aria-label="界面密度"
+                size="xs"
+                @update:model-value="reader.density = $event"
+              />
+            </div>
+            <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:px-5">
               <span class="shrink-0 text-row font-medium text-ink md:text-ui">字体大小</span>
               <AtelierSegmented
                 :model-value="reader.size"
@@ -229,7 +239,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
                 @update:model-value="reader.size = $event"
               />
             </div>
-            <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:px-5">
+            <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:px-5">
               <span class="shrink-0 text-row font-medium text-ink md:text-ui">行距</span>
               <AtelierSegmented
                 :model-value="reader.spacing"
@@ -239,7 +249,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
                 @update:model-value="reader.spacing = $event"
               />
             </div>
-            <div class="hidden min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:flex md:px-5">
+            <div class="hidden min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:flex md:px-5">
               <span class="shrink-0 text-row font-medium text-ink md:text-ui">正文宽度</span>
               <AtelierSegmented
                 :model-value="reader.measure"
@@ -254,7 +264,7 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
         <!-- 访问入口 -->
         <section v-if="showOriginsSection" class="space-y-2" aria-labelledby="origins-cap" data-origins-section>
-          <h2 id="origins-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">访问入口</h2>
+          <h2 id="origins-cap" class="mobile-section px-4 md:px-5">访问入口</h2>
           <div class="ios-group ios-list ios-list-icon md:[--ios-divider-inset:3.375rem]">
             <div :class="{ 'max-md:hidden': !hasBothOrigins }" class="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-3 md:min-h-12 md:gap-3 md:px-5 md:py-3.5">
               <p class="min-w-0 flex-1 text-ui text-ink-2" data-current-origin>
@@ -320,9 +330,9 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
         <!-- 关于 -->
         <section class="space-y-2" aria-labelledby="about-cap">
-          <h2 id="about-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">关于</h2>
-          <div class="ios-group px-4 py-1.5 md:px-5 md:py-4">
-            <div class="flex min-h-11 items-center justify-between gap-3">
+          <h2 id="about-cap" class="mobile-section px-4 md:px-5">关于</h2>
+          <div class="ios-group px-4 py-1 md:px-5 md:py-4">
+            <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-3">
               <span class="text-row font-normal text-ink md:text-ui md:font-medium">版本号</span>
               <span class="text-ui text-ink-3 tabular-nums" data-app-version>{{ APP_VERSION_LABEL }}</span>
             </div>
@@ -332,8 +342,8 @@ const rowClass = 'group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text
 
         <!-- 账户与退出 -->
         <section v-if="AUTH.mode === 'session'" class="space-y-2">
-          <h2 class="px-4 text-meta font-medium text-ink-3 md:hidden">账户</h2>
-          <div class="ios-group flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 md:min-h-12 md:px-5 md:py-4">
+          <h2 class="mobile-section px-4 md:hidden">账户</h2>
+          <div class="ios-group flex min-h-[var(--row-min-h)] flex-wrap items-center justify-between gap-3 px-4 py-[var(--row-py)] md:px-5 md:py-4">
             <div class="min-w-0 flex-1">
               <p class="text-ui font-medium text-ink">会话登录</p>
               <p class="text-meta text-ink-3">退出后会清除当前浏览器的工作区登录状态。</p>

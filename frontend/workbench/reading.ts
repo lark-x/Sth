@@ -37,21 +37,23 @@ export function syncThemeMeta(theme: string, surface?: 'paper' | 'grouped') {
 }
 
 export const themes = { day: '浅色', night: '深色' }
+export const densities = { compact: '紧凑', comfortable: '舒展' }
 export const sizes = { small: '小', normal: '标准', large: '大', xl: '特大' }
 export const measures = { short: '窄', normal: '标准', wide: '宽' }
 export const spacing = { compact: '紧凑', normal: '标准', relaxed: '舒展' }
 export const themeOptions = Object.entries(themes).map(([value, label]) => ({ value, label }))
+export const densityOptions = Object.entries(densities).map(([value, label]) => ({ value, label }))
 export const sizeOptions = Object.entries(sizes).map(([value, label]) => ({ value, label }))
 export const spacingOptions = Object.entries(spacing).map(([value, label]) => ({ value, label }))
 export const measureOptions = Object.entries(measures).map(([value, label]) => ({ value, label }))
-const options = { theme: themes, size: sizes, measure: measures, spacing }
+const options = { theme: themes, density: densities, size: sizes, measure: measures, spacing }
 type ReaderField = keyof typeof options
 export function normalizeReaderValue(field: ReaderField, val: unknown): string | undefined {
   if (field === 'theme' && val === 'book') return 'day'
   if (typeof val === 'string' && Object.hasOwn(options[field], val)) return val
   return undefined
 }
-export const reader = reactive({ theme: 'day', size: 'normal', measure: 'normal', spacing: 'normal' })
+export const reader = reactive({ theme: 'day', density: 'compact', size: 'normal', measure: 'normal', spacing: 'normal' })
 const syncedReader = { ...reader }
 
 let syncEnabled = false

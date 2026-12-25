@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { OperationError } from './core/index.ts';
 
 export type ReaderTheme = 'day' | 'night' | 'book';
+export type ReaderDensity = 'compact' | 'comfortable';
 export type ReaderSize = 'small' | 'normal' | 'large' | 'xl';
 export type ReaderMeasure = 'short' | 'normal' | 'wide';
 export type ReaderSpacing = 'compact' | 'normal' | 'relaxed';
@@ -9,6 +10,7 @@ export type PreferredOrigin = 'lan' | 'public';
 
 export interface ReaderPreferences {
   theme: ReaderTheme;
+  density: ReaderDensity;
   size: ReaderSize;
   measure: ReaderMeasure;
   spacing: ReaderSpacing;
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS web_preferences (
 
 const readerEnums = {
   theme: new Set<string>(['day', 'night', 'book']),
+  density: new Set<string>(['compact', 'comfortable']),
   size: new Set<string>(['small', 'normal', 'large', 'xl']),
   measure: new Set<string>(['short', 'normal', 'wide']),
   spacing: new Set<string>(['compact', 'normal', 'relaxed']),
@@ -72,7 +75,7 @@ function readStoredMap(db: DatabaseSync): Map<string, Record<string, unknown>> {
 
 function sanitizeReader(raw: Record<string, unknown>): Partial<ReaderPreferences> {
   const out: Partial<ReaderPreferences> = {};
-  for (const field of ['theme', 'size', 'measure', 'spacing'] as const) {
+  for (const field of ['theme', 'density', 'size', 'measure', 'spacing'] as const) {
     const val = raw[field];
     if (typeof val === 'string' && readerEnums[field].has(val)) {
       (out as Record<string, string>)[field] = val;

@@ -55,11 +55,11 @@ function onSelect(value: T) {
       :colors="{ segmentedStrongTextIos: modelValue === opt.value ? 'text-ink font-semibold' : 'text-ink-3 font-medium' }"
       class="gap-1 whitespace-nowrap"
       :class="[
-        size === 'xs' ? 'h-7.5 min-w-12 px-2.5 md:h-7' : 'h-8 min-w-13 px-3 md:h-7.5',
+        size === 'xs' ? 'h-7.5 min-w-12 px-2 max-[359px]:min-w-10 max-[359px]:px-1 md:h-7' : 'h-8 min-w-13 px-3 md:h-7.5',
       ]"
       @click="onSelect(opt.value)"
     >
-      <span class="truncate">{{ opt.label }}</span>
+      <span class="whitespace-nowrap">{{ opt.label }}</span>
       <span v-if="opt.badge !== undefined" class="rounded-full bg-chip px-1.5 text-cap tabular-nums text-ink-3">{{ opt.badge }}</span>
     </k-segmented-button>
   </k-segmented>

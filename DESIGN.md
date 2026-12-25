@@ -1,5 +1,19 @@
 # Sth 写作界面设计
 
+## 2026-12-25 v0.1.20 可切换界面密度（紧凑/舒展）+ 全局字号阶梯与布局栅格统一
+
+- **新增可配置「界面密度」偏好（`compact` 紧凑 / `comfortable` 舒展）**：
+  - 后端 [web-preferences.ts](src/web-preferences.ts)、冷启动脚本 [boot-theme.js](web/assets/boot-theme.js) 与前端 [reading.ts](frontend/workbench/reading.ts) 同步支持 `density`（默认 `compact`），写入 `html[data-density]` 并跨设备同步。
+  - 设置页（`SettingsHome`）与阅读选项弹层（`ReadingOptions`）的「外观」分组内新增 `界面密度` 分段开关（文案 `紧凑 / 舒展`，避免与字体大小「标准」重名）。
+- **重建五档字号阶梯与统一空间令牌（[tokens.css](frontend/styles/tokens.css)、[responsive.css](frontend/styles/responsive.css)、[surfaces.css](frontend/styles/surfaces.css)）**：
+  - 移动端默认紧凑档：`根标题 26px` > `焦点卡标题 18px` > `正文 16.5px` / `列表主行 15px（font-medium）` > `行内摘要 13px` > `分组眉标 12px（.mobile-section）`；切换「舒展」档同步放大至 `28 / 19 / 17.5 / 16 / 13.5 / 12.5px` 并加宽卡片内边距、行高与组间距。
+  - 全站统一 `--card-radius: 18px`（含 `.ios-group` 与 Konsta `.k-list.rounded-3xl`）与移动端 `16px` 水平外边距；分组眉标文字左缘统一与卡片内容区左缘对齐。
+- **核心页面做减法与桌面端统一**：
+  - `TodayPage`（移动端 & 桌面端）统一采用暖米纸底 + 浮升白卡语法；手机端空态隐藏 `待我过目`，`继续写作` 卡片去掉负边距与书名号对齐三行文字。
+  - `BooksPage` 修正 `px-5`→`px-4` 外边距跳动；`RecordsListMobile` 突出陶土色新建按钮；`BooksPage` / `RecordsListMobile` / `ProjectMobileHub` 覆盖 Konsta 默认粗体为 `font-medium` 并接入 `--row-py` 密度行距。
+  - `ProjectMobileHub` 移除图标灰底方块并合并底部孤立的「更换封面 / 入口切换」卡；`StoryStep` 调整标题与正文垂直节奏并将手机阅读态「编辑」按钮移至右下角与编辑态「完成」对齐。
+  - `StudioShell` 桌面左侧导航轨去掉选中态浅粉底块，改为 `2.5px` 左侧陶土细指示条 + 染色图标文字，与手机端 `MobileTabBar` 视觉语言一致。
+
 ## 2026-12-25 v0.1.19 Hugeicons 现代极简图标体系 + 移动端视觉层次与质感精修
 
 - **图标库切换为 Hugeicons（`@iconify-json/hugeicons`）**：卸载 `@iconify-json/f7`，`scripts/generate-solar-icons.mjs` 离线生成 83 个 CSP 安全的 `1.5px` 圆角 squircle 细线图标组件（底栏与侧栏激活态使用 AST 级双色调 `1.8px` + `16%` 暖陶土微填，`task-done-01` 为 `1.9px` 加粗线框，图库收藏保持实心心形）。

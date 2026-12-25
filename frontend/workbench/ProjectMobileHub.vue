@@ -130,26 +130,26 @@ function handleOriginSwitch() {
     </header>
 
     <main class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))]">
-      <div class="mx-auto w-full max-w-xl space-y-6">
-        <section class="ios-group rounded-[24px] p-4.5">
-          <div class="flex items-start gap-4">
+      <div class="mx-auto w-full max-w-xl space-y-[var(--section-gap)]">
+        <section class="ios-group rounded-[var(--card-radius)] p-[var(--card-pad)]">
+          <div class="flex items-start gap-3.5">
             <BookCover
               v-if="project"
               :id="project.projectId"
               :title="project.title"
-              class="w-18 shrink-0 rounded-lg shadow-book"
+              class="w-16 shrink-0 rounded-lg shadow-book"
             />
-            <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="min-w-0 flex-1 space-y-1">
               <h2 class="break-words text-head font-semibold tracking-tight text-ink">{{ project?.title ?? '当前作品' }}</h2>
               <p v-if="summary" class="line-clamp-2 text-meta leading-relaxed text-ink-2">{{ summary }}</p>
-              <p v-if="progressLine" class="text-meta tabular-nums text-ink-3">{{ progressLine }}</p>
-              <p v-else class="text-meta text-ink-3">选择下方模块开始阅读或创作</p>
+              <p v-if="progressLine" class="text-cap tabular-nums text-ink-3">{{ progressLine }}</p>
+              <p v-else class="text-cap text-ink-3">选择下方模块开始阅读或创作</p>
             </div>
           </div>
           <k-button
             rounded
             :colors="KONSTA_ACCENT_BUTTON_COLORS"
-            class="mt-4 h-11 font-medium"
+            class="mt-3.5 h-10.5 font-medium"
             @click="handleContinue"
           >
             {{ resumeTarget ? '继续写作' : '进入章节与正文' }}
@@ -157,8 +157,8 @@ function handleOriginSwitch() {
         </section>
 
         <section data-project-hub-modules aria-labelledby="hub-primary-heading" class="space-y-2">
-          <h3 id="hub-primary-heading" class="mobile-section px-1">创作与审阅</h3>
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+          <h3 id="hub-primary-heading" class="mobile-section px-4">创作与审阅</h3>
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
             <k-list-item
               v-for="section in primarySections"
               :key="section.id"
@@ -166,19 +166,22 @@ function handleOriginSwitch() {
               link-component="button"
               :link-props="{ type: 'button', 'data-hub-step': section.id }"
               :colors="KONSTA_LIST_ITEM_COLORS"
+              :strong-title="false"
               title-font-size-ios="text-row"
+              title-wrap-class="font-medium"
+              inner-class="!py-[var(--row-py)]"
+              media-class="!me-3.5"
               :title="section.label"
-              content-class="min-h-14 w-full text-left"
+              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="openModule(section.id)"
             >
               <template #media>
-                <span
-                  class="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
-                  :class="section.id === 'canon' && decisionCount > 0 ? 'bg-accent-brand-soft text-accent-brand' : 'bg-canvas text-ink-2'"
+                <component
+                  :is="section.icon"
+                  class="size-5 shrink-0"
+                  :class="section.id === 'canon' && decisionCount > 0 ? 'text-accent-brand' : 'text-ink-2'"
                   aria-hidden="true"
-                >
-                  <component :is="section.icon" class="size-4.5" />
-                </span>
+                />
               </template>
               <template #after>
                 <span
@@ -193,8 +196,8 @@ function handleOriginSwitch() {
         </section>
 
         <section aria-labelledby="hub-secondary-heading" class="space-y-2">
-          <h3 id="hub-secondary-heading" class="mobile-section px-1">设定与输出</h3>
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
+          <h3 id="hub-secondary-heading" class="mobile-section px-4">设定与输出</h3>
+          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
             <k-list-item
               v-for="section in secondarySections"
               :key="section.id"
@@ -202,39 +205,38 @@ function handleOriginSwitch() {
               link-component="button"
               :link-props="{ type: 'button', 'data-hub-step': section.id }"
               :colors="KONSTA_LIST_ITEM_COLORS"
+              :strong-title="false"
               title-font-size-ios="text-row"
+              title-wrap-class="font-medium"
+              inner-class="!py-[var(--row-py)]"
+              media-class="!me-3.5"
               :title="section.label"
-              content-class="min-h-14 w-full text-left"
+              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="openModule(section.id)"
             >
               <template #media>
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                  <component :is="section.icon" class="size-4.5" />
-                </span>
+                <component :is="section.icon" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               </template>
               <template #after>
-                <span class="shrink-0 text-meta tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
+                <span class="shrink-0 text-cap tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
               </template>
             </k-list-item>
-          </k-list>
-        </section>
-
-        <section aria-label="作品工具" class="space-y-2">
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0">
             <k-list-item
               link
               link-component="button"
               :link-props="{ type: 'button' }"
               :colors="KONSTA_LIST_ITEM_COLORS"
+              :strong-title="false"
               title-font-size-ios="text-row"
+              title-wrap-class="font-medium"
+              inner-class="!py-[var(--row-py)]"
+              media-class="!me-3.5"
               title="更换封面"
-              content-class="min-h-14 w-full text-left"
+              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="STUDIO_SHELL.openCoverDialog()"
             >
               <template #media>
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                  <ImageIcon class="size-4.5" />
-                </span>
+                <ImageIcon class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               </template>
             </k-list-item>
             <k-list-item
@@ -243,15 +245,17 @@ function handleOriginSwitch() {
               link-component="button"
               :link-props="{ type: 'button', 'data-origin-switch-mobile': '', 'data-origin-target': originSwitchUrl }"
               :colors="KONSTA_LIST_ITEM_COLORS"
+              :strong-title="false"
               title-font-size-ios="text-row"
+              title-wrap-class="font-medium"
+              inner-class="!py-[var(--row-py)]"
+              media-class="!me-3.5"
               :title="originSwitch.label"
-              content-class="min-h-14 w-full text-left"
+              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="handleOriginSwitch"
             >
               <template #media>
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-canvas text-ink-2" aria-hidden="true">
-                  <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-4.5" />
-                </span>
+                <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               </template>
             </k-list-item>
           </k-list>

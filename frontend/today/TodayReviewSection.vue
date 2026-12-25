@@ -88,16 +88,16 @@ function reviewHref(item: ProvenanceState) {
 
 <template>
   <section
-    :class="[!expanded && 'max-md:hidden', !items.length && state === 'ready' && 'max-md:flex max-md:items-center max-md:gap-2 max-md:space-y-0 max-md:px-1 max-md:py-0.5']"
+    :class="[!expanded && 'max-md:hidden', !items.length && state === 'ready' && 'max-md:hidden']"
     data-today-section="review"
     aria-labelledby="today-review"
-    class="shrink-0 space-y-2 md:col-start-1 md:space-y-3"
+    class="shrink-0 space-y-2 md:col-start-1 md:space-y-2.5"
     :aria-busy="state === 'loading'"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2 px-1 md:px-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 md:px-1">
       <h2
         id="today-review"
-        class="text-meta font-medium text-ink-3 md:text-head md:font-semibold md:tracking-tight md:text-ink"
+        class="mobile-section md:text-head md:font-semibold md:tracking-tight md:text-ink"
       >待我过目</h2>
       <AtelierSegmented
         v-if="items.length"
@@ -112,25 +112,23 @@ function reviewHref(item: ProvenanceState) {
         @update:model-value="emit('update:filter', $event)"
       />
     </div>
-    <p v-if="actionError" role="alert" class="text-ui text-brand">{{ actionError }}</p>
-    <div v-if="state === 'loading'" role="status" class="space-y-2.5 border-t border-line pt-3">
+    <p v-if="actionError" role="alert" class="px-1 text-ui text-brand">{{ actionError }}</p>
+    <div v-if="state === 'loading'" role="status" class="space-y-2.5 rounded-[var(--card-radius)] bg-grouped-card p-4 shadow-[var(--grouped-shadow)]">
       <span class="sr-only">正在读取…</span>
       <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
       <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
     </div>
-    <div v-else-if="state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 max-md:rounded-[20px] max-md:bg-grouped-card max-md:px-4 max-md:py-3 max-md:shadow-[var(--grouped-shadow)] md:border-t md:border-line md:pt-3">
+    <div v-else-if="state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 rounded-[var(--card-radius)] bg-grouped-card px-4 py-3 shadow-[var(--grouped-shadow)]">
       <p class="text-ui text-brand">{{ error }}</p>
       <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="emit('retry')">重新读取</Button>
     </div>
     <template v-else-if="!visibleItems.length">
-      <span v-if="!items.length" class="text-meta text-ink-3/80 md:hidden">· 暂无助手新改动</span>
-      <p v-else class="max-md:rounded-[20px] max-md:bg-grouped-card max-md:px-4 max-md:py-3 max-md:shadow-[var(--grouped-shadow)] text-ui text-ink-3 md:hidden">当前筛选下没有内容。</p>
-      <p class="hidden text-ui text-ink-3 md:block md:border-t md:border-line md:pt-3">
+      <p class="rounded-[var(--card-radius)] bg-grouped-card px-4 py-3.5 text-ui text-ink-3 shadow-[var(--grouped-shadow)]">
         {{ items.length ? '当前筛选下没有内容。' : '没有新的改动，助手写入的内容会出现在这里。' }}
       </p>
     </template>
-    <ul v-else role="list" class="divide-y divide-line max-md:overflow-hidden max-md:rounded-[20px] max-md:bg-grouped-card max-md:shadow-[var(--grouped-shadow)] md:border-t md:border-line">
-      <li v-for="item in visibleItems" :key="reviewKey(item)" class="group flex items-center gap-2 px-4 py-3 transition-colors max-md:active:bg-sel-paper md:px-1.5 md:py-3 md:hover:bg-side/60">
+    <ul v-else role="list" class="divide-y divide-line overflow-hidden rounded-[var(--card-radius)] bg-grouped-card shadow-[var(--grouped-shadow)]">
+      <li v-for="item in visibleItems" :key="reviewKey(item)" class="group flex items-center gap-2 px-4 py-[var(--row-py)] transition-colors active:bg-sel-paper md:hover:bg-sel-side/60">
         <a :href="reviewHref(item)" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1" @click.prevent="emit('navigate', reviewHref(item))">
           <span class="flex flex-wrap items-center gap-2">
             <span class="break-words text-row font-medium text-ink">{{ item.title }}</span>

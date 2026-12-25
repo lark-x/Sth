@@ -478,7 +478,7 @@ defineExpose({
         <span
           v-if="railIndicatorReady"
           aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0.5 w-0.5 rounded-full bg-accent-brand transition-[transform,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
+          class="pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-r-full bg-accent-brand transition-[transform,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
           :style="railIndicatorStyle"
         />
         <button
@@ -491,7 +491,7 @@ defineExpose({
           :aria-current="activeRailSection === item.id ? 'page' : undefined"
           class="flex min-h-13 w-full flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1 text-cap font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           :class="activeRailSection === item.id
-            ? 'bg-accent-brand-soft font-semibold text-accent-brand'
+            ? 'font-semibold text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
           @pointerenter="prefetchRail(item.prefetch)"
           @focus="prefetchRail(item.prefetch)"
@@ -570,7 +570,7 @@ defineExpose({
           :aria-current="activeRailSection === 'settings' ? 'page' : undefined"
           class="flex size-10 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           :class="activeRailSection === 'settings'
-            ? 'bg-accent-brand-soft text-accent-brand'
+            ? 'text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
           @pointerenter="prefetchRail('settings')"
           @focus="prefetchRail('settings')"

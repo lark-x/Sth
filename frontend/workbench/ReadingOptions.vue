@@ -5,7 +5,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { AtelierSegmented, AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
-import { measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from './reading'
+import { densityOptions, measureOptions, reader, sizeOptions, spacingOptions, themeOptions } from './reading'
 
 const mobile = useMediaQuery('(width < 64rem)')
 const open = useMobilePanel('reading')
@@ -28,11 +28,11 @@ const open = useMobilePanel('reading')
           </DialogClose>
         </header>
       </template>
-      <DialogDescription class="sr-only">切换主题、字体大小、行距与正文宽度，同步保存在当前工作区。</DialogDescription>
+      <DialogDescription class="sr-only">切换主题、界面密度、字体大小、行距与正文宽度，同步保存在当前工作区。</DialogDescription>
 
       <div class="p-4">
         <div class="ios-group ios-list">
-          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+          <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3">
             <span class="shrink-0 text-row font-medium text-ink md:text-ui">主题</span>
             <AtelierSegmented
               :model-value="reader.theme"
@@ -42,7 +42,17 @@ const open = useMobilePanel('reading')
               @update:model-value="reader.theme = $event"
             />
           </div>
-          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+          <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3">
+            <span class="shrink-0 text-row font-medium text-ink md:text-ui">界面密度</span>
+            <AtelierSegmented
+              :model-value="reader.density"
+              :options="densityOptions"
+              aria-label="界面密度"
+              size="xs"
+              @update:model-value="reader.density = $event"
+            />
+          </div>
+          <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3">
             <span class="shrink-0 text-row font-medium text-ink md:text-ui">字体大小</span>
             <AtelierSegmented
               :model-value="reader.size"
@@ -52,7 +62,7 @@ const open = useMobilePanel('reading')
               @update:model-value="reader.size = $event"
             />
           </div>
-          <div class="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5">
+          <div class="flex min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3">
             <span class="shrink-0 text-row font-medium text-ink md:text-ui">行距</span>
             <AtelierSegmented
               :model-value="reader.spacing"
@@ -62,7 +72,7 @@ const open = useMobilePanel('reading')
               @update:model-value="reader.spacing = $event"
             />
           </div>
-          <div class="hidden min-h-13 items-center justify-between gap-3 px-4 py-2.5 md:flex">
+          <div class="hidden min-h-[var(--row-min-h)] items-center justify-between gap-2 px-4 py-2 sm:gap-3 md:flex">
             <span class="shrink-0 text-row font-medium text-ink md:text-ui">正文宽度</span>
             <AtelierSegmented
               :model-value="reader.measure"

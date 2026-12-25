@@ -1,14 +1,14 @@
 {
   "version": 2,
-  "inputSha256": "5847bfdbe280caf28052ac0d88e933498f6b3c0816ac49b488baa342568e1f92",
+  "inputSha256": "9e60d3eaacf444b789fa1bc02322c8a9e78f4ce7b2a45f988369901fe05e0762",
   "inputs": [
     {
       "file": "package.json",
-      "sha256": "479b72267c484f2942f89abf0d2c11aa85ddee350d3ebecde69a6679d4a3ed9c"
+      "sha256": "66a7991a06530b93ec41e463c12f414ccc01c447496f1e6ddd27721a07e63ee5"
     },
     {
       "file": "package-lock.json",
-      "sha256": "c864f3a2a366bb405a7ef37d03f911bd5a7239d86f09ebb0e7e8b95eb65b52bf"
+      "sha256": "9233cafed65f8124d730ae197c51e9971ed4bb791854667d20c5825b790069f4"
     },
     {
       "file": "tsconfig.json",
@@ -84,7 +84,7 @@
         "files": 4
       },
       "frontend/source/css": {
-        "bytes": 38618,
+        "bytes": 40010,
         "complexity": 0,
         "dependencies": 0,
         "duplicates": 0,
@@ -105,14 +105,14 @@
         "files": 2
       },
       "frontend/source/ts": {
-        "bytes": 824923,
+        "bytes": 825133,
         "complexity": 120,
         "dependencies": 120,
         "duplicates": 120,
         "files": 120
       },
       "frontend/source/vue": {
-        "bytes": 1337076,
+        "bytes": 1338260,
         "complexity": 194,
         "dependencies": 194,
         "duplicates": 194,
@@ -147,21 +147,21 @@
         "files": 1
       },
       "src/source/ts": {
-        "bytes": 1214079,
+        "bytes": 1214227,
         "complexity": 146,
         "dependencies": 146,
         "duplicates": 146,
         "files": 146
       },
       "tests/test/mjs": {
-        "bytes": 192981,
+        "bytes": 193362,
         "complexity": 17,
         "dependencies": 17,
         "duplicates": 17,
         "files": 17
       },
       "tests/test/ts": {
-        "bytes": 912497,
+        "bytes": 912919,
         "complexity": 78,
         "dependencies": 78,
         "duplicates": 78,
@@ -175,7 +175,7 @@
         "files": 1
       },
       "web/source/js": {
-        "bytes": 4101,
+        "bytes": 4228,
         "complexity": 2,
         "dependencies": 2,
         "duplicates": 2,
@@ -1798,8 +1798,8 @@
       "file": "frontend/components/atelier/AtelierSegmented.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 1940,
-      "sha256": "a3c254641c99d4b82e2eb6f434e95c3eac11ad2f09af9202211b46801cfce882",
+      "bytes": 1985,
+      "sha256": "adb97f3a147b09a0528b972567658ae07570bd7717b3f8158828e0eafb1c4872",
       "analysis": [
         "complexity",
         "dependencies",
@@ -3766,7 +3766,7 @@
       "kind": "source",
       "format": "vue",
       "bytes": 20975,
-      "sha256": "d397c9733ccac3f2f8ce5eb40e250c4f10bbdcf218e511c961a3989746c4b06f",
+      "sha256": "0f7ca31273c576efbec0fd4189b2c241d4d5ea2e9f020ed89cb13b1cc2908187",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4163,8 +4163,8 @@
       "file": "frontend/layouts/BooksPage.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 12415,
-      "sha256": "506cfded719144020c2547c2ecbf4a878151f1cddde916c9d177bff0fc7e0dce",
+      "bytes": 12629,
+      "sha256": "bd3fdc2959d58f9ad83c0ae862232c31562cfc542cc097841d5169cce37005c7",
       "analysis": [
         "complexity",
         "dependencies",
@@ -4289,8 +4289,8 @@
       "file": "frontend/layouts/StudioShell.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 38030,
-      "sha256": "b7c9cb97e03c44a985d2d58cf2ca30a7892416a0945d89e2f9913ac8d863c99e",
+      "bytes": 37992,
+      "sha256": "6bb536cfdbe5c048a7208b44e1ea19f7ca4580132600a9cd35dda9393400e998",
       "analysis": [
         "complexity",
         "dependencies",
@@ -5292,8 +5292,8 @@
       "file": "frontend/records/RecordsListMobile.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 16200,
-      "sha256": "0a73bd5216f6894e97443e1ffb9fde0b4a1e03792720d22dc1f8d67d2228b47d",
+      "bytes": 16379,
+      "sha256": "d2e4a374a465734b0f230e6dd06b7c182f28995bf4961a243e6dc42a032df00d",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6187,8 +6187,8 @@
       "file": "frontend/settings/SettingsHome.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 17909,
-      "sha256": "fe570d3ef52f234f3ca7fc7da072eb300c1318e4e97863e6cb977e02b7519d5b",
+      "bytes": 18313,
+      "sha256": "1a0b4f9db63b376918841699ad88fc77eb9259805d337cf8a2a1b6dc37cdb7d0",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6429,24 +6429,24 @@
       "file": "frontend/styles/responsive.css",
       "kind": "source",
       "format": "css",
-      "bytes": 9724,
-      "sha256": "23c0b9506e74ee55b2d815e92890612a13fd85b6d304c101dbf94cc8d77dfcc0",
+      "bytes": 10927,
+      "sha256": "30c4b5bcf02da85c54cd0805eee7c1bae950758defbd8b8470f8c1ee3a0e8a7c",
       "analysis": []
     },
     {
       "file": "frontend/styles/surfaces.css",
       "kind": "source",
       "format": "css",
-      "bytes": 5424,
-      "sha256": "0acac0b9ac1efa17b38400781545aafc4b5ea46b62e96b4441e75c30b2bc9ccb",
+      "bytes": 5500,
+      "sha256": "46e5b0d0faff8e8b5bfb7c8f6251ddfef6dd487e8ed595d0ce13fa5e3653b134",
       "analysis": []
     },
     {
       "file": "frontend/styles/tokens.css",
       "kind": "source",
       "format": "css",
-      "bytes": 8920,
-      "sha256": "5bcf79072395aec843c44e3f87572da47f9c6eeb039b30d521506c0371913387",
+      "bytes": 9033,
+      "sha256": "d8176aa32d4155730fbd65269078b234922cf1afbd2cea8df2d06f7230632a14",
       "analysis": []
     },
     {
@@ -6623,8 +6623,8 @@
       "file": "frontend/today/TodayPage.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 29063,
-      "sha256": "9f222bbb0f596200701f08d3b7a9eb6fb2cfa697031dd0093c75fe7eeb1d6d01",
+      "bytes": 29018,
+      "sha256": "8268af85ca708ee538997849bc3340138b72dd48a6c219e6eb13a55e44033e0a",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6652,8 +6652,8 @@
       "file": "frontend/today/TodayProjectsShelf.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 6781,
-      "sha256": "513045380151e30d6453ee12a39783138132ce706703635c327f33876b1d760d",
+      "bytes": 6843,
+      "sha256": "e7c18cda2c02705ec66e16cc9641adad4ed1fc83b866ec59b33b2847e0764bf9",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6670,8 +6670,8 @@
       "file": "frontend/today/TodayReviewSection.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 7455,
-      "sha256": "a25ea10b89e7948049fb1e2fb7f69cc02568d0189f96f7227e3c5b342843303b",
+      "bytes": 7055,
+      "sha256": "076241f405cc036f01ee831ad3421daed8a3bf0f8b8622c8e4446b8976d9689f",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6949,8 +6949,8 @@
       "file": "frontend/workbench/ProjectMobileHub.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 11041,
-      "sha256": "3e9ea5798aa5eab88433aa4b2dad33e7a38747d176e0c9555b0180acacf7c199",
+      "bytes": 11190,
+      "sha256": "23c0e0cd4a4ad6afdffbfffc12e5d37761ebec5ab80b2be6eb129fd59aeda276",
       "analysis": [
         "complexity",
         "dependencies",
@@ -6973,8 +6973,8 @@
       "file": "frontend/workbench/ReadingOptions.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 3919,
-      "sha256": "cdfd70ecfaae588874b56b3a5fd988091d234577117ea79f85cdda5d75015696",
+      "bytes": 4516,
+      "sha256": "bbd4a94bab26215153f4746e2c890c747fe864060d28321e244e53ef9fbaa92a",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7159,8 +7159,8 @@
       "file": "frontend/workbench/StoryStep.vue",
       "kind": "source",
       "format": "vue",
-      "bytes": 42253,
-      "sha256": "df78b684abf19245127128fe2c6305596b7d3e3fd2d1f420a71707df2fd03166",
+      "bytes": 42270,
+      "sha256": "49a2f43fc2548bd6a82638bac8f1fd33a2531921ca116ba0b5b8be58c4b2087a",
       "analysis": [
         "complexity",
         "dependencies",
@@ -7292,26 +7292,26 @@
       "file": "frontend/workbench/reading.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 9418,
-      "sha256": "3c7dad1d08ee090c8361a23c4c0a5f57efd9fbbfc8ce51b161ccb44813dd2869",
+      "bytes": 9628,
+      "sha256": "868bc8d29f8fb01eb60e9efbaace7494cd0591420750d1ed7ed39c6dba8325e2",
       "analysis": [
         "complexity",
         "dependencies",
         "duplicates"
       ],
       "complexity": {
-        "functions": 23,
+        "functions": 24,
         "total": 115,
         "max": 59,
         "hotspots": [
           {
             "name": "<anonymous>",
-            "line": 115,
+            "line": 117,
             "score": 12
           },
           {
             "name": "hydratePreferences",
-            "line": 190,
+            "line": 192,
             "score": 59
           }
         ]
@@ -11325,8 +11325,8 @@
       "file": "src/web-preferences.ts",
       "kind": "source",
       "format": "ts",
-      "bytes": 7843,
-      "sha256": "14737f6a794d833c2819aa7a2d6c672e6263fbda15f3bbba5824ab98389c80c1",
+      "bytes": 7991,
+      "sha256": "d377e59d55771166681fa76a67385a99fb4d5fabb9f0c6eaef180d47376e064d",
       "analysis": [
         "complexity",
         "dependencies",
@@ -11339,12 +11339,12 @@
         "hotspots": [
           {
             "name": "validateAndMergeIdMap",
-            "line": 101,
+            "line": 104,
             "score": 14
           },
           {
             "name": "writeWebPreferences",
-            "line": 133,
+            "line": 136,
             "score": 16
           }
         ]
@@ -11635,8 +11635,8 @@
       "file": "tests/browser/mobile-app-experience.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 9546,
-      "sha256": "543dde64481723e4a7479373046d7014f591e359c2b8f560963ce57bf46da64f",
+      "bytes": 9565,
+      "sha256": "51ea44b2ce60097d15a4565c9c844fd618617f84e859052906c1a3d29083d3c6",
       "analysis": [
         "complexity",
         "dependencies",
@@ -11725,8 +11725,8 @@
       "file": "tests/browser/writing.test.mjs",
       "kind": "test",
       "format": "mjs",
-      "bytes": 69016,
-      "sha256": "b2b4c205eb8245ee30c860d89c61fe3790269c71a3e44d8e692d92562c63c760",
+      "bytes": 69378,
+      "sha256": "9aee8b6a88450a3e48351d2adbf60fae5e696fe6b7228cd47ac5bb61ab4bc0e8",
       "analysis": [
         "complexity",
         "dependencies",
@@ -12247,8 +12247,8 @@
       "file": "tests/frontend/text-and-utils.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 5046,
-      "sha256": "72cf0649c20bfcb9fb210ad41a96c8b5fcd4ad672050f4e0efaed16b6193b9c0",
+      "bytes": 5215,
+      "sha256": "bd127f0b0f576cf21c0bb868af87f09aba921be43c469f28583fe329486a9069",
       "analysis": [
         "complexity",
         "dependencies",
@@ -13111,8 +13111,8 @@
       "file": "tests/web-events-preferences.test.ts",
       "kind": "test",
       "format": "ts",
-      "bytes": 17601,
-      "sha256": "d378ff931fe593721e6ec187928cd660759e5cef3982ed2f9ed95a4335dd8ce0",
+      "bytes": 17854,
+      "sha256": "459debf984353df9922023818ca54a3eb069cf02b96a41c645333a6be115193a",
       "analysis": [
         "complexity",
         "dependencies",
@@ -13187,8 +13187,8 @@
       "file": "web/assets/boot-theme.js",
       "kind": "source",
       "format": "js",
-      "bytes": 1513,
-      "sha256": "dda01573b2d8ad99e60fc2398d957bae17460f0341a61c515710c66bf7e4bd42",
+      "bytes": 1640,
+      "sha256": "233ffbeb929a204e36d68d167a80a63402bb23ab0342fa6ad6c7953acb4971a7",
       "analysis": [
         "complexity",
         "dependencies",
@@ -13196,13 +13196,13 @@
       ],
       "complexity": {
         "functions": 1,
-        "total": 20,
-        "max": 20,
+        "total": 21,
+        "max": 21,
         "hotspots": [
           {
             "name": "<anonymous>",
             "line": 1,
-            "score": 20
+            "score": 21
           }
         ]
       }
@@ -30671,17 +30671,17 @@
       "platform": "win32/x64",
       "nodeEnv": null
     },
-    "bytes": 6680397,
+    "bytes": 6682997,
     "files": [
       {
         "file": "index.html",
         "bytes": 1283,
-        "sha256": "f3d3d353215fdccff9215a3551bb3a4f4074be3d9f4ea3086f0f2973653ff1b2"
+        "sha256": "d0f2e1309694f482d5dc70f2fbdf153b3a11a9e370f568475396b3e3edef9267"
       },
       {
-        "file": "vue/ArtPage-CjZrvxFP.js",
+        "file": "vue/ArtPage-C3z60htU.js",
         "bytes": 44617,
-        "sha256": "65d4d1dc88a187259ab853a438692b0e2e87a9dcb776ac3db48e51ee51c95a32"
+        "sha256": "6df732d353c38f37b99462399dda6ddbb9b0c6769c8a4b56395cb4ffe0e3cfe5"
       },
       {
         "file": "vue/ArtPage-KWbolSc2.css",
@@ -30689,74 +30689,74 @@
         "sha256": "cac24847aa075e9830032f2037547291f3ea166cb4fe33f252fa15348782a31c"
       },
       {
-        "file": "vue/AtelierActionSheet.vue_vue_type_script_setup_true_lang-Cl_lop9v.js",
+        "file": "vue/AtelierActionSheet.vue_vue_type_script_setup_true_lang-Ex6Bz1lT.js",
         "bytes": 8711,
-        "sha256": "825db8a151ee6e85ae9e88bd77602f61fa6e429228028010a265b9c9ca03d977"
+        "sha256": "850123824722506779e820dceb8e3dff004994f68005baf572aef8a917b8c3ca"
       },
       {
-        "file": "vue/AtelierCheckbox.vue_vue_type_script_setup_true_lang-DsxoXuFa.js",
+        "file": "vue/AtelierCheckbox.vue_vue_type_script_setup_true_lang-ByFsHp2M.js",
         "bytes": 1422,
-        "sha256": "b0ad58df99263d17c3380810d29dc685b6f7137e8bcf82ebc2af9b1332c396ad"
+        "sha256": "8bd7ea5cda177f7f724fcc9ee75f7ec66e82ce04c0c6adf2fb696ca9991c80f6"
       },
       {
-        "file": "vue/AtelierDisclosure.vue_vue_type_script_setup_true_lang-C-SRVI84.js",
+        "file": "vue/AtelierDisclosure.vue_vue_type_script_setup_true_lang-C3fzBVHb.js",
         "bytes": 1573,
-        "sha256": "da84fc416c79a03a7c220ca568536242fc497365ff9a2e727553fd2685367ca6"
+        "sha256": "3c91464a534e3defc6a11445f2bb8492d0f80cdfca40af136327ca27f89e6a95"
       },
       {
-        "file": "vue/AtelierSelect.vue_vue_type_script_setup_true_lang-C6tmGKsm.js",
+        "file": "vue/AtelierSelect.vue_vue_type_script_setup_true_lang-B17j06ot.js",
         "bytes": 1677,
-        "sha256": "a60436e93132d8fb0aa8711e19d8504970eed671b124e22a5d5b9f4c7280744a"
+        "sha256": "77fb0f3383c22ef12c82ef29654f312a59e27f8417a0b3d99c553c6b4ef6689a"
       },
       {
-        "file": "vue/AtelierSwitch.vue_vue_type_script_setup_true_lang-Cj-zXs6i.js",
+        "file": "vue/AtelierSwitch.vue_vue_type_script_setup_true_lang-DqBa58Ap.js",
         "bytes": 5186,
-        "sha256": "0f9d26f80666775798dfbec6b5889c7bf58e87b9aa7f3c8afc0fa325f9d5f34f"
+        "sha256": "6326ff565079398f426a7f9e6a8ef9506c632e0874522b23b9a9b33d55e946aa"
       },
       {
-        "file": "vue/BooksPage-CupAWizI.js",
-        "bytes": 9600,
-        "sha256": "554d3c07411a22540c32c2417aa12e5790e5f520dbe90143b08a05d329c6a565"
+        "file": "vue/BooksPage-CFPOz4tA.js",
+        "bytes": 9761,
+        "sha256": "1b673e0146ebace4173c3c4f43970a6bdc61426af65ec283f979189e684f7aec"
       },
       {
-        "file": "vue/CanonTab-BauadvGx.js",
+        "file": "vue/CanonTab-B5m-kaWt.js",
         "bytes": 42886,
-        "sha256": "3287fcc01755e3685d9bbea6cd30d87a906525c383fd6e438675e316d4f41f92"
+        "sha256": "75fc2b114596e18baed1227d8f1cf96dafcc51898575cabc039ad9e17dd56856"
       },
       {
-        "file": "vue/CastStep-BwMLxR_l.js",
+        "file": "vue/CastStep-DU-8YjY8.js",
         "bytes": 63011,
-        "sha256": "9261c301b9e1228d9c9b5c462e809b108bf64d94a62d77b068faaf52240ad360"
+        "sha256": "734375d4397d3a8a01f75fdb2c7308e6c7b0a46a1b073aa98845efc52fb99d3c"
       },
       {
-        "file": "vue/CreateDialog-DJ2mtdG9.js",
+        "file": "vue/CreateDialog-BDJITMfc.js",
         "bytes": 4411,
-        "sha256": "80bdfedece41bc0b8771310e0b6bebda62b63d36031c47730674f4ada9fc5013"
+        "sha256": "26d7ef58e57f513a8fc2d299e33c21e42e148090bd6bd55b636c02a10043153a"
       },
       {
-        "file": "vue/DialogFooter.vue_vue_type_script_setup_true_lang-BwVvX0Y1.js",
+        "file": "vue/DialogFooter.vue_vue_type_script_setup_true_lang-CiPgUPHJ.js",
         "bytes": 716,
-        "sha256": "771be0dc5d36c120e5cf5dfe5970affeb278549962be5bdc730e55778962e537"
+        "sha256": "3890104df894328f6ba94979120a23085217d6bac0648b3ffb687a78b7de175e"
       },
       {
-        "file": "vue/DocumentExport.vue_vue_type_script_setup_true_lang-C7G4un6o.js",
+        "file": "vue/DocumentExport.vue_vue_type_script_setup_true_lang-CG6_fy_M.js",
         "bytes": 872,
-        "sha256": "7285dbb4c1206cae55f178c413b894ddcf4331a38fa9b11e25d92b348b08a2c3"
+        "sha256": "fbc75b03a3ca1e98485471d12471dd368b19e1862d4222205b6e53758953540d"
       },
       {
-        "file": "vue/DropdownMenuRadioItem.vue_vue_type_script_setup_true_lang-DCqS8eQD.js",
+        "file": "vue/DropdownMenuRadioItem.vue_vue_type_script_setup_true_lang-CjgsYU3_.js",
         "bytes": 1537,
-        "sha256": "b1109b5125b9b97bcae1f6d77677dc47f56625030311a643a154dc252c078f33"
+        "sha256": "2196adb98d9f6e3ef8be4e4e1d76411073c91b231ab5783d454e72fb837bfa3b"
       },
       {
-        "file": "vue/ExportStep-NRakqRN-.js",
+        "file": "vue/ExportStep-BLarKRyq.js",
         "bytes": 31769,
-        "sha256": "b98b8655aad8e2ba3c77a7a9f8e5fe1446224192d90fac6bc97764d3fc7fd40f"
+        "sha256": "fe8959d15b883189c612d4d2d67a4ab835d91d2f7f2ba0cb5099dd63084e6f6f"
       },
       {
-        "file": "vue/GalleryStep-g4RTTWDq.js",
+        "file": "vue/GalleryStep-C_hug3DQ.js",
         "bytes": 20361,
-        "sha256": "31abd6331beda3e4edda6d551d96c798d740f5008fe62fe1704c3d32bb8770cc"
+        "sha256": "d6e8e0465a095a7beb24a3fb397dc9dc98616a11e1d08d8ca6b3c5c976208c1a"
       },
       {
         "file": "vue/GalleryWorkspace-2Ys2X67v.css",
@@ -30764,59 +30764,59 @@
         "sha256": "6a12dd0f473c47d188d5c33fceb9fc7ff1315a344750512a6fa8a9050931f5c4"
       },
       {
-        "file": "vue/GalleryWorkspace-CkUZz45i.js",
+        "file": "vue/GalleryWorkspace-CrRABQc1.js",
         "bytes": 106125,
-        "sha256": "b7e980fd3c48c5636b997414204af5d50468d41bb10c95cb8f9a3890f513015a"
+        "sha256": "fc9cbae7f22089a4100f50e968f411329962277523ed2d6c4d3c660468e107f8"
       },
       {
-        "file": "vue/GlobalSearchDialog-CJPM0G0i.js",
+        "file": "vue/GlobalSearchDialog-xFfkCq6-.js",
         "bytes": 22497,
-        "sha256": "010b4ea5dc7b039dc713fbdda8db390b3bfb1b064856dae7ea2b5df1ecc45370"
+        "sha256": "8b0d2a66e68275c2c643878c4840f91a05c0416c9f73868e354ed58ddfff3219"
       },
       {
-        "file": "vue/LabPage-CqtYqasQ.js",
+        "file": "vue/LabPage-BOnnXEpp.js",
         "bytes": 79091,
-        "sha256": "4bd31dc90663d07cb9a7fb41a7d06973d565496c4c851ce280564855a3343663"
+        "sha256": "424a698f8c928cbfa2722e26c0c2342f239b05c0bab13715c5c8bc75ea463d37"
       },
       {
-        "file": "vue/LegacyRedirectPage-LOa4RNor.js",
+        "file": "vue/LegacyRedirectPage-DP_LD1iK.js",
         "bytes": 8924,
-        "sha256": "14132fd489a452421fee553e3ae6d4fe67eeb762b4cd32bda243485058f54c63"
+        "sha256": "289bbb9b1cd35e405e2e50c85d5214d8c68eb3895574da82f62e871bc7321b9b"
       },
       {
-        "file": "vue/MobilePageHeader.vue_vue_type_script_setup_true_lang-DHO_vrti.js",
+        "file": "vue/MobilePageHeader.vue_vue_type_script_setup_true_lang-Cz84k0nD.js",
         "bytes": 737,
-        "sha256": "e3275378e81608e6496aa0dfda7614ece29344797a053b287cc614608b217950"
+        "sha256": "85f897f3c65bf826fd22ece733b97fad72eca97067f857830de001b4bee28c72"
       },
       {
-        "file": "vue/MobileSettingsButton.vue_vue_type_script_setup_true_lang-CB-SPop5.js",
+        "file": "vue/MobileSettingsButton.vue_vue_type_script_setup_true_lang-BSJ6CxtU.js",
         "bytes": 731,
-        "sha256": "5f0d887d60f75f3639a31581d68b1281eb34b4e4b9f9bdd6fe374db3ba072ffa"
+        "sha256": "f9ba2e03d2fb77aa47300f658f99714839b0a77e4756e8fec39df4eacf96bfe9"
       },
       {
-        "file": "vue/MorePage-BPbdv-PO.js",
+        "file": "vue/MorePage-XOLP7nGa.js",
         "bytes": 11232,
-        "sha256": "22a9d8d60b9365e54aae72349c7ebf867ce49077ed27f0cc41d1bc105af65eab"
+        "sha256": "54a641bd3f62dc59823f9c7142022342e2770fa328d10e217920566dad74a196"
       },
       {
-        "file": "vue/NotFoundPage-DmLA_Lcz.js",
+        "file": "vue/NotFoundPage-BNxUld4p.js",
         "bytes": 899,
-        "sha256": "a17c00d688c93b79910bb5ee4d8c9bf2667ff748c4e60eeafa537b6ea2a0d318"
+        "sha256": "15eda5ee14501c9cd166ab28819b14d00b4ffedd9c0b00fe630db659ebe95b91"
       },
       {
-        "file": "vue/ProvenanceBadge.vue_vue_type_script_setup_true_lang-M-xPN6Wi.js",
+        "file": "vue/ProvenanceBadge.vue_vue_type_script_setup_true_lang-DOC5TNy5.js",
         "bytes": 2107,
-        "sha256": "a708f24f4254ecd1989401e52c75ba87056d1641574232cd66e62e1786e3ae7f"
+        "sha256": "b49423ddb2f4db6815c8b814e0119e83897c7914d7d4b318dca705871cf23ea8"
       },
       {
-        "file": "vue/RecordResearchPanel.vue_vue_type_script_setup_true_lang-CXNpQURB.js",
+        "file": "vue/RecordResearchPanel.vue_vue_type_script_setup_true_lang-fye2P3E7.js",
         "bytes": 33015,
-        "sha256": "e3b47d2bbc82b8e0c41637795ab6bff7b343cecced64ef9693a7d2884126627a"
+        "sha256": "0ea6eec0a08a7c8b572de5603710f7dafb621b30d042e3794e0d7f277431db70"
       },
       {
-        "file": "vue/RecordsPage-HG3tDsXE.js",
-        "bytes": 133201,
-        "sha256": "6ccc74dd7ea6eb1fa6021c3a4187480e51bbe384f3a9a7064c3c602a260bf837"
+        "file": "vue/RecordsPage-Bmiz8qNS.js",
+        "bytes": 133338,
+        "sha256": "ad5ca2a6aeea50c0c1ef2ceaa68761fd01b0d6e88e3502e5a16f9e4a8f06fc57"
       },
       {
         "file": "vue/RecordsPage-hu2yp-f0.css",
@@ -30824,54 +30824,54 @@
         "sha256": "f94c2c4837e5210a91eada0ce188e57b5596fe97a7559eb1a12ab885f726de1b"
       },
       {
-        "file": "vue/ResearchPage-DDLYO537.js",
+        "file": "vue/ResearchPage-GmA883sV.js",
         "bytes": 125260,
-        "sha256": "5d612cd70516a45a1f8fd73d86f09ab36483633b3aa38f6cde03834f7b5c4be8"
+        "sha256": "5a5a548f5ab0edf21016d52c78d15bdc9bb3473013c4d03c6b40ee657023b781"
       },
       {
-        "file": "vue/SettingsPage-C70OCZB6.js",
-        "bytes": 69240,
-        "sha256": "1f641910bc367d2bd38d15d24a710e15dc5b68e758fea50642e9820f2a557b33"
+        "file": "vue/SettingsPage-DWxllbeX.js",
+        "bytes": 69535,
+        "sha256": "ae8918dce2c718fc6cd12b23f2803ff2f24e32a401176d7fc60df9b079fd8a59"
       },
       {
-        "file": "vue/StoryStep-BEiJUbvm.js",
-        "bytes": 102344,
-        "sha256": "46cc4b917c3c05dc6083125307f2b70e023b89243191b71bc1570d2873eba36d"
+        "file": "vue/StoryStep-P6S2d6BF.js",
+        "bytes": 102361,
+        "sha256": "b258431f27529ade35a809680d4e07f6dc632ff41c1d5717789dafef009ced1f"
       },
       {
-        "file": "vue/TaskPage-BAnuvwVp.js",
+        "file": "vue/TaskPage-DNOpW3gi.js",
         "bytes": 30520,
-        "sha256": "8904099bafb7690ce3b4bca27969787077b68b980e32c064d3d14d9b44f393f3"
+        "sha256": "e6f03ec6040cabc7d8cd7631c814508c8f8b8fc8d0dab562a8ee599af33354f0"
       },
       {
-        "file": "vue/TextModels.vue_vue_type_script_setup_true_lang-HGZsjJp9.js",
+        "file": "vue/TextModels.vue_vue_type_script_setup_true_lang-BIDN7l-j.js",
         "bytes": 13463,
-        "sha256": "d4ce87a5e0635b076a82b3db29470f1d3f20cbdd60fb54f1c8969b17590a4386"
+        "sha256": "4ed2443fdb9bb4eeb96bb9dda009cf639383b89995f954fe3c3e7bcc82def2ec"
       },
       {
-        "file": "vue/TodayPage-CztdNOK9.js",
-        "bytes": 37749,
-        "sha256": "0d6537a048dcf495d4dc43abc419d89e75db663fddc4b346edb2a67f114fc313"
+        "file": "vue/TodayPage-bvwew7yY.js",
+        "bytes": 37331,
+        "sha256": "93a8290138127dab344328b93862bbf87d8d617b08efcaca3549e3b20d9ddcba"
       },
       {
-        "file": "vue/WorkbenchMobileHeader.vue_vue_type_script_setup_true_lang-BmR6G5to.js",
+        "file": "vue/WorkbenchMobileHeader.vue_vue_type_script_setup_true_lang-CeRBRrrl.js",
         "bytes": 1208,
-        "sha256": "fbf82116aae721d792627c3e970426bf47836751bfe74ba6cc78d3887f0ee74c"
+        "sha256": "c936ce110e99e4a572097de88fde8e91434b1edb33db54cc0bf16d31b6d23c49"
       },
       {
-        "file": "vue/WorkbenchShell-LPENLKak.js",
-        "bytes": 12571,
-        "sha256": "b4a47346723c5a22ed85695435f2140e683657ebc86b61bd0a0a266ce19e27c8"
+        "file": "vue/WorkbenchShell-D0BY0oUl.js",
+        "bytes": 12639,
+        "sha256": "cca5ae1b62aa70db14e154bb54d0e44dee2123b8f6678156319f229f2414e5e6"
       },
       {
-        "file": "vue/WorldStep-B5PChaL5.js",
+        "file": "vue/WorldStep-qHB1IvxD.js",
         "bytes": 25697,
-        "sha256": "cb39eac3166f6e77ff65821819779a1f66515ac87565d2612bcf7e9a45296be8"
+        "sha256": "f26152d53a794aaac6efef5786b8b6c4af28786f726510f75f2598d9fa0c39fd"
       },
       {
-        "file": "vue/api-C2x37QvR.js",
+        "file": "vue/api-BvwVLf1z.js",
         "bytes": 3564,
-        "sha256": "ed81b43dee896fa7dbb6e08763d04d6fa274b02dc6c737e860046fa805a47052"
+        "sha256": "005147a26866d03fce53e755e602832e496190f06bca63be1cb984235b7f3a2d"
       },
       {
         "file": "vue/app-icon-BuMklzRq.svg",
@@ -30884,24 +30884,24 @@
         "sha256": "b36b974f7b6935a64bb432b19091e67f459507c72e5921c071354e215d043cef"
       },
       {
-        "file": "vue/humanize-CKGJx2Za.js",
+        "file": "vue/humanize-DIp6MJgY.js",
         "bytes": 3633,
-        "sha256": "4a49f3a755ea415cf8a6c7e4a0088a4b600fb283d36f86d26d524a2e96463bf7"
+        "sha256": "e6a3d33a662f39cb82457190feebba3c7c951b3a63286960da074197c10cc779"
       },
       {
-        "file": "vue/index-6wx866s0.js",
+        "file": "vue/index-CYbqpqT7.css",
+        "bytes": 311547,
+        "sha256": "eca42374a2d9c173b828b9bcd4eeb2e1e7ac50d5e9bba47a396fc8aa82a1e21c"
+      },
+      {
+        "file": "vue/index-DDj4UZ50.js",
         "bytes": 1466,
-        "sha256": "3cbfa8864d09ae33fa67751c36f5cb7f5bfddac9c75ae1748f35f183c56e44fa"
+        "sha256": "5c42a47d7336963ee388522c02dd0c8919c46bf348c957c47945c6b7f98c7672"
       },
       {
-        "file": "vue/index-BhEPrbQP.css",
-        "bytes": 309856,
-        "sha256": "f6388804141daf59e405d799bf91775f12161d91d571081a26b9e904733e7de9"
-      },
-      {
-        "file": "vue/index-TPXSXlib.js",
-        "bytes": 230614,
-        "sha256": "e0abe711e00414076b93c8923582316b5c693bf872d8baddfe7683e93c131db8"
+        "file": "vue/index-DHYAxTsn.js",
+        "bytes": 231263,
+        "sha256": "01977a83be9bbea107efd91f1021dd28483a1c50bbc21b511cde29657035ffef"
       },
       {
         "file": "vue/inter-latin-wght-normal-B-_oQOMI.woff2",
@@ -31419,9 +31419,9 @@
         "sha256": "310e65da63933201c3381173106418442de6441742594001290b4056abbc9ed8"
       },
       {
-        "file": "vue/panel-DANsAiJP.js",
+        "file": "vue/panel-BTedEKx-.js",
         "bytes": 5394,
-        "sha256": "6c1f4e09ed1256c1311ed8f5209277a7f336ad0595b8a0bcfb79117cc1d2e182"
+        "sha256": "55dbd7b82aa02228bd5e9efc2dcb4a149ea52e7aa61ad609cb0f3927497c6a2b"
       },
       {
         "file": "vue/prompt-D8LbF585.js",
@@ -31429,24 +31429,24 @@
         "sha256": "0eee87716dd03dcbb3b6cc13a6357ccbfbe8f2787acb475affd855c76ff5c20e"
       },
       {
-        "file": "vue/prosemirror-plain-DwaMnl0s.js",
+        "file": "vue/prosemirror-plain-BWF6PIQy.js",
         "bytes": 3033,
-        "sha256": "e5fe454dfe0263b21b29c5b792be6e54a24557afa1ec56a22544906d6c337028"
+        "sha256": "8b54558083c371bedead9a29ba3f09532143ac44d339f110a03465a55754c474"
       },
       {
-        "file": "vue/store-DcK1_Awf.js",
+        "file": "vue/store-SSFrWHjK.js",
         "bytes": 4412,
-        "sha256": "a91d6c05ae395faef1c9119c820fcf535df47b8db723786640a4972fcd70b5d1"
+        "sha256": "424f1787ae7533a3b5aa02fa412a857a0f67dc8ff9d32cb9cbc6f6aab210b69e"
       },
       {
-        "file": "vue/targets-3Qc7FF8b.js",
+        "file": "vue/targets-LxVyBNbF.js",
         "bytes": 343,
-        "sha256": "b6ad25e91cdb334703753321fd499870e9e3f33dc1b0880cdf2407271e4722b0"
+        "sha256": "55094768f3abb1ea59c6f36ecd49d78646bd72982c923b0094899f769eb81223"
       },
       {
-        "file": "vue/text-models-VLSoerkF.js",
+        "file": "vue/text-models-C9J63Y5L.js",
         "bytes": 3005,
-        "sha256": "840a5e77c08e79a3d6a85fe3581dab6d2496a6c769c97fb2c035a3fae480fc72"
+        "sha256": "0462d4ad0f5d4864a39867e0fbf68fcc0027c59c54168d3c7cc1c3b0bf7f7f68"
       },
       {
         "file": "vue/vendor-editor-V_PTgCK4.js",
@@ -31464,14 +31464,14 @@
         "sha256": "c2df3e1e578e01fe666920488ed4e331d6892dc32b67e7e1ee5a56e646adb7ee"
       },
       {
-        "file": "vue/versioned-draft-B77SFYAx.js",
+        "file": "vue/versioned-draft-D3FxaspY.js",
         "bytes": 1957,
-        "sha256": "c73c40a14129d979e8952bff7d0f0d204b96f966a1547eacea1e67aaf481f951"
+        "sha256": "ab45eea53e5bc9459c305c23ac2d94b8fb6688876342cbfe70b96f9b580d55a7"
       },
       {
-        "file": "vue/visits-Dof96ne7.js",
+        "file": "vue/visits-BUEwEkxs.js",
         "bytes": 2507,
-        "sha256": "fac5bb595e742bd0746dc7d12efa36d1a83e1ccda88c9ae560b0d7f54c5a9bbf"
+        "sha256": "67ae28076c9b4ea941591a11f6a9d93be7a1ed706b8b9144cd648b2b49053408"
       }
     ]
   }

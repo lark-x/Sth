@@ -227,6 +227,11 @@ test('手机上半区速记避开软键盘，保存后可通过全站搜索打�
   await button(appearance, '标准').first().press('Enter');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'day');
   assert.equal(await page.locator('html').getAttribute('data-size'), 'normal');
+  const densityGroup = appearance.getByRole('group', { name: '界面密度' });
+  await button(densityGroup, '舒展').press('Enter');
+  assert.equal(await page.locator('html').getAttribute('data-density'), 'comfortable');
+  await button(densityGroup, '紧凑').press('Enter');
+  assert.equal(await page.locator('html').getAttribute('data-density'), 'compact');
   const connections = page.locator('a[href="/settings/connections"]');
   await connections.waitFor();
   await screenshot(page, 'mobile', 'settings');

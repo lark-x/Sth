@@ -580,14 +580,14 @@ onBeforeUnmount(() => {
 
         <!-- 无框连续纸面画布 -->
         <div
-          class="flex flex-1 flex-col px-6 sm:px-8 md:px-10 md:pt-10 md:pb-10 lg:px-14 lg:pt-12 lg:pb-12"
-          :class="immersive ? 'pt-6 pb-safe' : 'pt-3 pb-10'"
+          class="flex flex-1 flex-col px-5 sm:px-8 md:px-10 md:pt-10 md:pb-10 lg:px-14 lg:pt-12 lg:pb-12"
+          :class="immersive ? 'pt-6 pb-safe' : 'pt-5 pb-10'"
         >
           <div
             class="mx-auto flex w-full flex-1 flex-col"
             :class="compare ? 'max-w-7xl' : 'atelier-paper-frame'"
           >
-            <div class="flex w-full flex-1 flex-col space-y-5" :class="compare ? '' : 'reader-measure'">
+            <div class="flex w-full flex-1 flex-col space-y-3.5" :class="compare ? '' : 'reader-measure'">
               <div v-if="actionError" role="alert" class="rounded-xl border border-line bg-side p-4 text-ui text-brand">{{ actionError }}</div>
               <p v-if="notice" role="status" class="text-ui text-ink-2">{{ notice }}</p>
 
@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
                   <Button variant="outline" size="sm" class="rounded-lg" :disabled="active.loading" @click="refreshActiveScene()">重新读取本幕</Button>
                 </div>
                 <template v-if="active.loaded && active.scene && buffer">
-                  <div v-if="!immersive" class="space-y-2 md:border-b md:border-line md:pb-5">
+                  <div v-if="!immersive" class="space-y-1.5 md:border-b md:border-line md:pb-5">
                     <label :for="`${uid}-title`" class="sr-only">本幕标题</label>
                     <Input
                       :id="`${uid}-title`"
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
                       :maxlength="300"
                       :readonly="locked || active.titleWrite.conflict || (!desktop && !mobileEditing)"
                       placeholder="无标题场景"
-                      class="h-auto rounded-none border-0 bg-transparent px-0 py-0.5 text-title font-semibold shadow-none focus-visible:ring-0"
+                      class="h-auto rounded-none border-0 bg-transparent px-0 py-0.5 text-title font-bold tracking-tight shadow-none focus-visible:ring-0"
                       :aria-invalid="!!active.titleWrite.error"
                       :aria-describedby="active.titleWrite.error ? `${uid}-title-error` : undefined"
                       @update:model-value="onStoryEditTitle(active, String($event))"
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
                   <div
                     v-else
                     data-story-prose-wrap
-                    class="flex flex-1 flex-col space-y-2 pt-2"
+                    class="flex flex-1 flex-col space-y-2 pt-1.5"
                     @click="onProseContainerClick"
                   >
                     <label :for="`${uid}-body`" class="sr-only">本幕正文</label>
@@ -751,19 +751,6 @@ onBeforeUnmount(() => {
           </k-button>
         </template>
         <template v-else>
-          <k-button
-            v-if="!compare"
-            inline
-            small
-            rounded
-            :colors="KONSTA_ACCENT_BUTTON_COLORS"
-            class="h-9.5 shrink-0 gap-1.5 px-4 font-medium"
-            aria-label="进入编辑"
-            :disabled="locked || buffer.write.conflict"
-            @click="enterMobileEdit"
-          >
-            <PencilIcon class="size-4" aria-hidden="true" />编辑
-          </k-button>
           <Button v-if="selectionText.trim() && selectionText.length <= 12000 && clean" variant="ghost" size="icon" aria-label="选段构思画面"
             class="size-10 rounded-full text-ink-2" @pointerdown.prevent @click="composeSelection">
             <ImagePlus class="size-4.5" aria-hidden="true" />
@@ -773,10 +760,23 @@ onBeforeUnmount(() => {
             aria-label="版本与操作" :aria-expanded="mobileSheetOpen" @click="mobileSheetOpen = !mobileSheetOpen">
             <Layers class="size-4.5" aria-hidden="true" />版本
           </Button>
-          <Button :id="uid + '-settings'" type="button" variant="ghost" class="ml-auto min-h-10 rounded-full px-3 text-ui text-ink-2"
+          <Button :id="uid + '-settings'" type="button" variant="ghost" class="min-h-10 rounded-full px-3 text-ui text-ink-2"
             aria-label="本幕设定" :disabled="locked" :aria-expanded="drawerOpen" :aria-controls="uid + '-drawer'" @click="toggleDrawer">
             <SlidersHorizontal class="size-4.5" aria-hidden="true" />设定
           </Button>
+          <k-button
+            v-if="!compare"
+            inline
+            small
+            rounded
+            :colors="KONSTA_ACCENT_BUTTON_COLORS"
+            class="ml-auto h-9.5 shrink-0 gap-1.5 px-4 font-medium"
+            aria-label="进入编辑"
+            :disabled="locked || buffer.write.conflict"
+            @click="enterMobileEdit"
+          >
+            <PencilIcon class="size-4" aria-hidden="true" />编辑
+          </k-button>
         </template>
       </div>
 

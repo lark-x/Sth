@@ -15,9 +15,13 @@
 
 .ios-group {
   background-color: var(--grouped-card);
-  border-radius: 1rem;
+  border-radius: var(--card-radius);
   box-shadow: var(--grouped-shadow);
   overflow: hidden;
+}
+
+.k-list.rounded-3xl {
+  border-radius: var(--card-radius);
 }
 
 .ios-list > :not(:first-child) {

@@ -12,11 +12,13 @@
     }
 
     var theme = saved.theme === 'night' ? 'night' : 'day'
+    var density = /^(compact|comfortable)$/.test(saved.density) ? saved.density : 'compact'
     var size = /^(small|normal|large|xl)$/.test(saved.size) ? saved.size : 'normal'
     var measure = /^(short|normal|wide)$/.test(saved.measure) ? saved.measure : 'normal'
     var spacing = /^(compact|normal|relaxed)$/.test(saved.spacing) ? saved.spacing : 'normal'
 
     root.dataset.theme = theme
+    root.dataset.density = density
     root.classList.toggle('dark', theme === 'night')
     root.dataset.size = size
     root.dataset.measure = measure
