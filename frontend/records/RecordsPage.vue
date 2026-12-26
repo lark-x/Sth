@@ -1,16 +1,18 @@
 <script setup lang="ts">
 // 碎片工作室与全部记录页（/diaries、/diaries/new、/diaries/:id、/diaries/:id?revision=N）。
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createReusableTemplate, useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
+  NotebookIcon,
+  ArrowRightIcon,
   DocumentDuplicateIcon as Copy,
   LinkIcon as Link2,
   EllipsisHorizontalIcon as MoreHorizontal,
   PlusIcon as Plus,
   ArrowDownOnSquareIcon as Save,
   SparklesIcon as Sparkles,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,9 +25,8 @@ import { dayLabel } from '../lib/time'
 import { useMobilePanel, useRouter } from '../navigation/context'
 import DiaryBacklinks from '../writing/DiaryBacklinks.vue'
 import LastEditor from '../writing/LastEditor.vue'
+import MobileDocumentTitle from '../writing/MobileDocumentTitle.vue'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
-import MobileStack from '../layouts/MobileStack.vue'
-import { CROSS_ROUTE_STACK_KEY } from '../layouts/use-back-scroll'
 import { useVisit } from '../layouts/visits'
 import { useRecordBatch } from './batch'
 import BatchDialog from './BatchDialog.vue'
@@ -41,12 +42,14 @@ import {
   RECORDS,
   acceptRecordRefresh,
   editRecordDraft,
+  flushRecord,
   isRecordDirty,
   loadRecordList,
   loadRecordMeta,
   loadRelated,
   openRecord,
   organizeCurrentRecord,
+  registerRecordAutoCreated,
   reloadConflictRecord,
   resolveConflictKeepMine,
   resolveConflictUseServer,
@@ -55,9 +58,8 @@ import {
 } from './store'
 
 const props = defineProps<{ id?: string; revision?: number; annotation?: string }>()
-const { navigate, back, openSearch, replace: replaceRoute } = useRouter()
+const { navigate, openSearch, replace: replaceRoute, navDirection, skipNextTransition } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
-const crossRouteOwned = inject(CROSS_ROUTE_STACK_KEY, ref(false))
 const [DefineRelations, RelationsButton] = createReusableTemplate()
 const [DefineRecordEditor, RecordEditorPane] = createReusableTemplate()
 const detailsOpen = useMobilePanel('record')
@@ -97,7 +99,6 @@ const scopeLabel = computed(() => {
 })
 const filtersOpen = ref(false)
 const filterSummary = computed(() => [
-  RECORDS.filter === 'unused' ? '还没编入' : RECORDS.filter === 'used' ? '已入篇' : '',
   RECORDS.scope !== 'all' && scopeLabel.value,
   RECORDS.activeClusterId && (RECORDS.activeClusterDetail?.title || '故事团'),
   RECORDS.activeTag && '#' + RECORDS.activeTag,
@@ -133,6 +134,8 @@ const filteredItems = computed(() => {
   )
 })
 
+const previewRecord = computed(() => filteredItems.value[0])
+
 const mobileGroups = computed(() => {
   const groups = new Map<string, Diary[]>()
   for (const item of filteredItems.value) {
@@ -147,11 +150,11 @@ const mobileGroups = computed(() => {
 
 const emptyListText = computed(() =>
   RECORDS.query.trim() || RECORDS.activeTag || RECORDS.activeClusterId || RECORDS.scope !== 'all'
-    ? '当前筛选条件下没有匹配的碎片。'
+    ? '没有符合条件的记录。'
     : RECORDS.filter === 'unused'
       ? '记录都已经编进故事了。'
       : RECORDS.filter === 'used'
-        ? '还没有已经编入故事的记录。'
+        ? '还没有编入故事的记录。'
         : '还没有记录，写下一句话就能保存。',
 )
 
@@ -175,9 +178,22 @@ const visitContent = computed(() => {
 useVisit(visitContent, recordScroll)
 
 const showEditorOnMobile = computed(() => !!props.id)
-const mobileClosing = ref(false)
-const mobileRecordActive = computed(() => showEditorOnMobile.value || mobileClosing.value)
-const renderCrossRouteEditor = computed(() => !desktop.value && crossRouteOwned.value && showEditorOnMobile.value)
+const mobileTransition = computed(() => {
+  if (skipNextTransition.value) return ''
+  return navDirection.value === 'pop' ? 'nav-pop' : 'nav-push'
+})
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 const suggestedCount = computed(() => RECORDS.related?.suggested.length ?? 0)
 const relationTotalCount = computed(() => {
@@ -335,24 +351,22 @@ watch(
   ([id, rev], previous) => {
     // Saving a new note replaces the URL while its selection or lookup is still active.
     if (previous?.[0] === 'new' && id === RECORDS.loaded?.noteId && id === RECORDS.currentKey && !rev) return
+    if (!desktop.value && !id && previous?.[0]) {
+      relationsOpen.value = false
+      return
+    }
     titleFocused.value = false
     bodySession.value++
     copied.value = false
     copyFallback.value = ''
     if (!id || id === 'new') relationsOpen.value = false
-    if (!desktop.value && !id && previous?.[0] && !crossRouteOwned.value) {
-      mobileClosing.value = true
-      return
-    }
-    mobileClosing.value = false
     void openRecord(id, rev)
   },
   { immediate: true },
 )
 
-function onMobileEditorAfterLeave() {
-  if (!showEditorOnMobile.value && mobileClosing.value) {
-    mobileClosing.value = false
+function onMobileAfterLeave() {
+  if (!desktop.value && !props.id && RECORDS.currentKey) {
     void openRecord(undefined, undefined)
   }
 }
@@ -374,6 +388,9 @@ async function refreshFromLive(refreshDiary: boolean) {
 }
 
 onMounted(() => {
+  registerRecordAutoCreated(createdId => {
+    if (!disposed && props.id === 'new') replaceRoute(`/diaries/${encodeURIComponent(createdId)}`)
+  })
   if (LIBRARY.state === 'error') void loadLibrary()
   void loadRecordMeta()
   void loadRecordList()
@@ -391,6 +408,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  registerRecordAutoCreated(undefined)
+  void flushRecord()
   clearTimeout(liveTimer)
   unsubscribeLiveEvents?.()
   STUDIO_SHELL.mobileChromeMode = 'tabs'
@@ -420,17 +439,12 @@ onBeforeUnmount(() => {
   </DefineRelations>
 
   <DefineRecordEditor>
-    <main
-      ref="recordScroll"
-      aria-label="记录内容"
-      class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-paper max-md:overscroll-y-contain md:scroll-py-0"
-      @keydown="onEditorKeydown"
-    >
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-reading-paper md:bg-paper" @keydown="onEditorKeydown">
       <header
-        v-if="!desktop && mobileRecordActive"
+        v-if="!desktop"
         ref="header"
         data-record-header
-        class="mobile-header sticky top-0 z-20 flex-none bg-paper"
+        class="mobile-header flex-none bg-reading-paper"
       >
         <MobileBackButton fallback="/diaries" />
         <h1 class="mobile-title">{{ props.id === 'new' ? '新记录' : '记录' }}</h1>
@@ -447,7 +461,7 @@ onBeforeUnmount(() => {
           >
             {{ RECORDS.write.saving ? '保存中' : RECORDS.write.uncertain ? '核对' : '保存' }}
           </Button>
-          <span v-else role="status" data-record-status
+          <span v-else-if="props.id !== 'new' || RECORDS.write.conflict || RECORDS.readonly" role="status" data-record-status
             class="max-w-16 truncate pl-2.5 text-meta text-ink-3 sm:max-w-36"
             :class="RECORDS.write.conflict && 'text-brand'" :title="saveStatusText">
             {{ RECORDS.write.conflict ? '版本冲突' : RECORDS.readonly ? '只读' : saveStatusText }}
@@ -466,13 +480,18 @@ onBeforeUnmount(() => {
           </Button>
         </div>
       </header>
+      <main
+        ref="recordScroll"
+        aria-label="记录内容"
+        class="mobile-record-detail scroll-sth flex min-h-0 min-w-0 flex-1 scroll-py-16 flex-col overflow-y-auto bg-reading-paper max-md:overscroll-y-contain md:scroll-py-0 md:bg-paper"
+      >
 
       <div
-        class="mx-auto flex w-full max-w-4xl flex-col"
-        :class="desktop ? 'min-h-full flex-auto px-5 sm:px-8 md:py-8 lg:px-12' : 'min-h-0 flex-1 px-4 pb-0 pt-3'"
+        class="mx-auto flex w-full flex-col"
+        :class="desktop ? 'min-h-full max-w-[calc(var(--reader-width)+6rem)] flex-auto px-6 md:py-7 lg:px-12' : 'min-h-0 flex-1 px-[var(--record-inset)] pt-3'"
       >
         <div
-          v-if="desktop"
+          v-if="desktop && props.id"
           ref="header"
           data-record-header
           class="mb-4 flex flex-none items-center justify-between gap-2 border-b border-line pb-2.5"
@@ -517,13 +536,31 @@ onBeforeUnmount(() => {
           <p class="select-all whitespace-pre-wrap break-words text-meta text-ink-2">{{ copyFallback }}</p>
         </div>
 
-        <div v-if="!props.id" class="my-auto space-y-3 py-12 text-center">
-          <h2 class="text-head font-semibold text-ink">随手记一笔，或者从左侧选一条记录</h2>
-          <p class="text-ui text-ink-2">标题、日期、作品归属都可以留空；打开右上方「关联与线索」可随时把零散片段串起来。</p>
-          <Button type="button" class="min-h-11 rounded-lg px-5 sm:min-h-9" @click="navigate('/diaries/new')">
-            <Plus class="size-4" aria-hidden="true" />新建记录
-          </Button>
-        </div>
+        <template v-if="!props.id && desktop">
+          <article v-if="previewRecord" aria-label="记录预览" class="space-y-5">
+            <div class="flex min-w-0 items-center gap-3 border-b border-line pb-3 text-ui text-ink-2">
+              <span class="shrink-0">记录预览</span>
+              <span v-if="previewRecord.projectId" class="truncate">{{ projectNameById.get(previewRecord.projectId) }}</span>
+              <Button type="button" variant="default" class="ml-auto" @click="openItem(previewRecord.noteId)">
+                打开记录 <ArrowRightIcon aria-hidden="true" />
+              </Button>
+            </div>
+            <h2 v-if="previewRecord.title && !previewRecord.untitled" class="text-title font-semibold text-balance [overflow-wrap:anywhere]">
+              {{ previewRecord.title }}
+            </h2>
+            <p class="line-clamp-[12] text-[length:var(--reader-size)] leading-[var(--reader-leading)] whitespace-pre-wrap [overflow-wrap:anywhere]">{{ previewRecord.body }}</p>
+          </article>
+          <p v-else-if="RECORDS.listState === 'loading'" role="status" class="my-auto text-center text-ui text-ink-2">正在读取记录…</p>
+          <div v-else class="workspace-empty my-auto">
+            <NotebookIcon aria-hidden="true" />
+            <h2 class="text-head font-semibold text-ink">{{ RECORDS.listState === 'error' ? '无法读取记录' : emptyListText }}</h2>
+            <Button v-if="RECORDS.query" type="button" variant="outline" @click="RECORDS.query = ''">清除搜索</Button>
+            <Button v-else-if="filterSummary || RECORDS.filter !== 'all'" type="button" variant="outline" @click="clearFilters">查看全部记录</Button>
+            <Button v-else type="button" variant="default" @click="navigate('/diaries/new')">
+              <Plus aria-hidden="true" />新建记录
+            </Button>
+          </div>
+        </template>
 
         <p v-else-if="RECORDS.detailState === 'loading'" role="status" class="py-8 text-ui text-ink-3">正在读取记录…</p>
 
@@ -561,13 +598,15 @@ onBeforeUnmount(() => {
           <div class="flex min-h-0 flex-1 flex-col gap-3">
             <div v-if="desktop || RECORDS.title || titleFocused">
               <label for="record-title" class="sr-only">记录标题（可选）</label>
-              <Input
+              <component
+                :is="desktop ? Input : MobileDocumentTitle"
                 id="record-title"
                 @focus="titleFocused = true" @blur="titleFocused = false"
                 :model-value="RECORDS.title"
                 :readonly="RECORDS.readonly"
                 placeholder="标题（可选）"
-                class="h-auto min-h-11 border-0 bg-transparent px-0 text-title font-semibold shadow-none focus-visible:ring-0"
+                :class="desktop ? 'h-auto min-h-11 border-0 bg-transparent px-0 text-title font-semibold shadow-none focus-visible:ring-0' : undefined"
+                @next="bodyRef?.focusStart()"
                 @update:model-value="editRecordDraft({ title: String($event) })"
               />
             </div>
@@ -593,10 +632,12 @@ onBeforeUnmount(() => {
           <DiaryBacklinks v-if="desktop && RECORDS.loaded" :refresh="backlinkRefresh" :project-id="RECORDS.loaded.projectId" :note-id="RECORDS.loaded.noteId" :revision="RECORDS.loaded.revision" />
           <RecordSheet v-if="!desktop && detailsOpen" title="记录详情" close-label="关闭记录详情" @close="closeDetails" @keydown="onEditorKeydown">
             <div class="space-y-3">
-              <label class="flex items-center gap-3 text-row text-ink-2">
-                <span class="shrink-0">标题</span>
-                <Input :model-value="RECORDS.title" :readonly="RECORDS.readonly" placeholder="添加标题"
-                  class="border-transparent bg-chip/65 text-ink" @update:model-value="editRecordDraft({ title: String($event) })" />
+              <label class="flex items-start gap-3 text-row text-ink-2">
+                <span class="flex min-h-11 shrink-0 items-center">标题</span>
+                <span class="min-w-0 flex-1 rounded-lg bg-chip/65 px-2.5 focus-within:ring-2 focus-within:ring-ring/35">
+                  <MobileDocumentTitle compact :model-value="RECORDS.title" :readonly="RECORDS.readonly" placeholder="添加标题"
+                    @update:model-value="editRecordDraft({ title: $event })" />
+                </span>
               </label>
               <RecordPropertiesBar
                 :desktop="false"
@@ -625,7 +666,8 @@ onBeforeUnmount(() => {
           </RecordSheet>
         </template>
       </div>
-    </main>
+      </main>
+    </div>
   </DefineRecordEditor>
 
   <div data-records-page class="flex min-h-0 flex-1 overflow-hidden bg-paper text-ink">
@@ -654,16 +696,11 @@ onBeforeUnmount(() => {
       />
       <RecordEditorPane />
     </template>
-    <RecordEditorPane v-else-if="renderCrossRouteEditor" />
-    <MobileStack
-      v-else
-      :open="showEditorOnMobile"
-      :has-blocking-leave="() => isRecordDirty()"
-      @back="opts => back('/diaries', opts)"
-      @after-leave="onMobileEditorAfterLeave"
-    >
-      <template #underlay>
+    <div v-else class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <Transition :name="mobileTransition" @before-leave="onBeforeLeave" @enter="onEnter" @after-leave="onMobileAfterLeave">
         <RecordsListMobile
+          v-if="!showEditorOnMobile"
+          key="records-list"
           v-model:filters-open="filtersOpen"
           :active-id="props.id"
           :show-editor-on-mobile="showEditorOnMobile"
@@ -691,11 +728,9 @@ onBeforeUnmount(() => {
           @reload-meta="loadRecordMeta"
           @reload-list="loadRecordList"
         />
-      </template>
-      <template #top>
-        <RecordEditorPane />
-      </template>
-    </MobileStack>
+        <RecordEditorPane v-else key="records-editor" />
+      </Transition>
+    </div>
 
     <RecordRelationsDrawer
       v-if="RECORDS.loaded"
@@ -720,27 +755,23 @@ onBeforeUnmount(() => {
 <style scoped>
 @media (max-width: 63.999rem) {
   .mobile-record-detail {
+    --record-inset: max(1rem, (100vw - var(--reader-width)) / 2);
     scroll-padding-bottom: calc(var(--spacing) * 20);
   }
 
-  .mobile-record-detail > .mobile-header {
-    position: sticky;
-    top: 0;
-  }
-
   .mobile-record-detail :deep([data-annotation-toolbar]) {
-    margin-right: calc(var(--spacing) * -4);
-    margin-left: calc(var(--spacing) * -4);
-    padding: calc(var(--spacing) * 2) var(--spacing) 0;
-    background-color: var(--paper);
+    margin-inline: calc(-1 * var(--record-inset));
+    padding: 0.5rem calc(var(--record-inset) - 0.25rem) max(0.5rem, env(safe-area-inset-bottom, 0px));
+    background-color: var(--reading-paper);
+    border-top: 1px solid var(--line);
   }
 
-  .mobile-record-detail :deep([data-annotation-toolbar] > div) {
-    margin-bottom: calc(var(--spacing) * 3);
+  :root[data-mobile-keyboard="open"] .mobile-record-detail :deep([data-annotation-toolbar]) {
+    padding-bottom: calc(var(--spacing) * 1.5);
   }
 
   .mobile-record-detail :deep([data-annotation-detail]) {
-    padding-bottom: calc(var(--spacing) * 3);
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

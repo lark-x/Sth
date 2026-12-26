@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, BookOpenIcon as Library, MinusIcon as Minus, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles } from '@/components/icons/solar'
+import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, BookOpenIcon as Library, MinusIcon as Minus, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles } from '@/components/icons'
 import { AtelierCheckbox } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {
@@ -68,7 +68,7 @@ function onPickerEnter(event: KeyboardEvent): void {
 
 <template>
   <div ref="paper" class="scroll-sth min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto w-full max-w-4xl px-4 pb-28 pt-5 sm:px-6 sm:pb-16 lg:px-10 lg:pt-8">
+    <div class="mx-auto w-full max-w-4xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-8 lg:px-10">
       <Button
         variant="ghost"
         size="sm"
@@ -107,16 +107,15 @@ function onPickerEnter(event: KeyboardEvent): void {
       </div>
 
       <template v-else-if="state.question">
-        <section class="rounded-2xl border border-line bg-accent-brand-soft/40 p-5 sm:p-6">
+        <section class="border-b border-line pb-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-cap font-semibold uppercase tracking-[0.14em] text-accent-brand">保留的问题</p>
-              <h1 class="page-title mt-2 break-words">{{ state.question.title }}</h1>
+              <h1 class="page-title text-balance [overflow-wrap:anywhere]">{{ state.question.title }}</h1>
               <p class="mt-2 text-meta text-ink-3">
                 修订 {{ state.question.revision }} · {{ state.question.stories.length }} 则故事 · {{ state.question.notes.length }} 条感想
               </p>
             </div>
-            <Button class="min-h-11 rounded-lg sm:min-h-8" @click="continueSearch">
+            <Button variant="default" class="min-h-11 rounded-xl md:min-h-10" @click="continueSearch">
               <Search class="size-4" aria-hidden="true" />继续查找
             </Button>
           </div>

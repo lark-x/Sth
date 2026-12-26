@@ -4,27 +4,32 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   BookmarkIcon as Bookmark,
   BookOpenIcon as BookOpen,
+  BooksIcon,
   QuestionMarkCircleIcon as CircleHelp,
   ArrowUturnLeftIcon as CornerDownLeft,
+  EllipsisHorizontalIcon as Ellipsis,
   DocumentTextIcon as FileText,
   PhotoIcon as ImageIcon,
   LinkIcon as Link2,
   MapPinIcon as MapPin,
-  BookOpenIcon as NotebookPen,
+  NotebookIcon,
   SwatchIcon as Palette,
   PlusIcon as Plus,
   MagnifyingGlassIcon as Search,
-  AdjustmentsHorizontalIcon as SlidersHorizontal,
+  FilterIcon,
   UserIcon as User,
   XMarkIcon as X,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { assetContentHref } from '../api/assets'
 import { callOperation, describe } from '../api/invoke'
 import type { ResourceKind, ReviewStatus, SearchItem } from '../api/provenance-types'
+import { currentVisit, forgetVisit, visitHref, visitKey, visits, type Visit } from '../layouts/visits'
 import { openCreation } from '../library/creation'
+import { projectTitle } from '../library/library'
 import { useRouter } from '../navigation/context'
 import { workbenchHref } from '../router'
 import { reader, themes } from '../workbench/reading'
+import { AtelierActionSheet, type ActionSheetItem } from './atelier'
 import ProvenanceBadge from './ProvenanceBadge.vue'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
@@ -81,7 +86,7 @@ const kindLabels: Record<ResourceKind, string> = {
 }
 
 const kindIcons: Record<ResourceKind, typeof Search> = {
-  project: BookOpen,
+  project: BooksIcon,
   character: User,
   entity: MapPin,
   chapter: BookOpen,
@@ -92,7 +97,7 @@ const kindIcons: Record<ResourceKind, typeof Search> = {
   fact: Bookmark,
   asset: ImageIcon,
   source: Link2,
-  diary: NotebookPen,
+  diary: NotebookIcon,
 }
 
 const query = ref('')
@@ -101,7 +106,7 @@ const statusKey = ref<'all' | ReviewStatus>('all')
 const filtersOpen = ref(false)
 const loading = ref(false)
 const error = ref('')
-const items = ref<SearchItem[]>([])
+const searchResults = ref<SearchItem[]>([])
 const total = ref(0)
 const selectedIndex = ref(0)
 const settledKey = ref('')
@@ -126,6 +131,123 @@ const searchKey = computed(() => `${query.value.trim().toLocaleLowerCase()}\u000
 const emptyQuery = computed(() => !query.value.trim())
 const showQuickActions = computed(() => !props.embedded && !query.value.trim() && kindKey.value === 'all' && statusKey.value === 'all')
 
+// 移动端内嵌搜索承接本地最近访问（置顶、改名、移除），替代旧左侧抽屉。
+const visitKindIcons = {
+  art: ImageIcon,
+  project: BooksIcon,
+  scene: FileText,
+  story: BookOpen,
+  question: CircleHelp,
+  character: User,
+  entity: MapPin,
+  diary: NotebookIcon,
+} as const
+const visitKindLabels = {
+  art: '构思',
+  project: '作品',
+  scene: '正文',
+  story: '故事',
+  question: '问题',
+  character: '人物',
+  entity: '设定',
+  diary: '记录',
+} as const
+const visitMenu = ref('')
+const activeVisit = ref<Visit | null>(null)
+const visitSheetOpen = computed({
+  get: () => Boolean(activeVisit.value),
+  set: value => {
+    if (!value) {
+      activeVisit.value = null
+      visitMenu.value = ''
+    }
+  },
+})
+const visitSheetItems = computed<ActionSheetItem[]>(() => {
+  const item = activeVisit.value
+  if (!item) return []
+  return [
+    { id: 'pin', label: item.pinned ? '取消置顶' : '置顶', group: 0 },
+    { id: 'rename', label: '修改侧栏名称', group: 0 },
+    { id: 'remove', label: '从最近访问移除', destructive: true, group: 1 },
+  ]
+})
+const editingVisit = ref('')
+const visitAlias = ref('')
+const showAllRecentVisits = ref(false)
+
+function openVisitSheet(item: Visit) {
+  activeVisit.value = item
+  visitMenu.value = visitKey(item)
+}
+
+function onVisitSheetSelect(id: string) {
+  const item = activeVisit.value
+  if (!item) return
+  if (id === 'pin') item.pinned = !item.pinned
+  else if (id === 'rename') {
+    void nextTick(() => renameVisit(item))
+  } else if (id === 'remove') forgetVisit(item)
+}
+
+const matchedVisits = computed(() => {
+  if (!props.embedded || hasFilters.value) return []
+  const needle = query.value.trim().toLocaleLowerCase()
+  if (!needle) return visits.value
+  return visits.value.filter(item =>
+    [item.alias, item.title, visitKindLabels[item.kind], projectTitle(item.projectId)]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(needle),
+  )
+})
+const pinnedVisits = computed(() => matchedVisits.value.filter(item => item.pinned))
+const recentVisits = computed(() => matchedVisits.value.filter(item => !item.pinned))
+const visibleRecentVisits = computed(() =>
+  showAllRecentVisits.value || !emptyQuery.value ? recentVisits.value : recentVisits.value.slice(0, 10),
+)
+const hasMoreRecentVisits = computed(() =>
+  emptyQuery.value && !showAllRecentVisits.value && recentVisits.value.length > 10,
+)
+const visitGroups = computed(() => {
+  const rows: [string, Visit[]][] = []
+  if (pinnedVisits.value.length) rows.push(['置顶', pinnedVisits.value])
+  if (visibleRecentVisits.value.length) rows.push(['最近访问', visibleRecentVisits.value])
+  return rows
+})
+
+function focusVisitManage(key: string) {
+  void nextTick(() => {
+    const buttons = Array.from(listEl.value?.querySelectorAll<HTMLElement>('[data-manage]') ?? [])
+    buttons.find(btn => btn.dataset.manage === key)?.focus({ preventScroll: true })
+  })
+}
+
+function renameVisit(item: Visit) {
+  editingVisit.value = visitKey(item)
+  visitAlias.value = item.alias || item.title
+  void nextTick(() => listEl.value?.querySelector<HTMLInputElement>('[data-alias]')?.select())
+}
+
+function saveVisitAlias(item: Visit) {
+  const key = visitKey(item)
+  item.alias = visitAlias.value.trim() || undefined
+  editingVisit.value = ''
+  focusVisitManage(key)
+}
+
+function cancelVisitRename(item: Visit) {
+  editingVisit.value = ''
+  visitAlias.value = ''
+  focusVisitManage(visitKey(item))
+}
+
+function openVisit(item: Visit) {
+  const href = visitHref(item)
+  if (!href) return
+  navigate(href, { transition: 'push', replace: emptyQuery.value && !hasFilters.value })
+}
+
 function cycleTheme() {
   const order = ['day', 'night'] as const
   const current = order.indexOf(reader.theme as (typeof order)[number])
@@ -140,7 +262,7 @@ const quickActions = computed<QuickAction[]>(() => {
       id: 'new-note',
       label: '新建记录',
       hint: '随手记',
-      icon: NotebookPen,
+      icon: NotebookIcon,
       run: () => {
         open.value = false
         navigate('/diaries/new')
@@ -178,6 +300,12 @@ const quickActions = computed<QuickAction[]>(() => {
   ]
 })
 
+const items = computed(() => {
+  if (!emptyQuery.value || !visitGroups.value.length) return searchResults.value
+  const visibleKeys = new Set(visitGroups.value.flatMap(([, rows]) => rows.map(visitKey)))
+  return searchResults.value.filter(item => !visibleKeys.has(`${item.resourceKind}:${item.resourceId}`))
+})
+
 const totalSelectable = computed(() => quickActions.value.length + items.value.length)
 
 watch([quickActions, items], () => {
@@ -199,7 +327,7 @@ async function runSearch() {
       limit: 30,
     })
     if (disposed || ticket !== seq || !open.value) return
-    items.value = result.items
+    searchResults.value = result.items
     total.value = result.total
     selectedIndex.value = 0
     settledKey.value = requestKey
@@ -217,7 +345,7 @@ function scheduleSearch(immediate = false) {
   if (!open.value) return
   // A result for the last query can lead to the same diary without its annotation.
   seq++
-  items.value = []
+  searchResults.value = []
   settledKey.value = ''
   loading.value = true
   if (immediate) void runSearch()
@@ -233,6 +361,8 @@ watch(open, isOpen => {
     clearTimeout(timer)
     seq++
     loading.value = false
+    visitMenu.value = ''
+    editingVisit.value = ''
   }
 }, { immediate: true })
 
@@ -243,6 +373,15 @@ watch([query, kindKey, statusKey], () => {
 
 function onWindowKeydown(event: KeyboardEvent) {
   if (!props.embedded || !open.value || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return
+  if (visitMenu.value) return
+  if (editingVisit.value) {
+    event.preventDefault()
+    const key = editingVisit.value
+    editingVisit.value = ''
+    visitAlias.value = ''
+    focusVisitManage(key)
+    return
+  }
   event.preventDefault()
   open.value = false
 }
@@ -352,13 +491,13 @@ function itemSummary(item: SearchItem) {
 
 <template>
   <div
-    :class="props.embedded ? 'flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-paper text-ink' : 'contents'"
+    :class="props.embedded ? 'flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-canvas text-ink' : 'contents'"
     :role="props.embedded ? 'search' : undefined"
     :aria-label="props.embedded ? '全站搜索' : undefined"
     :data-global-search-embedded="props.embedded ? '' : undefined"
   >
     <template v-if="props.embedded">
-      <div class="flex shrink-0 items-center gap-1.5 border-b border-line/70 px-3 py-2 pt-safe safe-top-base-2">
+      <div class="flex shrink-0 items-center gap-1 px-4 py-2 pt-safe safe-top-base-2 sm:px-8">
         <label class="relative min-w-0 flex-1">
           <Search aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-ink-3" />
           <Input
@@ -367,8 +506,8 @@ function itemSummary(item: SearchItem) {
             type="search"
             data-global-search-input
             aria-label="全站搜索关键词"
-            placeholder="搜索"
-            class="mobile-search h-11 w-full text-field"
+            placeholder="搜索全部内容"
+            class="mobile-search h-11 w-full bg-paper text-field"
             @keydown="onInputKeydown"
           />
         </label>
@@ -376,20 +515,20 @@ function itemSummary(item: SearchItem) {
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 rounded-full px-2.5 text-meta text-ink-2"
+          class="min-h-11 rounded-xl px-2 text-ui text-ink-2"
           :class="filtersOpen || hasFilters ? 'bg-accent-brand-soft text-accent-brand' : ''"
           :aria-expanded="filtersOpen"
           aria-controls="global-search-filters"
           @click="filtersOpen = !filtersOpen"
         >
-          <SlidersHorizontal class="size-4" aria-hidden="true" />
+          <FilterIcon class="size-4" aria-hidden="true" />
           <span>筛选</span>
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 rounded-full px-2.5 text-meta text-ink-2"
+          class="min-h-11 rounded-xl px-2 text-ui text-ink-2"
           @click="open = false"
         >
           取消
@@ -408,7 +547,7 @@ function itemSummary(item: SearchItem) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="min-h-9 rounded-full px-3 text-meta font-medium"
+                  class="min-h-11 rounded-xl px-3 text-ui font-medium"
                   :class="kindKey === chip.key ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
                   :aria-pressed="kindKey === chip.key"
                   @click="kindKey = chip.key"
@@ -426,7 +565,7 @@ function itemSummary(item: SearchItem) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="min-h-9 rounded-full px-3 text-meta font-medium"
+                  class="min-h-11 rounded-xl px-3 text-ui font-medium"
                   :class="statusKey === chip.key ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'bg-chip text-ink-2 hover:bg-sel-side'"
                   :aria-pressed="statusKey === chip.key"
                   @click="statusKey = chip.key"
@@ -441,7 +580,7 @@ function itemSummary(item: SearchItem) {
         <div v-if="hasFilters" class="px-3 pt-2">
           <button
             type="button"
-            class="flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-chip px-3 text-left text-meta text-ink-2 transition active:opacity-75 focus-visible:outline-2 focus-visible:outline-ring"
+            class="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-chip px-3 text-left text-meta text-ink-2 transition active:opacity-75 focus-visible:outline-2 focus-visible:outline-ring"
             :aria-label="`清除筛选：${activeFilterSummary}`"
             @click="clearFilters"
           >
@@ -451,15 +590,66 @@ function itemSummary(item: SearchItem) {
           </button>
         </div>
 
-        <section aria-label="搜索结果" class="px-3 py-3">
+        <section v-for="[groupLabel, groupItems] in visitGroups" :key="groupLabel" :aria-label="groupLabel" class="px-4 pt-3 sm:px-8">
+          <h2 class="pb-2 text-row font-semibold text-ink">{{ groupLabel }}</h2>
+          <ul role="list" class="ios-group ios-list [--ios-divider-inset:3rem]">
+            <li v-for="item in groupItems" :key="visitKey(item)" class="flex min-h-13 items-center pr-1"
+              :class="(currentVisit === visitKey(item) || visitMenu === visitKey(item)) && 'bg-chip/70'">
+              <form v-if="editingVisit === visitKey(item)" class="flex min-h-13 w-full items-center gap-1.5 px-3 py-1.5" @submit.prevent="saveVisitAlias(item)">
+                <Input v-model="visitAlias" data-alias aria-label="侧栏名称" maxlength="100" :placeholder="item.title"
+                  class="h-10 min-w-0 flex-1 rounded-xl bg-paper text-field"
+                  @keydown.esc.stop.prevent="cancelVisitRename(item)" />
+                <Button variant="ghost" size="sm" type="submit" class="min-h-11 shrink-0 rounded-xl px-3 text-accent-brand">完成</Button>
+              </form>
+              <template v-else>
+                <button
+                  type="button"
+                  :data-visit="visitKey(item)"
+                  :aria-label="visitKindLabels[item.kind] + ' · ' + (item.alias || item.title)"
+                  :aria-current="currentVisit === visitKey(item) ? 'page' : undefined"
+                  class="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-chip focus-visible:outline-2 focus-visible:outline-ring"
+                  @click="!visitMenu && openVisit(item)"
+                >
+                  <component :is="visitKindIcons[item.kind]" class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
+                  <span class="line-clamp-2 min-w-0 flex-1 text-row font-medium text-ink [overflow-wrap:anywhere]">{{ item.alias || item.title }}</span>
+                  <span class="shrink-0 text-meta text-ink-3">{{ visitKindLabels[item.kind] }}</span>
+                </button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  :data-manage="visitKey(item)"
+                  :aria-label="'管理 ' + (item.alias || item.title)"
+                  aria-haspopup="dialog"
+                  :aria-expanded="visitMenu === visitKey(item)"
+                  class="size-11 shrink-0 rounded-full text-ink-3"
+                  @click="openVisitSheet(item)"
+                >
+                  <Ellipsis class="size-5" aria-hidden="true" />
+                </Button>
+              </template>
+            </li>
+          </ul>
+          <Button
+            v-if="groupLabel === '最近访问' && hasMoreRecentVisits"
+            type="button"
+            variant="ghost"
+            class="mt-1 min-h-11 w-full justify-start rounded-xl px-3 text-ui text-ink-3"
+            @click="showAllRecentVisits = true"
+          >
+            查看全部
+          </Button>
+        </section>
+
+        <section aria-label="搜索结果" class="px-4 py-4 sm:px-8">
           <p v-if="loading" role="status" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-ink-3">正在搜索…</p>
           <p v-else-if="error" role="alert" class="rounded-2xl bg-side/65 px-4 py-4 text-ui text-brand">搜索暂时不可用，请稍后重试。</p>
-          <p v-else-if="!items.length" role="status" class="rounded-2xl bg-side/65 px-4 py-6 text-center text-ui text-ink-2">
+          <p v-else-if="!items.length && !visitGroups.length" role="status" class="rounded-2xl bg-side/65 px-4 py-6 text-center text-ui text-ink-2">
             {{ emptyQuery ? '暂无最近内容' : '没有找到匹配内容' }}
           </p>
-          <template v-else>
-            <p v-if="emptyQuery" class="mobile-section px-1 pb-1.5">最近内容</p>
-            <ul role="list" class="overflow-hidden rounded-2xl bg-side/65 ios-list [--ios-divider-inset:3rem]">
+          <template v-else-if="items.length">
+            <h2 class="pb-2 text-row font-semibold text-ink">{{ emptyQuery ? '工作区最近更新' : '搜索结果' }}</h2>
+            <ul role="list" class="ios-group ios-list [--ios-divider-inset:3rem]">
               <li v-for="(item, index) in items" :key="`${item.resourceKind}:${item.resourceId}`">
                 <a
                   :href="resolveHref(item)"
@@ -471,16 +661,24 @@ function itemSummary(item: SearchItem) {
                 >
                   <component :is="kindIcons[item.resourceKind]" class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
                   <span class="min-w-0 flex-1 space-y-0.5">
-                    <span class="block truncate text-row font-medium text-ink">{{ item.title }}</span>
+                    <span class="line-clamp-2 text-row font-medium text-ink [overflow-wrap:anywhere]">{{ item.title }}</span>
                     <span v-if="!emptyQuery && itemSummary(item)" class="block truncate text-meta text-ink-3">{{ itemSummary(item) }}</span>
                   </span>
-                  <span class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap font-medium text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
+                  <span class="shrink-0 text-meta text-ink-3">{{ kindLabels[item.resourceKind] }}</span>
                 </a>
               </li>
             </ul>
           </template>
         </section>
       </div>
+
+      <AtelierActionSheet
+        v-model:open="visitSheetOpen"
+        :title="activeVisit ? (activeVisit.alias || activeVisit.title) : undefined"
+        :items="visitSheetItems"
+        prevent-restore-focus
+        @select="onVisitSheetSelect"
+      />
     </template>
 
     <Dialog v-else v-model:open="open">
@@ -525,7 +723,7 @@ function itemSummary(item: SearchItem) {
               variant="ghost"
               size="sm"
               class="min-h-11 shrink-0 rounded-lg px-2.5 text-meta font-normal transition-colors sm:min-h-7"
-              :class="kindKey === chip.key ? 'bg-paper font-medium text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:bg-sel-side'"
+              :class="kindKey === chip.key ? 'bg-seg-thumb font-medium text-ink ring-1 ring-line' : 'text-ink-2 hover:bg-sel-side'"
               :aria-pressed="kindKey === chip.key"
               @click="kindKey = chip.key"
             >

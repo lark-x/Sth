@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 补充笔记列表与实体空间/势力关系编辑区块。
 import { computed } from 'vue'
-import { PlusIcon as Plus } from '@/components/icons/solar'
+import { PlusIcon as Plus } from '@/components/icons'
 import { AtelierCheckbox, AtelierSelect } from '../components/atelier'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'

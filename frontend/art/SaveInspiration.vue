@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { ExclamationCircleIcon as AlertCircle, BookmarkIcon as BookmarkPlus, CheckIcon as Check, PhotoIcon as ImageIcon, ArrowPathIcon as LoaderCircle, HandThumbDownIcon as ThumbsDown, XMarkIcon as X } from '@/components/icons/solar'
+import { ExclamationCircleIcon as AlertCircle, BookmarkIcon as BookmarkPlus, CheckIcon as Check, PhotoIcon as ImageIcon, ArrowPathIcon as LoaderCircle, HandThumbDownIcon as ThumbsDown, XMarkIcon as X } from '@/components/icons'
 import { AtelierSegmented, AtelierSheet, type SegmentOption } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import {

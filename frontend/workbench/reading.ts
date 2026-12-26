@@ -11,12 +11,12 @@ function store(k: string, v: string) {
   try { localStorage.setItem(k, v) } catch { /* Session-only in restricted browsers. */ }
 }
 export const THEME_META_COLORS: Record<string, string> = {
-  day: '#ffffff',
+  day: '#f5f4ee',
   night: '#1c1b18',
 }
 
 export const THEME_GROUPED_META_COLORS: Record<string, string> = {
-  day: '#f5f3ec',
+  day: '#f5f4ee',
   night: '#1c1b18',
 }
 
@@ -28,24 +28,32 @@ export function syncThemeMeta(theme: string, surface?: 'paper' | 'grouped') {
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', color)
   document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')
     ?.setAttribute('content', theme === 'night' ? 'black' : 'default')
+  const native = (window as { SthNative?: { postMessage: (data: string) => void } }).SthNative
+  if (native?.postMessage) {
+    try {
+      native.postMessage(JSON.stringify({ type: 'theme', theme, color }))
+    } catch { /* Ignore native bridge errors */ }
+  }
 }
 
 export const themes = { day: '浅色', night: '深色' }
+export const densities = { compact: '紧凑', comfortable: '舒展' }
 export const sizes = { small: '小', normal: '标准', large: '大', xl: '特大' }
 export const measures = { short: '窄', normal: '标准', wide: '宽' }
 export const spacing = { compact: '紧凑', normal: '标准', relaxed: '舒展' }
 export const themeOptions = Object.entries(themes).map(([value, label]) => ({ value, label }))
+export const densityOptions = Object.entries(densities).map(([value, label]) => ({ value, label }))
 export const sizeOptions = Object.entries(sizes).map(([value, label]) => ({ value, label }))
 export const spacingOptions = Object.entries(spacing).map(([value, label]) => ({ value, label }))
 export const measureOptions = Object.entries(measures).map(([value, label]) => ({ value, label }))
-const options = { theme: themes, size: sizes, measure: measures, spacing }
+const options = { theme: themes, density: densities, size: sizes, measure: measures, spacing }
 type ReaderField = keyof typeof options
 export function normalizeReaderValue(field: ReaderField, val: unknown): string | undefined {
   if (field === 'theme' && val === 'book') return 'day'
   if (typeof val === 'string' && Object.hasOwn(options[field], val)) return val
   return undefined
 }
-export const reader = reactive({ theme: 'day', size: 'normal', measure: 'normal', spacing: 'normal' })
+export const reader = reactive({ theme: 'day', density: 'compact', size: 'normal', measure: 'normal', spacing: 'normal' })
 const syncedReader = { ...reader }
 
 let syncEnabled = false
@@ -119,6 +127,7 @@ watch(
       }, 260)
     }
     Object.assign(document.documentElement.dataset, reader)
+    document.documentElement.classList.toggle('dark', reader.theme === 'night')
     syncThemeMeta(reader.theme)
     store(key, JSON.stringify(reader))
     if (hydrating || !syncEnabled) return
@@ -166,8 +175,11 @@ export function rememberScene(id: string, sceneId: string) {
     scheduleSync()
   }
 }
+export function resumeSceneId(id: string) {
+  return value(placeKey(id))
+}
 export function resumeHref(id: string) {
-  const scene = value(placeKey(id))
+  const scene = resumeSceneId(id)
   return scene ? workbenchHref(id, 'story', { resourceKind: 'scene', resourceId: scene }) : ''
 }
 

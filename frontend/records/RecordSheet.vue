@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { XMarkIcon } from '@/components/icons/solar'
+import { XMarkIcon } from '@/components/icons'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogTitle } from '@/components/ui/dialog'

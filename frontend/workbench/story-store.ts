@@ -1,12 +1,13 @@
 // 故事正文与章节树持久化 Store：脱离组件卸载生命周期按 project / scene / buffer 持有读写状态。
 import { reactive } from 'vue'
 import type { Scene } from '../../src/story/contracts.ts'
-import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged } from '../api/invoke'
+import { ApiError, UncertainError, describe, invoke, loggedPending, onceLogged, pendingWritesSet, type PendingOp } from '../api/invoke'
 import { all, readChapterAll } from '../api/paginate'
 import { getProjectInventory } from '../api/query-cache'
 import type { Chapter, ChapterSummary, Draft, DraftSummary } from '../api/types'
 import { createVersionedWriter, createWriteState, type VersionedWriter, type VersionedWriteState } from '../lib/versioned-draft'
 import { newUuid } from '../lib/uuid'
+import { readCheckpoint, writeCheckpoint } from '../lib/local-draft'
 import { LIBRARY } from '../library/library'
 import { registerLeaveGuard } from '../navigation/guards'
 
@@ -34,6 +35,9 @@ export interface StoryScene {
   loading: boolean
   error: string
   loadTicket: number
+  versions: DraftSummary[]
+  versionsLoading: boolean
+  versionsError: string
 }
 
 export interface StoryProject {
@@ -96,21 +100,23 @@ export function preserveLocal(s: StoryScene): void {
   )
   try {
     if (!buffers.length && !titleDirty(s) && !s.titleWrite.saving && !s.titleWrite.uncertain && !s.titleWrite.conflict) {
-      sessionStorage.removeItem(localKey(s))
+      writeCheckpoint(localKey(s), null)
       return
     }
-    sessionStorage.setItem(
+    writeCheckpoint(
       localKey(s),
       JSON.stringify({
         title: s.title,
         titleBaseline: s.titleBaseline,
         titleRevision: s.titleRevision,
         titleConflict: s.titleWrite.conflict,
+        pendingTitle: loggedPending(titleKey(s)),
         buffers: buffers.map(b => ({
           key: b.key,
           server: b.server,
           body: b.body,
           conflict: b.write.conflict,
+          pending: loggedPending(bodyKey(s, b)),
           historical: b.historical,
         })),
         selected: s.selected,
@@ -119,6 +125,21 @@ export function preserveLocal(s: StoryScene): void {
   } catch {
     /* In-memory store and unload guard keep edits protected. */
   }
+}
+
+// A browser restart loses the tab's write log. Restore only writes belonging
+// to this scene and buffer so recovery checks the original receipt first.
+function restoreWrite(s: StoryScene, pending?: PendingOp, b?: StoryBuffer) {
+  if (!pending?.stepId || !pending.input) return
+  const key = b ? bodyKey(s, b) : titleKey(s)
+  if (loggedPending(key)) return
+  const input = pending.input as { sceneId?: string; draftId?: string }
+  if (!b) {
+    if (pending.operationId !== 'scene.revise' || input.sceneId !== s.sceneId) return
+  } else if (pending.operationId === 'draft.revise') {
+    if (!b.server || b.server.draftId !== input.draftId) return
+  } else if (pending.operationId !== 'draft.create' || input.sceneId !== s.sceneId) return
+  pendingWritesSet(key, { ...pending, input: JSON.stringify(pending.input) })
 }
 
 export function sceneFor(p: StoryProject, sceneId: string): StoryScene {
@@ -137,16 +158,20 @@ export function sceneFor(p: StoryProject, sceneId: string): StoryScene {
     loading: false,
     error: '',
     loadTicket: 0,
+    versions: [],
+    versionsLoading: false,
+    versionsError: '',
   })
   try {
-    const raw = sessionStorage.getItem(localKey(s))
+    const raw = readCheckpoint(localKey(s))
     if (raw) {
       const saved = JSON.parse(raw) as Partial<{
         title: string
         titleBaseline: string
         titleRevision: number
         titleConflict: boolean
-        buffers: Array<{ key?: string; server?: Draft; body?: string; conflict?: boolean; historical?: boolean }>
+        pendingTitle?: PendingOp
+        buffers: Array<{ key?: string; server?: Draft; body?: string; conflict?: boolean; historical?: boolean; pending?: PendingOp }>
         selected: string
       }>
       if (typeof saved.title === 'string' && typeof saved.titleBaseline === 'string' && typeof saved.titleRevision === 'number') {
@@ -154,16 +179,18 @@ export function sceneFor(p: StoryProject, sceneId: string): StoryScene {
         s.titleBaseline = saved.titleBaseline
         s.titleRevision = saved.titleRevision
         s.titleWrite.conflict = saved.titleConflict === true
+        restoreWrite(s, saved.pendingTitle)
       }
       if (Array.isArray(saved.buffers)) {
         s.buffers = saved.buffers
-          .filter((b): b is { key: string; body: string; server?: Draft; conflict?: boolean; historical?: boolean } =>
+          .filter((b): b is { key: string; body: string; server?: Draft; conflict?: boolean; historical?: boolean; pending?: PendingOp } =>
             typeof b.key === 'string' && typeof b.body === 'string' && (!b.server || b.server.sceneId === sceneId),
           )
           .map(b => {
             const buffer = newBuffer(b.body, b.server, b.key)
             buffer.write.conflict = b.conflict === true
             buffer.historical = b.historical === true
+            restoreWrite(s, b.pending, buffer)
             return buffer
           })
       }
@@ -176,7 +203,7 @@ export function sceneFor(p: StoryProject, sceneId: string): StoryScene {
   return s
 }
 
-export function matchesPin(s: StoryScene, draft?: Draft): boolean {
+export function matchesPin(s: StoryScene, draft?: DraftSummary): boolean {
   const pin = s.scene?.adopted
   return !!pin && pin.draftId === draft?.draftId && pin.revision === draft.revision
 }
@@ -250,7 +277,9 @@ function getBodyWriter(s: StoryScene, b: StoryBuffer): VersionedWriter {
               records,
             })
       const operationId = pending?.operationId ?? (b.server && !b.historical ? 'draft.revise' : 'draft.create')
-      const { result } = await onceLogged<Draft>(key, pending, operationId, input)
+      const write = onceLogged<Draft>(key, pending, operationId, input)
+      preserveLocal(s)
+      const { result } = await write
       return { result, previous }
     },
     onCommitted: ({ result, previous }) => {
@@ -301,9 +330,11 @@ function getTitleWriter(s: StoryScene): VersionedWriter {
     commit: async () => {
       const key = titleKey(s)
       const pending = loggedPending(key)
-      const sentTitle = s.title
+      const sentTitle = (pending?.input as { title?: string } | undefined)?.title ?? s.title
       const input = pending?.input ?? { sceneId: s.sceneId, expectedRevision: s.titleRevision, title: sentTitle.trim() }
-      const { result } = await onceLogged<Scene>(key, pending, 'scene.revise', input)
+      const write = onceLogged<Scene>(key, pending, 'scene.revise', input)
+      preserveLocal(s)
+      const { result } = await write
       return { result, sentTitle }
     },
     onCommitted: ({ result, sentTitle }) => {
@@ -420,8 +451,58 @@ export async function loadStoryTree(p: StoryProject): Promise<void> {
   }
 }
 
-export async function loadStoryScene(s: StoryScene, opening = false): Promise<void> {
+function hasLocalChanges(s: StoryScene, b: StoryBuffer) {
+  return bodyDirty(b) || b.composing || b.write.saving || b.write.conflict || b.write.uncertain || bufferPending(s, b)
+}
+
+function mergeDraft(s: StoryScene, draft: Draft) {
+  const b = s.buffers.find(entry => !entry.historical && entry.server?.draftId === draft.draftId)
+  if (!b) s.buffers.push(newBuffer(draft.body, draft))
+  else if (!hasLocalChanges(s, b) && draft.revision >= b.server!.revision) {
+    b.server = draft
+    b.body = draft.body
+  }
+}
+
+function orderVersions(s: StoryScene) {
+  const order = new Map(s.versions.map((draft, index) => [draft.draftId, index]))
+  const rank = (b: StoryBuffer) => b.historical ? order.size + 1 : order.get(b.server?.draftId ?? '') ?? order.size
+  s.buffers.sort((a, b) => rank(a) - rank(b))
+}
+
+// Mobile reading only needs the requested version, the pinned revision, or
+// the first candidate. Fetch other bodies when the reader opens version tools.
+export async function loadOtherVersions(s: StoryScene) {
+  if (s.loading || s.versionsLoading || !s.loaded) return
+  const ticket = s.loadTicket
+  const missing = s.versions.filter(draft => !s.buffers.some(b =>
+    !b.historical && b.server?.draftId === draft.draftId && (b.server.revision >= draft.revision || hasLocalChanges(s, b)),
+  ))
+  const pin = s.scene?.adopted
+  const needPin = pin && !s.buffers.some(b => matchesPin(s, b.server)) && !s.versions.some(d => matchesPin(s, d))
+  if (!missing.length && !needPin) return
+  s.versionsError = ''
+  s.versionsLoading = true
+  try {
+    const requests = missing.map(d => invoke<Draft>('draft.read', { draftId: d.draftId }))
+    if (needPin) requests.push(invoke<Draft>('draft.read', { draftId: pin.draftId, revision: pin.revision }))
+    const results = await Promise.allSettled(requests)
+    if (ticket !== s.loadTicket) return
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'rejected') s.versionsError = describe(result.reason)
+      else if (index === missing.length) retainAdopted(s, result.value)
+      else mergeDraft(s, result.value)
+    }
+    orderVersions(s)
+  } finally {
+    if (ticket === s.loadTicket) s.versionsLoading = false
+  }
+}
+
+export async function loadStoryScene(s: StoryScene, opening = false, requestedDraft?: string, deferOthers = false): Promise<void> {
   const ticket = ++s.loadTicket
+  s.versionsLoading = false
+  s.versionsError = ''
   s.loading = true
   s.error = ''
   try {
@@ -437,42 +518,33 @@ export async function loadStoryScene(s: StoryScene, opening = false): Promise<vo
     if (loggedPending(titleKey(s))) await saveStoryTitle(s)
     for (const b of [...s.buffers]) if (bufferPending(s, b)) await saveStoryBody(s, b)
     const summaries = await all<DraftSummary>('draft.list', { sceneId: s.sceneId })
-    const drafts = await Promise.all(summaries.map(d => invoke<Draft>('draft.read', { draftId: d.draftId })))
     if (ticket !== s.loadTicket) return
     const pin = s.scene?.adopted
-    const historical =
-      pin && !drafts.some(d => matchesPin(s, d))
-        ? await invoke<Draft>('draft.read', { draftId: pin.draftId, revision: pin.revision })
-        : undefined
+    const requested = summaries.find(d => d.draftId === requestedDraft)
+    const pinned = summaries.find(d => matchesPin(s, d))
+    const primary = requested ?? (pin ? pinned : summaries[0])
+    const targets = deferOthers ? summaries.filter(d => d === primary) : summaries
+    const drafts = await Promise.all(targets.map(d => invoke<Draft>('draft.read', { draftId: d.draftId })))
     if (ticket !== s.loadTicket) return
-    for (const draft of drafts) {
-      const b = s.buffers.find(entry => !entry.historical && entry.server?.draftId === draft.draftId)
-      if (!b) s.buffers.push(newBuffer(draft.body, draft))
-      else if (
-        !bodyDirty(b) &&
-        !b.write.saving &&
-        !b.write.conflict &&
-        !bufferPending(s, b) &&
-        (!b.server || draft.revision >= b.server.revision)
-      ) {
-        b.server = draft
-        b.body = draft.body
-      }
+    const historical = pin && (!deferOthers || !requested) && !drafts.some(d => matchesPin(s, d))
+      ? await invoke<Draft>('draft.read', { draftId: pin.draftId, revision: pin.revision })
+      : undefined
+    if (ticket !== s.loadTicket) return
+    s.versions = summaries
+    for (const draft of drafts) mergeDraft(s, draft)
+    if (summaries.length || historical) {
+      s.buffers = s.buffers.filter(b => b.server || hasLocalChanges(s, b))
     }
-    if (drafts.length) {
-      s.buffers = s.buffers.filter(b => b.server || b.body || b.write.saving || b.write.conflict || bufferPending(s, b))
-    }
-    if (!s.buffers.length) s.buffers.push(newBuffer())
     pruneSnapshots(s)
     retainAdopted(s, historical)
+    if (!s.buffers.length) s.buffers.push(newBuffer())
+    orderVersions(s)
     const current = s.buffers.find(b => b.key === s.selected)
-    if (
-      !current ||
-      (opening && !bodyDirty(current) && !current.write.saving && !current.write.conflict && !current.write.uncertain && !bufferPending(s, current))
-    ) {
-      s.selected = s.buffers.find(b => matchesPin(s, b.server))?.key ?? s.buffers[0]!.key
+    if (!current || (opening && !hasLocalChanges(s, current))) {
+      const preferred = requested && s.buffers.find(b => !b.historical && b.server?.draftId === requested.draftId)
+      s.selected = preferred?.key ?? s.buffers.find(b => matchesPin(s, b.server))?.key ?? s.buffers[0]!.key
     }
-    projectFor(s.projectId).hasDraft[s.sceneId] = drafts.length > 0
+    projectFor(s.projectId).hasDraft[s.sceneId] = summaries.length > 0
     s.loaded = true
   } catch (error) {
     if (ticket === s.loadTicket) s.error = describe(error)

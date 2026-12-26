@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Toaster } from '@/components/ui/sonner'
@@ -7,21 +7,20 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { startMobileSync } from './api/mobile-sync'
 import { connectAndroid } from './api/android'
 import { startLiveEvents, stopLiveEvents } from './api/live-events'
+import { startOfflineNotesSync } from './lib/offline-notes'
 import LoginScreen from './auth/LoginScreen.vue'
+import OfflineCapture from './auth/OfflineCapture.vue'
 import { AUTH, expireAuth, initializeAuth } from './auth/store'
 import { hydrateOrigins, resetOrigins } from './settings/origins'
 import StudioShell from './layouts/StudioShell.vue'
-import MobileStack from './layouts/MobileStack.vue'
-import { CROSS_ROUTE_STACK_KEY } from './layouts/use-back-scroll'
 import { CREATION, openCreation, takeCreationTarget } from './library/creation'
 import { loadLibrary } from './library/library'
 import { clearArtSource } from './navigation/art-source'
 import { useAppRouter } from './navigation/controller'
-import { blockingGuards } from './navigation/guards'
 import RouteView from './navigation/RouteView.vue'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
-import { routeDepthOf, type MatchedRoute } from './router'
+import type { MatchedRoute } from './router'
 import { hydratePreferences } from './workbench/reading'
 
 const CreateDialog = defineAsyncComponent(routeLoaders.createDialog)
@@ -37,8 +36,9 @@ const creationLoaded = ref(false)
 const immersive = ref(false)
 let workspaceStarted = false
 let stopMobileSync: (() => void) | undefined
+let stopOfflineNotesSync: (() => void) | undefined
 
-const { route, leaveGuard, navDirection, skipNextTransition, navigate, back, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
+const { route, leaveGuard, navDirection, skipNextTransition, navigate, confirmLeave, stayForEdit, mobilePanel } = useAppRouter({
   openSearch: showSearch,
 })
 
@@ -69,53 +69,12 @@ function onEnter(el: Element) {
 }
 
 const STANDALONE_MOBILE_ROUTES = new Set<MatchedRoute['name']>(['settings', 'tasks'])
-const underlayRoute = ref<MatchedRoute | null>(null)
-const topRouteSnapshot = ref<MatchedRoute | null>(null)
-const crossRouteActive = computed(() =>
-  Boolean(!desktop.value && underlayRoute.value && topRouteSnapshot.value && route.value.name === topRouteSnapshot.value.name && routeDepthOf(route.value) > 0),
-)
-const showCrossRouteStack = computed(() => Boolean(!desktop.value && underlayRoute.value && topRouteSnapshot.value))
-provide(CROSS_ROUTE_STACK_KEY, showCrossRouteStack)
 
 function routeViewKey(r: MatchedRoute) {
   if (r.name === 'projects') return `project-${r.id}`
   if (r.name === 'legacy-resource') return `legacy-${r.kind}-${r.id}`
   return r.name
 }
-
-function clearCrossRoute() {
-  underlayRoute.value = null
-  topRouteSnapshot.value = null
-}
-
-function onCrossRouteAfterLeave() {
-  if (!crossRouteActive.value) clearCrossRoute()
-}
-
-watch(
-  [route, desktop],
-  ([next, isDesktop], [prev]) => {
-    if (isDesktop || STANDALONE_MOBILE_ROUTES.has(next.name)) {
-      clearCrossRoute()
-      return
-    }
-    const nextDepth = routeDepthOf(next)
-    if (underlayRoute.value && topRouteSnapshot.value) {
-      if (nextDepth === 0 && next.name === underlayRoute.value.name) return
-      if (nextDepth > 0 && next.name !== underlayRoute.value.name) {
-        topRouteSnapshot.value = next
-        return
-      }
-      clearCrossRoute()
-      return
-    }
-    if (prev && !STANDALONE_MOBILE_ROUTES.has(prev.name) && routeDepthOf(prev) === 0 && nextDepth > 0 && next.name !== prev.name) {
-      underlayRoute.value = prev
-      topRouteSnapshot.value = next
-    }
-  },
-  { flush: 'sync' },
-)
 
 const lastRouteName = ref<MatchedRoute['name']>(route.value.name)
 watch(
@@ -135,8 +94,6 @@ const routeTransition = computed(() => {
   if (navDirection.value === 'pop') return 'nav-pop'
   return 'view-crossfade'
 })
-
-const underlayTransition = computed(() => (showCrossRouteStack.value ? '' : routeTransition.value))
 
 const activeProjectId = computed(() => (route.value.name === 'projects' ? route.value.id : undefined))
 const activeStep = computed(() => (route.value.name === 'projects' ? route.value.step : undefined))
@@ -163,6 +120,7 @@ watch(
   authenticated => {
     if (!authenticated) {
       stopMobileSync?.()
+      stopOfflineNotesSync?.()
       stopLiveEvents()
       resetOrigins()
       clearArtSource()
@@ -174,6 +132,8 @@ watch(
     workspaceMounted.value = true
     startLiveEvents()
     stopMobileSync = startMobileSync()
+    stopOfflineNotesSync?.()
+    stopOfflineNotesSync = startOfflineNotesSync()
     void hydratePreferences()
     void hydrateOrigins()
     if (workspaceStarted) return
@@ -227,6 +187,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopMobileSync?.()
+  stopOfflineNotesSync?.()
   disconnectAndroid?.()
   stopLiveEvents()
   window.removeEventListener('keydown', onKey)
@@ -255,42 +216,7 @@ onUnmounted(() => {
             @update:open="closeSearch"
           />
         </template>
-        <MobileStack
-          v-if="!desktop"
-          data-cross-route-stack
-          :open="crossRouteActive"
-          :locked="!showCrossRouteStack"
-          :instant-close="!topRouteSnapshot"
-          :has-blocking-leave="() => blockingGuards(route, underlayRoute?.path ?? '/').length > 0"
-          :bg-class="STANDALONE_MOBILE_ROUTES.has(route.name) ? 'bg-grouped-bg' : 'bg-paper'"
-          @back="opts => back(underlayRoute?.path ?? '/', opts)"
-          @after-leave="onCrossRouteAfterLeave"
-        >
-          <template #underlay>
-            <Transition :name="underlayTransition" @before-leave="onBeforeLeave" @enter="onEnter">
-              <RouteView
-                :key="routeViewKey(underlayRoute ?? route)"
-                v-model:immersive="immersive"
-                :route="underlayRoute ?? route"
-                :active-connections="activeConnections"
-                @open-ai-connect="studioShell?.openAi()"
-                @create-project="openCreation('project')"
-              />
-            </Transition>
-          </template>
-          <template #top>
-            <RouteView
-              v-if="topRouteSnapshot"
-              :key="routeViewKey(topRouteSnapshot)"
-              v-model:immersive="immersive"
-              :route="topRouteSnapshot"
-              :active-connections="activeConnections"
-              @open-ai-connect="studioShell?.openAi()"
-              @create-project="openCreation('project')"
-            />
-          </template>
-        </MobileStack>
-        <Transition v-else :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
+        <Transition :name="routeTransition" @before-leave="onBeforeLeave" @enter="onEnter">
           <RouteView
             :key="routeViewKey(route)"
             v-model:immersive="immersive"
@@ -320,6 +246,10 @@ onUnmounted(() => {
 
       <Toaster :position="desktop ? 'bottom-right' : 'top-center'" />
     </div>
-    <LoginScreen v-if="!AUTH.authenticated" />
+    <OfflineCapture v-if="AUTH.offline" />
+    <LoginScreen v-else-if="!AUTH.authenticated && AUTH.ready" />
+    <div v-else-if="!AUTH.ready" role="status" class="grid min-h-dvh place-items-center bg-canvas text-ui text-ink-2">
+      正在连接工作区…
+    </div>
   </TooltipProvider>
 </template>

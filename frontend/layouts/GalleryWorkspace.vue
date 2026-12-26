@@ -4,10 +4,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { artSourceFor } from '../navigation/art-source'
 import GalleryPage from '../gallery/GalleryPage.vue'
 import { useRouter } from '../navigation/context'
-import { blockingGuards } from '../navigation/guards'
 import { lazyView } from '../navigation/lazy'
-import { matchRoute } from '../router'
-import MobileStack from './MobileStack.vue'
 
 const ArtPage = lazyView(() => import('../art/ArtPage.vue'))
 const desktop = useMediaQuery('(min-width: 64rem)')
@@ -19,27 +16,39 @@ const origin = computed(() => artSourceFor(params.value.get('source')))
 const branch = computed(() => params.value.get('branch') || undefined)
 const composing = computed(() => source.value !== null)
 const composeImageKey = computed(() => (composing.value ? (params.value.get('image') || '') : ''))
-const cachedComposeImage = ref(composeImageKey.value)
-watch(composeImageKey, value => {
-  if (value) cachedComposeImage.value = value
-})
-const renderedComposeImage = computed(() => composeImageKey.value || cachedComposeImage.value)
 const composeBaseUrl = computed(() =>
   '/gallery?compose=' + encodeURIComponent(source.value ?? '')
   + (branch.value ? '&branch=' + encodeURIComponent(branch.value) : ''),
 )
 const pageTransition = computed(() => {
-  if (!desktop.value || skipNextTransition.value) return ''
+  if (skipNextTransition.value) return ''
   return navDirection.value === 'pop' ? 'gallery-workspace-pop' : 'gallery-workspace-push'
 })
 const editorBranch = ref(branch.value)
 const editorKey = ref(0)
+
+function onBeforeLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = true
+    el.setAttribute('aria-hidden', 'true')
+  }
+}
+function onEnter(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.inert = false
+    el.removeAttribute('aria-hidden')
+  }
+}
 
 function compose(key?: string) {
   navigate('/gallery?compose=' + encodeURIComponent(key ?? ''), { transition: 'push' })
 }
 
 function openComposeImage(key: string) {
+  if (desktop.value) {
+    gallery.value?.openImage(key)
+    return
+  }
   navigate(composeBaseUrl.value + '&image=' + encodeURIComponent(key), { transition: 'push' })
 }
 
@@ -49,15 +58,11 @@ function rememberBranch(id: string) {
   if (branch.value !== id) replace('/gallery?compose=&branch=' + encodeURIComponent(id))
 }
 
-function onComposeLeave() {
-  if (!composing.value) {
-    editorBranch.value = undefined
-    cachedComposeImage.value = ''
-  }
-}
-
 watch(composing, active => {
-  if (!active) void gallery.value?.reload()
+  if (!active) {
+    editorBranch.value = undefined
+    void gallery.value?.reload()
+  }
 })
 
 // Keep unsent edits while inspecting a result, but start fresh for a different conversation.
@@ -71,8 +76,8 @@ watch(routePath, () => {
 </script>
 
 <template>
-  <div v-if="desktop" class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
-    <Transition :name="pageTransition">
+  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+    <Transition :name="pageTransition" @before-leave="onBeforeLeave" @enter="onEnter">
       <div
         v-show="!composing"
         class="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -82,44 +87,20 @@ watch(routePath, () => {
         <GalleryPage ref="gallery" @compose="compose" />
       </div>
     </Transition>
-    <Transition :name="pageTransition">
+    <Transition :name="pageTransition" @before-leave="onBeforeLeave" @enter="onEnter">
       <div
         v-if="composing || editorBranch"
         v-show="composing"
-        class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
+        class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
         :inert="!composing || undefined"
         :aria-hidden="!composing || undefined"
       >
-        <ArtPage
-          :key="editorKey"
-          :branch-id="editorBranch"
-          :origin="origin"
-          :image-key="source || undefined"
-          :initial-text="origin?.text"
-          @branch="rememberBranch"
-          @back="back('/gallery')"
-          @open-image="gallery?.openImage($event)"
-        />
-      </div>
-    </Transition>
-  </div>
-  <MobileStack
-    v-else
-    :open="composing"
-    :has-blocking-leave="() => blockingGuards(matchRoute(routePath), '/gallery').length > 0"
-    @back="opts => back('/gallery', opts)"
-    @after-leave="onComposeLeave"
-  >
-    <template #underlay>
-      <GalleryPage ref="gallery" @compose="compose" />
-    </template>
-    <template #top>
-      <MobileStack
-        :open="Boolean(composeImageKey)"
-        @back="opts => back(composeBaseUrl, opts)"
-        @after-leave="cachedComposeImage = ''"
-      >
-        <template #underlay>
+        <div
+          v-show="desktop || !composeImageKey"
+          class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
+          :inert="(!desktop && Boolean(composeImageKey)) || undefined"
+          :aria-hidden="(!desktop && Boolean(composeImageKey)) || undefined"
+        >
           <ArtPage
             :key="editorKey"
             :branch-id="editorBranch"
@@ -130,17 +111,22 @@ watch(routePath, () => {
             @back="back('/gallery')"
             @open-image="openComposeImage"
           />
-        </template>
-        <template #top>
-          <GalleryPage
-            v-if="renderedComposeImage"
-            :detail-only-key="renderedComposeImage"
-            @compose="compose"
-          />
-        </template>
-      </MobileStack>
-    </template>
-  </MobileStack>
+        </div>
+        <Transition :name="skipNextTransition ? '' : (navDirection === 'pop' ? 'gallery-overlay-pop' : 'gallery-overlay-push')" @before-leave="onBeforeLeave" @enter="onEnter">
+          <div
+            v-if="!desktop && composeImageKey"
+            :key="'compose-detail-' + composeImageKey"
+            class="absolute inset-0 z-10 flex min-h-0 flex-col overflow-hidden bg-paper"
+          >
+            <GalleryPage
+              :detail-only-key="composeImageKey"
+              @compose="compose"
+            />
+          </div>
+        </Transition>
+      </div>
+    </Transition>
+  </div>
 </template>
 
 <style scoped>
@@ -164,10 +150,25 @@ watch(routePath, () => {
 .gallery-workspace-push-leave-to { transform: translate3d(-18%, 0, 0); opacity: .8; }
 .gallery-workspace-pop-enter-from { transform: translate3d(-18%, 0, 0); opacity: .8; }
 .gallery-workspace-pop-leave-to { transform: translate3d(100%, 0, 0); }
+.gallery-overlay-push-enter-active,
+.gallery-overlay-push-leave-active,
+.gallery-overlay-pop-enter-active,
+.gallery-overlay-pop-leave-active {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  transition: transform 240ms var(--ease-out-expo), opacity 200ms ease;
+}
+.gallery-overlay-push-enter-from,
+.gallery-overlay-pop-leave-to { transform: translate3d(100%, 0, 0); }
 @media (prefers-reduced-motion: reduce) {
   .gallery-workspace-push-enter-active,
   .gallery-workspace-push-leave-active,
   .gallery-workspace-pop-enter-active,
-  .gallery-workspace-pop-leave-active { transition: none; }
+  .gallery-workspace-pop-leave-active,
+  .gallery-overlay-push-enter-active,
+  .gallery-overlay-push-leave-active,
+  .gallery-overlay-pop-enter-active,
+  .gallery-overlay-pop-leave-active { transition: none; }
 }
 </style>

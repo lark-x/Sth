@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 import type { ChapterSummary, ProjectSummary } from '../api/types'
 import { loggedPending, onceLogged } from '../api/invoke'
 import { all } from '../api/paginate'
+import { readSnapshot, writeSnapshot } from '../lib/local-cache'
 
 export const LIBRARY = reactive({
   state: 'loading' as 'loading' | 'ready' | 'error',
@@ -14,14 +15,23 @@ export const projectTitle = (projectId?: string) => LIBRARY.projects.find(p => p
 
 export async function loadLibrary() {
   LIBRARY.state = 'loading'
+  if (LIBRARY.projects.length === 0) {
+    void readSnapshot<{ projects: ProjectSummary[]; chapters: Record<string, ChapterSummary[]> }>('project:list').then(snapshot => {
+      if (!snapshot?.projects?.length || LIBRARY.projects.length > 0) return
+      LIBRARY.projects = snapshot.projects
+      LIBRARY.chapters = snapshot.chapters ?? {}
+      LIBRARY.state = 'ready'
+    })
+  }
   try {
     const items = await all<ProjectSummary>('project.list', {})
     const chapters = await Promise.all(items.map(p => all<ChapterSummary>('chapter.list', { projectId: p.projectId })))
     LIBRARY.projects = items
     LIBRARY.chapters = Object.fromEntries(items.map((p, i) => [p.projectId, chapters[i]!]))
     LIBRARY.state = 'ready'
+    void writeSnapshot('project:list', { projects: items, chapters: LIBRARY.chapters })
   } catch (error) {
-    LIBRARY.state = 'error'
+    if (LIBRARY.projects.length === 0) LIBRARY.state = 'error'
     throw error
   }
 }

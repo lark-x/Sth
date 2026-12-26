@@ -163,7 +163,7 @@ export function useArtStudio(props: ArtStudioProps, callbacks: ArtStudioCallback
       if (!selectedServiceInfo.value.available) return selectedServiceInfo.value.message
       return `${selectedServiceInfo.value.label} 不支持当前方式，请切换通道或改用按词重画。`
     }
-    return '当前没有可用生图模型，请先前往「AI 模型」配置。'
+    return '尚未配置生图模型'
   })
   const hasPending = computed(() => {
     if (!state.value) return false

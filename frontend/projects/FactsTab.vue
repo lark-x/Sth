@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useId, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, PlusIcon as Plus } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown, PlusIcon as Plus } from '@/components/icons'
 import { AtelierDisclosure, AtelierSwitch } from '@/components/atelier'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -60,11 +60,12 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
 
 <template>
   <section class="min-w-0 text-ink" :aria-labelledby="`${uid}-heading`">
-    <h2 :id="`${uid}-heading`" class="sr-only">故事事实</h2>
-    <p class="text-ui text-ink-2">记录确定不变的世界状态与角色知情情况（可导出给程序或游戏读取）。</p>
-    <Button v-if="!draft" :id="`${uid}-add`" type="button" variant="outline" size="sm" class="mt-3 min-h-11 rounded-full sm:min-h-8" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-form`" @click="begin()">
-      <Plus class="size-4" aria-hidden="true" />添加故事事实
-    </Button>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 :id="`${uid}-heading`" class="text-head font-semibold">世界状态事实</h2>
+      <Button v-if="!draft" :id="`${uid}-add`" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg md:min-h-8" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-form`" @click="begin()">
+        <Plus class="size-4" aria-hidden="true" />添加故事事实
+      </Button>
+    </div>
 
     <Transition name="inline-reveal">
       <form v-if="draft" :id="`${uid}-form`" class="mt-4 space-y-4 border-t border-line pt-4" :aria-labelledby="`${uid}-form-title`" :aria-busy="state.busy" @submit.prevent="save" @keydown="stopImeSubmit">
@@ -172,7 +173,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       <p role="alert" class="text-ui text-brand">列表未能刷新：{{ state.error }}</p>
       <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full sm:min-h-8" @click="refresh()">重新读取</Button>
     </div>
-    <p v-if="state.state === 'ready' && !state.items.length && !draft" class="mt-4 text-ui text-ink-2">还没有故事事实。可以先记下一条世界规则。</p>
+    <p v-if="state.state === 'ready' && !state.items.length && !draft" class="mt-2 text-ui text-ink-3">记下世界规则或角色已经知道的事。</p>
     <ul v-if="state.items.length" class="mt-4 divide-y divide-line border-y border-line">
       <li v-for="fact in state.items" :key="fact.factId" class="min-w-0 px-4 py-3.5 transition-colors hover:bg-sel-paper/50 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-3">

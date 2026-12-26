@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
-import { ArrowPathIcon as LoaderCircle, XMarkIcon as X } from '@/components/icons/solar'
+import { ArrowPathIcon as LoaderCircle, XMarkIcon as X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 import BlindReviewPanel from './BlindReviewPanel.vue'

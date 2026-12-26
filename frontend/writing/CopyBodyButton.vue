@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DocumentDuplicateIcon as Copy } from '@/components/icons/solar'
+import { DocumentDuplicateIcon as Copy } from '@/components/icons'
 import { toast } from 'vue-sonner'
 import { Button } from '../components/ui/button'
 

@@ -274,6 +274,12 @@ test('Web preferences keep schema v4, merge partial updates, validate inputs, pe
   });
   assert.equal(invalidTheme.status, 400);
 
+  const invalidDensity = await first.call('/api/web/preferences', {
+    method: 'PUT',
+    data: { reader: { density: 'huge' } },
+  });
+  assert.equal(invalidDensity.status, 400);
+
   const invalidId = await first.call('/api/web/preferences', {
     method: 'PUT',
     data: { resumeScenes: { 'bad id/1': 'scene-1' } },
@@ -293,13 +299,13 @@ test('Web preferences keep schema v4, merge partial updates, validate inputs, pe
   const deviceB = await first.call('/api/web/preferences', {
     method: 'PUT',
     data: {
-      reader: { spacing: 'relaxed' },
+      reader: { spacing: 'relaxed', density: 'comfortable' },
       resumeScenes: { projB: 'sceneB1' },
     },
   });
   assert.equal(deviceB.status, 200);
   assert.deepEqual(deviceB.value, {
-    reader: { theme: 'night', size: 'large', spacing: 'relaxed' },
+    reader: { theme: 'night', size: 'large', spacing: 'relaxed', density: 'comfortable' },
     resumeScenes: { projA: 'sceneA1', projB: 'sceneB1' },
     covers: { projA: 'assetA1' },
   });
@@ -327,7 +333,7 @@ test('Web preferences keep schema v4, merge partial updates, validate inputs, pe
   const reloaded = await second.call('/api/web/preferences');
   assert.equal(reloaded.status, 200);
   assert.deepEqual(reloaded.value, {
-    reader: { theme: 'night', size: 'large', spacing: 'relaxed' },
+    reader: { theme: 'night', size: 'large', spacing: 'relaxed', density: 'comfortable' },
     resumeScenes: { projA: 'sceneA1', projB: 'sceneB1' },
     covers: {},
   });

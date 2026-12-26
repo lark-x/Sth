@@ -4,7 +4,7 @@ import {
   ArrowsRightLeftIcon as ArrowLeftRight,
   ChevronLeftIcon as ChevronLeft,
   Square3Stack3DIcon as Layers,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { Button } from '../components/ui/button'
 import type { GalleryDetail, GalleryItem } from './gallery-api'
 

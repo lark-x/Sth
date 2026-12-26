@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string = string">
-// 丝滑滑动胶囊分段器：通过 CSSOM transform 驱动底层滑块，遵守 CSP style-src 'self'，自动适配换行。
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Button } from '../ui/button'
+import { haptic } from '../../lib/haptics'
 
 export interface SegmentOption<V extends string = string> {
   value: V
@@ -25,83 +25,75 @@ const emit = defineEmits<{
   'update:modelValue': [value: T]
 }>()
 
-const trackRef = ref<HTMLElement>()
-const btnRefs = new Map<string, HTMLElement>()
-const thumbReady = ref(false)
-const thumbStyle = ref<{ transform: string; width: string; height: string }>({
-  transform: 'translate3d(0, 0, 0)',
-  width: '0px',
-  height: '0px',
-})
-
-function setBtnRef(value: string, el: unknown) {
-  if (el instanceof HTMLElement) btnRefs.set(value, el)
-  else btnRefs.delete(value)
+function onSelect(value: T) {
+  if (props.disabled || value === props.modelValue) return
+  haptic('light')
+  emit('update:modelValue', value)
 }
-
-function measure() {
-  const active = btnRefs.get(props.modelValue)
-  if (!active || !trackRef.value || active.offsetWidth === 0) {
-    thumbReady.value = false
-    return
-  }
-  thumbStyle.value = {
-    transform: `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`,
-    width: `${active.offsetWidth}px`,
-    height: `${active.offsetHeight}px`,
-  }
-  thumbReady.value = true
-}
-
-let ro: ResizeObserver | undefined
-onMounted(() => {
-  void nextTick(measure)
-  if (typeof ResizeObserver !== 'undefined' && trackRef.value) {
-    ro = new ResizeObserver(() => measure())
-    ro.observe(trackRef.value)
-  }
-})
-onBeforeUnmount(() => ro?.disconnect())
-watch(() => [props.modelValue, props.options], () => {
-  void nextTick(measure)
-}, { deep: true })
 </script>
 
 <template>
   <div
-    ref="trackRef"
     role="group"
     :aria-label="ariaLabel"
-    class="atelier-seg relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full"
-    :class="[fullWidth ? 'w-full' : '', disabled ? 'opacity-60' : '']"
+    class="segmented inline-flex max-w-full shrink-0 items-center gap-1 rounded-xl md:bg-side md:p-1"
+    :class="[fullWidth ? 'w-full' : 'w-auto', disabled ? 'opacity-60' : '']"
   >
-    <span
-      v-if="thumbReady"
-      aria-hidden="true"
-      class="pointer-events-none absolute top-0 left-0 rounded-full bg-seg-thumb shadow-(--shadow-seg-thumb) transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
-      :style="thumbStyle"
-    />
-    <button
+    <Button
       v-for="opt in options"
       :key="opt.value"
-      :ref="el => setBtnRef(opt.value, el)"
       type="button"
       :disabled="disabled"
       :aria-pressed="modelValue === opt.value"
-      class="relative z-1 inline-flex items-center justify-center gap-1 rounded-full text-meta whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/35 active:scale-[0.97] motion-reduce:active:scale-100"
+      variant="ghost"
+      class="gap-1 whitespace-nowrap rounded-lg md:border md:border-transparent"
       :class="[
-        fullWidth ? 'min-w-0 flex-1' : '',
-        size === 'xs' ? 'h-7.5 px-3 md:h-7 md:px-2.5' : 'h-8.5 px-3.5 md:h-7.5 md:px-3',
-        modelValue === opt.value
-          ? thumbReady
-            ? 'font-semibold text-ink'
-            : 'bg-seg-thumb font-semibold text-ink shadow-(--shadow-seg-thumb)'
-          : 'font-medium text-ink-3 hover:text-ink',
+        size === 'xs' ? 'h-8 min-w-12 px-2' : 'h-9 min-w-13 px-3',
+        fullWidth && 'min-w-0 flex-1',
+        modelValue === opt.value ? 'text-ink font-semibold md:bg-seg-thumb md:border-line' : 'text-ink-2 md:text-ink-3',
       ]"
-      @click="emit('update:modelValue', opt.value)"
+      @click="onSelect(opt.value)"
     >
-      <span class="truncate">{{ opt.label }}</span>
+      <span class="whitespace-nowrap">{{ opt.label }}</span>
       <span v-if="opt.badge !== undefined" class="rounded-full bg-chip px-1.5 text-cap tabular-nums text-ink-3">{{ opt.badge }}</span>
-    </button>
+    </Button>
   </div>
 </template>
+
+<style scoped>
+@media (width < 64rem) {
+  /* The track is inset within the hit area, so the whole 44px row stays tappable. */
+  .segmented {
+    position: relative;
+    isolation: isolate;
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .segmented::before,
+  .segmented > button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .segmented::before {
+    inset: 3px 0;
+    border-radius: var(--radius-xl);
+    background: var(--side);
+  }
+  .segmented > button {
+    position: relative;
+    isolation: isolate;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0.375rem;
+    background: transparent;
+  }
+  .segmented > button[aria-pressed="true"]::before {
+    inset: 6px 0;
+    border-radius: var(--radius);
+    background: var(--seg-thumb);
+    border: 1px solid var(--line);
+  }
+}
+</style>

@@ -23,8 +23,14 @@ test('Android 工作台：链接保留历史修订、草稿离开保护、分块
     };
   });
   await page.goto('/');
-  const draft = page.getByLabel('随手记一笔');
+  await page.locator('[data-today-composer-trigger]').tap();
+  const composer = page.locator('[data-today-composer]');
+  await composer.waitFor();
+  const draft = composer.getByLabel('随手记一笔');
+  await draft.waitFor();
   await draft.fill('还没有保存的灵感');
+  assert.equal(await page.evaluate(() => window.sthWorkspace.back()), 'handled');
+  await page.locator('[data-today-composer]').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.sthWorkspace.back()), 'dirty');
   const toolbar = page.locator('[data-mobile-tabbar]');
   await page.evaluate(() => window.sthWorkspace.keyboard(true));
@@ -40,6 +46,8 @@ test('Android 工作台：链接保留历史修订、草稿离开保护、分块
   assert.equal(await open(url), true);
   await page.getByRole('button', { name: '继续编辑' }).press('Enter');
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+  await page.locator('[data-today-composer-trigger]').tap();
+  await draft.waitFor();
   assert.equal(await draft.inputValue(), '还没有保存的灵感');
   await draft.press('Control+Enter');
   await page.getByText(/^已记下：/).waitFor();

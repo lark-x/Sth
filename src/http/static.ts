@@ -52,6 +52,11 @@ export async function servePage(path: string, res: ServerResponse, head: boolean
   const contentType = contentTypes[extension] || 'text/html';
   if (root === frontendRoot && isFile && path.startsWith('/vue/')) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (path === '/sw.js') {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Service-Worker-Allowed', '/');
+  } else if (path === '/manifest.webmanifest') {
+    res.setHeader('Cache-Control', 'no-cache');
   }
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   res.setHeader('Content-Type', contentType + (/^(text\/|image\/svg|application\/manifest\+json)/.test(contentType) ? '; charset=utf-8' : ''));

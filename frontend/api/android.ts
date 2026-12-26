@@ -8,6 +8,7 @@ interface NativePort {
 declare global {
   interface Window {
     SthFiles?: NativePort
+    SthNative?: NativePort
     sthWorkspace?: {
       open: (url: string) => boolean
       keyboard: (visible: boolean) => void
@@ -29,6 +30,8 @@ export function connectAndroid(navigate: (path: string) => void) {
       settle = window.setTimeout(() => {
         const active = document.activeElement
         if (!(active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement)) return
+        // Upper-half composer stays pinned near the top of the viewport above the soft keyboard.
+        if (active.closest('[data-upper-composer]')) return
         const rect = active.getBoundingClientRect()
         if (rect.top > innerHeight * 0.6 || rect.bottom < 0) active.scrollIntoView({ block: 'center' })
       }, 280)
@@ -42,7 +45,7 @@ export function connectAndroid(navigate: (path: string) => void) {
       return true
     },
     back() {
-      const overlay = document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')
+      const overlay = document.querySelector('[data-action-sheet], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')
       if (overlay) {
         const target = document.activeElement ?? overlay
         target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))

@@ -88,6 +88,7 @@ describe('reading preferences and resume state', () => {
   afterEach(() => {
     localStorage.clear()
     reader.theme = 'day'
+    reader.density = 'compact'
     reader.size = 'normal'
     reader.measure = 'normal'
     reader.spacing = 'normal'
@@ -95,13 +96,16 @@ describe('reading preferences and resume state', () => {
 
   it('syncs reader preferences to document dataset and localStorage, and persists cover/scene', async () => {
     reader.theme = 'night'
+    reader.density = 'comfortable'
     reader.size = 'large'
     await nextTick()
 
     expect(document.documentElement.dataset.theme).toBe('night')
+    expect(document.documentElement.dataset.density).toBe('comfortable')
     expect(document.documentElement.dataset.size).toBe('large')
     expect(JSON.parse(localStorage.getItem('sth.reader.v1') ?? '{}')).toMatchObject({
       theme: 'night',
+      density: 'comfortable',
       size: 'large',
     })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowTopRightOnSquareIcon as ExternalLink } from '@/components/icons/solar'
+import { ArrowTopRightOnSquareIcon as ExternalLink } from '@/components/icons'
 import { computed } from 'vue'
 import { annotationSource, type Annotation } from './annotation-store'
 const props = defineProps<{ item: Annotation['original']; editedQuote?: boolean }>()

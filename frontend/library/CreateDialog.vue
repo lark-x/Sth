@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import { ChevronDownIcon as ChevronDown, XMarkIcon as X } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown, XMarkIcon as X } from '@/components/icons'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -55,8 +55,8 @@ const id = useId()
         </div>
         <p v-if="CREATION.error" :id="`${id}-error`" role="alert" class="px-1 text-ui text-brand">{{ CREATION.error }}</p>
         <div class="flex gap-2 pt-1">
-          <Button type="button" variant="outline" class="h-11 flex-1 rounded-full" @click="closeCreation">取消</Button>
-          <Button type="submit" variant="default" class="h-11 flex-1 rounded-full font-medium" :disabled="CREATION.busy">{{ CREATION.busy ? '正在创建…' : CREATION.uncertain ? '重试' : '创建' }}</Button>
+          <Button type="button" variant="outline" class="h-11 flex-1" @click="closeCreation">取消</Button>
+          <Button type="submit" variant="default" class="h-11 flex-1 font-medium" :disabled="CREATION.busy">{{ CREATION.busy ? '正在创建…' : CREATION.uncertain ? '重试' : '创建' }}</Button>
         </div>
       </form>
     </AtelierSheet>

@@ -3,6 +3,9 @@
 @import "vue-sonner/style.css";
 @import "@fontsource-variable/noto-sans-sc";
 
+@theme {
+}
+
 @font-face {
   font-family: "Inter Local";
   src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");

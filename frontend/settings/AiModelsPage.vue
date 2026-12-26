@@ -6,7 +6,7 @@ import {
   ChevronRightIcon,
   PhotoIcon,
   SparklesIcon,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { AtelierSegmented, AtelierSwitch } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -350,7 +350,7 @@ onMounted(async () => {
 <template>
   <section data-col="editor" data-ai-models-page class="flex h-full min-w-0 flex-col bg-grouped-bg text-ink">
     <ScrollArea class="min-h-0 flex-1">
-      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-4 pb-safe md:space-y-7 md:px-8 md:pt-8 md:pb-12">
+      <div class="mx-auto w-full max-w-3xl space-y-[var(--section-gap)] px-4 pt-4 pb-safe sm:px-8 md:pt-8 md:pb-12">
         <header class="hidden items-center justify-between gap-2 md:flex">
           <div class="flex min-w-0 flex-1 items-center gap-2">
             <Button
@@ -380,8 +380,8 @@ onMounted(async () => {
 
         <!-- Section 1: 模型路由 -->
         <section aria-labelledby="ai-router-cap" class="space-y-2">
-          <div class="flex items-center justify-between gap-2 px-4 md:px-5">
-            <h2 id="ai-router-cap" class="text-meta font-medium text-ink-3 md:text-cap md:font-semibold md:tracking-wide">模型路由</h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="ai-router-cap" class="text-row font-semibold text-ink md:text-head">模型路由</h2>
             <span v-if="discovered.length" class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">{{ discoveredSummary }}</span>
           </div>
           <div class="ios-group ios-list md:[--ios-divider-inset:1.25rem]">
@@ -392,7 +392,7 @@ onMounted(async () => {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full bg-accent-brand-soft px-3 text-meta font-medium text-accent-brand hover:bg-accent-brand-soft/80"
+                  class="min-h-11 shrink-0 rounded-xl bg-accent-brand-soft px-3 text-ui md:min-h-9 font-medium text-accent-brand hover:bg-accent-brand-soft/80"
                   :disabled="discovering || !normalizedRouterUrl"
                   @click="fetchModels()"
                 >
@@ -407,7 +407,7 @@ onMounted(async () => {
                 autocomplete="off"
                 spellcheck="false"
                 placeholder="http://192.168.65.254:3425/v1"
-                class="h-9 border-0 bg-transparent px-0 text-row shadow-none focus-visible:ring-0 sm:h-9"
+                class="min-h-11 border-0 bg-transparent px-0 text-field shadow-none focus-visible:ring-0 md:min-h-9"
                 @update:model-value="onRouterUrlInput(String($event))"
               />
               <p v-if="discoverError" role="alert" class="pt-0.5 text-meta text-brand">{{ discoverError }}</p>
@@ -422,17 +422,17 @@ onMounted(async () => {
                 maxlength="4096"
                 autocomplete="new-password"
                 :placeholder="hasSavedRouterKey ? '已保存，留空不变' : '本地路由可留空'"
-                class="h-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-row shadow-none focus-visible:ring-0 sm:h-9"
+                class="min-h-11 min-w-0 flex-1 border-0 bg-transparent px-0 text-field shadow-none focus-visible:ring-0 md:min-h-9"
               />
               <span v-if="hasSavedRouterKey" class="shrink-0 rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">已保存</span>
             </div>
           </div>
-          <p class="px-4 text-meta text-ink-3 md:px-5">填写 Magpie / 本机或局域网 OpenAI 兼容地址（以 /v1 结尾），拉取一次即可供两个用途共用。</p>
+          <p class="px-4 text-meta text-ink-3 md:px-5">填写以 /v1 结尾的 OpenAI 兼容地址。拉取后可分别选择通用模型和生图模型。</p>
         </section>
 
         <!-- Section 2: 模型分配 -->
         <section aria-labelledby="ai-assign-cap" class="space-y-2">
-          <h2 id="ai-assign-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">模型分配</h2>
+          <h2 id="ai-assign-cap" class="text-row font-semibold text-ink md:text-head">模型分配</h2>
           <div class="ios-group ios-list ios-list-icon md:[--ios-divider-inset:3.375rem]">
             <button
               type="button"
@@ -445,12 +445,12 @@ onMounted(async () => {
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
                   <span class="text-row font-medium text-ink">通用模型</span>
-                  <span class="shrink-0 text-cap text-ink-3">对话与理解</span>
+                  <span v-if="currentTextModel" class="shrink-0 text-cap text-ink-3">对话与理解</span>
                 </span>
                 <span
                   class="mt-0.5 block truncate text-meta"
                   :class="currentTextModel ? 'text-ink-2' : 'text-ink-3'"
-                >{{ currentTextModel ? generalModelLabel : '未选择 · 对话、理解、找注释与提示词整理' }}</span>
+                >{{ currentTextModel ? generalModelLabel : '未选择 · 对话与注释' }}</span>
               </span>
               <ChevronRightIcon class="size-4 flex-none text-ink-3/70 transition md:group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
@@ -466,12 +466,12 @@ onMounted(async () => {
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
                   <span class="text-row font-medium text-ink">生图模型</span>
-                  <span class="shrink-0 text-cap text-ink-3">生图与编辑</span>
+                  <span v-if="imageModelLabel !== '未选择' && imageModelLabel !== '读取中…'" class="shrink-0 text-cap text-ink-3">生图与编辑</span>
                 </span>
                 <span
                   class="mt-0.5 block truncate text-meta"
                   :class="imageModelLabel !== '未选择' && imageModelLabel !== '读取中…' ? 'text-ink-2' : 'text-ink-3'"
-                >{{ imageModelLabel !== '未选择' && imageModelLabel !== '读取中…' ? imageModelLabel : '未选择 · 图像生成与原图编辑' }}</span>
+                >{{ imageModelLabel === '未选择' ? '未选择 · 生成和编辑图片' : imageModelLabel }}</span>
               </span>
               <ChevronRightIcon class="size-4 flex-none text-ink-3/70 transition md:group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
@@ -480,12 +480,12 @@ onMounted(async () => {
 
         <!-- Section 3: 生图偏好 -->
         <section v-if="artSettings" aria-labelledby="ai-image-pref-cap" class="space-y-2">
-          <h2 id="ai-image-pref-cap" class="px-4 text-meta font-medium text-ink-3 md:px-5 md:text-cap md:font-semibold md:tracking-wide">生图偏好</h2>
+          <h2 id="ai-image-pref-cap" class="text-row font-semibold text-ink md:text-head">生图偏好</h2>
           <div class="ios-group ios-list md:[--ios-divider-inset:1.25rem]">
             <div class="flex min-h-14 items-center justify-between gap-4 px-4 py-3 md:px-5">
               <div class="min-w-0">
                 <p class="text-row font-medium text-ink">生成前查看提示词</p>
-                <p class="mt-0.5 text-meta text-ink-3">开启后先检查提示词，再开始出图。</p>
+                <p class="mt-0.5 text-meta text-ink-3">确认提示词后开始出图。</p>
               </div>
               <AtelierSwitch
                 :model-value="artSettings.promptPreview"

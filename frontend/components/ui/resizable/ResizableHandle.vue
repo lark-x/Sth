@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SplitterResizeHandleEmits, SplitterResizeHandleProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { EllipsisVerticalIcon as GripVertical } from '@/components/icons/solar'
+import { EllipsisVerticalIcon as GripVertical } from '@/components/icons'
 import { reactiveOmit } from "@vueuse/core"
 import { cn } from "cn"
 import { SplitterResizeHandle, useForwardPropsEmits } from "reka-ui"

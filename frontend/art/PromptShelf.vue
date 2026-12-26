@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { BookOpenIcon as BookOpen, ArrowPathIcon as LoaderCircle, MagnifyingGlassIcon as Search, XMarkIcon as X } from '@/components/icons/solar'
+import { BookOpenIcon as BookOpen, ArrowPathIcon as LoaderCircle, MagnifyingGlassIcon as Search, XMarkIcon as X } from '@/components/icons'
 import { invoke } from '../api/invoke'
 import { AtelierSheet } from '../components/atelier'
 import { Button } from '../components/ui/button'
@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
           type="button"
           variant="ghost"
           size="sm"
-          class="h-9 min-h-9 coarse:h-9 min-w-9 rounded-full px-2 text-ink-2 hover:bg-chip hover:text-ink active:bg-chip sm:h-8 sm:min-h-8 sm:min-w-0 sm:px-2.5"
+          class="min-h-11 min-w-11 rounded-xl px-2 text-ink-2 hover:bg-chip hover:text-ink active:bg-chip sm:px-2.5"
           aria-label="提示词库"
           aria-haspopup="dialog"
           :aria-expanded="open"
@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
               type="button"
               variant="ghost"
               size="icon"
-              class="absolute top-2.5 right-3 size-9 rounded-full bg-chip text-ink-2 sm:size-8"
+              class="absolute top-2 right-3 size-11 rounded-full bg-chip text-ink-2 md:size-9"
               aria-label="关闭"
               :disabled="loading"
               @click="setOpen(false)"

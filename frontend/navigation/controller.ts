@@ -218,18 +218,18 @@ export function useAppRouter(options: { openSearch: () => void }) {
     }
     requestLeave(target, () => {
       navDirection.value = inferDirection(target, navOptions?.transition)
-      // 侧栏选中后直接进入内容，搜索结果则保留原面板以便继续查找。
-      if (navOptions?.replace || navOptions?.popTo || (panel.value === 'history' && target !== '/settings')) {
+      // replace/popTo 收起当前弹层（如搜索空态下的最近访问），同时保留 sthFrom 便于详情页返回原根页。
+      if (navOptions?.replace || navOptions?.popTo) {
         const targetRoute = matchRoute(target)
         if (routeDepthOf(targetRoute) === 0) {
           history.replaceState({
             sthNavIndex: currentNavIndex,
             sthRoot: { path: target, index: currentNavIndex },
             sthPanel: undefined,
-            sthPanelVisit: panel.value === 'history',
+            sthPanelVisit: Boolean(panel.value),
           }, '', target)
         } else {
-          history.replaceState({ ...history.state, sthPanel: undefined, sthPanelVisit: panel.value === 'history' }, '', target)
+          history.replaceState({ ...history.state, sthPanel: undefined, sthPanelVisit: Boolean(panel.value) }, '', target)
         }
       } else {
         const inheritedRoot = currentRoot()

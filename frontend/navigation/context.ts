@@ -14,7 +14,7 @@ export interface BackOptions {
   instant?: boolean
 }
 
-export type MobilePanel = 'search' | 'history' | 'reading' | 'record' | 'recent' | 'versions' | 'models' | 'art-settings' | 'scene-settings' | 'quick-note'
+export type MobilePanel = 'search' | 'reading' | 'record' | 'recent' | 'versions' | 'models' | 'art-settings' | 'scene-settings' | 'quick-note'
 
 export interface RouterContext {
   mobilePanel?: WritableComputedRef<MobilePanel | undefined>

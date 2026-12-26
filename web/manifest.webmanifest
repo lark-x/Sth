@@ -5,9 +5,15 @@
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",
+  "id": "/",
+  "shortcuts": [
+    { "name": "随手记一笔", "short_name": "速记", "url": "/?quick=1" },
+    { "name": "我的作品", "short_name": "作品", "url": "/books" },
+    { "name": "图库", "url": "/gallery" }
+  ],
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#ffffff",
+  "background_color": "#f5f4ee",
+  "theme_color": "#f5f4ee",
   "icons": [
     {
       "src": "/assets/icon-192.png",

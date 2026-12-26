@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { EyeIcon as Eye, ShieldCheckIcon as ShieldCheck } from '@/components/icons/solar'
+import { EyeIcon as Eye, ShieldCheckIcon as ShieldCheck } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { diffLines } from './diff'
 import { useLabStore } from './lab-store'

@@ -17,9 +17,10 @@ export interface Visit extends Content {
   alias?: string
   pinned?: boolean
   scroll?: number
+  paragraph?: { index: number; offset: number }
 }
 
-const history = useLocalStorage<Visit[]>('sth.visits.v1', [])
+const history = useLocalStorage<Visit[]>('sth.visits.v1', [], { flush: 'sync' })
 export const currentVisit = ref('')
 export const visitKey = (item: Content) => item.kind + ':' + item.id
 export const visits = computed(() => Array.isArray(history.value) ? history.value.filter(item =>
@@ -60,7 +61,8 @@ export function rememberVisit(item: Content) {
     ...item,
     alias: old?.alias ?? legacy?.alias,
     pinned: old?.pinned || legacy?.pinned,
-    scroll: old?.scroll ?? legacy?.scroll,
+    scroll: old?.draftId === item.draftId ? old?.scroll ?? legacy?.scroll : undefined,
+    paragraph: old?.draftId === item.draftId ? old?.paragraph : undefined,
     time: Date.now(),
   }
   history.value = [latest, ...others.filter((row, i) => row.pinned || i < 99)]
@@ -80,6 +82,40 @@ export function useVisit(content: MaybeRefOrGetter<Content | undefined>, paper?:
     let settled = false
     let currentEl: HTMLElement | null | undefined
     const target = Math.max(0, entry()?.scroll ?? 0)
+    const anchor = entry()?.paragraph
+    const prose = () => currentEl?.querySelector('[data-story-prose-wrap] .prose-sth')
+    let saveTimer: ReturnType<typeof setTimeout> | undefined
+    function savePosition() {
+      clearTimeout(saveTimer)
+      const row = entry()
+      if (!settled || !currentEl || !row || !currentEl.clientHeight) return
+      const body = prose()
+      if (row.kind === 'scene' && !body) return
+      const scroll = currentEl.scrollTop
+      const top = currentEl.getBoundingClientRect().top
+      let paragraph: Visit['paragraph']
+      if (body && scroll > 0) {
+        // Keep a paragraph anchor across font-size and viewport changes.
+        const children = body.children
+        let low = 0, high = children.length
+        while (low < high) {
+          const mid = Math.floor((low + high) / 2)
+          if (children[mid]!.getBoundingClientRect().bottom <= top) low = mid + 1
+          else high = mid
+        }
+        const first = children[low]
+        if (first) paragraph = { index: low, offset: first.getBoundingClientRect().top - top }
+      }
+      Object.assign(row, { scroll, paragraph })
+    }
+    function onScroll() {
+      if (!settled) return
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(savePosition, 180)
+    }
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') savePosition()
+    }
     function stopRestore() {
       settled = true
       if (frame) cancelAnimationFrame(frame)
@@ -95,8 +131,12 @@ export function useVisit(content: MaybeRefOrGetter<Content | undefined>, paper?:
       if (cancelled || settled) return
       const el = currentEl
       if (el) {
-        el.scrollTop = target
-        if (Math.abs(el.scrollTop - target) <= 1) return stopRestore()
+        const paragraph = anchor && prose()?.children[anchor.index]
+        const position = paragraph && anchor
+          ? el.scrollTop + paragraph.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.offset
+          : target
+        el.scrollTop = position
+        if (Math.abs(el.scrollTop - position) <= 1 || paragraph) return stopRestore()
       }
       frame = requestAnimationFrame(tick)
     }
@@ -105,6 +145,9 @@ export function useVisit(content: MaybeRefOrGetter<Content | undefined>, paper?:
         if (cancelled) return
         currentEl = paper.value
         if (!currentEl) return
+        currentEl.addEventListener('scroll', onScroll, { passive: true })
+        document.addEventListener('visibilitychange', onVisibility)
+        window.addEventListener('pagehide', savePosition)
         if (!target) {
           currentEl.scrollTop = 0
           settled = true
@@ -119,11 +162,12 @@ export function useVisit(content: MaybeRefOrGetter<Content | undefined>, paper?:
       })
     }
     onCleanup(() => {
-      const canSaveScroll = settled
+      savePosition()
+      currentEl?.removeEventListener('scroll', onScroll)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', savePosition)
       stopRestore()
       cancelled = true
-      const row = entry()
-      if (row && currentEl && canSaveScroll) row.scroll = currentEl.scrollTop
       if (currentVisit.value === key) currentVisit.value = ''
     })
   }, { immediate: true, flush: 'post' })

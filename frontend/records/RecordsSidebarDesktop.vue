@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  CheckIcon,
   ChevronDownIcon as ChevronDown,
   DocumentDuplicateIcon as Copy,
   Squares2X2Icon as FolderTree,
@@ -7,7 +8,7 @@ import {
   PlusIcon as Plus,
   MagnifyingGlassIcon as Search,
   TagIcon as Tag,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,11 +20,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import type { Diary } from '../api/types'
+import { computed } from 'vue'
+import { noteListPreview } from '../lib/text-preview'
 import { LIBRARY } from '../library/library'
 import type { useRecordBatch } from './batch'
 import { RECORDS } from './store'
 
-defineProps<{
+const props = defineProps<{
   activeId?: string
   projectNameById: ReadonlyMap<string, string>
   scopeLabel: string
@@ -33,6 +36,8 @@ defineProps<{
   clusterCopied: boolean
   clusterCopy: string
 }>()
+
+const rows = computed(() => props.filteredItems.map(item => ({ item, preview: noteListPreview(item) })))
 
 const emit = defineEmits<{
   navigate: [path: string]
@@ -54,18 +59,18 @@ const emit = defineEmits<{
   <aside
     aria-label="记录列表"
     :aria-busy="RECORDS.listState === 'loading'"
-    class="mobile-stack-list flex h-full w-full flex-col bg-paper md:w-64 md:flex-none md:border-r md:border-line md:bg-side lg:w-72"
+    class="mobile-stack-list flex h-full w-full flex-col bg-paper md:w-68 md:flex-none md:border-r md:border-line md:bg-side lg:w-80 xl:w-84"
   >
-    <div class="flex flex-col gap-3 px-4 pb-1 pt-safe safe-top-base-3 md:gap-2 md:border-b md:border-line md:px-3 md:pb-3">
+    <div class="flex flex-col gap-3 px-4 pb-1 pt-safe safe-top-base-3 md:gap-2.5 md:border-b md:border-line md:px-4 md:pb-3 md:pt-5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-1">
           <h1 class="truncate text-head font-semibold text-ink">{{ controller.batch.selecting ? '选择记录' : '全部记录' }}</h1>
         </div>
         <div class="flex items-center gap-1">
           <Button v-if="controller.batch.pending" variant="outline" size="sm" class="rounded-lg" @click="controller.show">核对上次操作</Button>
-          <Button v-else variant="ghost" size="sm" class="min-h-11 rounded-lg px-2 text-meta text-ink-2 md:min-h-7" @click="controller.start">{{ controller.batch.selecting ? '取消' : '多选' }}</Button>
-          <Button v-if="controller.batch.selecting" size="sm" class="min-h-11 rounded-lg sm:min-h-7" :disabled="!controller.batch.notes.length" @click="controller.show">处理 {{ controller.batch.notes.length }} 条</Button>
-          <Button v-else-if="!controller.batch.pending" type="button" size="sm" aria-label="新建记录" class="min-h-8 min-w-11 rounded-full px-2.5 text-meta" @click="emit('navigate', '/diaries/new')">
+          <Button v-else variant="ghost" size="sm" class="min-h-11 rounded-lg px-2 text-meta text-ink-2 md:min-h-8" @click="controller.start">{{ controller.batch.selecting ? '取消' : '多选' }}</Button>
+          <Button v-if="controller.batch.selecting" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="!controller.batch.notes.length" @click="controller.show">处理 {{ controller.batch.notes.length }} 条</Button>
+          <Button v-else-if="!controller.batch.pending" type="button" size="sm" aria-label="新建记录" class="min-h-8 min-w-11 rounded-lg px-2.5 text-meta" @click="emit('navigate', '/diaries/new')">
             <Plus class="size-5 md:size-3.5" aria-hidden="true" /><span class="hidden md:inline">新建记录</span>
           </Button>
         </div>
@@ -81,7 +86,7 @@ const emit = defineEmits<{
         full-width
         :options="[
           { value: 'all', label: '全部' },
-          { value: 'unused', label: '还没编入' },
+          { value: 'unused', label: '未编入' },
           { value: 'used', label: '已入篇' },
         ] as const"
         @update:model-value="emit('setFilter', $event)"
@@ -94,8 +99,8 @@ const emit = defineEmits<{
             v-model="RECORDS.query"
             type="search"
             aria-label="筛选记录"
-            placeholder="搜索记录…"
-            class="min-h-11 rounded-full border-transparent bg-chip/75 pl-10 text-field shadow-none md:min-h-9 md:border-input md:bg-paper md:pl-8 md:text-meta"
+            placeholder="搜索记录"
+            class="min-h-9 rounded-lg bg-paper pl-8 text-ui shadow-none"
           />
         </div>
         <DropdownMenu :modal="false">
@@ -105,7 +110,7 @@ const emit = defineEmits<{
               variant="outline"
               size="sm"
               aria-label="按归属范围筛选"
-              class="min-h-11 max-w-28 shrink-0 justify-between gap-1 rounded-lg bg-paper px-2 text-cap font-normal sm:min-h-8"
+              class="min-h-11 max-w-28 shrink-0 justify-between gap-1 rounded-lg bg-paper px-2 text-meta font-normal sm:min-h-9"
             >
               <FolderTree class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
               <span class="truncate">{{ scopeLabel }}</span>
@@ -216,35 +221,37 @@ const emit = defineEmits<{
       </div>
       <p v-else-if="!filteredItems.length" class="px-3 py-6 text-ui text-ink-2">{{ emptyListText }}</p>
       <ul v-else role="list" class="divide-line max-md:divide-y md:space-y-1">
-        <li v-for="item in filteredItems" :key="item.noteId">
+        <li v-for="{ item, preview } in rows" :key="item.noteId">
           <Button v-if="controller.batch.selecting" variant="ghost" type="button" :aria-pressed="controller.ids.value.has(item.noteId)"
             :disabled="controller.batch.notes.length >= 50 && !controller.ids.value.has(item.noteId)"
             class="h-auto min-h-11 w-full min-w-0 justify-start rounded-none px-3 py-2.5 text-left aria-pressed:bg-accent-brand-soft aria-pressed:text-accent-brand"
             @click="controller.toggle(item)">
-            <span aria-hidden="true">{{ controller.ids.value.has(item.noteId) ? '✓' : '○' }}</span>
+            <span aria-hidden="true" class="grid size-4.5 shrink-0 place-items-center rounded-full"
+              :class="controller.ids.value.has(item.noteId) ? 'bg-accent-brand text-accent-brand-ink' : 'border border-input'">
+              <CheckIcon v-if="controller.ids.value.has(item.noteId)" class="size-3.5" />
+            </span>
             <span class="min-w-0">
-              <span class="block truncate text-row">{{ item.title }}</span>
-              <span class="block truncate text-excerpt text-ink-2">{{ item.body }}</span>
+              <span class="block truncate text-row">{{ preview.headline }}</span>
+              <span v-if="preview.excerpt" class="mt-1 block truncate text-excerpt text-ink-2">{{ preview.excerpt }}</span>
             </span>
           </Button>
           <a v-else
             :href="`/diaries/${encodeURIComponent(item.noteId)}`"
-            class="block min-h-11 px-2 py-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring max-md:border-l-2 md:rounded-xl md:px-3 md:py-3"
+            class="block min-h-11 rounded-xl px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-ring"
             :aria-current="activeId === item.noteId ? 'page' : undefined"
-            :class="activeId === item.noteId ? 'border-l-accent-brand bg-accent-brand-soft/45 md:bg-accent-brand-soft' : 'border-l-transparent hover:bg-sel-paper/70 md:hover:bg-sel-side'"
+            :class="activeId === item.noteId ? 'bg-accent-brand-soft text-accent-brand' : 'text-ink hover:bg-sel-side'"
             @click.prevent="emit('openItem', item.noteId)"
           >
-            <span v-if="!item.untitled || item.diaryDate" class="flex items-baseline justify-between gap-2 md:block">
-              <span v-if="!item.untitled" class="block truncate text-head font-semibold text-ink md:text-ui md:font-medium">{{ item.title }}</span>
-              <span v-if="item.diaryDate" class="block shrink-0 text-meta text-ink-3 md:mt-0.5 md:text-cap">{{ item.diaryDate }}</span>
+            <span class="flex min-w-0 items-baseline justify-between gap-2">
+              <span class="line-clamp-2 text-row font-semibold text-balance [overflow-wrap:anywhere]">{{ preview.headline }}</span>
+              <time v-if="item.diaryDate" :datetime="item.diaryDate" class="shrink-0 text-cap tabular-nums text-ink-3">{{ item.diaryDate }}</time>
             </span>
-            <span v-if="item.body" class="mt-0.5 line-clamp-2 break-words"
-              :class="item.untitled ? 'text-cmp text-ink md:text-ui' : 'text-row text-ink-2 md:mt-1 md:text-excerpt'">{{ item.body }}</span>
-            <span v-if="item.projectId || item.tags?.length" class="mt-1.5 flex flex-wrap gap-1">
-              <span v-if="item.projectId" class="rounded-md bg-chip px-1.5 py-0.5 text-cap text-ink-2">
+            <span v-if="preview.excerpt" class="mt-1 line-clamp-2 text-excerpt text-ink-2 [overflow-wrap:anywhere]">{{ preview.excerpt }}</span>
+            <span v-if="item.projectId || item.tags?.length" class="mt-1.5 flex items-center gap-2 overflow-hidden">
+              <span v-if="item.projectId" class="truncate text-cap text-ink-3">
                 {{ projectNameById.get(item.projectId) ?? '作品' }}
               </span>
-              <span v-for="t in (item.tags ?? []).slice(0, 3)" :key="t" class="rounded-md bg-accent-brand-soft/60 px-1.5 py-0.5 text-cap text-accent-brand">
+              <span v-for="t in (item.tags ?? []).slice(0, 3)" :key="t" class="truncate text-cap text-accent-brand">
                 #{{ t }}
               </span>
             </span>

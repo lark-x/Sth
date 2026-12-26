@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 桌面分栏；手机常驻四等分底栏，四个首页自绘顶栏，其余页面由壳层提供顶栏与最近访问抽屉。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// 桌面分栏；手机根页常驻四等分底栏，二级及详情页自动隐藏底栏并交由上下文工具栏接管。
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
@@ -14,20 +14,20 @@ import {
   PlusIcon as Plus,
   WifiIcon as Wifi,
   XMarkIcon as X,
-  BookOpenIcon as IconBooks,
+  BooksIcon as IconBooks,
   ClipboardDocumentCheckIcon as IconTasks,
   Cog6ToothIcon as IconSettings,
-  DocumentTextIcon as IconRecords,
-  HomeIcon as IconToday,
+  NotebookIcon as IconRecords,
+  TodayIcon as IconToday,
   MagnifyingGlassIcon as IconSearch,
-  PhotoIcon as IconGallery,
-  BookOpenActiveIcon as IconBooksSolid,
+  GalleryIcon as IconGallery,
+  BooksActiveIcon as IconBooksSolid,
   ClipboardDocumentCheckActiveIcon as IconTasksSolid,
   Cog6ToothActiveIcon as IconSettingsSolid,
-  DocumentTextActiveIcon as IconRecordsSolid,
-  HomeActiveIcon as IconTodaySolid,
-  PhotoActiveIcon as IconGallerySolid,
-} from '@/components/icons/solar'
+  NotebookActiveIcon as IconRecordsSolid,
+  TodayActiveIcon as IconTodaySolid,
+  GalleryActiveIcon as IconGallerySolid,
+} from '@/components/icons'
 import { AtelierSheet } from '../components/atelier'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
@@ -35,8 +35,7 @@ import { Dialog, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { LIBRARY } from '../library/library'
 import { openCreation } from '../library/creation'
-import { useMobilePanel, useRouter, type NavDirection } from '../navigation/context'
-import { blockingGuards } from '../navigation/guards'
+import { useRouter, type NavDirection } from '../navigation/context'
 import { prefetchRoute } from '../navigation/prefetch'
 import { pendingDecisionCount } from '../projects/decisions'
 import { routeDepthOf, routeTabOf, workbenchHref, workbenchStep, type MatchedRoute, type PrimaryTab, type WorkbenchStep } from '../router'
@@ -48,10 +47,7 @@ import ReadingOptions from '../workbench/ReadingOptions.vue'
 import { PROJECT_SECTIONS as projectSections } from '../workbench/sections'
 import { chooseCover, reader, syncThemeMeta } from '../workbench/reading'
 import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '../settings/origins'
-import { useDrawerScroll } from './use-drawer-scroll'
-import { useEdgeGesture } from './use-edge-gesture'
 import { useMobileKeyboard } from './use-mobile-keyboard'
-import MobileHistory from './MobileHistory.vue'
 import MobileBackButton from './MobileBackButton.vue'
 import MobileTabBar from './MobileTabBar.vue'
 import { STUDIO_SHELL } from './studio-state'
@@ -68,13 +64,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{ statusChange: [count: number] }>()
 
-const { navigate, back, openSearch, routePath, requestExternalLeave, tabMemory } = useRouter()
+const { navigate, openSearch, routePath, requestExternalLeave, tabMemory } = useRouter()
 const desktop = useMediaQuery('(min-width: 64rem)')
 const aiOpen = ref(false)
 const coverOpen = ref(false)
 const { mobileKeyboardOpen, keyboardBounds } = useMobileKeyboard(desktop)
 const activeConnections = ref<number>()
-const lastProjectId = ref('')
 
 function readSidebarPref(): boolean {
   try {
@@ -102,7 +97,11 @@ function openSidebar() {
 const activeProject = computed(() =>
   props.activeProjectId ? LIBRARY.projects.find(item => item.projectId === props.activeProjectId) : undefined,
 )
-const normalizedStep = computed(() => (props.activeProjectId ? workbenchStep(props.activeStep) : undefined))
+const normalizedStep = computed(() => {
+  if (!props.activeProjectId) return undefined
+  const raw = workbenchStep(props.activeStep)
+  return desktop.value && raw === 'hub' ? 'story' : raw
+})
 const decisionCount = computed(() => props.activeProjectId ? pendingDecisionCount(props.activeProjectId) : 0)
 const hasProjectContext = computed(() => Boolean(props.activeProjectId))
 const showDesktopSidebar = computed(() => desktop.value && !props.immersive && hasProjectContext.value && !sidebarCollapsed.value)
@@ -114,16 +113,17 @@ const showMobileHeader = computed(() =>
 const showShellMobileHeader = computed(() =>
   showMobileHeader.value && !MOBILE_SELF_HEADER_ROUTES.has(props.route.name),
 )
+const ROOT_MOBILE_ROUTES = new Set<MatchedRoute['name']>(['today', 'records', 'books', 'gallery'])
 const isStandaloneMobileRoute = computed(() =>
   !desktop.value && (props.route.name === 'settings' || props.route.name === 'tasks'),
 )
-const isGallerySubRoute = computed(() => {
-  if (desktop.value || props.route.name !== 'gallery') return false
-  const params = new URLSearchParams(props.route.search ?? '')
-  return params.has('compose') || params.has('image') || params.has('compare')
-})
+const isRootMobileRoute = computed(() =>
+  !desktop.value
+  && ROOT_MOBILE_ROUTES.has(props.route.name)
+  && routeDepthOf(props.route) === 0,
+)
 const showMobileTabBar = computed(() =>
-  !desktop.value && !isStandaloneMobileRoute.value && !isGallerySubRoute.value && !mobileKeyboardOpen.value,
+  isRootMobileRoute.value && !props.searching && !props.immersive && !mobileKeyboardOpen.value,
 )
 const isStandaloneRoot = computed(() =>
   (props.route.name === 'settings' && props.route.path === '/settings')
@@ -159,48 +159,7 @@ const activeMobileTab = computed<PrimaryTab | undefined>(() => {
   return current === 'more' ? undefined : current
 })
 const shellRef = ref<HTMLElement>()
-const drawerTrackRef = ref<HTMLElement>()
-const drawerPaneRef = ref<HTMLElement>()
-const drawerScrimRef = ref<HTMLElement>()
-const workspaceSheetRef = ref<HTMLElement>()
-const backScrimRef = ref<HTMLElement>()
 const mobileContent = ref<HTMLElement>()
-const navigationOpen = useMobilePanel('history')
-const {
-  drawerReady,
-  drawerLocked,
-  closeDrawer,
-  onDrawerScroll,
-} = useDrawerScroll({
-  desktop,
-  immersive: () => Boolean(props.immersive),
-  searching: () => Boolean(props.searching),
-  mobileKeyboardOpen,
-  route: () => props.route,
-  routePath,
-  navigationOpen,
-  trackRef: drawerTrackRef,
-  paneRef: drawerPaneRef,
-  scrimRef: drawerScrimRef,
-  mobileContent,
-})
-const {
-  startMobileGesture,
-} = useEdgeGesture({
-  desktop,
-  immersive: () => Boolean(props.immersive),
-  searching: () => Boolean(props.searching),
-  route: () => props.route,
-  routePath,
-  navigationOpen,
-  mobileParent: () => mobileParent.value,
-  shellRef,
-  workspaceSheetRef,
-  backScrimRef,
-  mobileContent,
-  onBack: (fallback, opts) => back(fallback, opts),
-  hasBlockingLeave: target => blockingGuards(props.route, target).length > 0,
-})
 
 function setContextSlot(el: unknown) {
   STUDIO_SHELL.contextReady = Boolean(el)
@@ -243,7 +202,7 @@ const activeRailSection = computed<RailSection>(() => {
 const railPrimaryItems = [
   { id: 'today', label: '今天', short: '今天', path: '/', icon: IconToday, activeIcon: IconTodaySolid, prefetch: 'today' },
   { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: IconRecords, activeIcon: IconRecordsSolid, prefetch: 'records' },
-  { id: 'projects', label: '作品', short: '作品', path: '', icon: IconBooks, activeIcon: IconBooksSolid, prefetch: 'story' },
+  { id: 'projects', label: '作品', short: '作品', path: '/books', icon: IconBooks, activeIcon: IconBooksSolid, prefetch: 'books' },
   { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: IconGallery, activeIcon: IconGallerySolid, prefetch: 'libraryGallery' },
   { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: IconTasks, activeIcon: IconTasksSolid, prefetch: 'tasks' },
 ] as const
@@ -283,40 +242,6 @@ const pageHeading = computed(() => {
 
 const currentSection = computed(() => projectSections.find(item => item.id === normalizedStep.value))
 
-// 桌面 Navigation Rail 左侧滑动高亮指示条（纯 CSSOM 驱动，满足 style-src 'self'）
-const railNavRef = ref<HTMLElement>()
-const railBtnRefs = new Map<string, HTMLElement>()
-const railIndicatorReady = ref(false)
-const railIndicatorStyle = ref<{ transform: string; height: string }>({
-  transform: 'translate3d(0, 0, 0)',
-  height: '20px',
-})
-
-function setRailBtnRef(id: string, el: unknown) {
-  if (el instanceof HTMLElement) railBtnRefs.set(id, el)
-  else railBtnRefs.delete(id)
-}
-
-function measureRailIndicator() {
-  const active = railBtnRefs.get(activeRailSection.value)
-  if (!active || !railNavRef.value || active.offsetHeight === 0) {
-    railIndicatorReady.value = false
-    return
-  }
-  const barH = Math.min(20, Math.max(14, Math.round(active.offsetHeight * 0.44)))
-  const y = active.offsetTop + Math.round((active.offsetHeight - barH) / 2)
-  railIndicatorStyle.value = {
-    transform: `translate3d(0, ${y}px, 0)`,
-    height: `${barH}px`,
-  }
-  railIndicatorReady.value = true
-}
-
-let railRo: ResizeObserver | undefined
-watch([activeRailSection, desktop, () => props.immersive], () => {
-  void nextTick(measureRailIndicator)
-}, { immediate: true })
-
 const connectionText = computed(() => {
   if (activeConnections.value === undefined) return '正在读取 AI 连接…'
   return activeConnections.value > 0 ? `AI 已连接 (${activeConnections.value})` : '未连接 AI'
@@ -338,6 +263,7 @@ function handleOriginSwitch() {
 
 function statusChange(count: number) {
   activeConnections.value = count
+  STUDIO_SHELL.activeConnections = count
   emit('statusChange', count)
 }
 
@@ -345,31 +271,7 @@ function go(path: string, transition: NavDirection = 'lateral') {
   navigate(path, { transition })
 }
 
-function preferredProjectPath(): string | null {
-  if (tabMemory.projects) {
-    const remembered = LIBRARY.projects.find(p => tabMemory.projects.startsWith(`/projects/${encodeURIComponent(p.projectId)}`))
-    if (remembered) return tabMemory.projects
-  }
-  const fallbackId = (lastProjectId.value && LIBRARY.projects.find(p => p.projectId === lastProjectId.value)?.projectId)
-    || LIBRARY.projects[0]?.projectId
-  return fallbackId ? workbenchHref(fallbackId, 'story') : null
-}
-
-function openProjectsDomain() {
-  if (props.route.name === 'projects' && desktop.value) {
-    if (sidebarCollapsed.value) openSidebar()
-    return
-  }
-  const target = preferredProjectPath()
-  if (target) go(target, 'lateral')
-  else if (LIBRARY.state !== 'loading') openNewProject()
-}
-
 function onRailClick(id: 'today' | 'records' | 'projects' | 'gallery' | 'tasks') {
-  if (id === 'projects') {
-    openProjectsDomain()
-    return
-  }
   if (id === 'records') {
     if (props.route.name === 'research' || (props.route.name === 'records' && props.route.id)) {
       go('/diaries', 'pop')
@@ -390,7 +292,7 @@ function scrollActiveMobilePaneToTop() {
   if (!root) return
   const candidates = Array.from(root.querySelectorAll<HTMLElement>('.scroll-sth, [data-gallery-page], [data-workbench-body]'))
     .filter(el => {
-      if (el.closest('[inert], [aria-hidden="true"], [data-stack-inactive="true"]')) return false
+      if (el.closest('[inert], [aria-hidden="true"]')) return false
       return el.offsetParent !== null || window.getComputedStyle(el).position === 'fixed'
     })
   const scroller = candidates.find(el => el.scrollTop > 0)
@@ -404,22 +306,13 @@ function onMobileTab(tab: PrimaryTab) {
     scrollActiveMobilePaneToTop()
     return
   }
-  const rememberedPath = tab === 'projects' ? tabMemory.projects : tabMemory[tab]
+  const rememberedPath = tabMemory[tab]
   const path = sameTab ? mobilePaths[tab] : (rememberedPath || mobilePaths[tab])
   navigate(path, {
     transition: sameTab ? 'pop' : 'lateral',
     popTo: sameTab,
     replace: props.searching || (!sameTab && routeDepthOf(props.route) === 0),
   })
-}
-
-function prefetchRail(target: 'today' | 'records' | 'story' | 'tasks' | 'settings' | 'libraryGallery') {
-  if (target === 'story') {
-    const pid = props.activeProjectId || LIBRARY.projects[0]?.projectId
-    prefetchRoute('story', pid)
-    return
-  }
-  prefetchRoute(target)
 }
 
 function openNewProject() {
@@ -439,10 +332,6 @@ function onGlobalKey(event: KeyboardEvent) {
   if (!props.immersive && (event.metaKey || event.ctrlKey) && event.key === '\\') {
     event.preventDefault()
     if (desktop.value && hasProjectContext.value) toggleSidebar()
-    else if (!desktop.value && !props.immersive) {
-      if (navigationOpen.value) closeDrawer()
-      else navigationOpen.value = true
-    }
   }
 }
 
@@ -451,7 +340,6 @@ watch(
   id => {
     coverOpen.value = false
     if (!id) return
-    lastProjectId.value = id
     if (PROJECTS.state[id] !== 'loading' && !PROJECTS.profiles[id]) void loadProfile(id)
   },
   { immediate: true, flush: 'sync' },
@@ -466,16 +354,10 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
-  void nextTick(measureRailIndicator)
-  if (typeof ResizeObserver !== 'undefined' && railNavRef.value) {
-    railRo = new ResizeObserver(() => measureRailIndicator())
-    railRo.observe(railNavRef.value)
-  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey)
-  railRo?.disconnect()
   STUDIO_SHELL.sidebarOpen = false
   STUDIO_SHELL.contextReady = false
   STUDIO_SHELL.headerSlotReady = false
@@ -492,56 +374,47 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-paper text-ink"
+  <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-canvas text-ink md:bg-paper"
     :class="!desktop && keyboardBounds ? 'fixed inset-x-0' : 'relative'"
-    :style="!desktop ? keyboardBounds : undefined"
-    @touchstart.passive="startMobileGesture">
-    <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->
+    :style="!desktop ? keyboardBounds : undefined">
+    <!-- 列 1 · 桌面全局 Navigation Rail -->
     <aside
       v-if="desktop && !immersive"
       aria-label="全局导航轨"
       data-studio-rail
-      class="flex w-15 shrink-0 select-none flex-col items-center border-r border-line bg-canvas py-2.5"
+      class="scroll-sth flex w-17 shrink-0 select-none flex-col items-center overflow-y-auto border-r border-line bg-canvas py-3"
     >
       <a
         href="/"
         aria-label="Sth 首页"
         title="Sth · 今天"
-        class="flex size-9 items-center justify-center rounded-xl transition hover:bg-sel-side active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
-        @pointerenter="prefetchRail('today')"
+        class="flex size-9 shrink-0 items-center justify-center rounded-xl transition hover:bg-sel-side active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+        @pointerenter="prefetchRoute('today')"
         @click.prevent="go('/', 'lateral')"
       >
         <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
       </a>
 
       <nav
-        ref="railNavRef"
         aria-label="全局入口"
-        class="relative mt-4 flex w-full flex-col items-center gap-1.5 px-1.5"
+        class="mt-5 mb-4 flex w-full flex-col items-center gap-1 px-1.5"
       >
-        <span
-          v-if="railIndicatorReady"
-          aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0.5 w-0.5 rounded-full bg-accent-brand transition-[transform,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
-          :style="railIndicatorStyle"
-        />
         <button
           v-for="item in railPrimaryItems"
           :key="item.id"
-          :ref="el => setRailBtnRef(item.id, el)"
           type="button"
           :aria-label="item.label"
           :title="item.label"
           :aria-current="activeRailSection === item.id ? 'page' : undefined"
-          class="flex min-h-13 w-full flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1 text-cap font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+          class="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-cap font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           :class="activeRailSection === item.id
             ? 'bg-accent-brand-soft font-semibold text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
-          @pointerenter="prefetchRail(item.prefetch)"
-          @focus="prefetchRail(item.prefetch)"
+          @pointerenter="prefetchRoute(item.prefetch)"
+          @focus="prefetchRoute(item.prefetch)"
           @click="onRailClick(item.id)"
         >
-          <component :is="activeRailSection === item.id ? item.activeIcon : item.icon" class="size-5 shrink-0" aria-hidden="true" />
+          <component :is="activeRailSection === item.id ? item.activeIcon : item.icon" class="size-6 shrink-0" aria-hidden="true" />
           <span class="leading-none">{{ item.short }}</span>
         </button>
       </nav>
@@ -607,7 +480,6 @@ defineExpose({
         </Button>
 
         <button
-          :ref="el => setRailBtnRef('settings', el)"
           type="button"
           aria-label="设置与连接"
           title="设置与连接"
@@ -616,8 +488,8 @@ defineExpose({
           :class="activeRailSection === 'settings'
             ? 'bg-accent-brand-soft text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
-          @pointerenter="prefetchRail('settings')"
-          @focus="prefetchRail('settings')"
+          @pointerenter="prefetchRoute('settings')"
+          @focus="prefetchRoute('settings')"
           @click="go('/settings', 'lateral')"
         >
           <component :is="activeRailSection === 'settings' ? IconSettingsSolid : IconSettings" class="size-4" aria-hidden="true" />
@@ -692,7 +564,7 @@ defineExpose({
             :key="section.id"
             type="button"
             :aria-current="normalizedStep === section.id ? 'step' : undefined"
-            class="group flex min-h-9 min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-left text-meta transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+            class="group flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-ui transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
             :class="
               normalizedStep === section.id
                 ? 'bg-accent-brand-soft font-semibold text-accent-brand'
@@ -703,7 +575,7 @@ defineExpose({
           >
             <component
               :is="section.icon"
-              class="size-4 shrink-0 transition-colors"
+              class="size-4.5 shrink-0 transition-colors"
               :class="normalizedStep === section.id ? 'text-accent-brand' : 'text-ink-3 group-hover:text-ink-2'"
               aria-hidden="true"
             />
@@ -726,26 +598,8 @@ defineExpose({
       </div>
     </aside>
 
-    <div
-      ref="drawerTrackRef"
-      data-drawer-track
-      :data-drawer-locked="drawerLocked || undefined"
-      :data-drawer-ready="drawerReady || undefined"
-      class="mobile-drawer-track"
-      @scroll.passive="onDrawerScroll"
-    >
-      <div v-if="!desktop" class="mobile-drawer-snap-open" aria-hidden="true" />
-      <div v-if="!desktop" class="mobile-drawer-snap-closed" aria-hidden="true" />
-      <div
-        v-if="!desktop"
-        ref="backScrimRef"
-        aria-hidden="true"
-        class="mobile-back-scrim"
-      />
-
-      <div ref="workspaceSheetRef" class="mobile-main-pane workspace-sheet flex min-w-0 flex-1 flex-col overflow-hidden bg-paper"
-        :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined"
-        :inert="!desktop && navigationOpen || undefined">
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:bg-paper"
+      :data-mobile-layer="!desktop ? (isStandaloneMobileRoute ? 'standalone' : 'tabs') : undefined">
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Transition name="mobile-search">
           <slot name="search" />
@@ -771,11 +625,13 @@ defineExpose({
                 <PanelLeftOpen class="size-4" aria-hidden="true" />
               </Button>
               <div class="flex min-w-0 flex-1 items-center gap-2 text-ui">
-                <BookCover v-if="activeProject" :id="activeProject.projectId" :title="activeProject.title" compact class="hidden w-5 rounded-xs lg:block" />
-                <span class="hidden min-w-0 truncate font-semibold text-ink md:inline md:max-w-60">{{ activeProject?.title ?? '当前作品' }}</span>
-                <span class="hidden text-ink-3 md:inline" aria-hidden="true">/</span>
-                <span class="hidden shrink-0 text-ink-2 md:inline lg:hidden">{{ currentSection?.short ?? '作品' }}</span>
-                <span class="hidden shrink-0 text-ink-2 lg:inline">{{ currentSection?.label ?? '作品' }}</span>
+                <template v-if="sidebarCollapsed && activeProject">
+                  <BookCover :id="activeProject.projectId" :title="activeProject.title" compact class="hidden w-5 rounded-xs lg:block" />
+                  <span class="min-w-0 max-w-60 truncate font-semibold">{{ activeProject.title }}</span>
+                  <span class="text-ink-3" aria-hidden="true">/</span>
+                </template>
+                <span class="shrink-0 font-semibold text-ink" :class="sidebarCollapsed && 'max-lg:hidden'">{{ currentSection?.label ?? '作品' }}</span>
+                <span v-if="sidebarCollapsed" class="shrink-0 text-ink-2 lg:hidden">{{ currentSection?.short ?? '作品' }}</span>
               </div>
             </div>
 
@@ -880,23 +736,6 @@ defineExpose({
       </div>
 
       <MobileTabBar v-if="showMobileTabBar" :active="activeMobileTab" @select="onMobileTab" />
-      </div>
-
-      <div
-        v-if="!desktop"
-        ref="drawerScrimRef"
-        aria-hidden="true"
-        class="mobile-drawer-scrim"
-        @click="closeDrawer"
-      />
-      <div v-if="!desktop" ref="drawerPaneRef" class="mobile-drawer-pane">
-        <MobileHistory
-          :active="navigationOpen"
-          @close="closeDrawer"
-          @search="openSearch"
-          @go="path => go(path, 'push')"
-        />
-      </div>
     </div>
 
     <Dialog v-model:open="coverOpen">
@@ -904,7 +743,7 @@ defineExpose({
         <template #header>
           <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
             <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">作品封面</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
+            <Button type="button" variant="ghost" size="icon" class="size-11 rounded-full bg-chip md:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
               <X class="size-4.5" aria-hidden="true" />
             </Button>
           </div>

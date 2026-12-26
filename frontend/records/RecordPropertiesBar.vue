@@ -6,7 +6,7 @@ import {
   Square3Stack3DIcon as Layers,
   PlusIcon as Plus,
   XMarkIcon as X,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,

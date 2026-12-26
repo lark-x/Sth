@@ -1,4 +1,8 @@
 import { reactive } from 'vue'
+import { invalidateQueryCache } from '../api/query-cache'
+import { clearAllOfflineNotes, clearAllSnapshots } from '../lib/local-cache'
+import { resetOfflineNotesState } from '../lib/offline-notes'
+import { clearCheckpoints } from '../lib/local-draft'
 
 export type WebAuthMode = 'local' | 'session' | 'basic' | 'none'
 type SessionStatus = { authRequired: boolean; authenticated: boolean; mode: WebAuthMode }
@@ -9,15 +13,34 @@ export const AUTH = reactive({
   authenticated: false,
   mode: 'none' as WebAuthMode,
   expired: false,
+  offline: false,
   busy: false,
   error: '',
 })
 
 let initialization: Promise<void> | undefined
+const offlineKey = 'sth.capture.enabled'
+
+function enableLocalCapture(enabled: boolean) {
+  try {
+    if (enabled) localStorage.setItem(offlineKey, '1')
+    else localStorage.removeItem(offlineKey)
+  } catch { /* Online editing still works when storage is disabled. */ }
+}
+
+function canCapture() {
+  try { return localStorage.getItem(offlineKey) === '1' } catch { return false }
+}
 
 export function initializeAuth(): Promise<void> {
-  initialization ??= fetch('/api/web/session', { credentials: 'same-origin', cache: 'no-store' })
+  if (initialization) return initialization
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 5000)
+  initialization = fetch('/api/web/session', {
+    credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+  })
     .then(async response => {
+      if (response.status === 401 || response.status === 403) return expireAuth()
       if (!response.ok) throw new Error('Session status unavailable')
       applyStatus(await response.json() as SessionStatus)
     })
@@ -25,12 +48,21 @@ export function initializeAuth(): Promise<void> {
       AUTH.authRequired = true
       AUTH.authenticated = false
       AUTH.mode = 'none'
+      AUTH.offline = canCapture()
+      AUTH.error = '暂时无法连接工作区，请检查网络后重试。'
     })
-    .finally(() => { AUTH.ready = true })
+    .finally(() => {
+      clearTimeout(timeout)
+      AUTH.ready = true
+      initialization = undefined
+    })
   return initialization
 }
 
 function applyStatus(status: SessionStatus) {
+  AUTH.offline = false
+  AUTH.error = ''
+  enableLocalCapture(status.authenticated)
   AUTH.authRequired = status.authRequired
   AUTH.authenticated = status.authenticated
   AUTH.mode = status.mode
@@ -41,10 +73,14 @@ function applyStatus(status: SessionStatus) {
 }
 
 export function expireAuth() {
+  enableLocalCapture(false)
+  AUTH.offline = false
   AUTH.authenticated = false
   AUTH.mode = 'none'
   AUTH.expired = true
   AUTH.error = ''
+  invalidateQueryCache()
+  void clearAllSnapshots()
 }
 
 export async function login(password: string): Promise<boolean> {
@@ -65,11 +101,7 @@ export async function login(password: string): Promise<boolean> {
           : value?.message ?? '登录没有完成，请检查连接后重试。'
       return false
     }
-    AUTH.authRequired = true
-    AUTH.authenticated = true
-    AUTH.mode = value.mode ?? 'session'
-    AUTH.expired = false
-    AUTH.error = ''
+    applyStatus({ authRequired: true, authenticated: true, mode: value.mode ?? 'session' })
     return true
   } catch {
     AUTH.error = '工作区连接失败，请检查网络后重试。'
@@ -87,6 +119,9 @@ export async function logout() {
       AUTH.error = '退出请求未确认，请检查连接后重试。'
       return
     }
+    resetOfflineNotesState()
+    clearCheckpoints()
+    await Promise.all([clearAllSnapshots(), clearAllOfflineNotes()])
     expireAuth()
   } catch {
     AUTH.error = '退出请求未确认，请检查连接后重试。'

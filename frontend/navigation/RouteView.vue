@@ -40,7 +40,7 @@ const emit = defineEmits<{
   <TodayPage
     v-else-if="route.name === 'today'"
     key="today"
-    class="min-h-0 flex-1 bg-paper"
+    class="min-h-0 flex-1"
     :active-connections="activeConnections"
     @open-ai-connect="emit('openAiConnect')"
     @create-project="emit('createProject')"
@@ -50,10 +50,10 @@ const emit = defineEmits<{
   <MorePage v-else-if="route.name === 'more'" key="more" @connect="emit('openAiConnect')" />
   <RecordsPage v-else-if="route.name === 'records'" key="records" :id="route.id" :revision="route.revision" :annotation="route.annotation" />
   <ResearchPage v-else-if="route.name === 'research'" key="research" :path="route.path" :view="route.view" :id="route.id" />
-  <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+  <div v-else-if="route.name === 'tasks'" key="tasks" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-grouped-bg md:bg-paper">
     <TaskPage :path="route.path" :kind="route.kind" :href="route.href" />
   </div>
-  <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
+  <div v-else-if="route.name === 'settings'" key="settings" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-grouped-bg md:bg-paper">
     <SettingsPage :path="route.path" :project-id="route.projectId" />
   </div>
   <LegacyRedirectPage

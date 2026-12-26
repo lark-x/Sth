@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ChevronRightIcon as ChevronRight, DocumentPlusIcon as FilePlus2, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles, XMarkIcon as X } from '@/components/icons/solar'
+import { ChevronRightIcon as ChevronRight, DocumentPlusIcon as FilePlus2, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, BooksIcon, XMarkIcon as X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -47,22 +47,19 @@ function onQueryClear(): void {
 
 <template>
   <div ref="scrollEl" class="scroll-sth min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 sm:pb-16 lg:px-10 lg:pt-8">
-      <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand">STORY LIBRARY</p>
-          <h1 class="page-title mt-1">故事库</h1>
-          <p class="mt-1 max-w-2xl text-ui leading-relaxed text-ink-2">
-            收录听来的故事、不同讲述与各自出处；来源暂缺时会标为待查。
-          </p>
+    <div class="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-8 lg:px-10">
+      <header class="mb-3 flex items-center justify-between gap-3 md:mb-5">
+        <div class="flex min-w-0 items-baseline gap-3">
+          <h1 class="page-title max-md:sr-only">故事库</h1>
+          <span class="text-ui tabular-nums text-ink-2">{{ state.resultQuery ? '匹配' : '已收录' }} {{ state.items.length }} 则{{ state.hasMore ? '+' : '' }}</span>
         </div>
-        <Button class="min-h-11 rounded-lg sm:min-h-8" @click="openCreate">
+        <Button variant="default" class="min-h-11 rounded-xl md:min-h-10" @click="openCreate">
           <FilePlus2 class="size-4" aria-hidden="true" />手动收录
         </Button>
       </header>
 
-      <section class="mb-5 rounded-2xl border border-line bg-canvas p-3.5 shadow-xs sm:p-4">
-        <label for="story-library-query" class="mb-1.5 block text-meta font-medium text-ink-2">查找故事</label>
+      <section class="mb-4">
+        <label for="story-library-query" class="sr-only">查找故事</label>
         <div class="flex flex-wrap gap-2">
           <div class="relative min-w-0 flex-1">
             <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
@@ -71,32 +68,23 @@ function onQueryClear(): void {
               v-model="state.query"
               type="search"
               maxlength="300"
-              placeholder="按标题、别名、讲述或感想文字查找"
-              class="min-h-11 bg-paper pl-9 text-base sm:min-h-8 sm:text-ui"
+              placeholder="标题、别名或讲述"
+              class="min-h-11 rounded-xl bg-paper pl-9 text-field md:min-h-10 md:text-ui"
               @keydown.enter="onSearchEnter"
             />
           </div>
-          <Button
-            v-if="state.query.trim()"
-            variant="ghost"
-            size="sm"
-            class="min-h-11 rounded-lg sm:min-h-8"
-            @click="onQueryClear"
-          >
-            <X class="size-3.5" aria-hidden="true" />清除
-          </Button>
           <Button
             variant="outline"
             class="min-h-11 rounded-lg sm:min-h-8"
             :disabled="state.loading"
             @click="searchNow"
           >
-            <Search class="size-3.5" aria-hidden="true" />查找
+            查找
           </Button>
         </div>
-        <p class="mt-2 text-cap text-ink-3">
-          {{ state.resultQuery ? `当前筛选「${state.resultQuery}」` : '显示全部已收录故事' }} · 已显示 {{ state.items.length }} 则
-        </p>
+        <Button v-if="state.resultQuery" variant="ghost" class="mt-1 min-h-11 max-w-full rounded-xl text-ui text-ink-2" @click="onQueryClear">
+          <span class="truncate">清除「{{ state.resultQuery }}」</span><X aria-hidden="true" />
+        </Button>
       </section>
 
       <div
@@ -119,30 +107,30 @@ function onQueryClear(): void {
       </div>
 
       <template v-else-if="state.items.length">
-        <div class="grid gap-3 md:grid-cols-2">
+        <div class="divide-y divide-line">
           <button
             v-for="story in state.items"
             :key="story.storyId"
             type="button"
-            class="group flex min-h-32 flex-col rounded-2xl border border-line bg-canvas p-4 text-left shadow-xs transition hover:border-accent-brand/40 hover:shadow-md"
+            class="group flex w-full min-w-0 flex-col py-4 text-left transition-colors hover:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring md:px-3"
             @click="openStory(story.storyId)"
           >
-            <span class="flex items-start justify-between gap-3">
+            <span class="flex w-full min-w-0 items-start justify-between gap-3">
               <strong class="min-w-0 break-words text-row font-semibold text-ink group-hover:text-accent-brand">
                 {{ story.title }}
               </strong>
               <ChevronRight class="mt-0.5 size-4 shrink-0 text-ink-3 transition group-hover:text-accent-brand" aria-hidden="true" />
             </span>
-            <span class="mt-1.5 line-clamp-3 flex-1 text-ui leading-relaxed text-ink-2">
-              {{ story.summary || '打开故事查看讲述与出处。' }}
+            <span v-if="story.summary" class="mt-1.5 line-clamp-2 text-ui leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+              {{ story.summary }}
             </span>
             <span v-if="story.aliases.length" class="mt-2 line-clamp-1 text-cap text-ink-3">
               别名：{{ story.aliases.join('、') }}
             </span>
             <span class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-cap text-ink-3">
               <span>{{ story.tellingCount }} 种讲述</span>
-              <span>{{ story.noteCount }} 条感想</span>
-              <span>{{ story.questionCount }} 个问题</span>
+              <span v-if="story.noteCount">{{ story.noteCount }} 条感想</span>
+              <span v-if="story.questionCount">{{ story.questionCount }} 个问题</span>
             </span>
           </button>
         </div>
@@ -154,22 +142,11 @@ function onQueryClear(): void {
         </div>
       </template>
 
-      <div
-        v-else-if="!state.error"
-        class="rounded-2xl border border-dashed border-line bg-canvas/40 px-5 py-12 text-center"
-      >
-        <Sparkles class="mx-auto size-6 text-accent-brand" aria-hidden="true" />
-        <p class="mt-3 text-row font-semibold text-ink">
-          {{ state.query.trim() ? '没有找到匹配的故事' : '故事库还是空的' }}
-        </p>
-        <p class="mx-auto mt-1 max-w-md text-ui leading-relaxed text-ink-2">
-          {{ state.query.trim() ? '换几个词再试，或清除筛选查看全部故事。' : '可以手动收录听来的故事，也可以先去查故事再收录。' }}
-        </p>
-        <div class="mt-4 flex flex-wrap justify-center gap-2">
-          <Button v-if="state.query.trim()" variant="outline" @click="onQueryClear">清除筛选</Button>
-          <Button v-else @click="openCreate"><FilePlus2 class="size-4" aria-hidden="true" />手动收录</Button>
-          <Button v-if="!state.query.trim()" variant="outline" @click="openFind">去查故事</Button>
-        </div>
+      <div v-else-if="!state.error" class="workspace-empty">
+        <BooksIcon aria-hidden="true" />
+        <h2 class="text-head font-semibold text-ink">{{ state.resultQuery ? '没有找到匹配的故事' : '故事库还是空的' }}</h2>
+        <p class="max-w-sm text-ui leading-relaxed text-ink-2">{{ state.resultQuery ? '试试故事的别名或其中一句话。' : '手动收录听来的故事，或从查找结果中收藏。' }}</p>
+        <Button v-if="!state.resultQuery" variant="outline" class="min-h-11 rounded-xl" @click="openFind">去查故事</Button>
       </div>
 
       <Dialog :open="state.createOpen" @update:open="onDialogOpen">

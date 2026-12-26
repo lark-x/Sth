@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, ArrowUpTrayIcon as Upload } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown, ArrowUpTrayIcon as Upload } from '@/components/icons'
 import { Button } from './ui/button'
 import { describe } from '../api/invoke'
 import { ASSET_ACCEPT, assetContentHref, listAssets, readAsset, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'

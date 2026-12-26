@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { BookmarkIcon as Bookmark, ChevronRightIcon as ChevronRight, ArrowUturnRightIcon as CornerDownRight, ArrowTopRightOnSquareIcon as ExternalLink, PencilSquareIcon as FilePenLine, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, SparklesIcon as Sparkles } from '@/components/icons/solar'
+import { BookmarkIcon as Bookmark, ChevronRightIcon as ChevronRight, ArrowUturnRightIcon as CornerDownRight, ArrowTopRightOnSquareIcon as ExternalLink, PencilSquareIcon as FilePenLine, ArrowUturnLeftIcon as RotateCcw, MagnifyingGlassIcon as Search, QuestionMarkCircleIcon } from '@/components/icons'
 import { AtelierCheckbox, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -77,8 +77,8 @@ const contextTitle = computed(() => {
 const contextMetaError = computed(() => (isQuestionContext.value ? state.questionError : state.noteError))
 const modeHint = computed(() =>
   state.mode === 'recall'
-    ? '用标题、别名、人物、原句或记得的情节，查自己的收藏。'
-    : '围绕问题或主题，看看收藏中的故事如何回应；只使用本地收藏。',
+    ? '按人物、情节或原句查找收藏的故事。'
+    : '输入一个问题或主题，发现相关的收藏。',
 )
 const placeholder = computed(() =>
   state.mode === 'recall' ? '还记得哪些情节、人物或原句？' : '最近在想什么？试着从一个问题开始。',
@@ -127,12 +127,8 @@ function previewTellings(storyId: string) {
 
 <template>
   <div ref="scrollEl" class="scroll-sth min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 sm:pb-16 lg:px-10 lg:pt-8">
-      <header class="mb-4">
-        <p class="text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand">FIND STORIES</p>
-        <h1 class="page-title mt-1">查故事</h1>
-        <p class="mt-1 max-w-2xl text-ui leading-relaxed text-ink-2">先查自己的收藏；需要时再确认查询文字，查外部资料。</p>
-      </header>
+    <div class="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-8 lg:px-10">
+      <h1 class="page-title mb-5 max-md:sr-only">查故事</h1>
 
       <section
         v-if="hasSelectionContext"
@@ -177,10 +173,12 @@ function previewTellings(storyId: string) {
         </div>
       </section>
 
-      <section class="rounded-2xl border border-line bg-canvas p-4 shadow-xs sm:p-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <section class="mx-auto min-w-0">
+        <div class="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
           <AtelierSegmented
             :model-value="state.mode"
+            full-width
+            class="md:max-w-xs"
             :options="modeOptions"
             aria-label="查找方式"
             @update:model-value="onModeChange"
@@ -188,25 +186,25 @@ function previewTellings(storyId: string) {
           <p class="text-meta leading-relaxed text-ink-3">{{ modeHint }}</p>
         </div>
         <div class="mt-3">
-          <label for="research-query" class="mb-1.5 block text-meta font-medium text-ink-2">想找什么？</label>
+          <label for="research-query" class="sr-only">想找什么？</label>
           <Textarea
             id="research-query"
             v-model="state.query"
             rows="2"
             maxlength="500"
             :placeholder="placeholder"
-            class="min-h-20 bg-paper text-base sm:text-ui"
+            class="min-h-28 rounded-xl bg-paper p-3.5 text-field leading-relaxed md:min-h-32 md:text-row"
             @keydown.enter="onQueryEnter"
           />
           <p class="mt-1.5 text-cap leading-relaxed text-ink-3">
-            本地查找只使用输入框中的文字，不会把记录或作品内容发给外部。Enter 查找，Shift+Enter 换行。
+            仅查本地收藏。查询外部资料前会请你确认文字。<span class="hidden md:inline"> Enter 查找，Shift+Enter 换行。</span>
           </p>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <Button :disabled="state.loading || !state.query.trim()" @click="search">
+          <Button variant="default" class="min-h-11 rounded-xl md:min-h-10" :disabled="state.loading || !state.query.trim()" @click="search">
             <Search class="size-4" aria-hidden="true" />查本地收藏
           </Button>
-          <Button v-if="!isQuestionContext" variant="outline" :disabled="!state.query.trim()" @click="openComposer">
+          <Button v-if="!isQuestionContext" variant="outline" class="min-h-11 rounded-xl md:min-h-10" :disabled="!state.query.trim()" @click="openComposer">
             <Bookmark class="size-4" aria-hidden="true" />保留问题
           </Button>
           <Button
@@ -467,33 +465,13 @@ function previewTellings(storyId: string) {
             </Button>
           </div>
         </template>
-        <div
-          v-else-if="state.searched"
-          class="rounded-2xl border border-dashed border-line bg-canvas/40 px-5 py-10 text-center"
-        >
-          <Sparkles class="mx-auto size-6 text-accent-brand" aria-hidden="true" />
-          <p class="mt-3 text-row font-semibold text-ink">
+        <div v-else-if="state.searched" class="workspace-empty">
+          <QuestionMarkCircleIcon aria-hidden="true" />
+          <h2 class="text-head font-semibold text-ink">
             {{ state.resultMode === 'recall' ? '收藏里还没找到这则故事' : '收藏里还没有足够依据回应这个问题' }}
-          </p>
-          <p class="mt-1 text-ui leading-relaxed text-ink-2">
-            {{ state.resultMode === 'recall'
-              ? '可以换几个词再查，或在下方确认查询文字后查外部资料；也可以把这次查询另存为独立记录。'
-              : '不会用关键词硬凑推荐；可以换种问法，或在下方确认查询文字后查外部资料。' }}
-          </p>
+          </h2>
+          <p class="text-ui leading-relaxed text-ink-2">换个关键词再查，或确认查询文字后查外部资料。</p>
         </div>
-      </section>
-      <section
-        v-else-if="!state.error && !state.attempted"
-        class="mt-6 rounded-2xl border border-dashed border-line bg-canvas/30 px-5 py-10 text-center"
-      >
-        <p class="text-row font-semibold text-ink">
-          {{ state.query.trim() ? '先查本地收藏' : '先写下一点记得的线索' }}
-        </p>
-        <p class="mt-1 text-ui text-ink-2">
-          {{ state.query.trim()
-            ? '本地收藏查完后，再决定是否确认查询文字查外部资料。'
-            : (state.mode === 'recall' ? '人物、原句或情节都可以。' : '一个正在追问的问题，也能成为线索。') }}
-        </p>
       </section>
 
       <div v-if="state.searched" v-show="externalReady" class="mt-6">

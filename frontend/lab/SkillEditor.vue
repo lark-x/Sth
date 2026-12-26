@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, PlayIcon as Play, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, TrashIcon as Trash2 } from '@/components/icons/solar'
+import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, PlayIcon as Play, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, TrashIcon as Trash2 } from '@/components/icons'
 import { AtelierSelect, type SelectOption } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,27 +36,26 @@ function setStepTemplate(step: SkillStep, value: string | number) {
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-4xl space-y-6 px-7 py-6" aria-labelledby="skill-heading">
-    <header class="flex flex-wrap items-start justify-between gap-4">
+  <section class="mx-auto w-full max-w-5xl space-y-5 px-5 py-6 xl:px-7" aria-labelledby="skill-heading">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5">
       <div class="min-w-0">
-        <p class="text-cap font-semibold tracking-wide text-ink-3">Skill 管理</p>
-        <h2 id="skill-heading" class="page-title mt-1 truncate text-ink">{{ skillDraft.title || '新 Skill' }}</h2>
+        <h2 id="skill-heading" class="page-title line-clamp-2 text-ink [overflow-wrap:anywhere]">{{ skillDraft.title || '新 Skill' }}</h2>
         <p class="mt-1 text-meta text-ink-3">
-          <template v-if="skill">当前启用第 {{ skill.activeVersion }} 版；正在查看第 {{ skill.version }} 版。</template>
-          <template v-else>步骤按顺序执行；模型步骤真实调用，工具步骤只做本地确定性处理。</template>
+          <template v-if="skill">第 {{ skill.version }} 版 · {{ skill.version === skill.activeVersion ? '启用中' : '当前启用第 ' + skill.activeVersion + ' 版' }}</template>
+          <template v-else>按顺序调用模型并执行本地工具。</template>
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" :disabled="!skillDraft.id" @click="store.openSection('trial')">
           <Play class="size-3.5" aria-hidden="true" />去试跑
         </Button>
-        <Button type="button" size="sm" :disabled="state.saving" @click="store.saveSkill">
+        <Button type="button" variant="default" size="sm" class="min-h-9" :disabled="state.saving" @click="store.saveSkill">
           <Save class="size-3.5" aria-hidden="true" />{{ state.saving ? '保存中…' : '保存为新版本' }}
         </Button>
       </div>
     </header>
 
-    <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
+    <div class="grid items-start gap-6 min-[1380px]:grid-cols-[minmax(0,1fr)_13rem]">
       <div class="space-y-4">
         <label class="block space-y-1.5">
           <span class="text-meta font-medium text-ink-2">名称</span>
@@ -96,7 +95,7 @@ function setStepTemplate(step: SkillStep, value: string | number) {
             </div>
 
             <div v-if="step.kind === 'model'" class="mt-3 space-y-3">
-              <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+              <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_12rem]">
                 <div>
                   <span class="mb-1 block text-meta text-ink-3">使用模型</span>
                   <AtelierSelect
@@ -139,7 +138,7 @@ function setStepTemplate(step: SkillStep, value: string | number) {
         </label>
       </div>
 
-      <aside class="space-y-3 rounded-xl border border-line bg-paper p-3">
+      <aside class="space-y-3 border-t border-line pt-4 min-[1380px]:border-t-0 min-[1380px]:pt-0">
         <div class="flex items-center justify-between">
           <h3 class="text-ui font-semibold text-ink">版本</h3>
           <Button v-if="skill?.previousVersion" type="button" variant="ghost" size="sm" :disabled="state.saving" @click="store.rollbackSkillVersion">

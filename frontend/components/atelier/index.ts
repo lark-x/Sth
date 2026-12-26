@@ -1,3 +1,4 @@
+export { default as AtelierActionSheet, type ActionSheetItem } from './AtelierActionSheet.vue'
 export { default as AtelierCheckbox } from './AtelierCheckbox.vue'
 export { default as AtelierDisclosure } from './AtelierDisclosure.vue'
 export { default as AtelierSegmented, type SegmentOption } from './AtelierSegmented.vue'
