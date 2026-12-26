@@ -45,7 +45,7 @@ export function connectAndroid(navigate: (path: string) => void) {
       return true
     },
     back() {
-      const overlay = document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')
+      const overlay = document.querySelector('[data-action-sheet], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')
       if (overlay) {
         const target = document.activeElement ?? overlay
         target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))

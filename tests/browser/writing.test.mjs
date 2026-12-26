@@ -11,6 +11,213 @@ const button = (root, name) => root.getByRole('button', { name, exact: true });
 const mobile = { width: 390, height: 844 };
 const appVersionLabel = 'v' + JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
+test('主屏速记快捷方式可用键盘直达，关闭页面后恢复正文和选项，成功后清除草稿', async t => {
+  const origin = await startService(t);
+  const { page, context } = await openContext(t, origin, mobile);
+  await page.goto('/?quick=1');
+  const composer = page.locator('[data-today-composer]');
+  await composer.waitFor();
+  assert.equal(new URL(page.url()).search, '');
+  const body = composer.getByLabel('随手记一笔');
+  await body.fill('雨停后去看潮汐。');
+  await button(composer, '速记选项').press('Enter');
+  await composer.getByPlaceholder('可选', { exact: true }).fill('手记');
+  await composer.getByPlaceholder('用逗号分隔，可选').fill('海边，雨天');
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto('/?quick=1');
+  const recovered = reopened.locator('[data-today-composer]');
+  const input = recovered.getByLabel('随手记一笔');
+  assert.equal(await input.inputValue(), '雨停后去看潮汐。');
+  assert.match(await recovered.innerText(), /手记.*#海边.*#雨天/);
+  await operation(reopened, 'diary.create', () => input.press('Control+Enter'));
+  await recovered.waitFor({ state: 'detached' });
+  await reopened.reload();
+  await button(reopened, '补充速记信息').press('Enter');
+  assert.equal(await input.inputValue(), '');
+  assert.equal((await webInvoke(origin)('diary.list', {})).items.filter(item => item.title === '手记').length, 1);
+});
+
+test('作品入口支持键盘进入目录、筛选全部作品并从最近编辑的一幕继续写作', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const project = await invoke('project.create', { title: '水上邮局' });
+  const chapter = await invoke('chapter.create', { projectId: project.projectId, title: '第一章' });
+  const scene = await invoke('chapter.scene.create', { chapterId: chapter.chapterId, title: '潮起时寄信' });
+  await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: scene.revision, title: '初稿', body: '邮船沿着灯光靠岸。' });
+  await invoke('project.create', { title: '山谷笔记' });
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
+    const { page } = await openContext(t, origin, viewport);
+    await page.goto('/');
+    const entry = button(page.locator(viewport.width < 1024 ? '[data-mobile-tabbar]' : '[data-studio-rail]'), '作品');
+    const iconPaths = () => entry.locator('svg').evaluate(svg =>
+      Array.from(svg.querySelectorAll('path'), path => path.getAttribute('d')).filter(Boolean));
+    const inactivePaths = await iconPaths();
+    assert.ok(inactivePaths.length > 0);
+    await entry.press('Enter');
+    await page.waitForURL('**/books');
+    const books = page.locator('[data-books-page]');
+    const resume = button(books, '继续写作：水上邮局');
+    await resume.waitFor();
+    assert.equal(await entry.getAttribute('aria-current'), 'page');
+    const activePaths = await iconPaths();
+    assert.ok(activePaths.length > 0);
+    assert.notDeepEqual(activePaths, inactivePaths);
+    assert.equal(await button(books, '打开作品：水上邮局').count(), 1);
+    await button(books, '打开作品：山谷笔记').waitFor();
+    const search = books.getByRole('searchbox', { name: '搜索作品' });
+    await search.fill('水上');
+    await resume.waitFor({ state: 'hidden' });
+    assert.equal(await button(books, '打开作品：水上邮局').count(), 1);
+    assert.equal(await button(books, '打开作品：山谷笔记').count(), 0);
+    await search.fill('不存在的作品');
+    await button(books, '清除搜索').press('Enter');
+    await assertFitsViewport(page);
+    await resume.press('Enter');
+    await page.waitForURL('/projects/' + project.projectId + '?step=story&sceneId=' + scene.sceneId);
+    assert.match(await page.getByRole('textbox', { name: '本幕正文' }).innerText(), /邮船沿着灯光靠岸/);
+    await assertFitsViewport(page);
+  }
+});
+
+test('空记录页可新建首条记录，手机与桌面搜索无结果时能清除并打开记录', async t => {
+  const origin = await startService(t);
+  const { page } = await openContext(t, origin, { width: 320, height: 640 });
+  await page.goto('/diaries');
+  const first = button(page, '写第一条记录');
+  await first.waitFor();
+  assert.equal(await page.getByRole('searchbox', { name: '筛选记录' }).count(), 0);
+  await first.press('Enter');
+  await page.waitForURL('**/diaries/new');
+  await page.locator('#record-body').fill('钟楼朝向河岸。');
+  const created = await operation(page, 'diary.create', () => button(page, '返回').press('Enter'));
+  const list = page.getByRole('complementary', { name: '记录列表' });
+  const row = list.getByRole('link', { name: /钟楼朝向河岸/ });
+  await row.waitFor();
+  await list.getByRole('searchbox', { name: '筛选记录' }).fill('不存在的段落');
+  await button(list, '清除搜索').press('Enter');
+  await row.waitFor();
+  await assertFitsViewport(page);
+
+  const { page: desktop } = await openContext(t, origin, { width: 1024, height: 768 });
+  await desktop.goto('/diaries');
+  const preview = desktop.getByRole('article', { name: '记录预览' });
+  await preview.getByText('钟楼朝向河岸。', { exact: true }).waitFor();
+  const search = desktop.getByRole('searchbox', { name: '筛选记录' });
+  await search.fill('不存在的段落');
+  await button(desktop, '清除搜索').press('Enter');
+  await button(preview, '打开记录').press('Enter');
+  await desktop.waitForURL('**/diaries/' + created.noteId);
+  assert.equal(await desktop.locator('#record-body').inputValue(), '钟楼朝向河岸。');
+  await assertFitsViewport(desktop);
+});
+
+test('窄屏记录和人物名单可用键盘快速选择、取消和查找', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const project = await invoke('project.create', { title: '雾里' });
+  await invoke('diary.create', { title: '候船室', body: '墙上挂着两只钟。' });
+  await invoke('character.create', { projectId: project.projectId, name: '周宁', persona: '摆渡人。' });
+  const { page } = await openContext(t, origin, { width: 320, height: 640 });
+  await page.goto('/diaries');
+  const list = page.getByLabel('记录列表', { exact: true });
+  const select = button(list, '加入批量选择：候船室');
+  await select.press('Enter');
+  await button(list, '处理 1 条').waitFor();
+  await list.getByRole('button', { name: /候船室/, pressed: true }).press('Enter');
+  assert.equal(await button(list, '处理 0 条').isDisabled(), true);
+  await button(list, '取消').press('Enter');
+  await select.waitFor();
+  await page.goto('/projects/' + project.projectId + '?step=cast');
+  const roster = page.getByRole('complementary', { name: '作品角色与设定名单' });
+  const search = roster.getByRole('searchbox', { name: '搜索角色' });
+  await search.fill('周宁');
+  const icon = await roster.getByRole('search').locator('svg').boundingBox();
+  assert.ok(icon && icon.width > 0 && icon.width <= 24 && icon.height <= 24);
+  await roster.getByRole('button', { name: /周宁/ }).press('Enter');
+  await page.locator('[data-cast-mobile-readonly]').waitFor();
+  await assertFitsViewport(page);
+});
+
+test('手机阅读只读取选定稿，恢复段落位置，打开版本表才读取其他稿件', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const project = await invoke('project.create', { title: '河湾' });
+  const chapter = await invoke('chapter.create', { projectId: project.projectId, title: '夜航' });
+  const scene = await invoke('chapter.scene.create', { chapterId: chapter.chapterId, title: '过桥' });
+  const drafts = [];
+  for (let i = 1; i <= 5; i++) {
+    drafts.push(await invoke('draft.create', {
+      sceneId: scene.sceneId, sceneRevision: scene.revision, title: '候选' + i,
+      body: Array.from({ length: 70 }, (_, index) => '版本' + i + '，远处的灯塔照亮了桥墩。第' + index + '段。').join('\n'),
+    }));
+  }
+  await invoke('scene.adopt', { sceneId: scene.sceneId, expectedRevision: scene.revision, draftId: drafts[3].draftId, draftRevision: 1 });
+  const { page } = await openContext(t, origin, { width: 320, height: 640 });
+  const reads = [];
+  page.on('request', req => {
+    if (!req.url().endsWith('/api/web/invoke')) return;
+    const op = req.postDataJSON();
+    if (op.operationId === 'draft.read') reads.push(op.input.draftId);
+  });
+  const path = '/projects/' + project.projectId + '?step=story&sceneId=' + scene.sceneId;
+  await page.goto(path);
+  const prose = page.getByRole('textbox', { name: '本幕正文', exact: true });
+  assert.match(await prose.innerText(), /^版本4/);
+  assert.deepEqual(reads, [drafts[3].draftId]);
+  const paper = page.locator('[data-scene-paper]');
+  await paper.evaluate(el => { el.scrollTop = 930; });
+  await page.reload();
+  await prose.waitFor();
+  await page.waitForFunction(() => Math.abs(document.querySelector('[data-scene-paper]').scrollTop - 930) < 5);
+  assert.equal(reads.length, 2);
+  await button(page, '版本与操作').press('Enter');
+  const versions = page.getByRole('group', { name: '正文版本' });
+  await versions.getByRole('button', { name: '版本 5' }).waitFor();
+  assert.equal(reads.length, 6);
+  await assertFitsViewport(page);
+  await versions.getByRole('button', { name: '版本 2' }).press('Enter');
+  await versions.waitFor({ state: 'hidden' });
+  assert.match(await prose.innerText(), /^版本2/);
+  await page.goto(path + '&focusKind=draft&focusId=' + drafts[2].draftId);
+  assert.match(await prose.innerText(), /^版本3/);
+  assert.equal(reads.length, 7);
+});
+
+test('创建首稿后响应丢失，关闭标签再打开先核对回执，不重复建稿', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const project = await invoke('project.create', { title: '候船室' });
+  const chapter = await invoke('chapter.create', { projectId: project.projectId, title: '返航' });
+  const scene = await invoke('chapter.scene.create', { chapterId: chapter.chapterId, title: '等候' });
+  const path = '/projects/' + project.projectId + '?step=story&sceneId=' + scene.sceneId;
+  const { page, context } = await openContext(t, origin, mobile, { ignoreResourceErrors: true });
+  const landed = Promise.withResolvers();
+  await page.route('**/api/web/invoke', async route => {
+    const request = route.request().postDataJSON();
+    if (request.operationId !== 'draft.create') return route.continue();
+    const response = await route.fetch();
+    landed.resolve({ stepId: request.stepId, status: response.status() });
+    // Simulate losing this tab after commit and before receiving the response.
+    await page.waitForEvent('close');
+  });
+  await page.goto(path);
+  await page.getByRole('textbox', { name: '本幕正文' }).fill('最后一艘渡船。');
+  await button(page, '完成编辑').press('Enter');
+  const write = await Promise.race([landed.promise, delay(8000, null, { ref: false })]);
+  assert.equal(write?.status, 200);
+  await page.close();
+  const reopened = await context.newPage();
+  const receipt = reopened.waitForRequest(req => req.url().endsWith('/api/web/receipt') && req.postDataJSON().stepId === write.stepId);
+  await reopened.goto(path);
+  await receipt;
+  await reopened.getByText('已自动保存').waitFor();
+  assert.equal(await reopened.getByRole('textbox', { name: '本幕正文' }).innerText(), '最后一艘渡船。');
+  assert.equal((await invoke('draft.list', { sceneId: scene.sceneId })).items.length, 1);
+});
+
 async function setKeyboardHeight(page, height) {
   await page.evaluate(visibleHeight => {
     if (visibleHeight) Object.defineProperty(visualViewport, 'height', { configurable: true, value: visibleHeight });
@@ -57,7 +264,7 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   const items = bar.getByRole('button');
   assert.deepEqual(await items.allTextContents().then(rows => rows.map(row => row.trim())), ['今天', '记录', '作品', '图库']);
   const rect = await bar.boundingBox();
-  const capsule = await bar.locator('.mobile-tabbar__capsule').boundingBox();
+  const capsule = await bar.locator('.mobile-tabbar__items').boundingBox();
   assert.ok(capsule.x > rect.x && Math.abs((capsule.x - rect.x) - ((rect.x + rect.width) - (capsule.x + capsule.width))) < 1);
   const innerWidth = capsule.width;
   const width = innerWidth / 4;
@@ -69,15 +276,8 @@ async function checkTabs(page, active, height = page.viewportSize().height) {
   assert.ok(Math.abs(rect.y + rect.height - height) <= 1);
   assert.equal((await bar.locator('[aria-current]').innerText()).trim(), active);
   const currentBox = await bar.locator('[aria-current]').boundingBox();
-  const indicator = bar.locator('.mobile-tabbar__indicator');
-  await indicator.waitFor();
-  await page.waitForFunction(() => {
-    const ind = document.querySelector('.mobile-tabbar__indicator')?.getBoundingClientRect();
-    const cur = document.querySelector('[data-mobile-tabbar] [aria-current]')?.getBoundingClientRect();
-    return ind && cur && Math.abs((ind.x + ind.width / 2) - (cur.x + cur.width / 2)) <= 1.5 && ind.width >= 20 && ind.width <= cur.width;
-  });
-  const indBox = await indicator.boundingBox();
-  assert.ok(Math.abs((indBox.x + indBox.width / 2) - (currentBox.x + currentBox.width / 2)) <= 1.5 && indBox.width >= 20 && indBox.width <= currentBox.width);
+  assert.ok(currentBox && currentBox.height >= 44, 'active tab must keep its touch target: ' + JSON.stringify(currentBox));
+  assert.equal(await bar.locator('.mobile-tabbar__indicator').count(), 0);
   return rect;
 }
 
@@ -190,7 +390,7 @@ test('手机上半区速记避开软键盘，保存后可通过全站搜索打�
   await page.locator('[data-today-composer-trigger]').waitFor();
   const tabs = page.locator('[data-mobile-tabbar]');
   await button(tabs, '作品').tap();
-  await page.getByLabel('搜索作品').waitFor();
+  await button(page, '新建第一部作品').waitFor();
   await checkTabs(page, '作品');
   await screenshot(page, 'mobile', 'books');
   await button(tabs, '图库').press('Enter');
@@ -204,15 +404,12 @@ test('手机上半区速记避开软键盘，保存后可通过全站搜索打�
   await button(page, '关闭设置').waitFor();
   const versionText = await page.locator('section [data-app-version]').innerText();
   assert.equal(versionText.trim(), appVersionLabel);
-  const settingRows = [
-    page.locator('a[href="/settings/connections"]'),
-    page.locator('[data-ai-models]'),
-    page.locator('[data-appearance-card]'),
-  ];
-  const rowBoxes = await Promise.all(settingRows.map(row => row.boundingBox()));
-  for (const box of rowBoxes) {
-    assert.ok(Math.abs(box.x - rowBoxes[0].x) < 2, `settings row left edge mismatch: ${box.x} vs ${rowBoxes[0].x}`);
-  }
+  // Measure the three rows in one frame during the settings page transition.
+  const [connectionBox, modelBox, appearanceBox] = await page.evaluate(() => [
+    'a[href="/settings/connections"]', '[data-ai-models]', '[data-appearance-card]',
+  ].map(selector => document.querySelector(selector).getBoundingClientRect().toJSON()));
+  assert.ok(Math.abs(modelBox.x - connectionBox.x) < 1 && modelBox.y >= connectionBox.y + connectionBox.height - 1);
+  assert.ok(appearanceBox.y >= modelBox.y + modelBox.height, 'appearance settings should follow the model summary');
   assert.equal(await page.locator('[data-media-status]').count(), 0);
   await page.locator('section [data-app-version]').scrollIntoViewIfNeeded();
   await screenshot(page, 'mobile', 'settings-version');
@@ -348,6 +545,130 @@ test('手机上半区速记避开软键盘，保存后可通过全站搜索打�
   await assertFitsViewport(page);
 });
 
+test('手机记录与正文的长标题自动折行，中文选词留在标题，回车进入正文且保存单行标题', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const title = '末班渡船抵达之前，候船室的灯忽然又亮了一次';
+  const text = '船停在了岸边。\n海上起了雾。\n\n他把船票还给我。\n'.repeat(12).trimEnd();
+  const note = await invoke('diary.create', { title, body: text });
+  const project = await invoke('project.create', { title: '北湾旧事' });
+  const chapter = await invoke('chapter.create', { projectId: project.projectId, title: '回到北港' });
+  const scene = await invoke('chapter.scene.create', { chapterId: chapter.chapterId, title });
+  const draft = await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: scene.revision, title: '候选', body: text });
+  const { page } = await openContext(t, origin, { width: 320, height: 640 });
+
+  async function checkTitle(field, editor) {
+    await field.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await field.inputValue(), title);
+    const fits = await field.evaluate(el => el.clientHeight >= 2 * parseFloat(getComputedStyle(el).lineHeight) - 1
+      && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
+    assert.ok(fits, '标题应完整显示至少两行，无需横向或纵向滚动');
+    const aligned = await editor.evaluate(el => {
+      const title = document.querySelector('.document-title textarea').getBoundingClientRect();
+      const body = el.getBoundingClientRect();
+      return body.top >= title.bottom && Math.abs(body.left - title.left) < 1;
+    });
+    assert.ok(aligned, '标题和正文左侧应对齐，正文应排在标题下方');
+    await assertFitsViewport(page);
+  }
+
+  async function editTitle(field, editor) {
+    await field.focus();
+    await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+    assert.ok(await field.evaluate(el => document.activeElement === el));
+    await field.press('Control+a');
+    await page.keyboard.insertText('灯塔亮起的那天\n北港起了大雾');
+    assert.equal(await field.inputValue(), '灯塔亮起的那天北港起了大雾');
+    await field.press('Enter');
+    assert.ok(await editor.evaluate(el => document.activeElement === el));
+  }
+
+  await page.goto('/diaries');
+  const noteLink = page.locator(`a[href="/diaries/${note.noteId}"]`);
+  await noteLink.waitFor();
+  const segments = page.getByRole('group', { name: '筛选记录状态' }).getByRole('button');
+  const hits = await segments.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect()));
+  assert.equal(hits.length, 3);
+  assert.ok(hits.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= 320));
+  const headline = noteLink.getByText(title, { exact: true });
+  assert.ok(await headline.evaluate(el => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight)
+    && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+  await noteLink.press('Enter');
+  const noteTitle = page.locator('#record-title');
+  const noteBody = page.locator('#record-body');
+  await checkTitle(noteTitle, noteBody);
+  await button(page, '记录更多操作').press('Enter');
+  const details = page.getByRole('dialog', { name: '记录详情' });
+  const field = details.getByLabel('标题', { exact: true });
+  assert.equal(await field.inputValue(), title);
+  assert.ok(await field.evaluate(el => el.clientHeight > 2 * parseFloat(getComputedStyle(el).lineHeight)
+    && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1));
+  await field.press('Enter');
+  assert.equal(await field.inputValue(), title);
+  await button(details, '关闭记录详情').press('Enter');
+  await details.waitFor({ state: 'detached' });
+  await editTitle(noteTitle, noteBody);
+  assert.equal(await noteBody.evaluate(el => el.selectionStart), 0);
+  await operation(page, 'diary.revise', () => page.keyboard.press('Control+s'));
+  const savedNote = await invoke('diary.read', { noteId: note.noteId });
+  assert.equal(savedNote.title, '灯塔亮起的那天北港起了大雾');
+  assert.equal(savedNote.body, text);
+
+  await page.goto('/projects/' + project.projectId + '?step=story&sceneId=' + scene.sceneId);
+  const sceneTitle = page.getByLabel('本幕标题');
+  const prose = page.getByRole('textbox', { name: '本幕正文' });
+  await checkTitle(sceneTitle, prose);
+  assert.equal(await sceneTitle.isEditable(), false);
+  await button(page, '进入编辑').press('Enter');
+  await page.setViewportSize(mobile);
+  await checkTitle(sceneTitle, prose);
+  await operation(page, 'scene.revise', () => editTitle(sceneTitle, prose));
+  assert.ok(await prose.locator('p').first().evaluate(p => p.contains(getSelection().anchorNode) && getSelection().anchorOffset === 0));
+  assert.equal((await invoke('scene.read', { sceneId: scene.sceneId })).title, '灯塔亮起的那天北港起了大雾');
+  assert.equal((await invoke('draft.read', { draftId: draft.draftId })).body, text);
+});
+
+test('手机从阅读位置进入编辑，点按定位到对应文字，键盘弹起后光标仍可见', async t => {
+  const origin = await startService(t);
+  const invoke = webInvoke(origin);
+  const project = await invoke('project.create', { title: '北湾旧事' });
+  const chapter = await invoke('chapter.create', { projectId: project.projectId, title: '回到北港' });
+  const scene = await invoke('chapter.scene.create', { chapterId: chapter.chapterId, title: '等船' });
+  const lines = Array.from({ length: 80 }, (_, i) => '海上起了雾。第' + (i + 1) + '段。');
+  await invoke('draft.create', { sceneId: scene.sceneId, sceneRevision: scene.revision, title: '候选', body: lines.join('\n') });
+  const { page } = await openContext(t, origin, mobile);
+  await page.goto('/projects/' + project.projectId + '?step=story&sceneId=' + scene.sceneId);
+  const prose = page.getByRole('textbox', { name: '本幕正文' });
+  const paragraph = prose.locator('p').nth(29);
+  await paragraph.evaluate(p => p.scrollIntoView({ block: 'center' }));
+  const before = await paragraph.boundingBox();
+
+  function caretVisible() {
+    const selection = getSelection();
+    const paper = document.querySelector('[data-scene-paper]');
+    if (!selection.rangeCount || !paper.querySelector('[data-story-prose-wrap]').contains(selection.anchorNode)) return false;
+    const caret = selection.getRangeAt(0).getBoundingClientRect();
+    const header = paper.querySelector('.mobile-header').getBoundingClientRect();
+    return caret.top >= header.bottom && caret.bottom <= paper.getBoundingClientRect().bottom;
+  }
+
+  await button(page, '进入编辑').press('Enter');
+  await page.waitForFunction(caretVisible);
+  assert.ok(Math.abs((await paragraph.boundingBox()).y - before.y) < 2, '进入编辑应保持阅读位置');
+  await button(page, '完成编辑').press('Enter');
+  await paragraph.tap({ position: { x: 35, y: 15 } });
+  await button(page, '完成编辑').waitFor();
+  assert.ok(Math.abs((await paragraph.boundingBox()).y - before.y) < 2, '点按段落开始编辑应保持阅读位置');
+  await setKeyboardHeight(page, 410);
+  await page.waitForFunction(caretVisible);
+  await page.keyboard.insertText('又');
+  assert.equal(await paragraph.textContent(), '海上又起了雾。第30段。');
+  assert.equal(await prose.locator('p').first().textContent(), lines[0]);
+  await setKeyboardHeight(page);
+  await button(page, '完成编辑').press('Enter');
+});
+
 test('手机无标题记录直接显示正文，详情和单条注释按需展开，收起后保留结果', async t => {
   const { origin, invoke, models } = await providers(t);
   const { noteId } = await invoke('diary.create', { body });
@@ -422,13 +743,14 @@ test('手机无标题记录直接显示正文，详情和单条注释按需展�
   await page.setViewportSize({ width: 320, height: 640 });
   await checkTabs(page, '记录');
   const filters = button(page, '筛选条件');
-  // Compare layout coordinates independently of the returning list's slide animation.
-  const filterPosition = await filters.evaluate(button => button.offsetLeft);
+  const filterPosition = await filters.evaluate(element => element.offsetLeft);
   await filters.press('Enter');
-  await button(page, '按归属范围筛选').waitFor();
-  assert.equal(await filters.evaluate(button => button.offsetLeft), filterPosition);
+  const filterSheet = page.getByRole('dialog', { name: '筛选记录' });
+  await filterSheet.locator('section[aria-label="按归属作品筛选"]').waitFor();
   await screenshot(page, 'narrow', 'record-filters');
-  await filters.tap();
+  await button(filterSheet, '完成').tap();
+  await filterSheet.waitFor({ state: 'detached' });
+  assert.equal(await filters.evaluate(element => element.offsetLeft), filterPosition);
   await button(page, '记录列表更多操作').press('Enter');
   const actionSheet = page.locator('[data-action-sheet]');
   await actionSheet.getByRole('button', { name: /多选/ }).press('Enter');
@@ -794,7 +1116,9 @@ test('混合换行选段边界精确，配对端写入在网页可见，长记�
   });
   const pin = editor.locator('button');
   await pin.waitFor();
-  const preview = page.locator('aside[aria-label="记录列表"] a').filter({ hasText: note.title }).locator('.line-clamp-2');
+  const preview = page.getByRole('complementary', { name: '记录列表' })
+    .getByRole('link', { name: /冬日随记/ })
+    .getByText('私密开头', { exact: true });
   assert.ok(await preview.evaluate(el => el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1));
   const offset = () => page.locator('main[aria-label="记录内容"]').evaluate(el => el.scrollTop);
   const before = await offset();
@@ -1240,7 +1564,7 @@ test('iOS PWA 禁缩放元信息、系统边缘手势不劫持及刷新后面板
   await options.waitFor();
   await page.waitForTimeout(360);
   await page.waitForFunction(() => {
-    const el = document.querySelector('.k-actions');
+    const el = document.querySelector('[data-action-sheet]');
     return el && el.getAnimations().every(a => a.playState !== 'running');
   });
   const handleBox = await options.locator('[data-sheet-handle]').boundingBox();
@@ -1250,6 +1574,15 @@ test('iOS PWA 禁缩放元信息、系统边缘手势不劫持及刷新后面板
   await swipeSteps(session, [hx, hy], [hx, hy + 28], 6, 40);
   await page.waitForTimeout(300);
   assert.equal(await options.isVisible(), true);
-  await swipeSteps(session, [hx, hy], [hx, hy + 180], 6, 18);
+  await button(options, '取消').tap();
+  await options.waitFor({ state: 'detached' });
+  await button(page, '记录列表更多操作').tap();
+  await options.waitFor();
+  await page.waitForTimeout(360);
+  const reopenedHandle = await options.locator('[data-sheet-handle]').boundingBox();
+  assert.ok(reopenedHandle);
+  const reopenedX = reopenedHandle.x + reopenedHandle.width / 2;
+  const reopenedY = reopenedHandle.y + 12;
+  await swipeSteps(session, [reopenedX, reopenedY], [reopenedX, reopenedY + 180], 6, 18);
   await options.waitFor({ state: 'detached' });
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
-import { ArrowLeftIcon as ArrowLeft } from '@/components/icons/solar'
+import { ArrowLeftIcon as ArrowLeft } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useRouter } from '../navigation/context'

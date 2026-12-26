@@ -175,8 +175,11 @@ export function rememberScene(id: string, sceneId: string) {
     scheduleSync()
   }
 }
+export function resumeSceneId(id: string) {
+  return value(placeKey(id))
+}
 export function resumeHref(id: string) {
-  const scene = value(placeKey(id))
+  const scene = resumeSceneId(id)
   return scene ? workbenchHref(id, 'story', { resourceKind: 'scene', resourceId: scene }) : ''
 }
 

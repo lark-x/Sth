@@ -73,11 +73,8 @@ function onTabChange(tab: ResearchTab): void {
 <template>
   <main v-if="desktop" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
     <div class="flex-none border-b border-line bg-paper px-4 py-2 sm:px-6 lg:px-10">
-      <div class="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="hidden min-w-0 md:block">
-          <p class="text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand">STORY RESEARCH</p>
-          <p class="text-meta text-ink-3">故事与典故</p>
-        </div>
+      <div class="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-head font-semibold text-ink">故事与典故</p>
         <div class="w-full sm:max-w-md">
           <AtelierSegmented
             :model-value="activeTab"
@@ -112,7 +109,7 @@ function onTabChange(tab: ResearchTab): void {
     <Transition :name="transitionName" @before-leave="onBeforeLeave" @enter="onEnter">
       <div v-if="!currentDetail" key="research-list" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
         <MobilePageHeader kind="back" label="返回" title="故事与典故" fallback="/diaries" />
-        <div class="flex-none border-b border-line bg-paper px-4 py-2">
+        <div class="flex-none border-b border-line bg-canvas px-4 pt-1 pb-2 sm:px-8">
           <AtelierSegmented
             :model-value="activeTab"
             :options="navOptions"

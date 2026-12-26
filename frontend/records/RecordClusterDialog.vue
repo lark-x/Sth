@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 新建 / 编辑 / 解散「故事团（线索堆）」弹窗：保持 Apple Atelier 纸面与细框控件风格。
 import { computed, ref, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, TrashIcon as Trash2 } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown, TrashIcon as Trash2 } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,

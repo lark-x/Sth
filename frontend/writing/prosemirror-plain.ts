@@ -3,7 +3,8 @@ import { baseKeymap, splitBlock } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
 import { Fragment, Node as ProseMirrorNode, Schema, Slice } from 'prosemirror-model'
-import { EditorState } from 'prosemirror-state'
+import { EditorState, Selection } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 
 export const plainTextSchema = new Schema({
   nodes: {
@@ -59,6 +60,12 @@ export function createPlainTextState(body: string): EditorState {
       keymap(plainBaseKeymap),
     ],
   })
+}
+
+export function focusPlainTextStart(view?: EditorView | null) {
+  if (!view?.editable) return
+  view.focus()
+  view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView())
 }
 
 export { undo, redo }

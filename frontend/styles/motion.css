@@ -332,7 +332,4 @@ html.theme-transitioning * {
   [data-slot="dialog-content"][data-upper-composer][data-state="closed"] {
     animation: none !important;
   }
-  .mobile-tabbar__indicator {
-    transition: none !important;
-  }
 }

@@ -13,7 +13,11 @@
     @apply bg-canvas text-foreground font-sans text-ui antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     line-break: strict;
+    text-underline-offset: 0.18em;
   }
+  ::selection { background-color: color-mix(in srgb, var(--accent-brand) 22%, transparent); }
+  input, textarea, [contenteditable] { caret-color: var(--accent-brand); }
+  button:enabled, [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
   a, button, input, select, textarea, summary, [role="button"], [role="option"] {
     -webkit-tap-highlight-color: transparent;
   }
@@ -41,7 +45,7 @@
   font-size: var(--page-title-size);
   line-height: var(--page-title-leading);
   font-weight: var(--title-weight);
-  letter-spacing: -0.005em;
+  letter-spacing: -0.02em;
 }
 
 .prose-sth p {
@@ -61,6 +65,14 @@
 }
 .ProseMirror p {
   margin: 0;
+}
+@media (min-width: 64rem) {
+  [data-story-prose-wrap] .ProseMirror p {
+    text-wrap: pretty;
+  }
+  [data-story-prose-wrap] .ProseMirror p:not(:has(> br:only-child)) + p:not(:has(> br:only-child)) {
+    margin-block-start: 0.48em;
+  }
 }
 .ProseMirror-hideselection *::selection { background: transparent; }
 .ProseMirror-hideselection *::-moz-selection { background: transparent; }

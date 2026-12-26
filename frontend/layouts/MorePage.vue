@@ -5,13 +5,12 @@ import {
   ChevronRightIcon as ChevronRight,
   ClockIcon as Clock3,
   LinkIcon as Link2,
-  CheckCircleIcon as CircleCheck,
   ClipboardDocumentCheckIcon as ListTodo,
   MagnifyingGlassIcon as Search,
   Cog6ToothIcon as Settings,
   Square3Stack3DIcon as Layers,
-  AdjustmentsHorizontalIcon as Type,
-} from '@/components/icons/solar'
+  TextSizeIcon as Type,
+} from '@/components/icons'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from '../components/ui/dialog'
@@ -63,13 +62,10 @@ function recentTime(item: RecentItem) {
   <section data-more-page class="flex min-h-0 flex-1 flex-col bg-grouped-bg text-ink md:bg-paper">
     <div v-if="STUDIO_SHELL.desktop" class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
-        <header>
-          <p class="text-cap font-semibold tracking-[0.16em] text-ink-3">MORE</p>
-          <h1 class="mt-1 page-title tracking-tight">更多</h1>
-        </header>
+        <h1 class="page-title">更多</h1>
 
         <section aria-labelledby="more-tools" class="space-y-2.5">
-          <h2 id="more-tools" class="px-1 text-cap font-semibold tracking-wide text-ink-3">工具</h2>
+          <h2 id="more-tools" class="text-head font-semibold text-ink">工具</h2>
           <div class="divide-y divide-line overflow-hidden rounded-2xl bg-side/65">
             <button type="button" class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition hover:bg-sel-paper/70 focus-visible:outline-2 focus-visible:outline-ring" @click="openSearch()">
               <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-chip text-ink-2"><Search class="size-4" aria-hidden="true" /></span>
@@ -90,7 +86,7 @@ function recentTime(item: RecentItem) {
         </section>
 
         <section aria-labelledby="more-connect" class="space-y-2.5">
-          <h2 id="more-connect" class="px-1 text-cap font-semibold tracking-wide text-ink-3">工作区</h2>
+          <h2 id="more-connect" class="text-head font-semibold text-ink">工作区</h2>
           <div class="divide-y divide-line overflow-hidden rounded-2xl bg-side/65">
             <button type="button" class="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition hover:bg-sel-paper/70 focus-visible:outline-2 focus-visible:outline-ring" @click="emit('connect')">
               <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-brand-soft text-accent-brand"><Link2 class="size-4" aria-hidden="true" /></span>
@@ -113,7 +109,7 @@ function recentTime(item: RecentItem) {
         </section>
 
         <section aria-labelledby="more-recent" class="space-y-2.5">
-          <h2 id="more-recent" class="px-1 text-cap font-semibold tracking-wide text-ink-3">最近编辑</h2>
+          <h2 id="more-recent" class="text-head font-semibold text-ink">最近编辑</h2>
           <div v-if="loading" role="status" class="rounded-2xl bg-side/65 px-4 py-5 text-meta text-ink-3">正在读取…</div>
           <div v-else-if="!recentItems.length" class="rounded-2xl bg-side/65 px-4 py-5 text-ui text-ink-2">还没有最近编辑的内容。</div>
           <div v-else class="divide-y divide-line overflow-hidden rounded-2xl bg-side/65">
@@ -130,10 +126,10 @@ function recentTime(item: RecentItem) {
     <template v-else>
       <MobilePageHeader kind="close" label="关闭" title="更多" fallback="/" standalone />
 
-      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
-        <div class="mt-3 space-y-5">
+      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-8">
+        <div class="mx-auto mt-4 max-w-2xl space-y-[var(--section-gap)]">
           <section aria-labelledby="mobile-more-workspace" class="space-y-1.5">
-            <h2 id="mobile-more-workspace" class="mobile-section px-1">工作空间</h2>
+            <h2 id="mobile-more-workspace" class="text-row font-semibold text-ink">工作空间</h2>
             <div class="ios-group ios-list ios-list-icon">
               <Dialog v-model:open="recentOpen">
                 <DialogTrigger as-child>
@@ -171,20 +167,20 @@ function recentTime(item: RecentItem) {
               </Dialog>
 
               <button type="button" :class="mobileRowClass" @click="go('/jobs')">
-                <CircleCheck class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
+                <ListTodo class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-row font-normal text-ink">任务</span>
                 <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
               </button>
               <button type="button" :class="mobileRowClass" @click="openSearch()">
                 <Search class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-row font-normal text-ink">全局搜索</span>
+                <span class="min-w-0 flex-1 truncate text-row font-normal text-ink">全站搜索</span>
                 <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
               </button>
             </div>
           </section>
 
           <section aria-labelledby="mobile-more-preferences" class="space-y-1.5">
-            <h2 id="mobile-more-preferences" class="mobile-section px-1">偏好设置</h2>
+            <h2 id="mobile-more-preferences" class="text-row font-semibold text-ink">偏好设置</h2>
             <div class="ios-group ios-list ios-list-icon">
               <ReadingOptions>
                 <template #trigger>

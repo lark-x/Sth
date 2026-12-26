@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AdjustmentsHorizontalIcon, ArrowUturnLeftIcon, XMarkIcon } from '@/components/icons/solar'
+import { AdjustmentsHorizontalIcon, ArrowUturnLeftIcon, XMarkIcon } from '@/components/icons'
 import PromptShelf from './PromptShelf.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { AtelierSegmented, AtelierSheet } from '../components/atelier'
@@ -70,25 +70,25 @@ const emit = defineEmits<{
 
 <template>
   <aside
-    class="art-controls shrink-0 bg-paper px-3 pt-1.5 lg:flex lg:flex-col lg:justify-end lg:p-4"
+    class="art-controls min-h-0 shrink-0 overflow-y-auto overscroll-contain bg-paper px-3 pt-1.5 sm:px-8 lg:flex lg:flex-col lg:justify-end-safe lg:p-5"
     :class="STUDIO_SHELL.mobileKeyboard ? 'pb-1.5 lg:pb-4' : 'pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] lg:pb-4'"
   >
     <div
       v-if="serviceWarning"
-      class="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-side px-3.5 py-2 text-meta text-ink-2"
+      class="mb-2 flex items-center justify-between gap-2 rounded-xl bg-side px-3 py-1 text-ui text-ink-2"
     >
       <span class="min-w-0 flex-1">{{ serviceWarning }}</span>
-      <Button variant="ghost" size="sm" class="h-8 min-h-8 coarse:h-8 shrink-0 rounded-full px-2.5 text-meta font-medium text-accent-brand" @click="emit('goToSettings')">
-        前往设置
+      <Button v-if="settings" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-xl px-2 text-ui font-medium text-accent-brand" @click="emit('goToSettings')">
+        配置模型
       </Button>
     </div>
 
-    <div class="art-card rounded-[22px] border border-line bg-grouped-card px-3.5 pt-2.5 pb-2 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input lg:shadow-none">
+    <div class="art-card rounded-2xl border border-line-strong bg-grouped-card px-3 pt-2.5 pb-2 shadow-(--mobile-composer-shadow) transition-[border-color,box-shadow] focus-within:border-input lg:shadow-none">
       <!-- Integrated reference image bar -->
       <div v-if="referenceKey" class="mb-2 flex items-center gap-2 border-b border-line/60 pb-2">
         <button
           type="button"
-          class="size-10 shrink-0 overflow-hidden rounded-xl bg-side focus-visible:outline-2 focus-visible:outline-ring lg:size-12"
+          class="size-11 shrink-0 overflow-hidden rounded-xl bg-side focus-visible:outline-2 focus-visible:outline-ring lg:size-12"
           aria-label="查看参考图"
           @click="emit('openImage', referenceKey)"
         >
@@ -106,7 +106,7 @@ const emit = defineEmits<{
           size="icon"
           variant="ghost"
           aria-label="清除参考图"
-          class="ml-auto size-8 shrink-0 rounded-full text-ink-3 hover:bg-chip hover:text-ink sm:size-8 coarse:size-8"
+          class="ml-auto size-11 shrink-0 rounded-full text-ink-3 hover:bg-chip hover:text-ink"
           @click="emit('clearReference')"
         >
           <XMarkIcon class="size-4" aria-hidden="true" />
@@ -140,7 +140,7 @@ const emit = defineEmits<{
           <Button
             type="button"
             size="sm"
-            class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+            class="min-h-11 shrink-0 rounded-xl px-4 text-ui font-semibold transition active:scale-[0.97] disabled:opacity-100"
             :class="canGenerate ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
             :disabled="!canGenerate"
             @click="emit('submitGenerate')"
@@ -160,17 +160,17 @@ const emit = defineEmits<{
           enterkeyhint="enter"
           maxlength="12000"
           :disabled="loading || !state || draftResolving"
-          class="art-textarea max-h-36 min-h-9 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 lg:max-h-56 lg:min-h-24"
+          class="art-textarea max-h-36 min-h-11 w-full resize-none rounded-none border-0 bg-transparent px-0.5 py-1 text-field leading-6 shadow-none focus-visible:ring-0 lg:max-h-56 lg:min-h-24"
           placeholder="描述画面或继续聊聊…"
           @update:model-value="emit('update:composer', String($event))"
         />
-        <div class="art-actions mt-1.5 flex items-center justify-between gap-1.5">
+        <div class="art-actions mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <div class="flex min-w-0 items-center gap-1">
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              class="h-9 min-h-9 coarse:h-9 min-w-0 rounded-full bg-chip/75 px-2.5 text-meta font-medium text-ink-2 hover:bg-chip"
+              class="min-h-11 min-w-11 rounded-xl bg-chip/75 px-2.5 text-meta font-medium text-ink-2 hover:bg-chip"
               :aria-expanded="optionsOpen"
               @click="emit('update:optionsOpen', true)"
             >
@@ -185,30 +185,30 @@ const emit = defineEmits<{
               size="icon"
               aria-label="回到上一张"
               title="回到上一张"
-              class="size-9 shrink-0 rounded-full text-ink-3 hover:bg-chip hover:text-ink sm:size-9 coarse:size-9"
+              class="size-11 shrink-0 rounded-xl text-ink-3 hover:bg-chip hover:text-ink"
               @click="emit('switchToImageBranch', state.branch.parentKey)"
             >
               <ArrowUturnLeftIcon class="size-4" aria-hidden="true" />
             </Button>
           </div>
-          <div class="flex shrink-0 items-center gap-1.5">
+          <div class="ml-auto flex shrink-0 items-center gap-1.5">
             <Button
               v-if="settings?.textModelReady"
               type="button"
               variant="ghost"
               size="sm"
-              class="h-9 min-h-9 coarse:h-9 rounded-full px-3 text-meta font-medium text-ink-2 hover:bg-chip"
+              class="min-h-11 rounded-xl px-3 text-ui font-medium text-ink-2 hover:bg-chip"
               :disabled="busy || !state || hasPending || draftConflict"
               @click="emit('sendChat', 'chat')"
             >
               聊聊
             </Button>
             <Button
-              v-else
+              v-else-if="settings && !serviceWarning"
               type="button"
               variant="ghost"
               size="sm"
-              class="h-9 min-h-9 coarse:h-9 rounded-full px-3 text-meta font-medium text-accent-brand"
+              class="min-h-11 rounded-xl px-3 text-ui font-medium text-accent-brand"
               @click="emit('goToSettings')"
             >
               配置模型
@@ -217,7 +217,7 @@ const emit = defineEmits<{
               v-if="settings?.promptPreview"
               type="button"
               size="sm"
-              class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+              class="min-h-11 shrink-0 rounded-xl px-4 text-ui font-semibold transition active:scale-[0.97] disabled:opacity-100"
               :class="!(busy || !state || hasPending || draftConflict || (!composer.trim() && !previewPrompt.trim())) ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
               :disabled="busy || !state || hasPending || draftConflict || (!composer.trim() && !previewPrompt.trim())"
               @click="emit('openPreview')"
@@ -228,7 +228,7 @@ const emit = defineEmits<{
               v-else-if="settings"
               type="button"
               size="sm"
-              class="h-9 min-h-9 coarse:h-9 shrink-0 rounded-full px-4 text-meta font-semibold transition active:scale-[0.97] disabled:opacity-100"
+              class="min-h-11 shrink-0 rounded-xl px-4 text-ui font-semibold transition active:scale-[0.97] disabled:opacity-100"
               :class="canGenerate ? 'bg-accent-brand text-accent-brand-ink hover:bg-accent-brand/92' : 'bg-chip text-ink-3'"
               :disabled="!canGenerate"
               @click="emit('submitGenerate')"
@@ -253,7 +253,7 @@ const emit = defineEmits<{
             type="button"
             variant="ghost"
             size="icon"
-            class="size-10 rounded-full bg-transparent text-ink-2 hover:bg-chip/60 sm:size-10 md:size-8"
+            class="size-11 rounded-full bg-transparent text-ink-2 hover:bg-chip/60 md:size-9"
             aria-label="关闭创作选项"
             @click="emit('update:optionsOpen', false)"
           >

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PlayIcon as Play, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, SparklesIcon as Sparkles } from '@/components/icons/solar'
+import { PlayIcon as Play, ArrowUturnLeftIcon as RotateCcw, ArrowDownOnSquareIcon as Save, SparklesIcon as Sparkles } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,14 +10,13 @@ const { prompt, state, promptDraft } = store
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-4xl space-y-6 px-7 py-6" aria-labelledby="prompt-heading">
-    <header class="flex flex-wrap items-start justify-between gap-4">
+  <section class="mx-auto w-full max-w-5xl space-y-5 px-5 py-6 xl:px-7" aria-labelledby="prompt-heading">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5">
       <div class="min-w-0">
-        <p class="text-cap font-semibold tracking-wide text-ink-3">提示词库</p>
-        <h2 id="prompt-heading" class="page-title mt-1 truncate text-ink">{{ promptDraft.title || '新提示词' }}</h2>
+        <h2 id="prompt-heading" class="page-title line-clamp-2 text-ink [overflow-wrap:anywhere]">{{ promptDraft.title || '新提示词' }}</h2>
         <p class="mt-1 text-meta text-ink-3">
-          <template v-if="prompt">当前启用第 {{ prompt.activeVersion }} 版；正在查看第 {{ prompt.version }} 版。</template>
-          <template v-else>保存后生成第 1 版并启用；后续修改只创建候选。</template>
+          <template v-if="prompt">第 {{ prompt.version }} 版 · {{ prompt.version === prompt.activeVersion ? '启用中' : '当前启用第 ' + prompt.activeVersion + ' 版' }}</template>
+          <template v-else>首次保存将启用第 1 版。后续修改会存为候选版。</template>
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -27,13 +26,13 @@ const { prompt, state, promptDraft } = store
         <Button type="button" variant="outline" size="sm" :disabled="!promptDraft.id" @click="store.openSection('optimize')">
           <Sparkles class="size-3.5" aria-hidden="true" />去优化
         </Button>
-        <Button type="button" size="sm" :disabled="state.saving" @click="store.savePrompt">
+        <Button type="button" variant="default" size="sm" class="min-h-9" :disabled="state.saving" @click="store.savePrompt">
           <Save class="size-3.5" aria-hidden="true" />{{ state.saving ? '保存中…' : '保存为新版本' }}
         </Button>
       </div>
     </header>
 
-    <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <div class="grid items-start gap-6 min-[1380px]:grid-cols-[minmax(0,1fr)_13rem]">
       <div class="space-y-4">
         <label class="block space-y-1.5">
           <span class="text-meta font-medium text-ink-2">标题</span>
@@ -41,11 +40,11 @@ const { prompt, state, promptDraft } = store
         </label>
         <label class="block space-y-1.5">
           <span class="text-meta font-medium text-ink-2">系统指令</span>
-          <Textarea v-model="promptDraft.system" class="min-h-28" maxlength="40000" placeholder="定义角色、边界和稳定规则。" />
+          <Textarea v-model="promptDraft.system" class="min-h-36 text-ui leading-relaxed" maxlength="40000" placeholder="定义角色、边界和稳定规则。" />
         </label>
         <label class="block space-y-1.5">
           <span class="text-meta font-medium text-ink-2">任务模板</span>
-          <Textarea v-model="promptDraft.template" class="min-h-48 font-mono" maxlength="40000" placeholder="{{input}}" />
+          <Textarea v-model="promptDraft.template" class="min-h-36 font-mono text-ui leading-relaxed" maxlength="40000" placeholder="{{input}}" />
           <span class="block text-meta text-ink-3">用 <code v-pre>{{input}}</code> 放入案例的固定输入。期望和禁止事项只用于判定，不会泄露给被测模型。</span>
         </label>
         <div class="grid gap-4 sm:grid-cols-2">
@@ -60,7 +59,7 @@ const { prompt, state, promptDraft } = store
         </div>
       </div>
 
-      <aside class="space-y-3 rounded-xl border border-line bg-paper p-3">
+      <aside class="space-y-3 border-t border-line pt-4 min-[1380px]:border-t-0 min-[1380px]:pt-0">
         <div class="flex items-center justify-between">
           <h3 class="text-ui font-semibold text-ink">版本</h3>
           <Button v-if="prompt?.previousVersion" type="button" variant="ghost" size="sm" :disabled="state.saving" @click="store.rollbackPromptVersion">

@@ -13,15 +13,15 @@ async function submit() {
 </script>
 
 <template>
-  <main class="grid min-h-dvh place-items-center bg-grouped-bg px-4 py-8 pt-safe safe-top-base-8 pb-safe md:bg-canvas">
-    <section class="ios-group w-full max-w-sm rounded-3xl p-7 sm:p-8 md:atelier-surface-group md:shadow-lg" aria-labelledby="login-title">
+  <main class="grid min-h-dvh place-items-center overflow-y-auto bg-grouped-bg px-4 py-6 pt-safe safe-top-base-8 pb-safe md:bg-canvas">
+    <section class="ios-group w-full max-w-sm p-5 sm:p-8" aria-labelledby="login-title">
       <div class="flex items-center gap-2.5 text-ink">
         <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
         <span class="text-head font-semibold tracking-tight">Sth</span>
         <span class="text-meta text-ink-3" data-app-version>{{ APP_VERSION_LABEL }}</span>
       </div>
 
-      <h1 id="login-title" class="page-title mt-5 text-ink">进入工作区</h1>
+      <h1 id="login-title" class="page-title mt-6 text-ink">进入工作区</h1>
       <p v-if="!AUTH.ready || AUTH.expired" class="mt-2 text-ui text-ink-2">
         {{ AUTH.ready ? '登录状态已失效，请重新登录。' : '正在检查登录状态…' }}
       </p>
@@ -32,7 +32,7 @@ async function submit() {
           <Input
             id="workspace-password"
             v-model="password"
-            class="min-h-11 w-full rounded-xl bg-side px-3 text-body text-ink"
+            class="min-h-12 w-full bg-paper px-3 text-field text-ink"
             type="password"
             name="password"
             autocomplete="current-password"
@@ -45,7 +45,7 @@ async function submit() {
           />
         </div>
         <p v-if="AUTH.error" role="alert" class="text-ui text-brand">{{ AUTH.error }}</p>
-        <Button class="min-h-11 w-full rounded-full text-ui font-semibold" type="submit" :disabled="AUTH.busy || !password">
+        <Button variant="default" class="min-h-12 w-full text-row font-semibold" type="submit" :disabled="AUTH.busy || !password">
           {{ AUTH.busy ? '正在登录…' : '登录' }}
         </Button>
       </form>

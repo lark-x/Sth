@@ -4,7 +4,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import type { ResolvedPos } from 'prosemirror-model'
 import { Selection, type EditorState } from 'prosemirror-state'
 import { buttonVariants } from '@/components/ui/button'
-import { createPlainTextState, plainTextToSlice, textToDoc } from '../writing/prosemirror-plain'
+import { createPlainTextState, focusPlainTextStart, plainTextToSlice, textToDoc } from '../writing/prosemirror-plain'
 import type { TextRange } from '../../src/annotations/anchors'
 
 type Marker = { annotationId: string; title: string; number: string; range: TextRange | null }
@@ -151,6 +151,7 @@ onMounted(() => {
   })
 })
 watch(() => [props.body, props.readonly, props.markers, props.activeId, props.locked], sync, { flush: 'post' })
+defineExpose({ focusStart: () => focusPlainTextStart(view) })
 onBeforeUnmount(() => { view?.destroy(); view = undefined })
 </script>
 

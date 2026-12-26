@@ -20,8 +20,20 @@ test('WebKit opens the paired diary link, edits it and reopens the original revi
   await body.waitFor();
   assert.equal(await body.inputValue(), first.body);
   await assertFitsViewport(page);
-  const ending = `远处有一盏灯。${randomUUID().slice(0, 8)}`;
-  await body.fill(ending);
+  const paragraphs = '风从桥洞里过。\n'.repeat(35);
+  const continuation = `桥下有一艘船。\n船头站着一个人。\n远处有一盏灯。${randomUUID().slice(0, 8)}`;
+  const ending = paragraphs + continuation;
+  await body.fill(paragraphs);
+  await body.evaluate(el => {
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollIntoView({ block: 'end' });
+  });
+  await page.keyboard.insertText(continuation);
+  await page.waitForFunction(() => {
+    const field = document.querySelector('#record-body').getBoundingClientRect();
+    const toolbar = document.querySelector('[data-annotation-toolbar]').getBoundingClientRect();
+    return field.bottom > 0 && field.bottom <= toolbar.top + 1;
+  });
   const saved = await operation(page, 'diary.revise', () =>
     page.getByRole('button', { name: '保存', exact: true }).click());
   assert.equal(saved.body, ending);

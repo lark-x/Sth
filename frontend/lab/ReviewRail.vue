@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { EyeIcon as Eye, ClockIcon as History } from '@/components/icons/solar'
+import { EyeIcon as Eye, ClockIcon as History } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from './lab-store'
 
@@ -23,10 +23,10 @@ function statusLabel(status: string) {
 </script>
 
 <template>
-  <aside class="flex w-80 shrink-0 flex-col border-l border-line bg-paper" aria-label="独立复查">
-    <div class="border-b border-line px-5 py-4">
-      <p class="text-cap font-semibold tracking-wide text-ink-3">独立复查</p>
-      <h2 class="mt-1 truncate text-head font-semibold text-ink">{{ target?.title ?? '尚未选择对象' }}</h2>
+  <aside class="flex w-60 shrink-0 flex-col border-l border-line bg-paper xl:w-68 2xl:w-80" aria-label="独立复查">
+    <div class="border-b border-line px-4 py-5">
+      <p class="text-meta font-medium text-ink-3">独立复查</p>
+      <h2 class="mt-1 line-clamp-2 text-head font-semibold text-ink [overflow-wrap:anywhere]">{{ target?.title ?? '尚未选择对象' }}</h2>
       <p class="mt-1 text-meta text-ink-3">
         {{ targetKind === 'skill' ? 'Skill' : '提示词' }}
         <template v-if="activeVersion"> · 启用第 {{ activeVersion }} 版</template>
@@ -34,14 +34,14 @@ function statusLabel(status: string) {
       </p>
     </div>
 
-    <div class="min-h-0 flex-1 space-y-5 overflow-auto p-4">
-      <section class="rounded-xl border border-line p-3">
+    <div class="min-h-0 flex-1 divide-y divide-line overflow-auto px-4">
+      <section class="py-5">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-ui font-semibold text-ink">复查集</h3>
-          <span class="rounded-full bg-chip px-2 py-0.5 text-cap text-ink-3">{{ reviewCases.length }} 例</span>
+          <span v-if="reviewCases.length" class="text-meta text-ink-3">{{ reviewCases.length }} 例</span>
         </div>
-        <p class="mt-1 text-meta text-ink-3">只在最终复查时使用，不参与自动优化。</p>
-        <p v-if="!reviewCases.length" class="mt-3 text-meta text-ink-3">还没有已启用的复查集案例。</p>
+        <p class="mt-1 text-meta text-ink-3">复查集专用于最终评估。</p>
+        <p v-if="!reviewCases.length" class="mt-3 text-meta text-ink-3">在「测试案例」里启用复查案例后即可运行。</p>
         <ul v-else class="mt-2 space-y-1.5">
           <li v-for="item in reviewCases" :key="item.caseId" class="rounded-lg bg-side px-2.5 py-2">
             <span class="block truncate text-ui font-medium text-ink">{{ item.title }}</span>
@@ -57,10 +57,10 @@ function statusLabel(status: string) {
         >
           <Eye class="size-4" aria-hidden="true" />运行独立复查
         </Button>
-        <p class="mt-2 text-meta text-ink-3">使用当前选择的起始版与候选版；不会更改启用版本。</p>
+        <p v-if="reviewCases.length" class="mt-2 text-meta text-ink-3">对比当前选择的起始版与候选版。</p>
       </section>
 
-      <section class="rounded-xl border border-line p-3">
+      <section class="py-5">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-ui font-semibold text-ink">最近任务</h3>
           <Button type="button" variant="ghost" size="sm" @click="store.openSection('reports')">
@@ -78,10 +78,7 @@ function statusLabel(status: string) {
         <p v-else class="mt-2 text-meta text-ink-3">还没有运行过任务。</p>
       </section>
 
-      <section class="rounded-xl border border-line p-3">
-        <h3 class="text-ui font-semibold text-ink">人工决定</h3>
-        <p class="mt-1 text-meta text-ink-3">自动优化只会增加候选版本。请在提示词或 Skill 页逐版查看后，手工启用或回退。</p>
-      </section>
+      <p class="py-4 text-meta leading-relaxed text-ink-3">优化结果会保存为候选版本，可在提示词或 Skill 页查看和启用。</p>
     </div>
   </aside>
 </template>

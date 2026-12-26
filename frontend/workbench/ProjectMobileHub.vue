@@ -1,19 +1,16 @@
 <script setup lang="ts">
+import AtelierListRow from '../components/atelier/AtelierListRow.vue'
+import { AtelierDisclosure } from '../components/atelier'
 // 移动端作品概览 Hub：承接书架到六大模块间的统一入口，替代顶栏下拉切换器。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { kButton, kList, kListItem } from 'konsta/vue'
+import { Button } from '../components/ui/button'
 import {
+  ChevronRightIcon,
   GlobeAltIcon as Globe,
-  PhotoIcon as ImageIcon,
   WifiIcon as Wifi,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { getProjectInventory } from '../api/query-cache'
 import type { ProjectInventory } from '../api/provenance-types'
-import {
-  KONSTA_ACCENT_BUTTON_COLORS,
-  KONSTA_LIST_COLORS,
-  KONSTA_LIST_ITEM_COLORS,
-} from '../components/atelier/konsta-colors'
 import MobileBackButton from '../layouts/MobileBackButton.vue'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { LIBRARY } from '../library/library'
@@ -24,7 +21,8 @@ import { ORIGINS, buildSwitchUrl, resolveSwitchTarget, switchToOrigin } from '..
 import { PROJECTS, loadProfile } from '../settings/projects'
 import ActivityDialog from './ActivityDialog.vue'
 import BookCover from './BookCover.vue'
-import { resumeHref } from './reading'
+import { resumeHref, resumeSceneId } from './reading'
+import { visits, visitHref } from '../layouts/visits'
 import { PROJECT_SECTIONS } from './sections'
 
 const props = defineProps<{ projectId: string }>()
@@ -35,7 +33,34 @@ const profile = computed(() => PROJECTS.profiles[props.projectId])
 const summary = computed(() => profile.value?.summary?.trim() ?? '')
 const decisionCount = computed(() => pendingDecisionCount(props.projectId))
 const inventory = ref<ProjectInventory | null>(null)
-const resumeTarget = computed(() => resumeHref(props.projectId))
+const lastScene = computed(() => visits.value.find(item =>
+  item.kind === 'scene' && item.projectId === props.projectId &&
+  (!inventory.value || inventory.value.chapters.some(chapter => chapter.scenes.some(scene => scene.sceneId === item.id))),
+))
+const resumeTarget = computed(() => {
+  if (lastScene.value) return visitHref(lastScene.value)
+  const sceneId = resumeSceneId(props.projectId)
+  if (inventory.value && !inventory.value.chapters.some(chapter => chapter.scenes.some(scene => scene.sceneId === sceneId))) return ''
+  return resumeHref(props.projectId)
+})
+const chapterPreview = computed(() => {
+  const chapters = inventory.value?.chapters
+  if (!chapters) return
+  const sceneId = lastScene.value?.id || resumeSceneId(props.projectId)
+  const chapter = chapters.find(item => item.scenes.some(scene => scene.sceneId === sceneId))
+    ?? chapters.find(item => item.scenes.length)
+  if (!chapter) return
+  const current = chapter.scenes.findIndex(scene => scene.sceneId === sceneId)
+  const start = Math.max(0, Math.min(current - 1, chapter.scenes.length - 3))
+  return { title: chapter.title, scenes: chapter.scenes.slice(start, start + 3), sceneId }
+})
+
+const sceneStatus = {
+  adopted: '已定稿',
+  adopted_newer_draft: '有新稿',
+  unadopted: '待定稿',
+  empty: '未写',
+}
 
 const originSwitch = computed(() => (ORIGINS.loaded ? resolveSwitchTarget(ORIGINS) : null))
 const originSwitchUrl = computed(() => {
@@ -76,41 +101,41 @@ const progressLine = computed(() => {
   if (!counts) return ''
   const parts: string[] = []
   if (counts.chapters) parts.push(`${counts.chapters} 章`)
-  if (counts.scenes) parts.push(`${counts.adoptedScenes}/${counts.scenes} 幕已定稿`)
+  if (counts.scenes) parts.push(counts.adoptedScenes ? `${counts.adoptedScenes}/${counts.scenes} 幕已定稿` : `${counts.scenes} 幕`)
   if (counts.charactersOwned) parts.push(`${counts.charactersOwned} 位人物`)
   return parts.join(' · ')
 })
 
 function sectionMeta(id: WorkbenchStep): { text: string; accent?: boolean } {
   const counts = inventory.value?.counts
-  if (id === 'story') {
-    return { text: counts ? `${counts.chapters} 章 · ${counts.scenes} 幕` : '章节目录' }
-  }
   if (id === 'canon') {
     if (decisionCount.value > 0) return { text: `待拍板 ${decisionCount.value > 99 ? '99+' : decisionCount.value}`, accent: true }
-    return { text: counts ? `${counts.confirmedDecisions} 条决定` : '决定与事实' }
+    return { text: counts?.confirmedDecisions ? `${counts.confirmedDecisions} 条决定` : '确认故事中的关键事实' }
   }
   if (id === 'cast') {
-    return { text: counts ? `${counts.charactersOwned} 人 · ${counts.entitiesOwned} 设` : '人物与设定' }
+    const parts = []
+    if (counts?.charactersOwned) parts.push(`${counts.charactersOwned} 位人物`)
+    if (counts?.entitiesOwned) parts.push(`${counts.entitiesOwned} 项设定`)
+    return { text: parts.join(' · ') || '添加人物、地点和物品' }
   }
   if (id === 'world') return { text: '查看画风与母图' }
-  if (id === 'gallery') return { text: counts ? `${counts.projectAssets} 项` : '图片与音频' }
+  if (id === 'gallery') return { text: counts?.projectAssets ? `${counts.projectAssets} 项` : '图片与音频' }
   return { text: 'Markdown / HTML' }
 }
 
 const primarySections = computed(() =>
-  (['story', 'canon', 'cast'] as const).map(id => PROJECT_SECTIONS.find(s => s.id === id)!),
+  (['canon', 'cast'] as const).map(id => PROJECT_SECTIONS.find(s => s.id === id)!),
 )
 const secondarySections = computed(() =>
   (['world', 'gallery', 'export'] as const).map(id => PROJECT_SECTIONS.find(s => s.id === id)!),
 )
-
 function openModule(step: WorkbenchStep) {
   navigate(workbenchHref(props.projectId, step), { transition: 'push' })
 }
 
 function handleContinue() {
-  navigate(resumeTarget.value || workbenchHref(props.projectId, 'story'), { transition: 'push' })
+  const sceneId = chapterPreview.value?.scenes[0]?.sceneId
+  navigate(resumeTarget.value || workbenchHref(props.projectId, 'story', { sceneId }), { transition: 'push' })
 }
 
 function handleOriginSwitch() {
@@ -123,7 +148,7 @@ function handleOriginSwitch() {
   <div data-project-hub class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas text-ink">
     <header class="mobile-header flex-none bg-canvas" aria-label="作品概览顶栏">
       <MobileBackButton fallback="/books" label="作品" />
-      <h1 class="mobile-title">{{ project?.title ?? '作品' }}</h1>
+      <h1 class="mobile-title">作品概览</h1>
       <div class="flex shrink-0 items-center gap-1">
         <ActivityDialog :project-id="props.projectId" />
       </div>
@@ -131,135 +156,123 @@ function handleOriginSwitch() {
 
     <main class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))]">
       <div class="mx-auto w-full max-w-xl space-y-[var(--section-gap)]">
-        <section class="ios-group rounded-[var(--card-radius)] p-[var(--card-pad)]">
-          <div class="flex items-start gap-3.5">
-            <BookCover
+        <section data-project-writing-focus class="space-y-4">
+          <div class="flex items-center gap-4">
+            <Button
               v-if="project"
-              :id="project.projectId"
-              :title="project.title"
-              class="w-16 shrink-0 rounded-lg shadow-book"
-            />
-            <div class="min-w-0 flex-1 space-y-1">
-              <h2 class="break-words text-head font-semibold tracking-tight text-ink">{{ project?.title ?? '当前作品' }}</h2>
-              <p v-if="summary" class="line-clamp-2 text-meta leading-relaxed text-ink-2">{{ summary }}</p>
-              <p v-if="progressLine" class="text-cap tabular-nums text-ink-3">{{ progressLine }}</p>
-              <p v-else class="text-cap text-ink-3">选择下方模块开始阅读或创作</p>
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="!h-auto !w-20 shrink-0 rounded-lg p-0 shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              :aria-label="'更换封面：' + project.title"
+              @click="STUDIO_SHELL.openCoverDialog()"
+            >
+              <BookCover :id="project.projectId" :title="project.title" class="w-full rounded-md shadow-book" />
+            </Button>
+            <div class="min-w-0 flex-1">
+              <h2 class="line-clamp-3 text-title font-semibold leading-snug text-balance text-ink [overflow-wrap:anywhere]">{{ project?.title }}</h2>
+              <p v-if="summary" class="mobile-excerpt mt-1.5 line-clamp-3 text-ink-2">{{ summary }}</p>
+              <p v-if="progressLine" class="mt-2 text-meta text-pretty tabular-nums text-ink-3">{{ progressLine }}</p>
             </div>
           </div>
-          <k-button
-            rounded
-            :colors="KONSTA_ACCENT_BUTTON_COLORS"
-            class="mt-3.5 h-10.5 font-medium"
-            @click="handleContinue"
-          >
-            {{ resumeTarget ? '继续写作' : '进入章节与正文' }}
-          </k-button>
+          <Button variant="default" :data-hub-step="chapterPreview ? undefined : 'story'" class="min-h-13 w-full justify-between text-row font-semibold has-[>svg]:px-4" @click="handleContinue">
+            <span class="shrink-0">{{ resumeTarget ? '继续写作' : chapterPreview ? '打开正文' : '进入章节与正文' }}</span>
+            <span v-if="lastScene?.title" class="ml-2 min-w-0 flex-1 truncate text-right text-ui font-normal">{{ lastScene.title }}</span>
+            <ChevronRightIcon class="size-5" aria-hidden="true" />
+          </Button>
         </section>
 
-        <section data-project-hub-modules aria-labelledby="hub-primary-heading" class="space-y-2">
-          <h3 id="hub-primary-heading" class="mobile-section px-4">创作与审阅</h3>
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
-            <k-list-item
+        <button
+          v-if="decisionCount > 0"
+          type="button"
+          data-hub-pending-decisions
+          :aria-label="'待处理：' + decisionCount + ' 项待拍板，打开拍板与事实'"
+          class="flex min-h-13 w-full items-center gap-3 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-left transition-colors active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          @click="openModule('canon')"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-brand-soft text-accent-brand">
+            <component :is="primarySections.find(section => section.id === 'canon')?.icon" class="size-5" aria-hidden="true" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-row font-semibold text-ink">待处理</span>
+            <span class="block truncate text-meta text-ink-2">{{ decisionCount > 99 ? '99+' : decisionCount }} 项待拍板</span>
+          </span>
+          <ChevronRightIcon class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
+        </button>
+
+        <section v-if="chapterPreview" aria-labelledby="chapter-preview-title">
+          <div class="mb-1 flex items-center justify-between gap-3">
+            <h3 id="chapter-preview-title" class="line-clamp-2 min-w-0 text-head font-semibold text-balance [overflow-wrap:anywhere]">{{ chapterPreview.title }}</h3>
+            <Button data-hub-step="story" variant="ghost" class="-mr-2 min-h-11 px-2 text-ui text-accent-brand" @click="openModule('story')">全部章节</Button>
+          </div>
+          <ul class="ios-group ios-list">
+            <li v-for="scene in chapterPreview.scenes" :key="scene.sceneId">
+              <Button variant="ghost" class="h-auto min-h-[var(--row-min-h)] w-full justify-start gap-2 rounded-none py-[var(--row-py)] text-row focus-visible:ring-inset sm:h-auto coarse:h-auto has-[>svg]:px-4"
+                :aria-label="'打开场景：' + scene.title"
+                @click="navigate(workbenchHref(props.projectId, 'story', { sceneId: scene.sceneId }), { transition: 'push' })">
+                <span class="line-clamp-2 min-w-0 flex-1 text-left text-balance whitespace-normal [overflow-wrap:anywhere]" :class="scene.sceneId === chapterPreview.sceneId ? 'text-accent-brand' : 'text-ink'">{{ scene.title }}</span>
+                <span class="shrink-0 text-meta font-normal text-ink-3">{{ sceneStatus[scene.status] }}</span>
+                <ChevronRightIcon class="size-4 text-ink-3" aria-hidden="true" />
+              </Button>
+            </li>
+          </ul>
+        </section>
+
+        <section data-project-task-navigation aria-labelledby="hub-primary-heading" class="space-y-2.5">
+          <h3 id="hub-primary-heading" class="text-head font-semibold text-ink">创作与审阅</h3>
+          <div class="ios-group ios-list [--ios-divider-inset:3rem]">
+            <AtelierListRow
               v-for="section in primarySections"
               :key="section.id"
-              link
               link-component="button"
               :link-props="{ type: 'button', 'data-hub-step': section.id }"
-              :colors="KONSTA_LIST_ITEM_COLORS"
-              :strong-title="false"
-              title-font-size-ios="text-row"
-              title-wrap-class="font-medium"
-              inner-class="!py-[var(--row-py)]"
-              media-class="!me-3.5"
               :title="section.label"
-              content-class="min-h-[var(--row-min-h)] w-full text-left"
+              :chevron="true"
               @click="openModule(section.id)"
             >
               <template #media>
-                <component
-                  :is="section.icon"
-                  class="size-5 shrink-0"
-                  :class="section.id === 'canon' && decisionCount > 0 ? 'text-accent-brand' : 'text-ink-2'"
-                  aria-hidden="true"
-                />
+                <component :is="section.icon" class="size-5 shrink-0" :class="sectionMeta(section.id).accent ? 'text-accent-brand' : 'text-ink-2'" aria-hidden="true" />
               </template>
-              <template #after>
-                <span
-                  class="shrink-0 rounded-full px-2 py-0.5 text-cap font-medium tabular-nums"
-                  :class="sectionMeta(section.id).accent ? 'bg-accent-brand-soft text-accent-brand' : 'text-ink-3'"
-                >
-                  {{ sectionMeta(section.id).text }}
-                </span>
+              <template #subtitle>
+                <span class="mt-0.5 block text-meta leading-relaxed tabular-nums" :class="sectionMeta(section.id).accent ? 'text-accent-brand' : 'text-ink-3'">{{ sectionMeta(section.id).text }}</span>
               </template>
-            </k-list-item>
-          </k-list>
+            </AtelierListRow>
+          </div>
         </section>
 
-        <section aria-labelledby="hub-secondary-heading" class="space-y-2">
-          <h3 id="hub-secondary-heading" class="mobile-section px-4">设定与输出</h3>
-          <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
-            <k-list-item
+        <AtelierDisclosure title="作品工具" summary-class="ios-group !min-h-13 px-4 !text-row font-medium text-ink">
+          <template #summary-extra>
+            <span class="truncate text-meta font-normal text-ink-3" aria-hidden="true">画风、素材、导出</span>
+          </template>
+          <div class="ios-group ios-list [--ios-divider-inset:3rem]">
+            <AtelierListRow
               v-for="section in secondarySections"
               :key="section.id"
-              link
               link-component="button"
               :link-props="{ type: 'button', 'data-hub-step': section.id }"
-              :colors="KONSTA_LIST_ITEM_COLORS"
-              :strong-title="false"
-              title-font-size-ios="text-row"
-              title-wrap-class="font-medium"
-              inner-class="!py-[var(--row-py)]"
-              media-class="!me-3.5"
               :title="section.label"
-              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="openModule(section.id)"
             >
               <template #media>
                 <component :is="section.icon" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               </template>
               <template #after>
-                <span class="shrink-0 text-cap tabular-nums text-ink-3">{{ sectionMeta(section.id).text }}</span>
+                <span class="shrink-0 text-cap tabular-nums text-ink-3 max-[359px]:hidden">{{ sectionMeta(section.id).text }}</span>
               </template>
-            </k-list-item>
-            <k-list-item
-              link
-              link-component="button"
-              :link-props="{ type: 'button' }"
-              :colors="KONSTA_LIST_ITEM_COLORS"
-              :strong-title="false"
-              title-font-size-ios="text-row"
-              title-wrap-class="font-medium"
-              inner-class="!py-[var(--row-py)]"
-              media-class="!me-3.5"
-              title="更换封面"
-              content-class="min-h-[var(--row-min-h)] w-full text-left"
-              @click="STUDIO_SHELL.openCoverDialog()"
-            >
-              <template #media>
-                <ImageIcon class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
-              </template>
-            </k-list-item>
-            <k-list-item
+            </AtelierListRow>
+            <AtelierListRow
               v-if="originSwitch"
-              link
               link-component="button"
               :link-props="{ type: 'button', 'data-origin-switch-mobile': '', 'data-origin-target': originSwitchUrl }"
-              :colors="KONSTA_LIST_ITEM_COLORS"
-              :strong-title="false"
-              title-font-size-ios="text-row"
-              title-wrap-class="font-medium"
-              inner-class="!py-[var(--row-py)]"
-              media-class="!me-3.5"
               :title="originSwitch.label"
-              content-class="min-h-[var(--row-min-h)] w-full text-left"
               @click="handleOriginSwitch"
             >
               <template #media>
                 <component :is="originSwitch.kind === 'lan' ? Wifi : Globe" class="size-5 shrink-0 text-ink-2" aria-hidden="true" />
               </template>
-            </k-list-item>
-          </k-list>
-        </section>
+            </AtelierListRow>
+          </div>
+        </AtelierDisclosure>
       </div>
     </main>
   </div>

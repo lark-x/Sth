@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { useRouter } from '../navigation/context'
-import { ChevronLeftIcon as ChevronLeft, BookOpenIcon as BookOpen, CodeBracketIcon as Braces, EyeIcon as Eye, BeakerIcon as FlaskConical, ClockIcon as History, PlusIcon as Plus, ScaleIcon as Scale, SparklesIcon as Sparkles } from '@/components/icons/solar'
+import { ChevronLeftIcon as ChevronLeft, BookOpenIcon as BookOpen, CodeBracketIcon as Braces, EyeIcon as Eye, BeakerIcon as FlaskConical, ClockIcon as History, PlusIcon as Plus, ScaleIcon as Scale, SparklesIcon as Sparkles } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useLabStore, type LabSection } from './lab-store'
 
@@ -35,11 +35,11 @@ async function chooseSkill(skillId: string) {
 </script>
 
 <template>
-  <aside class="flex w-60 shrink-0 flex-col border-r border-line bg-side" aria-label="AI 实验室导航">
-    <div class="border-b border-line px-5 py-5">
-      <Button size="sm" variant="ghost" class="-ml-3" @click="back('/settings')"><ChevronLeft class="size-4" />返回设置</Button>
-      <h1 class="mt-1 text-head font-semibold text-ink">AI 实验室</h1>
-      <p class="mt-1 text-meta text-ink-3">测试与日常作品隔离</p>
+  <aside class="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-line bg-side xl:w-60" aria-label="AI 实验室导航">
+    <div class="border-b border-line px-4 py-4">
+      <Button size="sm" variant="ghost" class="-ml-2 text-ink-2" @click="back('/settings')"><ChevronLeft class="size-4" />返回设置</Button>
+      <h1 class="mt-2 text-head font-semibold text-ink">AI 实验室</h1>
+      <p class="mt-1 text-meta text-ink-3">实验在独立工作区运行</p>
     </div>
 
     <nav class="space-y-1 p-3" aria-label="实验室模块">
@@ -47,8 +47,9 @@ async function chooseSkill(skillId: string) {
         v-for="item in sections"
         :key="item.id"
         type="button"
-        :variant="state.section === item.id ? 'secondary' : 'ghost'"
-        class="h-9 w-full justify-start gap-2 rounded-lg px-3 text-ui"
+        variant="ghost"
+        :class="state.section === item.id && 'bg-accent-brand-soft font-semibold text-accent-brand'"
+        class="min-h-9 w-full justify-start gap-2.5 rounded-xl px-3 text-ui"
         :aria-current="state.section === item.id ? 'page' : undefined"
         @click="store.openSection(item.id)"
       >
@@ -57,9 +58,9 @@ async function chooseSkill(skillId: string) {
       </Button>
     </nav>
 
-    <div v-if="state.section === 'prompt'" class="min-h-0 flex-1 overflow-auto border-t border-line p-3">
+    <div v-if="state.section === 'prompt'" class="min-h-36 flex-1 overflow-auto border-t border-line p-3">
       <div class="mb-2 flex items-center justify-between px-1">
-        <span class="text-cap font-semibold tracking-wide text-ink-3">已存提示词</span>
+        <span class="text-meta font-semibold text-ink-2">已存提示词</span>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="新建提示词" @click="store.newPrompt">
           <Plus class="size-4" aria-hidden="true" />
         </Button>
@@ -80,9 +81,9 @@ async function chooseSkill(skillId: string) {
       </div>
     </div>
 
-    <div v-else-if="state.section === 'skill'" class="min-h-0 flex-1 overflow-auto border-t border-line p-3">
+    <div v-else-if="state.section === 'skill'" class="min-h-36 flex-1 overflow-auto border-t border-line p-3">
       <div class="mb-2 flex items-center justify-between px-1">
-        <span class="text-cap font-semibold tracking-wide text-ink-3">自定义 Skill</span>
+        <span class="text-meta font-semibold text-ink-2">自定义 Skill</span>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="新建 Skill" @click="store.newSkill">
           <Plus class="size-4" aria-hidden="true" />
         </Button>
@@ -103,9 +104,5 @@ async function chooseSkill(skillId: string) {
       </div>
     </div>
 
-    <div class="border-t border-line p-4 text-meta text-ink-3">
-      <p>实验室只写独立表。</p>
-      <p class="mt-1">优化结果保持候选，直到你启用。</p>
-    </div>
   </aside>
 </template>

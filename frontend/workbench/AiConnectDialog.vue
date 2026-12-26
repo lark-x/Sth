@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue'
-import { CheckIcon as Check, DocumentDuplicateIcon as Copy, LinkIcon as Link2 } from '@/components/icons/solar'
+import { CheckIcon as Check, DocumentDuplicateIcon as Copy, LinkIcon as Link2 } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作品页「素材画廊」标签（PRODUCT.md）：按作品隔离状态，承接素材检索、归属筛选、上传、大图预览、设封面与审阅。
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, ArrowsPointingOutIcon as Maximize2, MusicalNoteIcon as Music2, ArrowUpTrayIcon as Upload } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown, ArrowsPointingOutIcon as Maximize2, MagnifyingGlassIcon as Search, PhotoIcon, MusicalNoteIcon as Music2, ArrowUpTrayIcon as Upload } from '@/components/icons'
 import { AtelierActionSheet, AtelierSegmented, type ActionSheetItem } from '@/components/atelier'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { ASSET_ACCEPT, assetContentHref, uploadAssetFile, type AssetKind, type AssetMetadata } from '../api/assets'
@@ -74,6 +74,19 @@ const scopeOptions = [
 ] as const
 
 const scope = ref('all')
+const sourceSheetOpen = ref(false)
+const sourceSheetItems = computed<ActionSheetItem[]>(() =>
+  sourceFilters.map(filter => ({ id: filter.value, label: filter.label, active: sourceFilter.value === filter.value })),
+)
+const hasFilters = computed(() => scope.value !== 'all' || !!search.value.trim() || mediaFilter.value !== 'all' || sourceFilter.value !== 'all')
+
+function clearFilters() {
+  search.value = ''
+  scope.value = 'all'
+  mediaFilter.value = 'all'
+  sourceFilter.value = 'all'
+}
+
 const scopeSheetOpen = ref(false)
 const mediaSheetOpen = ref(false)
 const scopeSheetItems = computed<ActionSheetItem[]>(() =>
@@ -363,15 +376,16 @@ function openOwner(owner: InventoryAssetOwner) {
   <section
     data-gallery-step
     aria-labelledby="gallery-step-title"
-    class="relative min-w-0 space-y-4"
+    class="relative min-w-0 space-y-3 md:space-y-5"
     @dragenter.prevent="dragEnter"
     @dragover.prevent="dragOver"
     @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
     @drop.prevent="dropFiles"
   >
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <h2 id="gallery-step-title" class="page-title text-ink">素材画廊</h2>
+      <div class="flex items-center gap-3 max-md:w-full max-md:justify-end">
+        <h2 id="gallery-step-title" class="page-title text-ink max-md:sr-only">素材画廊</h2>
+        <p v-if="allItems.length" class="mr-auto text-row font-semibold tabular-nums md:hidden">{{ items.length }} 项素材</p>
         <Button
           type="button"
           variant="default"
@@ -385,6 +399,7 @@ function openOwner(owner: InventoryAssetOwner) {
         </Button>
       </div>
       <AtelierSegmented
+        v-if="STUDIO_SHELL.desktop && (allItems.length || hasFilters)"
         v-model="sourceFilter"
         :options="sourceFilters"
         aria-label="按修改来源筛选"
@@ -401,8 +416,18 @@ function openOwner(owner: InventoryAssetOwner) {
       <Button type="button" variant="ghost" class="min-h-11 rounded-full sm:min-h-9" @click="loadGallery(projectId)">重新读取</Button>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <Input v-model="search" type="search" class="min-h-11 min-w-0 flex-1 rounded-lg border-transparent bg-side/80 text-base transition-colors focus-visible:border-input focus-visible:bg-paper sm:max-w-xs sm:min-h-9 sm:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
+    <div v-if="allItems.length || hasFilters" class="grid grid-cols-3 items-center gap-2 md:flex md:flex-wrap">
+      <label class="relative col-span-full min-w-0 md:flex-1 md:basis-52">
+        <Search class="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+        <Input v-model="search" type="search" class="min-h-11 rounded-xl pl-10 text-field md:min-h-9 md:rounded-lg md:text-ui" placeholder="搜索素材名、人物或地点" aria-label="搜索画廊" />
+      </label>
+      <Button v-if="!STUDIO_SHELL.desktop" type="button" variant="outline" size="sm"
+        class="min-h-11 min-w-0 justify-between gap-1 rounded-xl text-ui font-normal has-[>svg]:px-2"
+        :class="sourceFilter !== 'all' && 'bg-accent-brand-soft text-accent-brand'"
+        aria-label="按修改来源筛选" aria-haspopup="dialog" :aria-expanded="sourceSheetOpen" @click="sourceSheetOpen = true">
+        <span class="truncate">{{ sourceFilter === 'all' ? '来源' : sourceFilters.find(filter => filter.value === sourceFilter)?.label }}</span>
+        <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
+      </Button>
       <DropdownMenu v-if="STUDIO_SHELL.desktop" :modal="false">
         <DropdownMenuTrigger as-child>
           <Button type="button" variant="outline" size="sm" class="min-h-9 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="素材归属">
@@ -416,8 +441,9 @@ function openOwner(owner: InventoryAssetOwner) {
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="素材归属" aria-haspopup="dialog" :aria-expanded="scopeSheetOpen" @click="scopeSheetOpen = true">
-        <span>{{ scopeOptions.find(opt => opt.value === scope)?.label ?? '所有归属' }}</span>
+      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 min-w-0 justify-between gap-1 rounded-xl text-ui font-normal has-[>svg]:px-2"
+        :class="scope !== 'all' && 'bg-accent-brand-soft text-accent-brand'" aria-label="素材归属" aria-haspopup="dialog" :aria-expanded="scopeSheetOpen" @click="scopeSheetOpen = true">
+        <span class="truncate">{{ scope === 'all' ? '归属' : scopeOptions.find(opt => opt.value === scope)?.label }}</span>
         <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
       </Button>
       <DropdownMenu v-if="STUDIO_SHELL.desktop" :modal="false">
@@ -433,11 +459,12 @@ function openOwner(owner: InventoryAssetOwner) {
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 justify-between gap-2 rounded-lg bg-paper px-3 text-ui font-normal text-ink" aria-label="筛选媒体类型" aria-haspopup="dialog" :aria-expanded="mediaSheetOpen" @click="mediaSheetOpen = true">
-        <span>{{ mediaFilters.find(filter => filter.key === mediaFilter)?.label }}</span>
+      <Button v-else type="button" variant="outline" size="sm" class="min-h-11 min-w-0 justify-between gap-1 rounded-xl text-ui font-normal has-[>svg]:px-2"
+        :class="mediaFilter !== 'all' && 'bg-accent-brand-soft text-accent-brand'" aria-label="筛选媒体类型" aria-haspopup="dialog" :aria-expanded="mediaSheetOpen" @click="mediaSheetOpen = true">
+        <span class="truncate">{{ mediaFilter === 'all' ? '媒体' : mediaFilters.find(filter => filter.key === mediaFilter)?.label }}</span>
         <ChevronDown class="size-4 text-ink-3" aria-hidden="true" />
       </Button>
-      <span class="text-meta tabular-nums text-ink-3">{{ items.length }} 项</span>
+      <span class="hidden text-meta tabular-nums text-ink-3 md:inline">{{ items.length }} 项</span>
     </div>
 
     <!-- 统一 Lightbox 大图预览与素材审阅弹窗 -->
@@ -493,20 +520,13 @@ function openOwner(owner: InventoryAssetOwner) {
       <li v-for="(message, index) in uploadErrors" :key="index" class="break-words">{{ message }}</li>
     </ul>
 
-    <div v-if="!items.length" class="rounded-2xl border border-dashed border-line bg-side/40 p-6 text-center sm:p-10">
-      <p class="text-ui text-ink-2">
-        {{ state.loading ? '正在整理素材…' : state.error ? '部分素材暂未加载，请刷新后再查看。' : scope !== 'all' || search.trim() || mediaFilter !== 'all' || sourceFilter !== 'all' ? '当前筛选下还没有素材，可以切换分类或上传新的参考。' : '把世界的画面与声音留在这里。人物参考、世界母图和音频会一起陈列。' }}
+    <div v-if="!items.length" class="workspace-empty">
+      <PhotoIcon aria-hidden="true" />
+      <p class="text-head font-semibold text-ink">
+        {{ state.loading ? '正在整理素材…' : state.error ? '部分素材暂未加载' : hasFilters ? '没有符合条件的素材' : '还没有图片或音频' }}
       </p>
-      <Button
-        v-if="!state.loading"
-        type="button"
-        variant="outline"
-        class="mt-4 min-h-11 rounded-full px-5 sm:min-h-9"
-        :disabled="!canUpload"
-        @click="fileInput?.click()"
-      >
-        <Upload class="size-4" aria-hidden="true" />上传图片或音频（每个不超过 8 MiB）
-      </Button>
+      <Button v-if="!state.loading && hasFilters" variant="outline" class="min-h-11 rounded-xl" @click="clearFilters">清除筛选</Button>
+      <p v-else-if="!state.loading && !state.error" class="text-ui text-ink-2">参考图和音频每个文件最大 8 MiB。</p>
     </div>
 
     <ul v-else role="list" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -559,6 +579,13 @@ function openOwner(owner: InventoryAssetOwner) {
       </li>
     </ul>
 
+    <AtelierActionSheet
+      v-if="!STUDIO_SHELL.desktop"
+      v-model:open="sourceSheetOpen"
+      title="修改来源"
+      :items="sourceSheetItems"
+      @select="sourceFilter = $event as SourceFilter"
+    />
     <AtelierActionSheet
       v-if="!STUDIO_SHELL.desktop"
       v-model:open="scopeSheetOpen"

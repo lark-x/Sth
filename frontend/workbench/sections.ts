@@ -2,10 +2,10 @@ import {
   MapIcon as Compass,
   ArrowDownTrayIcon as Download,
   DocumentTextIcon as FileText,
-  PhotoIcon as Images,
+  GalleryIcon as Images,
   ScaleIcon as Scale,
   UsersIcon as Users,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 
 // 作品模块顺序严格对齐 PRODUCT.md：世界与画风 → 人物与地点 → 章节与正文 → 拍板与事实 → 素材画廊 → 导出
 export const PROJECT_SECTIONS = [

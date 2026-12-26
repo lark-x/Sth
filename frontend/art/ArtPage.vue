@@ -4,7 +4,7 @@ import {
   ArrowLeftIcon as ArrowLeft,
   ChevronLeftIcon as ChevronLeft,
   ArrowPathIcon as RefreshCw,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import type { ArtSource } from '../navigation/art-source'
 import { Button } from '../components/ui/button'
 import ArtComposer from './ArtComposer.vue'
@@ -26,7 +26,7 @@ const studio = useArtStudio(props, {
 <template>
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" data-art-page aria-label="图片创作">
     <!-- Mobile header -->
-    <header class="mobile-header border-b border-line/70 bg-paper lg:hidden">
+    <header class="mobile-header bg-canvas lg:hidden">
       <Button
         type="button"
         variant="ghost"
@@ -65,8 +65,8 @@ const studio = useArtStudio(props, {
     <div v-if="studio.draftConflict.value" role="alert" class="mx-4 mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-brand/6 px-3.5 py-2.5 text-meta text-ink-2">
       <span class="min-w-0 flex-1">草稿版本冲突，本机内容已保留。</span>
       <div class="flex shrink-0 items-center gap-1.5">
-        <Button size="sm" variant="outline" class="h-8 min-h-8 coarse:h-8 rounded-full px-3 text-meta" :disabled="studio.draftResolving.value" @click="studio.resolveDraftConflict('server')">改用服务器稿</Button>
-        <Button size="sm" variant="outline" class="h-8 min-h-8 coarse:h-8 rounded-full px-3 text-meta" :disabled="studio.draftResolving.value" @click="studio.resolveDraftConflict('local')">用本机稿覆盖</Button>
+        <Button size="sm" variant="outline" class="min-h-11 rounded-xl px-3 text-ui lg:min-h-9" :disabled="studio.draftResolving.value" @click="studio.resolveDraftConflict('server')">改用服务器稿</Button>
+        <Button size="sm" variant="outline" class="min-h-11 rounded-xl px-3 text-ui lg:min-h-9" :disabled="studio.draftResolving.value" @click="studio.resolveDraftConflict('local')">用本机稿覆盖</Button>
       </div>
     </div>
     <p v-if="studio.error.value" role="alert" class="mx-4 mt-2 shrink-0 rounded-2xl bg-brand/6 px-3.5 py-2 text-meta text-brand">
@@ -150,7 +150,7 @@ const studio = useArtStudio(props, {
   :deep(.art-empty) {
     padding-block: 0.75rem;
   }
-  :deep(.art-empty p + p) {
+  :deep(.art-empty p) {
     display: none;
   }
   :deep(.art-card) {
@@ -158,7 +158,7 @@ const studio = useArtStudio(props, {
     padding-bottom: 0.375rem;
   }
   :deep(.art-textarea) {
-    min-height: 2.25rem;
+    min-height: 2.75rem;
     max-height: 16cqh;
   }
   :deep(.art-actions) {

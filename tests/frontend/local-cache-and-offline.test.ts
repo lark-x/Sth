@@ -15,7 +15,7 @@ import {
   resetOfflineNotesState,
 } from '../../frontend/lib/offline-notes'
 
-function installMemoryIndexedDb() {
+function installMemoryIndexedDb(abort = false) {
   const stores = new Map<string, Map<string, unknown>>([
     ['snapshots', new Map()],
     ['offlineNotes', new Map()],
@@ -44,7 +44,9 @@ function installMemoryIndexedDb() {
     transaction: (storeName: string) => {
       const storeMap = stores.get(storeName)!
       const keyPath = storeName === 'snapshots' ? 'key' : 'stepId'
-      return {
+      const transaction = {
+        oncomplete: null as (() => void) | null,
+        onabort: null as (() => void) | null,
         onerror: null,
         objectStore: () => ({
           get: (key: string) => makeReq(() => storeMap.get(key)),
@@ -57,6 +59,11 @@ function installMemoryIndexedDb() {
           clear: () => makeReq(() => { storeMap.clear() }),
         }),
       }
+      queueMicrotask(() => queueMicrotask(() => {
+        if (abort) transaction.onabort?.()
+        else transaction.oncomplete?.()
+      }))
+      return transaction
     },
   }
 
@@ -90,6 +97,12 @@ describe('local-cache and offline-notes', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch
     resetOfflineNotesState()
+  })
+
+  it('only reports a note as queued when the transaction commits', async () => {
+    installMemoryIndexedDb(true)
+    await expect(enqueueOfflineNote('aborted', { body: '原稿' })).rejects.toThrow('本机存储')
+    expect(OFFLINE_NOTES.items).toHaveLength(0)
   })
 
   it('stores, reads, and wipes SWR snapshots on expireAuth', async () => {

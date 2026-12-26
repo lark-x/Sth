@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { BookmarkIcon as Bookmark, ChevronRightIcon as ChevronRight, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, SparklesIcon as Sparkles } from '@/components/icons/solar'
+import { BookmarkIcon as Bookmark, ChevronRightIcon as ChevronRight, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw, QuestionMarkCircleIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import QuestionComposerDialog from './QuestionComposerDialog.vue'
 import { useQuestionsPage } from './useQuestions'
@@ -15,16 +15,13 @@ function openCreate(): void {
 
 <template>
   <div ref="scrollEl" class="scroll-sth min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto w-full max-w-4xl px-4 pb-28 pt-5 sm:px-6 sm:pb-16 lg:px-10 lg:pt-8">
-      <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand">MY QUESTIONS</p>
-          <h1 class="page-title mt-1">我的问题</h1>
-          <p class="mt-1 max-w-2xl text-ui leading-relaxed text-ink-2">
-            先保留真正想追的问题；它可以没有故事，也可以没有感想。
-          </p>
+    <div class="mx-auto w-full max-w-4xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-8 lg:px-10">
+      <header class="mb-3 flex items-center justify-between gap-3 md:mb-5">
+        <div class="flex items-baseline gap-3">
+          <h1 class="page-title max-md:sr-only">我的问题</h1>
+          <span class="text-ui tabular-nums text-ink-2">{{ state.items.length }} 个问题{{ state.hasMore ? '+' : '' }}</span>
         </div>
-        <Button class="min-h-11 rounded-lg sm:min-h-8" @click="openCreate">
+        <Button variant="default" class="min-h-11 rounded-xl md:min-h-10" @click="openCreate">
           <Plus class="size-4" aria-hidden="true" />保留问题
         </Button>
       </header>
@@ -49,20 +46,15 @@ function openCreate(): void {
       </div>
 
       <template v-else-if="state.items.length">
-        <div class="space-y-3">
+        <div class="divide-y divide-line">
           <button
             v-for="question in state.items"
             :key="question.questionId"
             type="button"
-            class="group flex w-full items-start gap-3 rounded-2xl border border-line bg-canvas p-4 text-left shadow-xs transition hover:border-accent-brand/40 hover:shadow-md"
+            class="group flex w-full items-center gap-3 py-4 text-left transition-colors hover:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring md:px-3"
             @click="openQuestion(question.questionId)"
           >
-            <span
-              class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-brand-soft text-meta font-semibold text-accent-brand"
-              aria-hidden="true"
-            >
-              ?
-            </span>
+            <QuestionMarkCircleIcon class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
             <span class="min-w-0 flex-1">
               <strong class="block break-words text-row font-semibold text-ink group-hover:text-accent-brand">
                 {{ question.title }}
@@ -82,18 +74,10 @@ function openCreate(): void {
         </div>
       </template>
 
-      <div
-        v-else-if="!state.error"
-        class="rounded-2xl border border-dashed border-line bg-canvas/40 px-5 py-12 text-center"
-      >
-        <Sparkles class="mx-auto size-6 text-accent-brand" aria-hidden="true" />
-        <p class="mt-3 text-row font-semibold text-ink">还没有保留的问题</p>
-        <p class="mx-auto mt-1 max-w-md text-ui leading-relaxed text-ink-2">
-          先把正在追问的一句话留下来；之后可以写感想，也可以继续查找故事。
-        </p>
-        <Button class="mt-4" @click="openCreate">
-          <Bookmark class="size-4" aria-hidden="true" />保留第一个问题
-        </Button>
+      <div v-else-if="!state.error" class="workspace-empty">
+        <Bookmark aria-hidden="true" />
+        <h2 class="text-head font-semibold text-ink">还没有保留的问题</h2>
+        <p class="max-w-xs text-ui leading-relaxed text-ink-2">先记下想追问的事，之后可以写感想或关联故事。</p>
       </div>
 
       <QuestionComposerDialog :controller="composer" />

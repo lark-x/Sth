@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   ExclamationCircleIcon as AlertCircle,
   CheckIcon as Check,
@@ -8,7 +8,7 @@ import {
   FolderIcon as Folder,
   FolderPlusIcon as FolderPlus,
   HeartIcon as Heart,
-  PhotoIcon as Images,
+  GalleryIcon as Images,
   EllipsisHorizontalIcon as MoreHorizontal,
   PlusIcon as Plus,
   ArrowPathIcon as RefreshCw,
@@ -20,8 +20,8 @@ import {
   ArrowUpTrayIcon as Upload,
   XMarkIcon as X,
   HeartSolidIcon as HeartSolid,
-} from '@/components/icons/solar'
-import { AtelierActionSheet, type ActionSheetItem } from '../components/atelier'
+} from '@/components/icons'
+import { AtelierActionSheet, AtelierSegmented, type ActionSheetItem, type SegmentOption } from '../components/atelier'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import {
@@ -88,7 +88,23 @@ const emit = defineEmits<{
   askTrashSelected: []
 }>()
 
+const mobileSearch = ref<HTMLElement>()
+watch(() => props.searchOpen, open => {
+  if (open && !props.desktop) mobileSearch.value?.querySelector('input')?.focus({ preventScroll: true })
+}, { flush: 'post' })
+
 const mobileAlbumView = computed(() => !props.desktop && props.scope === 'album' && Boolean(props.albumFilter))
+const mobileScopeOptions = computed<SegmentOption<GalleryScope>[]>(() => [
+  { value: 'all', label: '全部' },
+  { value: 'favorites', label: '收藏' },
+  { value: 'album', label: '相册', badge: props.albums.length || undefined },
+  { value: 'trash', label: '回收站' },
+])
+
+function applyMobileScope(scope: GalleryScope) {
+  emit('applyScope', scope)
+}
+
 const addSheetOpen = ref(false)
 const albumSheetOpen = ref(false)
 const addSheetItems = computed<ActionSheetItem[]>(() => [
@@ -155,8 +171,24 @@ function onAlbumSheetSelect(id: string) {
       </div>
     </header>
     <header v-else-if="!desktop" class="mobile-header sticky top-0 z-30 bg-canvas">
-      <h1 class="mobile-root-title">图库</h1>
+      <div class="flex min-w-0 items-baseline gap-2.5">
+        <h1 class="mobile-root-title shrink-0">图库</h1>
+        <span v-if="total && scope !== 'album'" class="truncate text-meta tabular-nums text-ink-3 max-[359px]:hidden">{{ total }} 张</span>
+      </div>
       <div class="mobile-pill">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          :aria-label="searchOpen ? '收起搜索' : '搜索图库'"
+          :aria-expanded="searchOpen"
+          @click="emit('update:searchOpen', !searchOpen)"
+        >
+          <Search class="size-4.5" aria-hidden="true" />
+        </Button>
+        <Button v-if="items.length && scope !== 'album'" type="button" variant="ghost" size="sm" class="px-2.5 text-row text-ink-2" @click="emit('toggleSelecting')">
+          {{ selecting ? '完成' : '选择' }}
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -172,11 +204,11 @@ function onAlbumSheetSelect(id: string) {
       </div>
     </header>
 
-    <div class="mx-auto w-full max-w-[96rem] px-4 pb-24 pt-2 lg:px-10 lg:pb-12 lg:pt-8">
-      <header class="hidden items-end justify-between gap-4 lg:flex">
-        <div class="space-y-1.5">
-          <h1 class="page-title text-ink">图库</h1>
-          <p class="text-meta text-ink-3">
+    <div class="mx-auto w-full max-w-[88rem] px-4 pt-1 pb-8 sm:px-8 md:pt-8 lg:px-10 lg:pb-12">
+      <header class="hidden items-center justify-between gap-4 md:flex">
+        <div class="flex min-w-0 items-baseline gap-3">
+          <h1 class="page-title shrink-0 text-ink">图库</h1>
+          <p class="truncate text-ui tabular-nums text-ink-3">
             {{ scope === 'album' && !albumFilter ? `${albums.length} 个相册` : scope === 'album' && currentAlbum ? `${currentAlbum.name} · ${total} 张图片` : `${total} 张图片` }}
           </p>
         </div>
@@ -185,13 +217,22 @@ function onAlbumSheetSelect(id: string) {
           <Button type="button" variant="outline" :disabled="uploading" @click="emit('openFilePicker')">
             <Upload class="size-4" aria-hidden="true" />{{ uploading ? '导入中…' : '导入图片' }}
           </Button>
-          <Button type="button" @click="emit('composeNew')">
+          <Button type="button" variant="default" class="min-h-10" @click="emit('composeNew')">
             <Plus class="size-4" aria-hidden="true" />新建构思
           </Button>
         </div>
       </header>
 
-      <div v-if="!mobileAlbumView" class="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto lg:mt-6">
+      <AtelierSegmented
+        v-if="!desktop && !mobileAlbumView"
+        data-gallery-filters
+        :model-value="scope"
+        :options="mobileScopeOptions"
+        aria-label="图库分类"
+        full-width
+        @update:model-value="applyMobileScope"
+      />
+      <div v-if="desktop && !mobileAlbumView" data-gallery-filters class="mt-1 grid grid-cols-4 items-center gap-1.5 max-md:[&>button]:min-h-11 max-md:[&>button]:min-w-0 max-md:[&>button]:px-1 md:mt-6 md:flex">
         <Button
           type="button"
           size="sm"
@@ -238,7 +279,7 @@ function onAlbumSheetSelect(id: string) {
           <Trash2 class="hidden size-4 sm:block" aria-hidden="true" />回收站
         </Button>
 
-        <div class="ml-auto flex shrink-0 items-center sm:gap-1.5">
+        <div v-if="desktop" class="ml-auto flex shrink-0 items-center gap-1.5">
           <div v-if="searchOpen" class="relative hidden sm:block">
             <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
             <Input
@@ -266,7 +307,7 @@ function onAlbumSheetSelect(id: string) {
         </div>
       </div>
 
-      <label v-if="searchOpen" class="relative mt-2 block sm:hidden">
+      <label v-if="searchOpen && !desktop" ref="mobileSearch" class="relative mt-2 block" @keydown.esc.stop="emit('update:searchOpen', false)">
         <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-ink-3" aria-hidden="true" />
         <Input
           :model-value="query"
@@ -292,7 +333,7 @@ function onAlbumSheetSelect(id: string) {
       />
 
       <template v-else>
-        <p v-if="mobileAlbumView && currentAlbum" class="text-meta tabular-nums text-ink-3">{{ total }} 张图片</p>
+        <p v-if="mobileAlbumView && currentAlbum && groups.length > 1" class="text-meta tabular-nums text-ink-3">{{ total }} 张图片</p>
         <div v-if="scope === 'album' && albumFilter && currentAlbum && !mobileAlbumView" data-album-header class="mt-3 flex items-center gap-2 rounded-2xl bg-side/70 px-2 py-1.5">
           <Button
             type="button"
@@ -343,38 +384,37 @@ function onAlbumSheetSelect(id: string) {
           正在读取图库…
         </div>
 
-        <div v-else-if="!items.length && loadedOnce" class="flex min-h-72 flex-col items-center justify-center px-6 text-center">
-          <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-side text-ink-2">
-            <Images class="size-7" aria-hidden="true" />
-          </div>
+        <div v-else-if="!items.length && loadedOnce" class="workspace-empty">
+          <Images aria-hidden="true" />
           <h2 class="text-head font-semibold text-ink">{{ emptyTitle }}</h2>
-          <p class="mt-2 max-w-md text-ui text-ink-2">{{ emptyText }}</p>
-          <div v-if="scope !== 'trash'" class="mt-5 flex flex-wrap justify-center gap-2">
+          <p class="max-w-md text-ui text-ink-2">{{ emptyText }}</p>
+          <div v-if="scope !== 'trash' && !desktop" class="mt-2 flex flex-wrap justify-center gap-2">
             <Button v-if="scope === 'album' && albumFilter" type="button" variant="outline" @click="emit('applyScope', 'album')">
               返回相册列表
             </Button>
             <Button type="button" variant="outline" :disabled="uploading" @click="emit('openFilePicker')">
               <Upload class="size-4" aria-hidden="true" />导入图片
             </Button>
-            <Button type="button" @click="emit('composeNew')">
+            <Button type="button" variant="default" @click="emit('composeNew')">
               <Sparkles class="size-4" aria-hidden="true" />新建构思
             </Button>
           </div>
         </div>
 
-        <div v-else class="mt-4 space-y-8">
-        <section v-for="group in groups" :key="group.key">
-          <div class="mb-3 flex items-baseline justify-between gap-3">
-            <h2 class="text-ui font-semibold text-ink">{{ group.label }}</h2>
-            <span class="text-meta text-ink-3">{{ group.items.length }} 张</span>
+        <div v-else class="space-y-4 md:mt-4 md:space-y-8">
+        <section v-for="(group, groupIndex) in groups" :key="group.key">
+          <div class="mobile-group-heading md:mb-3 md:flex md:items-baseline md:justify-between md:gap-3">
+            <h2 class="text-row font-semibold text-ink md:text-head">{{ group.label }}</h2>
+            <span class="text-meta tabular-nums text-ink-3">{{ group.items.length }} 张</span>
           </div>
-          <div class="grid items-start gap-3" :class="columnClass">
-            <div v-for="(column, columnIndex) in group.columns" :key="columnIndex" class="flex min-w-0 flex-col gap-3">
-              <article v-for="item in column.items" :key="item.key" :data-gallery-card="item.key" class="group relative min-w-0">
+          <div class="grid items-start gap-3 md:gap-5" :class="columnClass">
+            <div v-for="(column, columnIndex) in group.columns" :key="columnIndex" class="flex min-w-0 flex-col gap-4 md:gap-6">
+              <article v-for="(item, itemIndex) in column.items" :key="item.key" :data-gallery-card="item.key" class="group relative min-w-0">
                 <button
                   type="button"
                   class="relative block w-full overflow-hidden rounded-xl bg-side text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   :aria-label="selecting ? `选择 ${imageTitle(item)}` : `查看 ${imageTitle(item)}`"
+                  :aria-pressed="selecting ? selectedKeys.includes(item.key) : undefined"
                   @click="selecting ? emit('toggleSelected', item.key) : emit('openImage', item.key)"
                 >
                   <img
@@ -382,26 +422,12 @@ function onAlbumSheetSelect(id: string) {
                     :alt="item.name || '图库图片'"
                     data-gallery-thumbnail
                     :class="sharedImageVisible ? '' : 'opacity-0'"
-                    loading="lazy"
+                    :loading="groupIndex === 0 && itemIndex === 0 ? 'eager' : 'lazy'"
                     decoding="async"
                     class="block w-full object-cover transition duration-200 group-hover:scale-[1.01] motion-reduce:transition-none"
                     :style="{ aspectRatio: String(aspectNumber(item, ratios)) }"
                     @load="emit('imageLoad', item, $event)"
                   />
-                  <span
-                    v-if="item.origin === 'generated'"
-                    class="absolute top-2 left-2 rounded-full bg-paper p-1.5 text-ink shadow-sm"
-                    title="生成图片"
-                  >
-                    <Sparkles class="size-3.5" aria-hidden="true" />
-                  </span>
-                  <span
-                    v-else
-                    class="absolute top-2 left-2 rounded-full bg-paper p-1.5 text-ink shadow-sm"
-                    title="导入图片"
-                  >
-                    <Upload class="size-3.5" aria-hidden="true" />
-                  </span>
                   <span
                     v-if="item.favorite"
                     class="absolute top-2 right-2 rounded-full bg-paper p-1.5 text-brand shadow-sm"
@@ -424,9 +450,13 @@ function onAlbumSheetSelect(id: string) {
                     回收站
                   </span>
                 </button>
-                <div class="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-meta text-ink-3">
-                  <span class="truncate">{{ imageTitle(item) }}</span>
-                  <span class="shrink-0">{{ clockText(item, group.items) }}</span>
+                <div class="mt-1.5 min-w-0 space-y-0.5 px-0.5">
+                  <p class="truncate text-ui font-medium text-ink" :title="imageTitle(item)">{{ imageTitle(item) }}</p>
+                  <p class="flex items-center gap-1.5 text-cap tabular-nums text-ink-3">
+                    <span>{{ clockText(item, group.items) }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ item.origin === 'generated' ? 'AI 生成' : '导入' }}</span>
+                  </p>
                 </div>
               </article>
             </div>

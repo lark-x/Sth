@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
-import { CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy } from '@/components/icons/solar'
+import { CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PencilIcon } from '@/components/icons'
 import { AtelierDisclosure } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import {
@@ -128,6 +128,12 @@ function inherit(key: keyof StyleBible) {
   delete draft.styleBible[key]
   if (key !== 'masterAssetIds') bibleText[key] = ''
 }
+const visibleBibleFields = computed(() => BIBLE_FIELDS.map(field => {
+  const inherited = draft.parentProjectId && draft.styleBible[field.key] === undefined
+  const value = inherited ? display(parentBible.value[field.key]) : bibleText[field.key]?.trim()
+  return { ...field, inherited, value }
+}).filter(field => field.value))
+
 function inheritedHint(key: BibleKey) {
   if (!draft.parentProjectId || draft.styleBible[key] !== undefined) return ''
   const value = display(parentBible.value[key])
@@ -189,13 +195,13 @@ function stopImeSubmit(event: KeyboardEvent) {
 </script>
 
 <template>
-  <form ref="form" class="mx-auto min-w-0 max-w-5xl space-y-8" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit">
-    <header class="flex flex-wrap items-center justify-between gap-4">
+  <form ref="form" class="mx-auto min-w-0 max-w-5xl space-y-5 md:space-y-7" :aria-labelledby="`${uid}-heading`" :aria-busy="!ready || saveState === 'saving'" @submit.prevent="save" @keydown="stopImeSubmit">
+    <header class="flex flex-wrap items-center justify-between gap-3" :class="!STUDIO_SHELL.desktop && !mobileEditMode && 'sr-only'">
       <div class="min-w-0 space-y-1">
-        <h2 :id="`${uid}-heading`" class="page-title text-ink">世界与画风</h2>
+        <h2 :id="`${uid}-heading`" class="page-title text-ink max-md:sr-only">世界与画风</h2>
         <p role="status" class="text-meta" :class="dirty || saveState === 'uncertain' || saveState === 'conflict' ? 'text-brand' : 'text-ink-3'">{{ saveStatus }}</p>
       </div>
-      <div v-if="STUDIO_SHELL.desktop || mobileEditMode" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div v-if="STUDIO_SHELL.desktop || mobileEditMode" class="flex flex-wrap items-center gap-1.5 md:gap-2">
         <Button v-if="!STUDIO_SHELL.desktop && mobileEditMode && !dirty && !['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui" @click="mobileEditMode = false">收起编辑</Button>
         <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-full text-ui sm:min-h-8" :disabled="!ready || !dirty || ['saving', 'uncertain', 'conflict'].includes(saveState ?? '')" @click="restore">还原</Button>
         <Button type="submit" :variant="dirty || saveState === 'uncertain' ? 'default' : 'outline'" size="sm" class="min-h-11 rounded-full px-4 font-semibold text-ui sm:min-h-8" :disabled="!ready || !dirty || saveState === 'saving' || saveState === 'conflict'">{{ saveState === 'saving' ? '正在保存…' : '保存修改' }}</Button>
@@ -229,14 +235,19 @@ function stopImeSubmit(event: KeyboardEvent) {
       <p v-else-if="PROJECTS.error[projectId] && PROJECTS.state[projectId] !== 'error'" role="alert" class="text-ui text-brand">{{ PROJECTS.error[projectId] }}</p>
 
       <div v-if="!STUDIO_SHELL.desktop && !mobileEditMode" data-world-mobile-readonly class="space-y-6">
-        <section class="space-y-3 rounded-2xl bg-side/65 p-4">
-          <div class="flex flex-wrap items-center gap-2 text-meta text-ink-2">
-            <span class="rounded-full bg-chip px-2.5 py-0.5 font-medium text-ink">{{ PROJECT_KIND_LABEL[draft.kind] }}</span>
-            <span v-if="draft.parentProjectId" class="rounded-full bg-chip px-2.5 py-0.5">继承自 {{ parentName }}</span>
+        <section class="space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-title font-semibold text-ink [overflow-wrap:anywhere]">{{ profile.title }}</h2>
+              <p class="mt-1 text-meta text-ink-3 [overflow-wrap:anywhere]">
+                {{ PROJECT_KIND_LABEL[draft.kind] }}<span v-if="draft.parentProjectId"> · 继承自 {{ parentName }}</span>
+              </p>
+            </div>
+            <Button type="button" variant="outline" class="min-h-11 shrink-0 rounded-xl" aria-label="在手机上临时编辑" @click="mobileEditMode = true">
+              <PencilIcon aria-hidden="true" />编辑
+            </Button>
           </div>
-          <p class="whitespace-pre-wrap break-words text-body leading-relaxed text-ink">
-            {{ draft.summary.trim() || '还没有填写作品简介。' }}
-          </p>
+          <p v-if="draft.summary.trim()" class="text-body leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{{ draft.summary.trim() }}</p>
         </section>
 
         <section v-if="masterIds.length" class="space-y-3" aria-label="视觉母图">
@@ -250,36 +261,27 @@ function stopImeSubmit(event: KeyboardEvent) {
           </ul>
         </section>
 
-        <section class="space-y-3" aria-label="视觉圣经">
+        <section class="space-y-3 border-t border-line pt-4" aria-label="视觉圣经">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="mobile-section px-1">视觉圣经</h3>
-            <Button type="button" variant="outline" size="sm" class="min-h-9 rounded-full px-3 text-meta" @click="copyBiblePrompt">
+            <h3 class="text-head font-semibold text-ink">视觉圣经</h3>
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-xl px-3 text-ui" @click="copyBiblePrompt">
               <Check v-if="bibleCopied" class="size-3.5 text-accent-brand" aria-hidden="true" />
               <Copy v-else class="size-3.5" aria-hidden="true" />
               <span>{{ bibleCopied ? '已复制' : '复制指令' }}</span>
             </Button>
           </div>
-          <dl class="ios-group ios-list overflow-hidden">
-            <div v-for="field in coreBibleFields" :key="field.key" class="space-y-1 px-4 py-3">
-              <dt class="text-meta font-semibold text-ink-2">{{ field.label }}</dt>
-              <dd class="whitespace-pre-wrap break-words text-ui text-ink">
-                {{ bibleText[field.key]?.trim() || inheritedHint(field.key) || '尚未设置' }}
-              </dd>
+          <dl v-if="visibleBibleFields.length" class="space-y-5">
+            <div v-for="field in visibleBibleFields" :key="field.key" class="space-y-1">
+              <dt class="text-meta font-medium text-ink-3">{{ field.label }}<span v-if="field.inherited"> · 沿用上级</span></dt>
+              <dd class="text-body leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{{ field.value }}</dd>
             </div>
           </dl>
-        </section>
-
-        <section class="space-y-3 rounded-2xl border border-dashed border-line bg-side/45 p-4 text-center">
-          <p class="text-meta text-ink-2">完整画风与继承配置建议在电脑端编辑。</p>
-          <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-full px-4 text-ui" @click="mobileEditMode = true">
-            在手机上临时编辑
-          </Button>
+          <p v-else class="text-row leading-relaxed text-ink-2">点「编辑」添加参考图、色调和画风要求，或复制指令交给 AI 整理。</p>
         </section>
       </div>
-
       <fieldset v-else :disabled="saveState === 'conflict'" class="min-w-0 space-y-8">
         <legend class="sr-only">作品档案与视觉设定</legend>
-        <section class="min-w-0 space-y-5 border-t border-line pt-7" :aria-labelledby="`${uid}-basic`">
+        <section class="min-w-0 space-y-4 border-t border-line pt-4 md:pt-6" :aria-labelledby="`${uid}-basic`">
           <h3 :id="`${uid}-basic`" class="text-head font-semibold tracking-tight text-ink">作品基本档案</h3>
           <div class="space-y-1.5 rounded-xl bg-side/70 p-3.5 transition focus-within:bg-side focus-within:ring-1 focus-within:ring-ring/25">
             <label :for="`${uid}-summary`" class="block text-meta font-medium text-ink-2">作品简介</label>

@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { kList, kListItem } from 'konsta/vue'
-import { ArrowRightIcon as ArrowRight, BookOpenIcon as BookOpen, ChevronRightIcon as ChevronRight, PlusIcon as Plus, MagnifyingGlassIcon as Search } from '@/components/icons/solar'
-import { KONSTA_LIST_COLORS, KONSTA_LIST_ITEM_COLORS } from '../components/atelier/konsta-colors'
+import { computed, onMounted, ref } from 'vue'
+import { ArrowRightIcon as ArrowRight, BookOpenIcon as BookOpen, ChevronRightIcon as ChevronRight, PlusIcon as Plus, MagnifyingGlassIcon as Search } from '@/components/icons'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import BookCover from '../workbench/BookCover.vue'
@@ -19,7 +17,6 @@ import { STUDIO_SHELL } from './studio-state'
 const { navigate } = useRouter()
 const query = ref('')
 const progress = ref<Record<string, ProjectProgress>>({})
-let progressRequested = false
 
 interface ProjectProgress extends ProjectSummary {
   sceneCount?: number
@@ -36,48 +33,39 @@ const projects = computed(() => {
     - (progress.value[left.projectId]?.recentScene?.updatedAt ?? -1),
   )
 })
-const featuredProject = computed(() => query.value.trim() ? undefined : projects.value[0])
-const otherProjects = computed(() => featuredProject.value ? projects.value.slice(1) : projects.value)
-const otherHeading = computed(() => query.value.trim() ? '匹配作品' : '其他作品')
-const featuredHeading = computed(() => (
-  featuredProject.value && progress.value[featuredProject.value.projectId]?.recentScene
-    ? '最近编辑'
-    : '作品'
-))
-
-onMounted(() => {
-  if (LIBRARY.state !== 'ready') void loadLibrary().catch(() => {})
+const featuredProject = computed(() => {
+  const project = projects.value[0]
+  if (!project || query.value.trim()) return
+  const scene = progress.value[project.projectId]?.recentScene
+  if (scene) return { ...project, scene }
 })
 
-async function loadProgress() {
-  if (progressRequested) return
-  progressRequested = true
+const directory = computed(() => featuredProject.value ? projects.value.slice(1) : projects.value)
+
+onMounted(async () => {
+  if (LIBRARY.state !== 'ready') void loadLibrary().catch(() => {})
   try {
     const items = await all<ProjectProgress>('project.list', { includeProgress: true })
     progress.value = Object.fromEntries(items.map(item => [item.projectId, item]))
   } catch {
-    progressRequested = false
+    // The local catalogue remains usable when the progress query is offline.
   }
-}
-
-watch(() => STUDIO_SHELL.desktop, desktop => {
-  if (!desktop) void loadProgress()
-}, { immediate: true })
+})
 
 function openProject(projectId: string) {
   navigate(workbenchHref(projectId, STUDIO_SHELL.desktop ? 'story' : 'hub'), { transition: 'push' })
 }
 
-function projectSubtitle(project: ProjectSummary, recent = false) {
+function projectSubtitle(project: ProjectSummary) {
   const info = progress.value[project.projectId]
-  if (recent) {
-    const recentChapter = info?.recentScene?.chapterTitle || LIBRARY.chapters[project.projectId]?.[0]?.title
-    if (recentChapter) return recentChapter
-  }
-  const sceneCount = info?.sceneCount
-    ?? LIBRARY.chapters[project.projectId]?.reduce((total, chapter) => total + chapter.sceneCount, 0)
-  if (sceneCount) return `${sceneCount} 幕`
-  return LIBRARY.chapters[project.projectId]?.[0]?.title || '还没有章节'
+  const chapters = LIBRARY.chapters[project.projectId]
+  const sceneCount = info?.sceneCount ?? chapters?.reduce((total, chapter) => total + chapter.sceneCount, 0)
+  const parts: string[] = []
+  if (chapters?.length) parts.push(`${chapters.length} 章`)
+  if (sceneCount === 0) parts.push('尚未写正文')
+  else if (sceneCount) parts.push(`${sceneCount} 幕`)
+  if (info?.recentScene) parts.push(info.recentScene.title)
+  return parts.join(' · ') || (chapters ? '还没有章节' : '')
 }
 
 function projectUpdated(project: ProjectSummary) {
@@ -87,151 +75,111 @@ function projectUpdated(project: ProjectSummary) {
 </script>
 
 <template>
-  <section data-books-page class="flex min-h-0 flex-1 flex-col bg-canvas text-ink md:bg-paper">
-    <div v-if="STUDIO_SHELL.desktop" class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div class="mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
-        <header class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p class="text-cap font-semibold tracking-[0.16em] text-ink-3">WORKS</p>
-            <h1 class="mt-1 page-title tracking-tight">作品</h1>
-          </div>
-          <Button type="button" class="min-h-11 rounded-full px-4" @click="openCreation('project')">
-            <Plus class="size-4" aria-hidden="true" />新建作品
-          </Button>
-        </header>
-
-        <label class="relative block">
-          <Search class="pointer-events-none absolute top-3.5 left-3.5 size-5 text-ink-3" aria-hidden="true" />
-          <Input v-model="query" type="search" aria-label="搜索作品" placeholder="搜索作品" class="h-12 rounded-2xl border-0 bg-side pl-11 text-field shadow-none focus-visible:ring-2" />
-        </label>
-
-        <div v-if="LIBRARY.state === 'loading' && !LIBRARY.projects.length" role="status" class="space-y-3">
-          <span class="sr-only">正在读取作品…</span>
-          <div class="atelier-skeleton h-28 w-full animate-pulse rounded-2xl" aria-hidden="true" />
-          <div class="atelier-skeleton h-28 w-full animate-pulse rounded-2xl" aria-hidden="true" />
-        </div>
-        <div v-else-if="LIBRARY.state === 'error'" role="alert" class="space-y-3 rounded-2xl bg-side p-5 text-ui text-ink-2">
-          <p>作品列表没有读出来。</p>
-          <Button type="button" variant="outline" class="min-h-11 rounded-full" @click="loadLibrary().catch(() => {})">重新读取</Button>
-        </div>
-        <div v-else-if="!projects.length" class="rounded-2xl bg-side/70 p-6 text-ui text-ink-2">
-          <BookOpen class="mb-3 size-6 text-ink-3" aria-hidden="true" />
-          <p class="font-medium text-ink">{{ query ? '没有匹配的作品' : '还没有作品' }}</p>
-          <p class="mt-1 text-meta text-ink-3">{{ query ? '换个关键词试试。' : '新建一部作品，把记录慢慢写成完整故事。' }}</p>
-        </div>
-        <ul v-else role="list" class="grid gap-3 sm:grid-cols-2">
-          <li v-for="project in projects" :key="project.projectId">
-            <button
-              type="button"
-              :aria-label="'打开作品：' + project.title"
-              class="group flex min-h-32 w-full items-center gap-4 rounded-2xl border border-line bg-side/55 p-4 text-left shadow-xs transition hover:border-input hover:bg-side active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-ring"
-              @click="openProject(project.projectId)"
-            >
-              <BookCover :id="project.projectId" :title="project.title" class="w-16 shrink-0 rounded-lg shadow-book" />
-              <span class="min-w-0 flex-1">
-                <span class="block break-words text-head font-semibold tracking-tight text-ink group-hover:text-accent-brand">{{ project.title }}</span>
-                <span class="mt-1 block text-meta text-ink-3">进入作品工作台</span>
-              </span>
-              <ArrowRight class="size-5 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-ink" aria-hidden="true" />
-            </button>
-          </li>
-        </ul>
+  <section data-books-page class="flex min-h-0 flex-1 flex-col bg-canvas text-ink">
+    <header class="mobile-header md:hidden">
+      <div class="flex min-w-0 items-baseline gap-2.5">
+        <h1 class="mobile-root-title shrink-0">作品</h1>
+        <span v-if="LIBRARY.projects.length" class="truncate text-meta tabular-nums text-ink-3">{{ LIBRARY.projects.length }} 部</span>
       </div>
-    </div>
+      <div class="mobile-pill">
+        <Button type="button" variant="ghost" size="icon" aria-label="新建作品" title="新建作品" @click="openCreation('project')">
+          <Plus aria-hidden="true" />
+        </Button>
+        <MobileSettingsButton />
+      </div>
+    </header>
 
-    <template v-else>
-      <header class="mobile-header">
-        <h1 class="mobile-root-title">作品</h1>
-        <div class="mobile-pill">
-          <Button type="button" variant="ghost" size="icon" aria-label="新建作品" @click="openCreation('project')">
-            <Plus class="size-5" aria-hidden="true" />
+    <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div class="mx-auto w-full max-w-5xl space-y-[var(--section-gap)] px-4 pt-1 pb-6 sm:px-8 md:px-10 md:py-9">
+        <div class="min-w-0 items-center gap-4 md:flex" :class="LIBRARY.projects.length ? 'flex' : 'hidden'">
+          <div class="mr-auto hidden items-baseline gap-3 md:flex">
+            <h1 class="page-title">作品</h1>
+            <span v-if="LIBRARY.projects.length" class="text-ui tabular-nums text-ink-3">{{ LIBRARY.projects.length }} 部</span>
+          </div>
+          <label v-if="LIBRARY.projects.length" class="relative flex min-w-0 flex-1 items-center md:max-w-xs">
+            <Search class="pointer-events-none absolute left-3 size-5 text-ink-3 md:size-4.5" aria-hidden="true" />
+            <Input v-model="query" type="search" aria-label="搜索作品" placeholder="搜索作品"
+              class="mobile-search bg-paper pl-10 md:min-h-10" />
+          </label>
+          <Button type="button" class="hidden min-h-10 md:inline-flex" @click="openCreation('project')">
+            <Plus aria-hidden="true" />新建作品
           </Button>
-          <MobileSettingsButton />
         </div>
-      </header>
 
-      <div class="scroll-sth min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
-        <label class="relative mt-1.5 block">
-          <Search class="pointer-events-none absolute top-3 left-3.5 size-5 text-ink-3" aria-hidden="true" />
-          <Input v-model="query" type="search" aria-label="搜索作品" placeholder="搜索作品" class="mobile-search" />
-        </label>
-
-        <div v-if="LIBRARY.state === 'loading' && !LIBRARY.projects.length" role="status" class="mt-8 space-y-5">
+        <div v-if="LIBRARY.state === 'loading' && !LIBRARY.projects.length" role="status" class="space-y-5">
           <span class="sr-only">正在读取作品…</span>
           <div v-for="index in 2" :key="index" class="flex items-center gap-4 py-2" aria-hidden="true">
-            <div class="atelier-skeleton h-20 w-15 shrink-0 animate-pulse rounded-md" />
+            <div class="atelier-skeleton h-20 w-15 shrink-0 rounded-md" />
             <div class="min-w-0 flex-1 space-y-2.5">
               <div class="atelier-skeleton h-5 w-2/3 animate-pulse rounded-md" />
               <div class="atelier-skeleton h-4 w-1/2 animate-pulse rounded-md" />
             </div>
           </div>
         </div>
-
-        <div v-else-if="LIBRARY.state === 'error'" role="alert" class="mt-12 text-center">
+        <div v-else-if="LIBRARY.state === 'error'" role="alert" class="py-10 text-center">
           <p class="text-ui text-ink-2">作品列表没有读出来。</p>
-          <Button type="button" variant="outline" class="mt-4 min-h-11 rounded-full" @click="loadLibrary().catch(() => {})">重新读取</Button>
+          <Button type="button" variant="outline" class="mt-4 min-h-11" @click="loadLibrary().catch(() => {})">重新读取</Button>
+        </div>
+        <div v-else-if="!projects.length" class="workspace-empty">
+          <BookOpen aria-hidden="true" />
+          <p class="text-head font-semibold">{{ query.trim() ? '没有匹配的作品' : '还没有作品' }}</p>
+          <p v-if="!query.trim()" class="text-ui text-ink-2">新建一部作品，把记录写成故事。</p>
+          <Button v-if="query.trim()" variant="outline" @click="query = ''">清除搜索</Button>
+          <Button v-else variant="default" class="md:hidden" @click="openCreation('project')"><Plus />新建第一部作品</Button>
         </div>
 
-        <div v-else-if="!projects.length" class="mt-14 text-center">
-          <BookOpen class="mx-auto size-6 text-ink-3" aria-hidden="true" />
-          <p class="mt-3 text-row font-medium text-ink">{{ query ? '没有匹配的作品' : '还没有作品' }}</p>
-          <p class="mt-1 text-meta text-ink-3">{{ query ? '换个关键词试试。' : '新建一部作品，把记录慢慢写成完整故事。' }}</p>
-        </div>
-
-        <div v-else class="mt-5 space-y-[var(--section-gap)]">
-          <section v-if="featuredProject" aria-labelledby="mobile-recent-project" class="space-y-2">
-            <h2 id="mobile-recent-project" class="mobile-section px-4">{{ featuredHeading }}</h2>
-            <button
-              type="button"
-              :aria-label="'打开作品：' + featuredProject.title"
-              class="ios-group group flex w-full items-center gap-3.5 rounded-[var(--card-radius)] p-[var(--card-pad)] text-left transition-[transform,background-color] duration-150 active:scale-[0.985] active:bg-sel-paper/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-              @click="openProject(featuredProject.projectId)"
-            >
-              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-16 shrink-0 rounded-md shadow-book" />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-head font-semibold tracking-tight text-ink">{{ featuredProject.title }}</span>
-                <span class="mt-0.5 block truncate text-meta text-ink-2">{{ projectSubtitle(featuredProject, true) }}</span>
-                <span v-if="projectUpdated(featuredProject)" class="mt-0.5 block truncate text-cap text-ink-3">{{ projectUpdated(featuredProject) }}</span>
-              </span>
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-3" aria-hidden="true">
-                <ChevronRight class="size-4.5" />
-              </span>
-            </button>
+        <template v-else>
+          <section v-if="featuredProject" aria-labelledby="continue-heading" class="space-y-3">
+            <div class="flex items-baseline justify-between">
+              <h2 id="continue-heading" class="text-head font-semibold">最近编辑</h2>
+              <span class="text-meta tabular-nums text-ink-3">{{ projectUpdated(featuredProject) }}</span>
+            </div>
+            <div class="ios-group relative flex min-w-0 items-center gap-4 p-4 sm:gap-6 sm:p-6">
+              <BookCover :id="featuredProject.projectId" :title="featuredProject.title" class="w-20 shrink-0 sm:w-24" />
+              <div class="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" class="group min-h-11 min-w-0 max-w-full rounded-md text-left after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  :aria-label="'打开作品：' + featuredProject.title" @click="openProject(featuredProject.projectId)">
+                  <span class="flex items-center gap-1">
+                    <span class="line-clamp-2 text-head font-semibold text-balance text-ink group-hover:text-accent-brand sm:text-title [overflow-wrap:anywhere]">{{ featuredProject.title }}</span>
+                    <ChevronRight class="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                  </span>
+                  <span class="mt-1 block truncate text-meta text-ink-3 sm:mt-2">{{ featuredProject.scene.chapterTitle }}</span>
+                  <span class="mt-0.5 line-clamp-2 text-ui text-ink-2 [overflow-wrap:anywhere] sm:text-row">{{ featuredProject.scene.title }}</span>
+                </button>
+                <Button type="button" variant="default" class="relative min-h-11 px-4 text-ui"
+                  :aria-label="'继续写作：' + featuredProject.title"
+                  @click="navigate(workbenchHref(featuredProject.projectId, 'story', { sceneId: featuredProject.scene.sceneId }), { transition: 'push' })">
+                  继续写作 <ArrowRight class="size-4.5" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
           </section>
 
-          <section v-if="otherProjects.length" aria-labelledby="mobile-other-projects" class="space-y-2">
-            <h2 id="mobile-other-projects" class="mobile-section px-4">{{ otherHeading }}</h2>
-            <k-list strong inset :colors="KONSTA_LIST_COLORS" class="!mx-0 !my-0 !rounded-[var(--card-radius)]">
-              <k-list-item
-                v-for="project in otherProjects"
-                :key="project.projectId"
-                link
-                link-component="button"
-                :link-props="{ type: 'button', 'aria-label': '打开作品：' + project.title }"
-                :colors="KONSTA_LIST_ITEM_COLORS"
-                :strong-title="false"
-                title-font-size-ios="text-row"
-                title-wrap-class="font-medium"
-                inner-class="!py-[var(--row-py)]"
-                :title="project.title"
-                content-class="w-full text-left"
-                @click="openProject(project.projectId)"
-              >
-                <template #subtitle>
-                  <span class="mt-0.5 block truncate text-meta text-ink-2">{{ projectSubtitle(project) }}</span>
-                </template>
-                <template v-if="projectUpdated(project)" #text>
-                  <span class="mt-0.5 block truncate text-cap text-ink-3">{{ projectUpdated(project) }}</span>
-                </template>
-                <template #media>
-                  <BookCover :id="project.projectId" :title="project.title" class="w-11 shrink-0 rounded-sm shadow-book" />
-                </template>
-              </k-list-item>
-            </k-list>
+          <section v-if="directory.length" aria-labelledby="project-directory-heading" class="space-y-3">
+            <h2 id="project-directory-heading" class="text-head font-semibold">
+              {{ query.trim() ? '搜索结果' : featuredProject ? '其他作品' : '全部作品' }}
+              <span v-if="query.trim()" class="ml-2 text-meta font-normal tabular-nums text-ink-3">{{ directory.length }} 部</span>
+            </h2>
+            <ul role="list" class="ios-group ios-list [--ios-divider-inset:4.75rem] sm:[--ios-divider-inset:6rem]">
+              <li v-for="project in directory" :key="project.projectId">
+                <button
+                  type="button" :aria-label="'打开作品：' + project.title"
+                  class="group flex min-h-18 w-full items-center gap-3 px-4 py-[var(--row-py)] text-left transition-colors hover:bg-sel-side active:bg-sel-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:px-6 sm:py-4"
+                  @click="openProject(project.projectId)"
+                >
+                  <BookCover :id="project.projectId" :title="project.title" compact class="w-12 shrink-0 sm:w-14" />
+                  <span class="min-w-0 flex-1">
+                    <span class="mobile-list-title text-ink group-hover:text-accent-brand md:line-clamp-2 md:text-head md:font-semibold md:[overflow-wrap:anywhere]">{{ project.title }}</span>
+                    <span class="mt-1 block truncate text-meta text-ink-2 sm:text-ui">{{ projectSubtitle(project) }}</span>
+                  </span>
+                  <span v-if="projectUpdated(project)" class="hidden text-meta tabular-nums text-ink-3 sm:inline">{{ projectUpdated(project) }}</span>
+                  <ChevronRight class="size-5 shrink-0 text-ink-3" aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
           </section>
-        </div>
+        </template>
       </div>
-    </template>
+    </div>
   </section>
 </template>
-

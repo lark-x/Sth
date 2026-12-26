@@ -5,7 +5,7 @@ import {
   CheckIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'

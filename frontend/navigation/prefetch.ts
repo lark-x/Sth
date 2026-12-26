@@ -24,7 +24,7 @@ export const routeLoaders = {
   export: () => import('../workbench/ExportStep.vue'),
 } as const
 
-export type PrefetchTarget = 'today' | 'records' | 'tasks' | 'settings' | 'libraryGallery' | 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
+export type PrefetchTarget = 'today' | 'books' | 'records' | 'tasks' | 'settings' | 'libraryGallery' | 'world' | 'cast' | 'story' | 'canon' | 'gallery' | 'export'
 
 export function prefetchRoute(target: PrefetchTarget, projectId?: string): void {
   prefetchView(routeLoaders[target])

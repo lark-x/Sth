@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CheckIcon, PlusIcon } from '@/components/icons/solar'
+import { CheckIcon, PlusIcon } from '@/components/icons'
 import { AtelierCheckbox, AtelierDisclosure, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

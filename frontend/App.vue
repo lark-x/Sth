@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { kProvider } from 'konsta/vue'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -10,6 +9,7 @@ import { connectAndroid } from './api/android'
 import { startLiveEvents, stopLiveEvents } from './api/live-events'
 import { startOfflineNotesSync } from './lib/offline-notes'
 import LoginScreen from './auth/LoginScreen.vue'
+import OfflineCapture from './auth/OfflineCapture.vue'
 import { AUTH, expireAuth, initializeAuth } from './auth/store'
 import { hydrateOrigins, resetOrigins } from './settings/origins'
 import StudioShell from './layouts/StudioShell.vue'
@@ -21,7 +21,7 @@ import RouteView from './navigation/RouteView.vue'
 import { routeLoaders } from './navigation/prefetch'
 import { restorePendingWrites as restoreProfileWrites } from './settings/projects'
 import type { MatchedRoute } from './router'
-import { hydratePreferences, reader } from './workbench/reading'
+import { hydratePreferences } from './workbench/reading'
 
 const CreateDialog = defineAsyncComponent(routeLoaders.createDialog)
 const GlobalSearchDialog = defineAsyncComponent(routeLoaders.searchDialog)
@@ -196,7 +196,6 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <k-provider theme="ios" :dark="reader.theme === 'night'">
   <TooltipProvider :delay-duration="500">
     <div v-if="workspaceMounted && AUTH.authenticated" class="contents">
       <StudioShell
@@ -247,7 +246,10 @@ onUnmounted(() => {
 
       <Toaster :position="desktop ? 'bottom-right' : 'top-center'" />
     </div>
-    <LoginScreen v-if="!AUTH.authenticated" />
+    <OfflineCapture v-if="AUTH.offline" />
+    <LoginScreen v-else-if="!AUTH.authenticated && AUTH.ready" />
+    <div v-else-if="!AUTH.ready" role="status" class="grid min-h-dvh place-items-center bg-canvas text-ui text-ink-2">
+      正在连接工作区…
+    </div>
   </TooltipProvider>
-  </k-provider>
 </template>

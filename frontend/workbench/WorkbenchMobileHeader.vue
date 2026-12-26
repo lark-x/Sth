@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作品模块移动端顶栏：统一为「< 返回」+ 清晰模块标题 + 活动入口，模块切换统一收归作品概览 Hub。
 import { computed } from 'vue'
-import { ChevronLeftIcon } from '@/components/icons/solar'
+import { ChevronLeftIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useRouter } from '../navigation/context'
 import { workbenchHref, type WorkbenchStep } from '../router'

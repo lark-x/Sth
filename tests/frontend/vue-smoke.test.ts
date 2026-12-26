@@ -11,6 +11,13 @@ import { matchRoute } from '../../frontend/router'
 import { PROJECTS } from '../../frontend/settings/projects'
 import { chooseCover } from '../../frontend/workbench/reading'
 
+function seedProject() {
+  LIBRARY.projects = [{ projectId: 'p-1', title: '雾港来信' }]
+  LIBRARY.state = 'ready'
+  PROJECTS.profiles['p-1'] = { projectId: 'p-1', title: '雾港来信', revision: 1, kind: 'standalone', summary: '海上雾港故事' }
+  PROJECTS.state['p-1'] = 'ready'
+}
+
 describe('Vue SFC smoke mounts', () => {
   afterEach(() => {
     localStorage.clear()
@@ -20,11 +27,14 @@ describe('Vue SFC smoke mounts', () => {
     delete PROJECTS.state['p-1']
   })
 
-  it('renders fallback SVG title in BookCover and switches to image when cover is chosen', () => {
+  it('shows the title and compact initial, uses the selected book cover, and recovers on image failure', async () => {
     const fallbackWrapper = mount(BookCover, {
       props: { id: 'proj-cover-1', title: '杉渡长夜故事' },
     })
-    expect(fallbackWrapper.find('svg text').text()).toBe('杉渡长夜')
+    expect(fallbackWrapper.get('.atelier-book-title').text()).toBe('杉渡长夜故事')
+    await fallbackWrapper.setProps({ compact: true })
+    expect(fallbackWrapper.get('.atelier-book-initial').text()).toBe('杉')
+    expect(fallbackWrapper.find('.atelier-book-title').exists()).toBe(false)
     expect(fallbackWrapper.find('img').exists()).toBe(false)
 
     chooseCover('proj-cover-2', 'asset-cover-88')
@@ -34,13 +44,13 @@ describe('Vue SFC smoke mounts', () => {
     const img = imageWrapper.find('img')
     expect(img.exists()).toBe(true)
     expect(img.attributes('src')).toBe('/api/web/assets/asset-cover-88/content')
+    expect(imageWrapper.find('.atelier-book-cloth').exists()).toBe(false)
+    await img.trigger('error')
+    expect(imageWrapper.get('.atelier-book-title').text()).toBe('杉渡长夜')
   })
 
   it('mounts StudioShell and hides sidebar and top bar cleanly when immersive=true', async () => {
-    LIBRARY.projects = [{ projectId: 'p-1', title: '雾港来信' }]
-    LIBRARY.state = 'ready'
-    PROJECTS.profiles['p-1'] = { projectId: 'p-1', title: '雾港来信', revision: 1, kind: 'standalone', summary: '海上雾港故事' }
-    PROJECTS.state['p-1'] = 'ready'
+    seedProject()
     const navigate = vi.fn()
     const routePath = ref('/projects/p-1?step=story')
     const wrapper = mount(StudioShell, {
@@ -76,6 +86,7 @@ describe('Vue SFC smoke mounts', () => {
 
     await wrapper.setProps({ immersive: true })
     expect(wrapper.find('header[aria-label="工作台顶栏"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('renders NotFoundPage and delegates navigation to provided router', async () => {
@@ -101,6 +112,7 @@ describe('Vue SFC smoke mounts', () => {
   })
 
   it('shows MobileTabBar only on depth-0 mobile root routes and hides it on detail/nested routes', async () => {
+    seedProject()
     const origMatchMedia = window.matchMedia
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: false,

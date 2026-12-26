@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // 手机端「今天」上半区速记弹层：输入区贴近视口顶部，避开 iOS PWA 软键盘弹起时的遮挡与跳动。
 import { nextTick, ref, watch } from 'vue'
-import { kButton } from 'konsta/vue'
-import { CheckIcon as IconCheck, ChevronDownIcon as IconChevronDown } from '@/components/icons/solar'
-import { KONSTA_ACCENT_BUTTON_COLORS } from '../components/atelier/konsta-colors'
+
+import { CheckIcon as IconCheck, ChevronDownIcon as IconChevronDown } from '@/components/icons'
+
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import MobileDocumentTitle from '../writing/MobileDocumentTitle.vue'
 
 const open = defineModel<boolean>('open', { default: false })
 const draft = defineModel<string>('draft', { default: '' })
@@ -76,17 +77,13 @@ function focusComposer(event: Event) {
           取消
         </Button>
         <DialogTitle class="min-w-0 truncate text-head font-semibold text-ink">速记</DialogTitle>
-        <k-button
-          inline
-          small
-          rounded
-          :colors="KONSTA_ACCENT_BUTTON_COLORS"
-          class="min-h-9 shrink-0 px-4 font-semibold"
+        <Button
+          class="min-h-11 shrink-0 px-4 font-semibold"
           :disabled="saving || !draft.trim()"
           @click="emit('save')"
         >
           {{ saving ? '保存中…' : '记下' }}
-        </k-button>
+        </Button>
       </header>
       <DialogDescription class="sr-only">写下速记内容并可选填写标题、日期、标签与归属作品。</DialogDescription>
 
@@ -106,7 +103,8 @@ function focusComposer(event: Event) {
             rows="4"
             enterkeyhint="enter"
             placeholder="随手记一笔…"
-            class="max-h-48 min-h-28 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body leading-7 shadow-none focus-visible:ring-0"
+            class="w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 text-body leading-7 shadow-none focus-visible:ring-0"
+            :class="metaExpanded || saveError ? 'h-[clamp(4rem,12dvh,7rem)]' : 'h-[clamp(6rem,min(32dvh,calc(var(--visible-height,100dvh)-10rem)),20rem)]'"
             @keydown="onKeydown"
           />
         </div>
@@ -114,7 +112,7 @@ function focusComposer(event: Event) {
         <div class="flex items-center gap-2 border-t border-line/70 pt-2.5">
           <button
             type="button"
-            class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line/70 bg-canvas px-3 text-left text-meta transition active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
+            class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line/70 bg-canvas px-3 text-left text-meta transition active:bg-sel-paper focus-visible:outline-2 focus-visible:outline-ring"
             :aria-expanded="metaExpanded"
             aria-label="速记选项"
             @click="metaExpanded = !metaExpanded"
@@ -133,7 +131,7 @@ function focusComposer(event: Event) {
             type="button"
             variant="ghost"
             size="sm"
-            class="min-h-10 shrink-0 rounded-xl px-2.5 text-meta text-ink-3"
+            class="min-h-11 shrink-0 rounded-xl px-2.5 text-meta text-ink-3"
             :disabled="saving"
             @click="emit('clear')"
           >
@@ -143,9 +141,9 @@ function focusComposer(event: Event) {
 
         <div v-if="metaExpanded" class="space-y-3 pb-1">
           <div class="ios-group ios-list">
-            <label class="flex min-h-11 items-center gap-3 px-3.5 py-1">
-              <span class="w-11 shrink-0 text-meta font-medium text-ink-2">标题</span>
-              <Input v-model="meta.title" maxlength="300" placeholder="可选" class="min-w-0 flex-1 border-0 bg-transparent px-0 text-field shadow-none focus-visible:ring-0" />
+            <label class="flex min-h-11 items-start gap-3 px-3.5 py-1 focus-within:bg-chip/50">
+              <span class="flex min-h-11 w-11 shrink-0 items-center text-meta font-medium text-ink-2">标题</span>
+              <MobileDocumentTitle v-model="meta.title" compact maxlength="300" placeholder="可选" />
             </label>
             <label class="flex min-h-11 items-center gap-3 px-3.5 py-1">
               <span class="w-11 shrink-0 text-meta font-medium text-ink-2">日期</span>

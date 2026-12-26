@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { EditorView } from 'prosemirror-view'
+import { Selection } from 'prosemirror-state'
 import {
   createPlainTextState,
   docToText,
+  focusPlainTextStart,
   plainTextToSlice,
   redo as pmRedo,
   textToDoc,
@@ -12,7 +15,13 @@ import {
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ modelValue: string; readonly?: boolean; immersive?: boolean }>()
+const props = defineProps<{
+  modelValue: string
+  readonly?: boolean
+  immersive?: boolean
+  mobilePaper?: HTMLElement
+  mobileHeader?: HTMLElement
+}>()
 const emit = defineEmits<{
   'update:modelValue': [text: string]
   selection: [text: string]
@@ -70,12 +79,35 @@ function applyExternalText(text: string): void {
   }
 }
 
+// The sticky header covers the top of ProseMirror's scroll container.
+function visibleLines() {
+  if (!props.mobilePaper || !props.mobileHeader) return
+  const top = props.mobileHeader.getBoundingClientRect().bottom
+  const bottom = props.mobilePaper.getBoundingClientRect().bottom
+  return { top, bottom }
+}
+
+function revealCaret(editor: EditorView) {
+  const bounds = visibleLines()
+  if (!bounds || !props.mobilePaper || !editor.hasFocus()) return false
+  const caret = editor.coordsAtPos(editor.state.selection.head)
+  const gap = Math.min(24, (bounds.bottom - bounds.top) / 6)
+  if (caret.bottom > bounds.bottom - 4) props.mobilePaper.scrollTop += caret.bottom - bounds.bottom + gap
+  else if (caret.top < bounds.top) props.mobilePaper.scrollTop += caret.top - bounds.top - gap
+  return true
+}
+
+useResizeObserver(() => props.mobilePaper, () => {
+  if (view?.editable && view.hasFocus()) revealCaret(view)
+})
+
 onMounted(() => {
   if (!host.value) return
   view = new EditorView(host.value, {
     state: createPlainTextState(props.modelValue),
     editable: () => !props.readonly,
     attributes: () => buildAttributes(),
+    handleScrollToSelection: revealCaret,
     clipboardTextParser: text => plainTextToSlice(text),
     handlePaste(editorView, event) {
       if (props.readonly) return true
@@ -173,10 +205,30 @@ watch(
   },
 )
 
+function focus(point?: { left: number; top: number }) {
+  if (!view?.editable) return
+  const bounds = visibleLines()
+  if (!point && bounds) {
+    const caret = view.coordsAtPos(view.state.selection.head)
+    if (caret.top < bounds.top || caret.bottom > bounds.bottom) {
+      const text = view.dom.getBoundingClientRect()
+      const lineHeight = parseFloat(getComputedStyle(view.dom).lineHeight)
+      point = { left: text.left + 1, top: Math.max(text.top, bounds.top) + lineHeight * 0.75 }
+    }
+  }
+  if (point) {
+    const hit = view.posAtCoords(point)
+    if (hit) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(hit.pos))))
+  }
+  view.focus()
+  revealCaret(view)
+}
+
 defineExpose({
   undo: () => (view ? pmUndo(view.state, view.dispatch) : false),
   redo: () => (view ? pmRedo(view.state, view.dispatch) : false),
-  focus: () => view?.focus(),
+  focus,
+  focusStart: () => focusPlainTextStart(view),
 })
 </script>
 

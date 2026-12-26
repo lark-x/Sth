@@ -4,7 +4,7 @@ import {
   CheckIcon as Check,
   FolderIcon as Folder,
   XMarkIcon as X,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { AtelierSheet } from '../components/atelier'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,

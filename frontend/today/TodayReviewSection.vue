@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon as IconCheck } from '@/components/icons/solar'
+import { CheckIcon as IconCheck } from '@/components/icons'
 import type { ProvenanceState, ResourceKind } from '../api/provenance-types'
 import { AtelierSegmented } from '../components/atelier'
 import ProvenanceBadge from '../components/ProvenanceBadge.vue'
@@ -91,16 +91,16 @@ function reviewHref(item: ProvenanceState) {
     :class="[!expanded && 'max-md:hidden', !items.length && state === 'ready' && 'max-md:hidden']"
     data-today-section="review"
     aria-labelledby="today-review"
-    class="shrink-0 space-y-2 md:col-start-1 md:space-y-2.5"
+    class="shrink-0 space-y-2"
     :aria-busy="state === 'loading'"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 md:px-1">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <h2
         id="today-review"
-        class="mobile-section md:text-head md:font-semibold md:tracking-tight md:text-ink"
-      >待我过目</h2>
+        class="text-head font-semibold text-ink md:tracking-tight"
+      >待我过目<span v-if="items.length" class="ml-2 text-meta font-normal tabular-nums text-ink-3">{{ items.length }}</span></h2>
       <AtelierSegmented
-        v-if="items.length"
+        v-if="items.length > 1 || filter !== 'all'"
         :model-value="filter"
         aria-label="筛选待过目内容"
         :full-width="!STUDIO_SHELL.desktop"
@@ -113,30 +113,28 @@ function reviewHref(item: ProvenanceState) {
       />
     </div>
     <p v-if="actionError" role="alert" class="px-1 text-ui text-brand">{{ actionError }}</p>
-    <div v-if="state === 'loading'" role="status" class="space-y-2.5 rounded-[var(--card-radius)] bg-grouped-card p-4 shadow-[var(--grouped-shadow)]">
+    <div v-if="state === 'loading'" role="status" class="space-y-2.5 rounded-[var(--card-radius)] border border-line bg-grouped-card p-4">
       <span class="sr-only">正在读取…</span>
       <div class="atelier-skeleton h-10 w-full animate-pulse" aria-hidden="true" />
       <div class="atelier-skeleton h-10 w-4/5 animate-pulse" aria-hidden="true" />
     </div>
-    <div v-else-if="state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 rounded-[var(--card-radius)] bg-grouped-card px-4 py-3 shadow-[var(--grouped-shadow)]">
+    <div v-else-if="state === 'error'" role="alert" class="flex flex-wrap items-center gap-2 rounded-[var(--card-radius)] border border-line bg-grouped-card px-4 py-3">
       <p class="text-ui text-brand">{{ error }}</p>
       <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="emit('retry')">重新读取</Button>
     </div>
     <template v-else-if="!visibleItems.length">
-      <p class="rounded-[var(--card-radius)] bg-grouped-card px-4 py-3.5 text-ui text-ink-3 shadow-[var(--grouped-shadow)]">
+      <p class="text-ui leading-relaxed text-ink-2">
         {{ items.length ? '当前筛选下没有内容。' : '没有新的改动，助手写入的内容会出现在这里。' }}
       </p>
     </template>
-    <ul v-else role="list" class="divide-y divide-line overflow-hidden rounded-[var(--card-radius)] bg-grouped-card shadow-[var(--grouped-shadow)]">
-      <li v-for="item in visibleItems" :key="reviewKey(item)" class="group flex items-center gap-2 px-4 py-[var(--row-py)] transition-colors active:bg-sel-paper md:hover:bg-sel-side/60">
+    <ul v-else role="list" class="ios-group" :class="STUDIO_SHELL.desktop ? 'divide-y divide-line' : 'ios-list'">
+      <li v-for="item in visibleItems" :key="reviewKey(item)" class="group flex items-center gap-2 pr-3 pl-4 py-[var(--row-py)] transition-colors active:bg-sel-paper md:px-4 md:hover:bg-sel-side/60">
         <a :href="reviewHref(item)" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1" @click.prevent="emit('navigate', reviewHref(item))">
-          <span class="flex flex-wrap items-center gap-2">
-            <span class="break-words text-row font-medium text-ink">{{ item.title }}</span>
-            <span class="rounded-md bg-chip px-1.5 py-0.5 text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
-          </span>
+          <span class="mobile-list-title text-ink md:text-row md:font-semibold md:[overflow-wrap:anywhere]">{{ item.title }}</span>
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-3">
-            <ProvenanceBadge :state="item" compact class="shrink-0 whitespace-nowrap" />
-            <span v-if="item.reviewStatus === 'discuss' && item.lastEditedByLabel">{{ editorLabel(item) }}</span>
+            <span class="text-cap text-ink-2">{{ kindLabels[item.resourceKind] }}</span>
+            <ProvenanceBadge :state="item" compact class="min-w-0 [overflow-wrap:anywhere]" />
+            <span v-if="item.reviewStatus === 'discuss' && item.lastEditedByLabel" class="min-w-0 truncate">{{ editorLabel(item) }}</span>
             <span>{{ formatRelativeTime(item.lastEditedAt) }}</span>
           </span>
         </a>
@@ -144,12 +142,13 @@ function reviewHref(item: ProvenanceState) {
           type="button"
           variant="outline"
           size="sm"
-          class="size-11 shrink-0 rounded-full px-0 sm:size-11 md:h-8 md:w-auto md:min-h-8 md:rounded-lg md:px-3 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-visible:opacity-100"
+          class="min-h-11 shrink-0 px-2.5 text-ui text-ink-2 md:min-h-8"
+          title="标记已阅"
           :aria-label="`标记已阅：${item.title}`"
           :disabled="reviewingKeys.has(reviewKey(item))"
           @click="emit('markReviewed', item)"
         >
-          <IconCheck class="size-4 md:size-3.5" /><span class="hidden md:inline">已阅</span>
+          <IconCheck class="size-4" /><span>已阅</span>
         </Button>
       </li>
     </ul>

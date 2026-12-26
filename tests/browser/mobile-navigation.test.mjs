@@ -74,7 +74,7 @@ test('上半区速记弹层贴顶展示，Action Sheet 贴合视口底边不悬�
   await sheet.waitFor();
   await page.waitForTimeout(360);
   await page.waitForFunction(() => {
-    const el = document.querySelector('.k-actions');
+    const el = document.querySelector('[data-action-sheet]');
     return el && el.getAnimations().every(a => a.playState !== 'running');
   });
   const box = await sheet.boundingBox();

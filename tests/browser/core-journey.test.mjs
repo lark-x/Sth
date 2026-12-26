@@ -41,6 +41,10 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['mob
 
     const goStep = async (id, labelRegex) => {
       const nav = await openProjectNav();
+      if (size === 'mobile' && ['world', 'gallery', 'export'].includes(id)) {
+        const tools = nav.getByRole('button', { name: '作品工具', exact: true });
+        if ((await tools.getAttribute('aria-expanded')) !== 'true') await activate(tools);
+      }
       await activate(size === 'mobile' ? nav.locator(`[data-hub-step="${id}"]`) : nav.getByRole('button', { name: labelRegex }));
       await page.waitForURL((url) => url.searchParams.get('step') === id);
       await assertFitsViewport(page);

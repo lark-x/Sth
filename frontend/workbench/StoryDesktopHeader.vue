@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon as Check, ViewColumnsIcon as Columns2, ViewfinderCircleIcon as Focus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@/components/icons/solar'
+import { CheckIcon as Check, ViewColumnsIcon as Columns2, ViewfinderCircleIcon as Focus, AdjustmentsHorizontalIcon as SlidersHorizontal } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { AtelierSegmented } from '../components/atelier'
 import type { StoryBuffer, StoryScene } from './story-store'

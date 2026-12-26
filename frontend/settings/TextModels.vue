@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ArrowPathIcon as RefreshCw } from '@/components/icons/solar'
+import { ArrowPathIcon as RefreshCw } from '@/components/icons'
 import {
   CheckIcon as IconCheck,
   ChevronRightIcon as IconChevronRight,
   PlusIcon as IconPlus,
   SparklesIcon as IconModels,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { AtelierCheckbox, AtelierSheet } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'

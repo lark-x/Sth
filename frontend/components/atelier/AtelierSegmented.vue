@@ -1,8 +1,6 @@
 <script setup lang="ts" generic="T extends string = string">
-// Konsta UI v5 原生感 iOS 滑动分段控件（k-segmented / k-segmented-button）。
-import { kSegmented, kSegmentedButton } from 'konsta/vue'
+import { Button } from '../ui/button'
 import { haptic } from '../../lib/haptics'
-import { KONSTA_SEGMENTED_COLORS } from './konsta-colors'
 
 export interface SegmentOption<V extends string = string> {
   value: V
@@ -35,32 +33,67 @@ function onSelect(value: T) {
 </script>
 
 <template>
-  <k-segmented
+  <div
     role="group"
     :aria-label="ariaLabel"
-    strong
-    rounded
-    :colors="KONSTA_SEGMENTED_COLORS"
-    class="max-w-full shrink-0"
+    class="segmented inline-flex max-w-full shrink-0 items-center gap-1 rounded-xl md:bg-side md:p-1"
     :class="[fullWidth ? 'w-full' : 'w-auto', disabled ? 'opacity-60' : '']"
   >
-    <k-segmented-button
+    <Button
       v-for="opt in options"
       :key="opt.value"
       type="button"
       :disabled="disabled"
-      :active="modelValue === opt.value"
       :aria-pressed="modelValue === opt.value"
-      :small="size === 'xs'"
-      :colors="{ segmentedStrongTextIos: modelValue === opt.value ? 'text-ink font-semibold' : 'text-ink-3 font-medium' }"
-      class="gap-1 whitespace-nowrap"
+      variant="ghost"
+      class="gap-1 whitespace-nowrap rounded-lg md:border md:border-transparent"
       :class="[
-        size === 'xs' ? 'h-7.5 min-w-12 px-2 max-[359px]:min-w-10 max-[359px]:px-1 md:h-7' : 'h-8 min-w-13 px-3 md:h-7.5',
+        size === 'xs' ? 'h-8 min-w-12 px-2' : 'h-9 min-w-13 px-3',
+        fullWidth && 'min-w-0 flex-1',
+        modelValue === opt.value ? 'text-ink font-semibold md:bg-seg-thumb md:border-line' : 'text-ink-2 md:text-ink-3',
       ]"
       @click="onSelect(opt.value)"
     >
       <span class="whitespace-nowrap">{{ opt.label }}</span>
       <span v-if="opt.badge !== undefined" class="rounded-full bg-chip px-1.5 text-cap tabular-nums text-ink-3">{{ opt.badge }}</span>
-    </k-segmented-button>
-  </k-segmented>
+    </Button>
+  </div>
 </template>
+
+<style scoped>
+@media (width < 64rem) {
+  /* The track is inset within the hit area, so the whole 44px row stays tappable. */
+  .segmented {
+    position: relative;
+    isolation: isolate;
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .segmented::before,
+  .segmented > button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .segmented::before {
+    inset: 3px 0;
+    border-radius: var(--radius-xl);
+    background: var(--side);
+  }
+  .segmented > button {
+    position: relative;
+    isolation: isolate;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0.375rem;
+    background: transparent;
+  }
+  .segmented > button[aria-pressed="true"]::before {
+    inset: 6px 0;
+    border-radius: var(--radius);
+    background: var(--seg-thumb);
+    border: 1px solid var(--line);
+  }
+}
+</style>

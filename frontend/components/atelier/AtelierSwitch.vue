@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// Konsta UI v5 原生感 iOS 开关（k-toggle）：保留完整可访问性与轻触反馈。
-import { kToggle } from 'konsta/vue'
 import { haptic } from '../../lib/haptics'
-import { KONSTA_TOGGLE_COLORS } from './konsta-colors'
 
 const props = withDefaults(defineProps<{
   id?: string
@@ -36,16 +33,12 @@ function onToggle() {
     :aria-checked="modelValue"
     :aria-label="ariaLabel || label || undefined"
     :disabled="disabled"
-    class="group inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg py-1 text-left text-ui text-ink outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-45 sm:min-h-8"
+    class="group inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg py-1 text-left text-ui text-ink outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-45 md:min-h-8 coarse:min-h-11"
     @click="onToggle"
   >
-    <k-toggle
-      component="span"
-      :checked="modelValue"
-      :disabled="disabled"
-      :colors="KONSTA_TOGGLE_COLORS"
-      class="pointer-events-none shrink-0"
-    />
+    <span class="pointer-events-none relative h-7 w-12 shrink-0 rounded-full border border-input transition-colors" :class="modelValue ? 'bg-primary' : 'bg-chip'" aria-hidden="true">
+      <span class="absolute top-0.5 size-5.5 rounded-full bg-paper shadow-sm transition-transform" :class="modelValue ? 'translate-x-5.5' : 'translate-x-0.5'" />
+    </span>
     <span v-if="label || $slots.default" class="min-w-0 text-ui text-ink-2 group-hover:text-ink">
       <slot>{{ label }}</slot>
     </span>

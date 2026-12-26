@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cog6ToothIcon } from '@/components/icons/solar'
+import { Cog6ToothIcon } from '@/components/icons'
 import { Button } from '../components/ui/button'
 import { useRouter } from '../navigation/context'
 import { STUDIO_SHELL } from './studio-state'

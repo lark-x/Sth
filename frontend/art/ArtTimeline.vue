@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ArrowPathIcon as RefreshCw, SparklesIcon } from '@/components/icons/solar'
+import { ArrowPathIcon as RefreshCw, SparklesIcon } from '@/components/icons'
 import SaveInspiration from './SaveInspiration.vue'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -48,14 +48,10 @@ defineExpose({ scrollEl })
         <RefreshCw class="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         <span>正在打开构思…</span>
       </div>
-      <div v-else-if="state && !state.messages.length" class="art-empty mx-auto flex max-w-sm flex-col items-center px-5 py-12 text-center">
-        <span class="mb-3 flex size-12 items-center justify-center rounded-2xl bg-accent-brand-soft text-accent-brand" aria-hidden="true">
-          <SparklesIcon class="size-6" />
-        </span>
-        <p class="text-head font-semibold text-ink">从一句感想开始</p>
-        <p class="mt-1.5 text-ui leading-6 text-ink-2">
-          写下你想象中的画面，或先聊聊构图。
-        </p>
+      <div v-else-if="state && !state.messages.length" class="art-empty workspace-empty mx-auto min-h-[75%] max-w-sm">
+        <SparklesIcon aria-hidden="true" />
+        <h2 class="text-head font-semibold text-ink">想画什么？</h2>
+        <p class="text-ui leading-relaxed text-ink-2">写下画面里的主角、环境和光线。</p>
       </div>
 
       <template v-for="(entry, index) in timeline" :key="entry.message.messageId">

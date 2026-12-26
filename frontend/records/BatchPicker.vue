@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon as ChevronDown } from '@/components/icons/solar'
+import { ChevronDownIcon as ChevronDown } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, PlusIcon as Plus } from '@/components/icons/solar'
+import { ArrowPathIcon, ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, PlusIcon as Plus } from '@/components/icons'
 import { AtelierActionSheet, type ActionSheetItem } from '@/components/atelier'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -161,14 +161,14 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
 </script>
 
 <template>
-  <div class="min-w-0 space-y-8 text-ink">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0 space-y-0.5">
-        <h1 class="page-title text-ink">拍板与事实</h1>
-        <p class="text-ui text-ink-2">拍板 AI 提案、厘清待决问题，正式写入正史。</p>
-      </div>
-      <Button type="button" variant="ghost" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="state.state === 'loading' || state.busy" @click="refresh">{{ state.state === 'loading' ? '正在刷新…' : '刷新' }}</Button>
-    </div>
+  <div class="min-w-0 space-y-5 text-ink md:space-y-7">
+    <header class="flex items-center justify-between gap-3">
+      <h1 class="page-title text-ink max-md:sr-only">拍板与事实</h1>
+      <p class="text-meta text-ink-3 md:hidden">{{ state.pendingDecisions.length ? '确认提案后写入正史' : '决定、待决问题和故事事实' }}</p>
+      <Button type="button" variant="ghost" size="sm" class="min-h-11 shrink-0 rounded-lg md:min-h-9" :disabled="state.state === 'loading' || state.busy" @click="refresh">
+        <ArrowPathIcon class="size-4" aria-hidden="true" />{{ state.state === 'loading' ? '正在刷新…' : '刷新' }}
+      </Button>
+    </header>
     <p v-if="state.message" :id="`${uid}-message`" tabindex="-1" role="alert" class="text-ui leading-relaxed text-brand">{{ state.message }}</p>
     <div v-if="state.uncertain" class="space-y-2">
       <p class="text-ui text-ink-2">上次操作的结果尚未确认，核对后可以继续。表单内容仍保留。</p>
@@ -178,17 +178,17 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
     <p v-if="state.error" role="alert" class="text-ui leading-relaxed text-brand">列表未能刷新：{{ state.error }}。{{ state.loaded ? '下方保留上次读取的内容，请刷新后再核对。' : '请点击刷新重试。' }}</p>
     <p v-if="state.state === 'loading' && !state.loaded" role="status" class="text-ui text-ink-2">正在读取提案和问题…</p>
 
-    <section class="space-y-4 border-t border-line pt-6" :aria-labelledby="`${uid}-pending-heading`">
+    <section class="space-y-2.5 md:space-y-4 md:border-t md:border-line md:pt-5" :aria-labelledby="`${uid}-pending-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex flex-wrap items-center gap-2.5">
-          <h2 :id="`${uid}-pending-heading`" tabindex="-1" class="text-head font-semibold">待你拍板的 AI 提案</h2>
-          <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-accent-brand-soft text-accent-brand">待确认 {{ pendingDecisionCount(projectId) }} 条</Badge>
+          <h2 :id="`${uid}-pending-heading`" tabindex="-1" class="text-head font-semibold">待确认提案</h2>
+          <Badge v-if="state.pendingDecisions.length" variant="secondary" class="rounded-full bg-accent-brand-soft text-accent-brand">{{ pendingDecisionCount(projectId) }} 条</Badge>
         </div>
         <Button v-if="!state.decisionDraft" :id="`${uid}-decisionDraft-add`" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-decision-form`" @click="begin('decisionDraft')">
           <Plus class="size-4" aria-hidden="true" />手动提一条决定
         </Button>
       </div>
-      <p class="text-ui text-ink-2">核对无误后点击「确认生效」，作为作者最终拍板写入正史。</p>
+      <p v-if="state.pendingDecisions.length" class="hidden text-ui text-ink-2 md:block">核对提案后点「确认生效」，将决定写入正史。</p>
       <Transition name="inline-reveal">
         <form v-if="state.decisionDraft" :id="`${uid}-decision-form`" class="mt-4 space-y-4 border-t border-line pt-4" :aria-labelledby="`${uid}-decision-form-heading`" :aria-busy="state.busy" @submit.prevent="submit('decisionDraft')" @keydown="stopImeSubmit">
           <h3 :id="`${uid}-decision-form-heading`" class="text-row font-semibold">手动提一条决定</h3>
@@ -209,24 +209,24 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
           </div>
         </form>
       </Transition>
-      <p v-if="state.loaded && !state.pendingDecisions.length" class="pt-2 text-ui text-ink-2">暂无待确认提案。对话中让 AI 整理的设定提案会出现在这里。</p>
+      <p v-if="state.loaded && !state.pendingDecisions.length && !state.decisionDraft" class="text-ui text-ink-3">暂无提案。AI 整理的决定也会出现在这里。</p>
       <ul v-if="state.pendingDecisions.length" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
         <li v-for="decision in state.pendingDecisions" :key="decision.decisionId" :data-canon-target="decision.decisionId" tabindex="-1" class="min-w-0 space-y-3 border-l-2 border-l-accent-brand px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
           <p class="whitespace-pre-wrap break-words text-ui leading-relaxed text-ink-2">{{ decision.body }}</p>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-meta text-ink-3">提案修订 {{ decision.revision }}</p>
-            <Button type="button" variant="accent" class="min-h-11 rounded-lg px-4 font-semibold sm:min-h-8" :disabled="locked || state.state === 'loading'" :aria-label="`确认生效：${decision.title}，修订 ${decision.revision}`" @click="confirm(decision)">{{ state.action === `decision.confirm:${decision.decisionId}` ? '正在确认…' : '确认生效' }}</Button>
+            <Button type="button" variant="brand" class="min-h-11 rounded-lg px-4 font-semibold sm:min-h-8" :disabled="locked || state.state === 'loading'" :aria-label="`确认生效：${decision.title}，修订 ${decision.revision}`" @click="confirm(decision)">{{ state.action === `decision.confirm:${decision.decisionId}` ? '正在确认…' : '确认生效' }}</Button>
           </div>
         </li>
       </ul>
     </section>
 
-    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-questions-heading`">
+    <section class="border-t border-line pt-4 md:pt-6" :aria-labelledby="`${uid}-questions-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex flex-wrap items-baseline gap-2.5">
           <h2 :id="`${uid}-questions-heading`" tabindex="-1" class="text-head font-semibold">待决问题</h2>
-          <p v-if="state.loaded" class="text-meta text-ink-3">{{ state.openQuestions.length }} 个问题待解决</p>
+          <p v-if="state.openQuestions.length" class="text-meta text-ink-3">{{ state.openQuestions.length }} 个</p>
         </div>
         <Button v-if="!state.questionDraft" :id="`${uid}-questionDraft-add`" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg sm:min-h-8" :disabled="locked" :aria-expanded="false" :aria-controls="`${uid}-question-form`" @click="begin('questionDraft')">
           <Plus class="size-4" aria-hidden="true" />记录待决问题
@@ -252,7 +252,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
           </div>
         </form>
       </Transition>
-      <p v-if="state.loaded && !state.openQuestions.length" class="mt-4 text-ui text-ink-2">暂无待决问题。</p>
+      <p v-if="state.loaded && !state.openQuestions.length && !state.questionDraft" class="mt-2 text-ui text-ink-3">暂无待决问题。</p>
       <ul v-if="state.openQuestions.length" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
         <li v-for="question in state.openQuestions" :key="question.questionId" :data-canon-target="question.questionId" tabindex="-1" class="min-w-0 space-y-3 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ question.title }}</h3>
@@ -317,12 +317,12 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </div>
     </section>
 
-    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-confirmed-heading`">
+    <section class="border-t border-line pt-4 md:pt-6" :aria-labelledby="`${uid}-confirmed-heading`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 :id="`${uid}-confirmed-heading`" class="text-head font-semibold">已确认正史决定</h2>
-        <Badge v-if="state.loaded" variant="secondary" class="rounded-full bg-prov-ai-soft text-prov-ai">已确认 {{ state.confirmedDecisions.length }} 条</Badge>
+        <Badge v-if="state.confirmedDecisions.length" variant="secondary" class="rounded-full bg-chip text-ink-2">{{ state.confirmedDecisions.length }} 条</Badge>
       </div>
-      <p v-if="state.loaded && !state.confirmedDecisions.length" class="mt-4 text-ui text-ink-2">还没有已确认的正史决定。</p>
+      <p v-if="state.loaded && !state.confirmedDecisions.length" class="mt-2 text-ui text-ink-3">确认后的提案会保存在这里。</p>
       <ul v-if="confirmed.length" :id="`${uid}-confirmed`" class="mt-3 overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
         <li v-for="decision in confirmed" :key="resolutionKey(decision)" class="min-w-0 space-y-2 px-4 py-4">
           <h3 class="whitespace-pre-wrap break-words text-row font-semibold">{{ decision.title }}</h3>
@@ -339,10 +339,7 @@ function stopImeSubmit(event: KeyboardEvent) { if (event.key === 'Enter' && even
       </Button>
     </section>
 
-    <section class="border-t border-line pt-7" :aria-labelledby="`${uid}-facts-heading`">
-      <h2 :id="`${uid}-facts-heading`" class="mb-3 text-head font-semibold">世界状态事实</h2>
-      <FactsTab :project-id="projectId" />
-    </section>
+    <FactsTab class="border-t border-line pt-4 md:pt-6" :project-id="projectId" />
 
     <AtelierActionSheet
       v-if="!STUDIO_SHELL.desktop"

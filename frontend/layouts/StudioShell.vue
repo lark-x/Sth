@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 桌面分栏；手机根页常驻四等分底栏，二级及详情页自动隐藏底栏并交由上下文工具栏接管。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   CheckIcon as Check,
@@ -14,20 +14,20 @@ import {
   PlusIcon as Plus,
   WifiIcon as Wifi,
   XMarkIcon as X,
-  BookOpenIcon as IconBooks,
+  BooksIcon as IconBooks,
   ClipboardDocumentCheckIcon as IconTasks,
   Cog6ToothIcon as IconSettings,
-  DocumentTextIcon as IconRecords,
-  HomeIcon as IconToday,
+  NotebookIcon as IconRecords,
+  TodayIcon as IconToday,
   MagnifyingGlassIcon as IconSearch,
-  PhotoIcon as IconGallery,
-  BookOpenActiveIcon as IconBooksSolid,
+  GalleryIcon as IconGallery,
+  BooksActiveIcon as IconBooksSolid,
   ClipboardDocumentCheckActiveIcon as IconTasksSolid,
   Cog6ToothActiveIcon as IconSettingsSolid,
-  DocumentTextActiveIcon as IconRecordsSolid,
-  HomeActiveIcon as IconTodaySolid,
-  PhotoActiveIcon as IconGallerySolid,
-} from '@/components/icons/solar'
+  NotebookActiveIcon as IconRecordsSolid,
+  TodayActiveIcon as IconTodaySolid,
+  GalleryActiveIcon as IconGallerySolid,
+} from '@/components/icons'
 import { AtelierSheet } from '../components/atelier'
 import AssetPickerUpload from '../components/AssetPickerUpload.vue'
 import { Button } from '../components/ui/button'
@@ -70,7 +70,6 @@ const aiOpen = ref(false)
 const coverOpen = ref(false)
 const { mobileKeyboardOpen, keyboardBounds } = useMobileKeyboard(desktop)
 const activeConnections = ref<number>()
-const lastProjectId = ref('')
 
 function readSidebarPref(): boolean {
   try {
@@ -203,7 +202,7 @@ const activeRailSection = computed<RailSection>(() => {
 const railPrimaryItems = [
   { id: 'today', label: '今天', short: '今天', path: '/', icon: IconToday, activeIcon: IconTodaySolid, prefetch: 'today' },
   { id: 'records', label: '全部记录', short: '记录', path: '/diaries', icon: IconRecords, activeIcon: IconRecordsSolid, prefetch: 'records' },
-  { id: 'projects', label: '作品', short: '作品', path: '', icon: IconBooks, activeIcon: IconBooksSolid, prefetch: 'story' },
+  { id: 'projects', label: '作品', short: '作品', path: '/books', icon: IconBooks, activeIcon: IconBooksSolid, prefetch: 'books' },
   { id: 'gallery', label: '图库', short: '图库', path: '/gallery', icon: IconGallery, activeIcon: IconGallerySolid, prefetch: 'libraryGallery' },
   { id: 'tasks', label: '任务', short: '任务', path: '/jobs', icon: IconTasks, activeIcon: IconTasksSolid, prefetch: 'tasks' },
 ] as const
@@ -243,40 +242,6 @@ const pageHeading = computed(() => {
 
 const currentSection = computed(() => projectSections.find(item => item.id === normalizedStep.value))
 
-// 桌面 Navigation Rail 左侧滑动高亮指示条（纯 CSSOM 驱动，满足 style-src 'self'）
-const railNavRef = ref<HTMLElement>()
-const railBtnRefs = new Map<string, HTMLElement>()
-const railIndicatorReady = ref(false)
-const railIndicatorStyle = ref<{ transform: string; height: string }>({
-  transform: 'translate3d(0, 0, 0)',
-  height: '20px',
-})
-
-function setRailBtnRef(id: string, el: unknown) {
-  if (el instanceof HTMLElement) railBtnRefs.set(id, el)
-  else railBtnRefs.delete(id)
-}
-
-function measureRailIndicator() {
-  const active = railBtnRefs.get(activeRailSection.value)
-  if (!active || !railNavRef.value || active.offsetHeight === 0) {
-    railIndicatorReady.value = false
-    return
-  }
-  const barH = Math.min(20, Math.max(14, Math.round(active.offsetHeight * 0.44)))
-  const y = active.offsetTop + Math.round((active.offsetHeight - barH) / 2)
-  railIndicatorStyle.value = {
-    transform: `translate3d(0, ${y}px, 0)`,
-    height: `${barH}px`,
-  }
-  railIndicatorReady.value = true
-}
-
-let railRo: ResizeObserver | undefined
-watch([activeRailSection, desktop, () => props.immersive], () => {
-  void nextTick(measureRailIndicator)
-}, { immediate: true })
-
 const connectionText = computed(() => {
   if (activeConnections.value === undefined) return '正在读取 AI 连接…'
   return activeConnections.value > 0 ? `AI 已连接 (${activeConnections.value})` : '未连接 AI'
@@ -306,31 +271,7 @@ function go(path: string, transition: NavDirection = 'lateral') {
   navigate(path, { transition })
 }
 
-function preferredProjectPath(): string | null {
-  if (tabMemory.projects) {
-    const remembered = LIBRARY.projects.find(p => tabMemory.projects.startsWith(`/projects/${encodeURIComponent(p.projectId)}`))
-    if (remembered) return tabMemory.projects
-  }
-  const fallbackId = (lastProjectId.value && LIBRARY.projects.find(p => p.projectId === lastProjectId.value)?.projectId)
-    || LIBRARY.projects[0]?.projectId
-  return fallbackId ? workbenchHref(fallbackId, 'story') : null
-}
-
-function openProjectsDomain() {
-  if (props.route.name === 'projects' && desktop.value) {
-    if (sidebarCollapsed.value) openSidebar()
-    return
-  }
-  const target = preferredProjectPath()
-  if (target) go(target, 'lateral')
-  else if (LIBRARY.state !== 'loading') openNewProject()
-}
-
 function onRailClick(id: 'today' | 'records' | 'projects' | 'gallery' | 'tasks') {
-  if (id === 'projects') {
-    openProjectsDomain()
-    return
-  }
   if (id === 'records') {
     if (props.route.name === 'research' || (props.route.name === 'records' && props.route.id)) {
       go('/diaries', 'pop')
@@ -365,22 +306,13 @@ function onMobileTab(tab: PrimaryTab) {
     scrollActiveMobilePaneToTop()
     return
   }
-  const rememberedPath = tab === 'projects' ? tabMemory.projects : tabMemory[tab]
+  const rememberedPath = tabMemory[tab]
   const path = sameTab ? mobilePaths[tab] : (rememberedPath || mobilePaths[tab])
   navigate(path, {
     transition: sameTab ? 'pop' : 'lateral',
     popTo: sameTab,
     replace: props.searching || (!sameTab && routeDepthOf(props.route) === 0),
   })
-}
-
-function prefetchRail(target: 'today' | 'records' | 'story' | 'tasks' | 'settings' | 'libraryGallery') {
-  if (target === 'story') {
-    const pid = props.activeProjectId || LIBRARY.projects[0]?.projectId
-    prefetchRoute('story', pid)
-    return
-  }
-  prefetchRoute(target)
 }
 
 function openNewProject() {
@@ -408,7 +340,6 @@ watch(
   id => {
     coverOpen.value = false
     if (!id) return
-    lastProjectId.value = id
     if (PROJECTS.state[id] !== 'loading' && !PROJECTS.profiles[id]) void loadProfile(id)
   },
   { immediate: true, flush: 'sync' },
@@ -423,16 +354,10 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
-  void nextTick(measureRailIndicator)
-  if (typeof ResizeObserver !== 'undefined' && railNavRef.value) {
-    railRo = new ResizeObserver(() => measureRailIndicator())
-    railRo.observe(railNavRef.value)
-  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey)
-  railRo?.disconnect()
   STUDIO_SHELL.sidebarOpen = false
   STUDIO_SHELL.contextReady = false
   STUDIO_SHELL.headerSlotReady = false
@@ -452,52 +377,44 @@ defineExpose({
   <div ref="shellRef" data-studio-shell class="flex h-dvh min-w-0 overflow-hidden bg-canvas text-ink md:bg-paper"
     :class="!desktop && keyboardBounds ? 'fixed inset-x-0' : 'relative'"
     :style="!desktop ? keyboardBounds : undefined">
-    <!-- 列 1 · 桌面全局 Navigation Rail（60px 常驻空间锚点，仅专注写作时隐藏） -->
+    <!-- 列 1 · 桌面全局 Navigation Rail -->
     <aside
       v-if="desktop && !immersive"
       aria-label="全局导航轨"
       data-studio-rail
-      class="flex w-15 shrink-0 select-none flex-col items-center border-r border-line bg-canvas py-2.5"
+      class="scroll-sth flex w-17 shrink-0 select-none flex-col items-center overflow-y-auto border-r border-line bg-canvas py-3"
     >
       <a
         href="/"
         aria-label="Sth 首页"
         title="Sth · 今天"
-        class="flex size-9 items-center justify-center rounded-xl transition hover:bg-sel-side active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
-        @pointerenter="prefetchRail('today')"
+        class="flex size-9 shrink-0 items-center justify-center rounded-xl transition hover:bg-sel-side active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+        @pointerenter="prefetchRoute('today')"
         @click.prevent="go('/', 'lateral')"
       >
         <img src="../../web/assets/app-icon.svg" alt="" class="size-8" />
       </a>
 
       <nav
-        ref="railNavRef"
         aria-label="全局入口"
-        class="relative mt-4 flex w-full flex-col items-center gap-1.5 px-1.5"
+        class="mt-5 mb-4 flex w-full flex-col items-center gap-1 px-1.5"
       >
-        <span
-          v-if="railIndicatorReady"
-          aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-r-full bg-accent-brand transition-[transform,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none"
-          :style="railIndicatorStyle"
-        />
         <button
           v-for="item in railPrimaryItems"
           :key="item.id"
-          :ref="el => setRailBtnRef(item.id, el)"
           type="button"
           :aria-label="item.label"
           :title="item.label"
           :aria-current="activeRailSection === item.id ? 'page' : undefined"
-          class="flex min-h-13 w-full flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1 text-cap font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+          class="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-cap font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           :class="activeRailSection === item.id
-            ? 'font-semibold text-accent-brand'
+            ? 'bg-accent-brand-soft font-semibold text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
-          @pointerenter="prefetchRail(item.prefetch)"
-          @focus="prefetchRail(item.prefetch)"
+          @pointerenter="prefetchRoute(item.prefetch)"
+          @focus="prefetchRoute(item.prefetch)"
           @click="onRailClick(item.id)"
         >
-          <component :is="activeRailSection === item.id ? item.activeIcon : item.icon" class="size-5 shrink-0" aria-hidden="true" />
+          <component :is="activeRailSection === item.id ? item.activeIcon : item.icon" class="size-6 shrink-0" aria-hidden="true" />
           <span class="leading-none">{{ item.short }}</span>
         </button>
       </nav>
@@ -563,17 +480,16 @@ defineExpose({
         </Button>
 
         <button
-          :ref="el => setRailBtnRef('settings', el)"
           type="button"
           aria-label="设置与连接"
           title="设置与连接"
           :aria-current="activeRailSection === 'settings' ? 'page' : undefined"
           class="flex size-10 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
           :class="activeRailSection === 'settings'
-            ? 'text-accent-brand'
+            ? 'bg-accent-brand-soft text-accent-brand'
             : 'text-ink-2 hover:bg-sel-side hover:text-ink'"
-          @pointerenter="prefetchRail('settings')"
-          @focus="prefetchRail('settings')"
+          @pointerenter="prefetchRoute('settings')"
+          @focus="prefetchRoute('settings')"
           @click="go('/settings', 'lateral')"
         >
           <component :is="activeRailSection === 'settings' ? IconSettingsSolid : IconSettings" class="size-4" aria-hidden="true" />
@@ -648,7 +564,7 @@ defineExpose({
             :key="section.id"
             type="button"
             :aria-current="normalizedStep === section.id ? 'step' : undefined"
-            class="group flex min-h-9 min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-left text-meta transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
+            class="group flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-ui transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring"
             :class="
               normalizedStep === section.id
                 ? 'bg-accent-brand-soft font-semibold text-accent-brand'
@@ -659,7 +575,7 @@ defineExpose({
           >
             <component
               :is="section.icon"
-              class="size-4 shrink-0 transition-colors"
+              class="size-4.5 shrink-0 transition-colors"
               :class="normalizedStep === section.id ? 'text-accent-brand' : 'text-ink-3 group-hover:text-ink-2'"
               aria-hidden="true"
             />
@@ -709,11 +625,13 @@ defineExpose({
                 <PanelLeftOpen class="size-4" aria-hidden="true" />
               </Button>
               <div class="flex min-w-0 flex-1 items-center gap-2 text-ui">
-                <BookCover v-if="activeProject" :id="activeProject.projectId" :title="activeProject.title" compact class="hidden w-5 rounded-xs lg:block" />
-                <span class="hidden min-w-0 truncate font-semibold text-ink md:inline md:max-w-60">{{ activeProject?.title ?? '当前作品' }}</span>
-                <span class="hidden text-ink-3 md:inline" aria-hidden="true">/</span>
-                <span class="hidden shrink-0 text-ink-2 md:inline lg:hidden">{{ currentSection?.short ?? '作品' }}</span>
-                <span class="hidden shrink-0 text-ink-2 lg:inline">{{ currentSection?.label ?? '作品' }}</span>
+                <template v-if="sidebarCollapsed && activeProject">
+                  <BookCover :id="activeProject.projectId" :title="activeProject.title" compact class="hidden w-5 rounded-xs lg:block" />
+                  <span class="min-w-0 max-w-60 truncate font-semibold">{{ activeProject.title }}</span>
+                  <span class="text-ink-3" aria-hidden="true">/</span>
+                </template>
+                <span class="shrink-0 font-semibold text-ink" :class="sidebarCollapsed && 'max-lg:hidden'">{{ currentSection?.label ?? '作品' }}</span>
+                <span v-if="sidebarCollapsed" class="shrink-0 text-ink-2 lg:hidden">{{ currentSection?.short ?? '作品' }}</span>
               </div>
             </div>
 
@@ -825,7 +743,7 @@ defineExpose({
         <template #header>
           <div class="relative flex min-h-13 items-center justify-end border-b border-line px-4">
             <DialogTitle class="min-w-0 text-center text-head font-semibold max-md:absolute max-md:top-1/2 max-md:left-1/2 max-md:max-w-[calc(100%-7rem)] max-md:-translate-x-1/2 max-md:-translate-y-1/2 md:mr-auto">作品封面</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" class="size-10 rounded-full bg-chip sm:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
+            <Button type="button" variant="ghost" size="icon" class="size-11 rounded-full bg-chip md:size-9" aria-label="关闭作品封面" @click="coverOpen = false">
               <X class="size-4.5" aria-hidden="true" />
             </Button>
           </div>

@@ -15,7 +15,6 @@
   --dock: rgb(250 249 245 / 0.92);
   --grouped-bg: #f5f4ee;
   --grouped-card: #ffffff;
-  --grouped-shadow: 0 1px 2px rgb(20 19 17 / 0.03), 0 0 0 1px rgb(31 30 27 / 0.065);
   --sheet-bg: #f5f4ee;
   --seg-thumb: #ffffff;
   --switch-thumb: #ffffff;
@@ -23,7 +22,7 @@
   --scrim: rgb(20 19 17 / 0.30);
   --ink: #1f1e1b;
   --ink-2: #5c5952;
-  --ink-3: #8a867d;
+  --ink-3: #6a665f;
   --line: rgb(31 30 27 / 0.08);
   --line-strong: rgb(31 30 27 / 0.13);
   --input: rgb(31 30 27 / 0.14);
@@ -38,7 +37,7 @@
   --primary: #262522;
   --primary-foreground: #faf9f5;
 
-  --accent-brand: #c6613f;
+  --accent-brand: #a84426;
   --accent-brand-ink: #ffffff;
   --accent-brand-soft: rgb(198 97 63 / 0.11);
 
@@ -50,34 +49,36 @@
   --cover-b: #4e6b7c;
   --cover-c: #131e28;
   --cover-glow: #ffdfa8;
+  --cover-type: clamp(0.75rem, 15cqi, 1.125rem);
+  --cover-initial: clamp(1rem, 35cqi, 1.5rem);
   --cover-ink: #f7fafc;
 
-  --prov-ai: #15803d;
+  --prov-ai: #136d35;
   --prov-ai-soft: rgb(22 163 74 / 0.11);
-  --prov-human: #b45309;
+  --prov-human: #954508;
   --prov-human-soft: rgb(217 119 6 / 0.12);
-  --prov-discuss: #c2410c;
+  --prov-discuss: #a33713;
   --prov-discuss-soft: rgb(234 88 12 / 0.12);
-  --prov-muted: #6e7687;
+  --prov-muted: #616976;
   --prov-muted-soft: rgb(15 23 42 / 0.055);
 
-  --card-radius: 18px;
+  --card-radius: 16px;
   --card-pad: 14px;
   --row-py: 11px;
   --row-min-h: 48px;
   --section-gap: 20px;
 
-  --chrome-ui-size: 13.5px;
+  --chrome-ui-size: 14px;
   --caption-size: 12px;
   --tab-label-size: 10.5px;
   --meta-size: 12.5px;
-  --row-size: 14.5px;
-  --excerpt-size: 12.5px;
+  --row-size: 15px;
+  --excerpt-size: 13.5px;
   --section-size: 17px;
   --body-size: 16.5px;
-  --body-leading: 1.88;
+  --body-leading: 1.82;
   --title-weight: 700;
-  --input-size: 13px;
+  --input-size: 14px;
   --doc-title-size: 28px;
   --page-title-size: 28px;
   --page-title-leading: 1.2;
@@ -86,41 +87,14 @@
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-press: cubic-bezier(0.4, 0, 0.2, 1);
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -10px rgb(15 23 42 / 0.075);
+  --shadow-card: none;
   --shadow-popover: 0 14px 36px -8px rgb(15 23 42 / 0.16), 0 0 0 1px rgb(15 23 42 / 0.06);
-  --shadow-btn: 0 1px 2px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.16);
-  --shadow-btn-outline: 0 1px 2px rgb(15 23 42 / 0.045), inset 0 1px 0 rgb(255 255 255 / 0.85);
   --shadow-pill: 0 2px 12px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
   --shadow-sheet: 0 -10px 34px rgb(15 23 42 / 0.14);
-  --shadow-book: -2px 5px 14px -4px rgb(15 23 42 / 0.25), 0 1px 2px rgb(15 23 42 / 0.12);
+  --shadow-book: 0 3px 7px -2px rgb(20 19 17 / 0.22);
   --tabbar-glass: rgb(245 244 238 / 0.90);
   --tabbar-border: rgb(31 30 27 / 0.08);
-  --tabbar-shadow: 0 8px 26px -8px rgb(28 25 20 / 0.14), 0 2px 6px -1px rgb(28 25 20 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.92);
-  --tabbar-active-bg: rgb(198 97 63 / 0.12);
-  --tabbar-active-shadow: none;
-  --shadow-seg-thumb: 0 1px 3px rgb(28 25 20 / 0.10), 0 1px 1px rgb(28 25 20 / 0.05);
-
-  --k-hairline-color: rgb(31 30 27 / 0.085);
-  --k-color-primary: #c6613f;
-  --k-color-ios-primary: #c6613f;
-  --k-color-ios-primary-tint: #cf7252;
-  --k-color-ios-primary-shade: #b05232;
-  --color-ios-light-surface: #f5f4ee;
-  --color-ios-light-surface-1: #ffffff;
-  --color-ios-light-surface-1-shade: #e8e5dc;
-  --color-ios-light-surface-1-tint: #ffffff;
-  --color-ios-light-surface-2: #efede5;
-  --color-ios-light-surface-3: #ffffff;
-  --color-ios-light-surface-variant: #efede5;
-  --color-ios-dark-surface: #1c1b18;
-  --color-ios-dark-surface-1: #272622;
-  --color-ios-dark-surface-1-shade: #1c1b18;
-  --color-ios-dark-surface-1-tint: #3b3934;
-  --color-ios-dark-surface-2: #22211d;
-  --color-ios-dark-surface-3: #2c2b26;
-  --color-ios-dark-surface-variant: #2c2b26;
-
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: var(--canvas);
   --foreground: var(--ink);
   --card: var(--paper);
@@ -147,7 +121,7 @@
 }
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter Local", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC Variable", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter Local", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC Variable", system-ui, sans-serif;
   --font-mono: "SF Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-sun: #dfa678;

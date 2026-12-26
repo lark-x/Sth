@@ -3,7 +3,7 @@ import ReadableExport from '../export/ReadableExport.vue'
 import ProjectInventoryPanel from './ProjectInventoryPanel.vue'
 import { usePackCommand } from '../export/pack-command'
 import { computed, useId, watch } from 'vue'
-import { ArrowRightIcon as ArrowRight, CheckIcon as Check, MinusCircleIcon as Circle, DocumentDuplicateIcon as Copy } from '@/components/icons/solar'
+import { ArrowRightIcon as ArrowRight, CheckIcon as Check, MinusCircleIcon as Circle, DocumentDuplicateIcon as Copy } from '@/components/icons'
 import { AtelierDisclosure, AtelierSegmented } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { formatPackDiagnostic } from '../lib/humanize'
@@ -72,11 +72,11 @@ function readinessLabel(complete: boolean | undefined) {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-8" data-export-step>
+  <div class="min-w-0 space-y-5 md:space-y-8" data-export-step>
     <ReadableExport :project-id="projectId" />
 
     <template v-if="!STUDIO_SHELL.desktop">
-      <section class="space-y-3 rounded-2xl bg-side/65 p-4" :aria-busy="checking">
+      <section :aria-busy="checking">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0 space-y-0.5">
             <h2 class="text-row font-semibold text-ink">发布就绪摘要</h2>
@@ -88,14 +88,13 @@ function readinessLabel(complete: boolean | undefined) {
               <template v-else>待检查</template>
             </p>
           </div>
-          <Button type="button" variant="outline" size="sm" class="min-h-10 shrink-0 rounded-full px-3.5 text-meta" :disabled="checking || !projectId" @click="checkPack(projectId)">
+          <Button type="button" variant="outline" size="sm" class="min-h-11 shrink-0 rounded-full px-3.5 text-meta" :disabled="checking || !projectId" @click="checkPack(projectId)">
             {{ checking ? '检查中…' : '重新体检' }}
           </Button>
         </div>
-        <p class="text-meta text-ink-3">完整体检清单与命令行故事包建议在电脑端操作。</p>
       </section>
 
-      <AtelierDisclosure title="电脑端导出与体检工具" class="border-t border-line pt-4" summary-class="text-ui font-semibold text-ink">
+      <AtelierDisclosure title="电脑端导出与体检工具" class="border-t border-line pt-4" summary-class="!min-h-11 text-ui font-semibold text-ink">
         <div class="space-y-6 pt-3">
           <ProjectInventoryPanel :project-id="projectId" @go-step="(step, target) => emit('goStep', step as Step, target)" />
           <ul role="list" aria-label="发布就绪清单" class="overflow-hidden rounded-2xl bg-side/60 ios-list [--ios-divider-inset:1rem]">
@@ -118,7 +117,7 @@ function readinessLabel(complete: boolean | undefined) {
                     <h5 class="break-words text-ui font-medium" :class="group.kind === 'errors' ? 'text-brand' : 'text-ink'">{{ item.title }}</h5>
                     <p class="whitespace-pre-wrap break-words text-meta leading-relaxed text-ink-2">{{ item.detail }}</p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-full text-meta" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-3.5" aria-hidden="true" /></Button>
+                  <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full text-meta" :aria-label="`去补充：${item.title}`" @click="repair(item.diagnostic)">去补充<ArrowRight class="size-3.5" aria-hidden="true" /></Button>
                 </li>
               </ul>
             </section>
@@ -127,7 +126,7 @@ function readinessLabel(complete: boolean | undefined) {
             <h3 class="text-ui font-semibold text-ink">机器故事包与 CLI 导出</h3>
             <code v-if="result" :data-content-sha="result.contentSha256" class="block select-all break-all rounded-lg bg-side px-3 py-2 font-mono text-meta text-ink-2">{{ result.contentSha256 }}</code>
             <code v-if="command" class="block select-all whitespace-pre-wrap break-all rounded-xl bg-side p-3 font-mono text-meta leading-6 text-ink-2" data-export-command>{{ command }}</code>
-            <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-lg text-ui" :disabled="!command" @click="copyCommand">
+            <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui" :disabled="!command" @click="copyCommand">
               <Copy class="size-4" aria-hidden="true" /><span>复制命令</span>
             </Button>
           </div>

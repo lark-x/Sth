@@ -5,7 +5,7 @@ import {
   EllipsisHorizontalIcon as MoreHorizontal,
   PlusIcon as Plus,
   ArrowPathIcon as RefreshCw,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import { Button } from '../components/ui/button'
 import {
   DropdownMenu,
@@ -43,14 +43,12 @@ const filteredAlbums = computed(() => {
     正在读取相册…
   </div>
 
-  <div v-else-if="!props.albums.length && props.loadedOnce" class="flex min-h-72 flex-col items-center justify-center px-6 text-center">
-    <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-side text-ink-2">
-      <Folder class="size-7" aria-hidden="true" />
-    </div>
+  <div v-else-if="!props.albums.length && props.loadedOnce" class="workspace-empty">
+    <Folder aria-hidden="true" />
     <h2 class="text-head font-semibold text-ink">还没有相册</h2>
-    <p class="mt-2 max-w-md text-ui text-ink-2">把图库里的参考图和作品画面按主题收进相册；移出相册不会删除图片。</p>
-    <div class="mt-5">
-      <Button type="button" class="rounded-full" :disabled="props.busy" @click="emit('createAlbum')">
+    <p class="max-w-md text-ui text-ink-2">把参考图和作品画面按主题收进相册。</p>
+    <div class="mt-2">
+      <Button type="button" variant="default" class="min-h-11 rounded-xl" :disabled="props.busy" @click="emit('createAlbum')">
         <Plus class="size-4" aria-hidden="true" />新建相册
       </Button>
     </div>
@@ -59,10 +57,10 @@ const filteredAlbums = computed(() => {
   <div v-else class="mt-4">
     <div class="flex items-center justify-between gap-3">
       <div class="flex items-baseline gap-2">
-        <h2 class="text-ui font-semibold text-ink">我的相册</h2>
+        <h2 class="text-head font-semibold text-ink">我的相册</h2>
         <span class="text-meta tabular-nums text-ink-3">{{ filteredAlbums.length }} 个</span>
       </div>
-      <Button type="button" variant="outline" size="sm" class="shrink-0 rounded-full" :disabled="props.busy" @click="emit('createAlbum')">
+      <Button type="button" variant="outline" size="sm" class="min-h-11 shrink-0 rounded-xl md:min-h-9" :disabled="props.busy" @click="emit('createAlbum')">
         <Plus class="size-4" aria-hidden="true" />新建相册
       </Button>
     </div>
@@ -104,7 +102,7 @@ const filteredAlbums = computed(() => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                class="size-8 shrink-0 rounded-full text-ink-3 hover:text-ink"
+                class="size-11 shrink-0 rounded-xl text-ink-3 hover:text-ink md:size-9"
                 :aria-label="`管理相册 ${album.name}`"
               >
                 <MoreHorizontal class="size-4" aria-hidden="true" />

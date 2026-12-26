@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 客户端精工复选框：自定义弹性对勾动效与 44px 触控热区，取代原生 <input type="checkbox">。
-import { CheckIcon as Check } from '@/components/icons/solar'
+import { CheckIcon as Check } from '@/components/icons'
 
 const props = withDefaults(defineProps<{
   id?: string
@@ -30,7 +30,7 @@ function toggle() {
     role="checkbox"
     :aria-checked="modelValue"
     :disabled="disabled"
-    class="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-left text-ui text-ink-2 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-45 sm:min-h-7"
+    class="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-left text-ui text-ink-2 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-45 md:min-h-7 coarse:min-h-11"
     @click="toggle"
   >
     <span

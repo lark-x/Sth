@@ -1,15 +1,10 @@
 <script setup lang="ts">
-// Konsta UI v5 原生感 iOS 底部操作表（k-actions）：替代桌面 DropdownMenu 与自绘弹窗。
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
-import { kActions, kActionsButton, kActionsGroup, kActionsLabel } from 'konsta/vue'
-import { CheckIcon } from '@/components/icons/solar'
+import AtelierSheet from './AtelierSheet.vue'
+import { Button } from '../ui/button'
+import { Dialog, DialogDescription, DialogTitle } from '../ui/dialog'
+import { CheckIcon } from '@/components/icons'
 import { haptic } from '../../lib/haptics'
-import { useSheetDrag } from '../../lib/sheet-drag'
-import {
-  KONSTA_ACTIONS_BUTTON_COLORS,
-  KONSTA_ACTIONS_CANCEL_COLORS,
-  KONSTA_ACTIONS_DANGER_COLORS,
-} from './konsta-colors'
 
 export interface ActionSheetItem {
   id: string
@@ -55,40 +50,23 @@ const groupedItems = computed(() => {
   return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, rows]) => rows)
 })
 
-function onEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    open.value = false
-  }
-}
-
 watch(open, isOpen => {
   clearTimeout(closeTimer)
   if (isOpen) {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     rendered.value = true
-    window.addEventListener('keydown', onEscape, true)
-    requestAnimationFrame(() => {
-      visuallyOpen.value = true
-    })
+    requestAnimationFrame(() => { visuallyOpen.value = true })
   } else {
     visuallyOpen.value = false
-    window.removeEventListener('keydown', onEscape, true)
     closeTimer = setTimeout(() => {
       rendered.value = false
-      if (!props.preventRestoreFocus && opener?.isConnected) {
-        opener.focus({ preventScroll: true })
-      }
+      if (!props.preventRestoreFocus && opener?.isConnected) opener.focus({ preventScroll: true })
       opener = null
     }, 240)
   }
 })
 
-onBeforeUnmount(() => {
-  clearTimeout(closeTimer)
-  window.removeEventListener('keydown', onEscape, true)
-})
+onBeforeUnmount(() => clearTimeout(closeTimer))
 
 function onPick(item: ActionSheetItem) {
   if (item.disabled) return
@@ -102,89 +80,57 @@ function onCancel() {
   open.value = false
 }
 
-const sheetDrag = useSheetDrag({
-  onClose: onCancel,
-  disabled: () => !visuallyOpen.value,
-})
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="rendered" class="atelier-konsta-actions">
-      <k-actions
-        :opened="visuallyOpen"
-        class="z-50"
-        @backdropclick="onCancel"
+  <Dialog :open="visuallyOpen" @update:open="value => { if (!value) onCancel() }">
+    <AtelierSheet
+      v-if="rendered"
+      :data-action-sheet="visuallyOpen ? '' : undefined"
+      class="max-h-[85dvh] gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-safe-inset md:max-w-lg"
+      @close="onCancel"
+      @close-auto-focus.prevent
+    >
+      <div
+        v-for="(group, groupIndex) in groupedItems"
+        :key="groupIndex"
+        class="overflow-hidden rounded-2xl bg-paper"
       >
-        <div
-          :data-action-sheet="visuallyOpen ? '' : undefined"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="title || description || '操作菜单'"
-          class="space-y-2"
-          @touchstart.passive="sheetDrag.onTouchStart"
-          @touchmove="sheetDrag.onTouchMove"
-          @touchend="sheetDrag.onTouchEnd()"
-          @touchcancel="sheetDrag.onTouchCancel"
-        >
-        <k-actions-group
-          v-for="(group, groupIndex) in groupedItems"
-          :key="groupIndex"
-          class="!mt-0 !rounded-[22px]"
-        >
-          <k-actions-label
-            v-if="groupIndex === 0 && title"
-            data-sheet-handle
-            class="border-b border-line/70 py-3 font-semibold text-ink-3"
-          >
-            {{ title }}
-          </k-actions-label>
-          <k-actions-button
-            v-for="item in group"
-            :key="item.id"
-            :colors="item.destructive ? KONSTA_ACTIONS_DANGER_COLORS : KONSTA_ACTIONS_BUTTON_COLORS"
-            font-size-ios="text-base"
-            :bold="item.active"
-            :disabled="item.disabled"
-            class="min-h-13 gap-3 px-4 py-2.5 text-left font-medium justify-start"
-            :class="[
-              item.active && 'bg-accent-brand-soft/45',
-              item.disabled && 'pointer-events-none opacity-45',
-            ]"
-            @click="onPick(item)"
-          >
-            <component
-              :is="item.icon"
-              v-if="item.icon"
-              class="size-5 shrink-0"
-              :class="item.destructive ? 'text-brand' : item.active ? 'text-accent-brand' : 'text-ink-2'"
-              aria-hidden="true"
-            />
-            <span class="min-w-0 flex-1 text-left">
-              <span class="block break-words text-row leading-snug">{{ item.label }}</span>
-              <span v-if="item.description" class="mt-0.5 block text-cap font-normal text-ink-3">{{ item.description }}</span>
-            </span>
-            <CheckIcon
-              v-if="item.active"
-              class="size-4.5 shrink-0 text-accent-brand"
-              aria-hidden="true"
-            />
-          </k-actions-button>
-        </k-actions-group>
-
-        <k-actions-group class="!mt-0 !rounded-[22px]">
-          <k-actions-button
-            :colors="KONSTA_ACTIONS_CANCEL_COLORS"
-            font-size-ios="text-base"
-            bold
-            class="min-h-13 justify-center font-semibold"
-            @click="onCancel"
-          >
-            {{ cancelLabel }}
-          </k-actions-button>
-        </k-actions-group>
+        <div v-if="groupIndex === 0" class="border-b border-line/70 px-4 py-3">
+          <DialogTitle class="font-semibold text-ink-3">{{ title || '操作菜单' }}</DialogTitle>
+          <DialogDescription v-if="description" class="mt-0.5 text-meta text-ink-3">{{ description }}</DialogDescription>
         </div>
-      </k-actions>
-    </div>
-  </Teleport>
+        <Button
+          v-for="item in group"
+          :key="item.id"
+          type="button"
+          :disabled="item.disabled"
+          variant="ghost"
+          class="min-h-13 w-full justify-start gap-3 rounded-none border-0 px-4 py-2.5 text-left font-medium"
+          :class="[
+            item.active && 'bg-sel-paper',
+            item.disabled && 'pointer-events-none opacity-45',
+          ]"
+          @click="onPick(item)"
+        >
+          <component
+            :is="item.icon"
+            v-if="item.icon"
+            class="size-5 shrink-0"
+            :class="item.destructive ? 'text-brand' : 'text-ink-2'"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1 text-left">
+            <span class="block break-words text-row leading-snug">{{ item.label }}</span>
+            <span v-if="item.description" class="mt-0.5 block text-cap font-normal text-ink-3">{{ item.description }}</span>
+          </span>
+          <CheckIcon v-if="item.active" class="size-4.5 shrink-0 text-ink" aria-hidden="true" />
+        </Button>
+      </div>
+
+      <Button type="button" variant="outline" class="min-h-13 w-full shrink-0 rounded-2xl bg-paper font-semibold" @click="onCancel">
+        {{ cancelLabel }}
+      </Button>
+    </AtelierSheet>
+  </Dialog>
 </template>

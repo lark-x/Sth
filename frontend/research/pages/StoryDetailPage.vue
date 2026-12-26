@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useVisit } from '../../layouts/visits'
-import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, ArrowTopRightOnSquareIcon as ExternalLink, ClockIcon as History, LinkIcon as Link2, PencilSquareIcon as PenLine, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw } from '@/components/icons/solar'
+import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, ArrowTopRightOnSquareIcon as ExternalLink, ClockIcon as History, LinkIcon as Link2, PencilSquareIcon as PenLine, PlusIcon as Plus, ArrowUturnLeftIcon as RotateCcw } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -98,7 +98,7 @@ function historyRevisions(tellingId: string): Telling[] {
 
 <template>
   <div ref="paper" class="scroll-sth min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 sm:pb-16 lg:px-10 lg:pt-8">
+    <div class="mx-auto w-full max-w-6xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-8 lg:px-10">
       <Button
         variant="ghost"
         size="sm"
@@ -139,13 +139,12 @@ function historyRevisions(tellingId: string): Telling[] {
       <template v-else-if="state.story">
         <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="hidden text-cap font-semibold uppercase tracking-[0.16em] text-accent-brand md:block">STORY</p>
-            <h1 class="page-title mt-1 break-words">{{ state.story.title }}</h1>
+            <h1 class="page-title text-balance [overflow-wrap:anywhere]">{{ state.story.title }}</h1>
             <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-3">
               <span>修订 {{ state.story.revision }}</span>
               <span>{{ state.story.tellingCount }} 种讲述</span>
-              <span>{{ state.story.noteCount }} 条感想</span>
-              <span>{{ state.story.questionCount }} 个问题</span>
+              <span v-if="state.story.noteCount">{{ state.story.noteCount }} 条感想</span>
+              <span v-if="state.story.questionCount">{{ state.story.questionCount }} 个问题</span>
             </div>
             <p v-if="state.story.summary" class="mt-3 max-w-3xl text-reading leading-relaxed text-ink-2">
               {{ state.story.summary }}

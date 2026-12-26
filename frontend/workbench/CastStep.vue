@@ -2,7 +2,7 @@
 // 作品页「人物与地点」工作区：统筹名单切换、继承校验、基本档案、参考素材、笔记关系与冲突解决。
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { useMediaQuery, createReusableTemplate } from '@vueuse/core'
-import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft } from '@/components/icons/solar'
+import { ChevronLeftIcon as ChevronLeft, Bars3BottomLeftIcon as PanelLeft, UsersIcon, ClockIcon } from '@/components/icons'
 import { assetContentHref } from '../api/assets'
 import { STUDIO_SHELL } from '../layouts/studio-state'
 import { useVisit } from '../layouts/visits'
@@ -461,14 +461,16 @@ onBeforeUnmount(() => {
       class="scroll-sth min-h-0 min-w-0 flex-1 overflow-y-auto bg-paper"
       aria-label="角色与设定工作台"
     >
-      <header v-if="!desktop" class="mobile-header sticky top-0 z-10 bg-paper">
+      <header v-if="!desktop" class="mobile-header sticky top-0 z-10 bg-canvas">
         <Button type="button" variant="ghost" size="icon" aria-label="返回列表"
-          class="size-11 rounded-full bg-paper shadow-(--mobile-tool-shadow) sm:size-11" @click="backToList()">
+          class="size-11 rounded-full sm:size-11" @click="backToList()">
           <ChevronLeft class="size-6" aria-hidden="true" />
         </Button>
         <h1 class="mobile-title">{{ tab === 'character' ? '人物' : '地点与设定' }}</h1>
+        <Button v-if="editor && cardModel && !mobileEditMode && !detailLoading && !detailError" type="button" variant="ghost"
+          class="min-h-11 shrink-0 px-2 text-row text-accent-brand" aria-label="完整编辑" @click="mobileEditMode = true">编辑</Button>
       </header>
-      <div class="mx-auto max-w-4xl space-y-6 px-5 py-4 pb-12 sm:px-10 sm:py-10 lg:space-y-8">
+      <div class="mx-auto max-w-4xl space-y-5 px-4 pt-5 pb-12 sm:px-8 md:px-10 md:py-8 lg:space-y-7">
         <div v-if="desktop && !STUDIO_SHELL.sidebarOpen" class="flex items-center justify-between gap-2">
           <Button type="button" variant="outline" size="sm" class="rounded-lg text-meta" @click="STUDIO_SHELL.openSidebar()">
             <PanelLeft class="size-3.5" aria-hidden="true" />展开人物名录
@@ -480,19 +482,19 @@ onBeforeUnmount(() => {
           <Button v-if="failedSelection" type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" @click="selectItem(failedSelection.kind, failedSelection.id)">重新读取内容</Button>
         </div>
 
-        <div v-else-if="!desktop && editor && cardModel && !mobileEditMode" data-cast-mobile-readonly class="space-y-6">
-          <header class="flex items-start gap-4">
+        <div v-else-if="!desktop && editor && cardModel && !mobileEditMode" data-cast-mobile-readonly class="space-y-5">
+          <header class="flex items-center gap-4">
             <img
               v-if="heroPortrait"
               :src="assetContentHref(heroPortrait)"
               alt=""
-              class="size-20 shrink-0 rounded-2xl border border-line object-cover shadow-xs"
+              class="size-16 shrink-0 rounded-2xl border border-line object-cover"
               @error="mediaErrors[heroPortrait] = true"
             />
             <span
               v-else
               aria-hidden="true"
-              class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-side text-title font-bold text-accent-brand"
+              class="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-side text-title font-bold text-accent-brand"
             >
               {{ (editor.form.name || (editor.kind === 'character' ? '角' : '设')).slice(0, 1) }}
             </span>
@@ -506,11 +508,7 @@ onBeforeUnmount(() => {
             </div>
           </header>
 
-          <section class="rounded-2xl bg-side/65 p-4">
-            <p class="whitespace-pre-wrap break-words text-body leading-relaxed text-ink">
-              {{ editor.form.intro.trim() || '还没有填写简介。' }}
-            </p>
-          </section>
+          <p v-if="editor.form.intro.trim()" class="text-body leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{{ editor.form.intro.trim() }}</p>
 
           <section v-if="cardModel.visualRefAssetIds.length" class="space-y-2.5" aria-label="视觉参考">
             <h3 class="mobile-section px-1">视觉参考</h3>
@@ -536,27 +534,25 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <section class="space-y-3 rounded-2xl bg-side/70 p-4" aria-label="追加随手笔记">
-            <h3 class="text-row font-semibold text-ink">追加一条随手笔记</h3>
-            <Input v-model="quickNoteTitle" maxlength="160" placeholder="标题（可选）" class="rounded-xl bg-paper text-field" />
-            <Textarea v-model="quickNoteBody" rows="3" maxlength="8000" placeholder="记下灵感、台词或细节…" class="rounded-xl bg-paper text-field" />
+          <section class="space-y-3 border-t border-line pt-5" aria-label="追加随手笔记">
+            <h3 class="text-head font-semibold text-ink">追加随手笔记</h3>
+            <Input v-model="quickNoteTitle" aria-label="笔记标题" maxlength="160" placeholder="标题（可选）" class="rounded-xl bg-paper text-field" />
+            <Textarea v-model="quickNoteBody" aria-label="笔记内容" rows="4" maxlength="8000" placeholder="记下灵感、台词或细节…" class="rounded-xl bg-paper text-field" />
             <div class="flex items-center justify-between gap-2">
               <p v-if="editor.write.error" role="alert" class="text-meta text-brand">{{ editor.write.error }}</p>
               <span v-else />
-              <Button type="button" size="sm" class="min-h-10 rounded-full px-4 font-medium" :disabled="quickNoteSaving || blocked || !quickNoteBody.trim()" @click="saveQuickNote">
+              <Button type="button" size="sm" variant="default" class="min-h-11 shrink-0 rounded-xl px-5 text-ui font-medium" :disabled="quickNoteSaving || blocked || !quickNoteBody.trim()" @click="saveQuickNote">
                 {{ quickNoteSaving ? '保存中…' : '保存笔记' }}
               </Button>
             </div>
           </section>
 
-          <div class="space-y-3 rounded-2xl border border-dashed border-line bg-side/40 p-4 text-center">
-            <p class="text-meta text-ink-2">人物关系图谱、音频参考与导出代号建议在电脑端维护。</p>
-            <div class="flex flex-wrap justify-center gap-2">
-              <Button type="button" variant="outline" size="sm" class="min-h-10 rounded-full px-4 text-ui" @click="mobileEditMode = true">完整编辑</Button>
-              <Button v-if="historyHref" as-child variant="ghost" size="sm" class="min-h-10 rounded-full px-4 text-ui">
-                <a :href="historyHref" @click.prevent="navigate(historyHref, { transition: 'push' })">历史修订</a>
-              </Button>
-            </div>
+          <div v-if="historyHref" class="border-t border-line pt-2">
+            <Button as-child variant="ghost" class="min-h-11 rounded-xl text-ui text-ink-2">
+              <a :href="historyHref" @click.prevent="navigate(historyHref, { transition: 'push' })">
+                <ClockIcon aria-hidden="true" />历史修订
+              </a>
+            </Button>
           </div>
         </div>
 
@@ -675,7 +671,8 @@ onBeforeUnmount(() => {
             <Button type="submit" size="sm" class="min-h-11 rounded-full px-5 font-semibold text-ui" :disabled="saveDisabled">{{ editor.write.saving ? '正在保存…' : '保存修改' }}</Button>
           </div>
         </form>
-        <div v-else class="space-y-3 px-6 py-16 text-center">
+        <div v-else class="workspace-empty">
+          <UsersIcon aria-hidden="true" />
           <h2 class="text-head font-semibold tracking-tight text-ink">审阅角色与设定</h2>
           <p class="text-ui text-ink-2">从左侧名单选择一项，直接修改档案或新建条目。</p>
           <Button type="button" variant="outline" size="sm" class="min-h-11 rounded-lg text-ui sm:min-h-8" @click="createItem">{{ tab === 'character' ? '新建角色' : '新建设定' }}</Button>

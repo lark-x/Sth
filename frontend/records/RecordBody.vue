@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { BookOpenIcon as BookOpenText, CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PhotoIcon as ImagePlus, ArrowPathIcon as LoaderCircle, EllipsisHorizontalIcon as MoreHorizontal, PencilIcon as Pencil, ArrowUturnLeftIcon as RotateCcw, XMarkIcon as X } from '@/components/icons/solar'
+import { BookOpenIcon as BookOpenText, CheckIcon as Check, ChevronDownIcon as ChevronDown, DocumentDuplicateIcon as Copy, PhotoIcon as ImagePlus, ArrowPathIcon as LoaderCircle, EllipsisHorizontalIcon as MoreHorizontal, PencilIcon as Pencil, ArrowUturnLeftIcon as RotateCcw, XMarkIcon as X } from '@/components/icons'
 import { AtelierActionSheet, AtelierCheckbox, AtelierDisclosure, type ActionSheetItem } from '@/components/atelier'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,7 +43,27 @@ function leaveResults(keep: boolean) {
   else dismiss()
   void nextTick(() => root.value?.querySelector<HTMLElement>('[data-find-annotations]')?.focus({ preventScroll: true }))
 }
-defineExpose({ editing: computed(() => !!s.draft || s.busy || s.writePending) })
+const annotatedText = ref<InstanceType<typeof AnnotatedText>>()
+function focusStart() {
+  if (annotatedText.value) return annotatedText.value.focusStart()
+  const field = root.value?.querySelector<HTMLTextAreaElement>('#record-body')
+  field?.setSelectionRange(0, 0)
+  field?.focus()
+}
+defineExpose({ editing: computed(() => !!s.draft || s.busy || s.writePending), focusStart })
+
+function onBodyInput(event: Event) {
+  select(null)
+  const field = event.target as HTMLTextAreaElement
+  if (props.desktop || field.selectionStart !== field.value.length) return
+  // WebKit can leave the caret behind the sticky toolbar as an auto-sized field grows.
+  void nextTick(() => {
+    const toolbar = root.value?.querySelector<HTMLElement>('[data-annotation-toolbar]')
+    if (document.activeElement === field && toolbar?.offsetHeight && field.getBoundingClientRect().bottom > toolbar.getBoundingClientRect().top) {
+      field.scrollIntoView({ block: 'end' })
+    }
+  })
+}
 // Keep the same editor instance if removing the last mark while typing.
 watch(() => s.items.length, length => { if (length) hasMarkers.value = true })
 watch(() => s.activeId, (id, previous) => {
@@ -214,13 +234,13 @@ function escape(event: KeyboardEvent) {
     </div>
 
     <div class="flex min-w-0 flex-col" :class="(!desktop || (!declared.length && !active)) && 'flex-1'">
-      <AnnotatedText v-if="hasMarkers" :body="RECORDS.body" :readonly="!editable" :markers="declared" :active-id="s.activeId" :locked="dirty || s.busy || s.writePending"
+      <AnnotatedText v-if="hasMarkers" ref="annotatedText" :body="RECORDS.body" :readonly="!editable" :markers="declared" :active-id="s.activeId" :locked="dirty || s.busy || s.writePending"
         @edit="editRecordDraft({ body: $event })" @select="select" @show="show" />
       <template v-else>
         <label for="record-body" class="sr-only">记录正文</label>
         <Textarea id="record-body" :model-value="RECORDS.body" :readonly="!editable" rows="3" placeholder="写点什么…"
           class="min-h-24 flex-1 rounded-none border-0 px-0 py-0 text-body leading-[1.9] shadow-none focus-visible:ring-0 md:min-h-[45dvh] sm:text-body"
-          @select="capture" @selectionchange="capture" @keyup="capture" @pointerup="capture" @input="select(null)"
+          @select="capture" @selectionchange="capture" @keyup="capture" @pointerup="capture" @input="onBodyInput"
           @blur="!desktop && flushRecord()"
           @update:model-value="editRecordDraft({ body: String($event) })" />
       </template>

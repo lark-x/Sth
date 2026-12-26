@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
           <div v-else :key="`${projectId}-${effectiveStep}`" class="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper">
             <WorkbenchMobileHeader v-if="!desktop" :project-id="projectId" :step="effectiveStep" />
             <main ref="body" class="min-h-0 flex-1 overflow-y-auto bg-paper" data-workbench-body>
-              <div class="mx-auto max-w-4xl px-5 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-10 sm:py-10 md:pb-14">
+              <div class="mx-auto max-w-4xl px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:px-10 md:pt-8 md:pb-14">
                 <WorldStep v-if="effectiveStep === 'world'" :key="projectId" :project-id="projectId" @next-step="selectStep('cast')" />
                 <CanonTab v-else-if="effectiveStep === 'canon'" :key="projectId" :project-id="projectId" />
                 <GalleryStep v-else-if="effectiveStep === 'gallery'" :key="projectId" :project-id="projectId" />

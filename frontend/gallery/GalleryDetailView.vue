@@ -9,7 +9,7 @@ import {
   FolderPlusIcon as FolderPlus,
   HeartIcon as Heart,
   HeartSolidIcon as HeartSolid,
-  PhotoIcon as Images,
+  GalleryIcon as Images,
   InformationCircleIcon as Info,
   EllipsisHorizontalIcon as MoreHorizontal,
   ArrowPathIcon as RefreshCw,
@@ -18,7 +18,7 @@ import {
   SparklesIcon as Sparkles,
   TrashIcon as Trash2,
   XMarkIcon as X,
-} from '@/components/icons/solar'
+} from '@/components/icons'
 import SaveInspiration from '../art/SaveInspiration.vue'
 import { AtelierActionSheet, type ActionSheetItem } from '../components/atelier'
 import { Badge } from '../components/ui/badge'
@@ -199,12 +199,12 @@ watch(() => props.detail?.item.key, () => {
       正在读取图片…
     </div>
 
-    <div v-else-if="props.detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 lg:px-8 lg:py-8">
+    <div v-else-if="props.detail" class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-4 sm:px-8 lg:py-8">
       <div class="grid gap-5 max-lg:mb-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
         <div class="min-w-0">
           <div
             data-pinch-zoom
-            class="relative flex max-h-[62dvh] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-side select-none lg:max-h-[72dvh]"
+            class="relative flex max-h-[62dvh] min-h-44 items-center justify-center overflow-hidden rounded-2xl bg-side select-none lg:max-h-[72dvh]"
             :style="gestures.stageStyle.value"
             @touchstart="gestures.onTouchStart"
             @touchmove="gestures.onTouchMove"
@@ -215,7 +215,7 @@ watch(() => props.detail?.item.key, () => {
               :src="props.detail.item.contentHref"
               :alt="props.detail.item.name || '图库图片'"
               data-gallery-hero
-              class="max-h-[62dvh] max-w-full object-contain will-change-transform lg:max-h-[72dvh]"
+              class="max-h-[62dvh] w-full object-contain will-change-transform lg:max-h-[72dvh]"
               :class="props.sharedImageVisible ? '' : 'opacity-0'"
               :style="gestures.imageStyle.value"
             />
@@ -224,7 +224,7 @@ watch(() => props.detail?.item.key, () => {
               type="button"
               variant="secondary"
               size="sm"
-              class="absolute right-3 bottom-3 min-h-9 rounded-full px-3 text-cap shadow-xs"
+              class="absolute right-3 bottom-3 min-h-11 rounded-xl px-3 text-meta shadow-xs md:min-h-9"
               @click.stop="gestures.reset()"
             >
               还原缩放
@@ -247,7 +247,7 @@ watch(() => props.detail?.item.key, () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="relative h-8 coarse:h-8 rounded-full px-3 text-meta after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                class="relative min-h-11 rounded-xl md:min-h-9 px-3 text-meta"
                 @click="emit('openCompare')"
               >
                 <ArrowLeftRight class="size-3.5" aria-hidden="true" />对比
@@ -331,7 +331,7 @@ watch(() => props.detail?.item.key, () => {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  class="relative h-8 coarse:h-8 rounded-full border border-line/80 bg-paper px-3 text-meta font-normal text-ink shadow-none hover:bg-chip after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                  class="relative min-h-11 rounded-xl md:min-h-9 border border-line/80 bg-paper px-3 text-meta font-normal text-ink shadow-none hover:bg-chip"
                   @click="emit('removeFromAlbum', album)"
                 >
                   {{ album.name }}<X class="size-3 text-ink-3" aria-hidden="true" />
@@ -340,7 +340,7 @@ watch(() => props.detail?.item.key, () => {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  class="relative h-8 coarse:h-8 rounded-full border border-dashed border-input bg-transparent px-3 text-meta font-medium text-ink-2 hover:bg-paper hover:text-ink after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                  class="relative min-h-11 rounded-xl md:min-h-9 border border-input bg-transparent px-3 text-meta font-medium text-ink-2 hover:bg-paper hover:text-ink"
                   @click="emit('openAlbumPicker')"
                 >
                   <FolderPlus class="size-3.5" aria-hidden="true" />加入相册
@@ -391,7 +391,7 @@ watch(() => props.detail?.item.key, () => {
             </div>
           </div>
 
-          <Button type="button" variant="accent" class="hidden h-10 w-full rounded-full text-ui font-medium lg:flex" @click="emit('composeFrom', props.detail.item.key)">
+          <Button type="button" variant="default" class="hidden h-10 w-full rounded-full text-ui font-medium lg:flex" @click="emit('composeFrom', props.detail.item.key)">
             <Sparkles class="size-4" aria-hidden="true" />继续创作
           </Button>
         </aside>
@@ -433,8 +433,8 @@ watch(() => props.detail?.item.key, () => {
         </Button>
         <Button
           type="button"
-          variant="accent"
-          class="ml-auto h-10 coarse:h-10 rounded-full px-4 text-ui font-medium"
+          variant="default"
+          class="ml-auto min-h-11 rounded-xl px-4 text-ui font-medium"
           @click="emit('composeFrom', props.detail.item.key)"
         >
           <Sparkles class="size-4" aria-hidden="true" />继续创作

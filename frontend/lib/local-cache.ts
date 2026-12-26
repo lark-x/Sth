@@ -1,4 +1,4 @@
-// 只读 SWR 快照与离线速记队列的 IndexedDB 持久层（同源隔离，登出/401 强制清空）。
+// 只读快照可以降级为未命中，速记必须等写事务提交后才算保存。
 export interface SnapshotRecord<T = unknown> {
   key: string
   data: T
@@ -51,20 +51,17 @@ function openDb(): Promise<IDBDatabase | null> {
         }
         resolve(db)
       }
-      request.onerror = () => {
-        dbPromise = null
-        resolve(null)
-      }
-      request.onblocked = () => {
-        dbPromise = null
-        resolve(null)
-      }
+      request.onerror = () => resolve(null)
+      request.onblocked = () => resolve(null)
     } catch {
-      dbPromise = null
       resolve(null)
     }
   })
-  return dbPromise
+  const attempt = dbPromise
+  void attempt.then(db => {
+    if (!db && dbPromise === attempt) dbPromise = null
+  })
+  return attempt
 }
 
 function runTx<T>(
@@ -79,7 +76,8 @@ function runTx<T>(
         const tx = db.transaction(storeName, mode)
         const store = tx.objectStore(storeName)
         const req = executor(store)
-        req.onsuccess = () => resolve(req.result)
+        tx.oncomplete = () => resolve(req.result)
+        tx.onabort = () => resolve(null)
         req.onerror = () => resolve(null)
         tx.onerror = () => resolve(null)
       } catch {
@@ -118,11 +116,13 @@ export async function putOfflineNote(entry: OfflineNoteEntry): Promise<void> {
     createdAt: entry.createdAt,
     ...(entry.lastError ? { lastError: entry.lastError } : {}),
   }
-  await runTx(STORE_OFFLINE_NOTES, 'readwrite', store => store.put(payload))
+  const key = await runTx(STORE_OFFLINE_NOTES, 'readwrite', store => store.put(payload))
+  if (key !== entry.stepId) throw new Error('本机存储不可用或空间不足。请保留输入，联网后重试。')
 }
 
 export async function deleteOfflineNote(stepId: string): Promise<void> {
-  await runTx(STORE_OFFLINE_NOTES, 'readwrite', store => store.delete(stepId))
+  const result = await runTx(STORE_OFFLINE_NOTES, 'readwrite', store => store.delete(stepId))
+  if (result === null) throw new Error('本机队列更新失败，请重试。')
 }
 
 export async function clearAllOfflineNotes(): Promise<void> {
